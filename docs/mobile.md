@@ -7,7 +7,7 @@ muestra historial. Por ahora solo Android.
 ## Estado
 
 - Hecho:
-  - Login con correo y contraseña.
+  - Login con correo y contraseña, con Google o con la sesión del navegador (ver "Autenticación").
   - Lista de rutinas pendientes de todos los equipos (`sessions.myPending`).
   - Vista previa de la sesión y botón para empezarla (`sessions.activate`) o continuarla.
   - Ejecutor de la rutina (`src/app/(app)/train/[id].tsx`), mismo flujo que el de la
@@ -61,10 +61,41 @@ La app usa el cliente de `@better-auth/expo`: guarda la cookie de sesión en
 `expo-secure-store` y la manda en cada llamada tRPC (`src/lib/trpc.tsx`).
 
 Como la app no envía cabecera `Origin`, el cliente manda `expo-origin: atleta://`
-y la API la copia a `origin` (`apps/api/src/services/mobile-origin.ts`) para
-validarla contra `trustedOrigins`. La API no instala `@better-auth/expo`: pnpm le
-resolvería Expo y React Native como peers y la imagen de Docker de la API
-crecería ~370 MB. Si la app llega a usar Google, hará falta el plugin oficial.
+(`atletatest://` en la app de testing) y la API la copia a `origin`
+(`apps/api/src/services/mobile-origin.ts`) para validarla contra `trustedOrigins`.
+La API no instala `@better-auth/expo`: pnpm le resolvería Expo y React Native como
+peers y la imagen de Docker de la API crecería ~370 MB.
+
+### Google y sesión del navegador
+
+El login tiene, además del correo, **Continuar con Google** y **Usar la sesión del
+navegador**. Ninguno hace OAuth desde la app: el estado OAuth de Google vive en una
+cookie del dominio web (`BETTER_AUTH_URL`), así que todo pasa por la web y la app
+recibe un código de un solo uso (`apps/api/src/services/mobile-handoff.ts`,
+`apps/web/src/app/(auth)/app-login/page.tsx`, `signInWithBrowser` en `src/lib/auth.ts`):
+
+1. La app genera un verifier PKCE y abre en una pestaña del navegador (Custom Tab,
+   comparte cookies con Chrome) `API/api/auth/mobile-handoff/start?mode&challenge&return`,
+   que redirige a `WEB/app-login`. Así la app no necesita conocer la URL del web.
+2. `/app-login`:
+   - `mode=google`: va directo a Google (aunque el navegador tenga otra sesión) y al
+     volver sigue sin preguntar.
+   - `mode=browser`: con sesión en el navegador muestra la cuenta y pide confirmar
+     ("Usar otra cuenta" cierra la del navegador); sin sesión pasa por `/login`
+     (Google o correo) y vuelve sola.
+3. La web llama a `POST /mobile-handoff/create` (con su sesión, el challenge y
+   `return`) y navega al `return` con el código: `atleta://auth?code=…`. Si Chrome no
+   abre la app solo, queda el botón "Volver a la app".
+4. La app llama a `POST /mobile-handoff/exchange` con el código y el verifier: la API
+   crea una sesión **nueva** para la app (la del navegador no se toca) y el plugin de
+   Expo guarda la cookie.
+
+El código vence en 2 minutos, se borra al primer intento (bien o mal) y no sirve sin
+el verifier, que nunca sale de la app. La API solo devuelve códigos a `atleta:`,
+`atletatest:` y, fuera de producción, `exp:` (Expo Go). `+native-intent.tsx` evita
+que el router trate `atleta://auth` como pantalla. No hace falta configurar nada
+nuevo: usa el mismo `GOOGLE_CLIENT_ID` y la misma URI de redirección del web. Las
+cuentas nuevas creadas con Google entran directo, igual que en la web.
 
 El registro y la verificación de correo siguen en la web.
 
@@ -87,9 +118,9 @@ Son dos apps distintas, así que se pueden instalar juntas (cada una con su sesi
 | Testing | `com.atleta.app.testing` | Atleta Test | `assets/testing/` (franja ámbar «TESTING») | testing |
 
 `app.config.ts` parte de `app.json` y, con `APP_VARIANT=testing` (lo define el workflow
-`android-apk.yml`), cambia identificador, nombre e íconos. El esquema `atleta` es el
-mismo en ambas: la API lo valida contra `trustedOrigins` y la app no usa enlaces
-profundos. Los íconos de testing se generan con `python3 apps/mobile/scripts/testing-icons.py`
+`android-apk.yml`), cambia identificador, nombre, íconos y esquema (`atletatest`, para
+que la vuelta del login con navegador o Google abra la app correcta; la API acepta
+ambos en `trustedOrigins`). Los íconos de testing se generan con `python3 apps/mobile/scripts/testing-icons.py`
 a partir de los de `assets/`; hay que volver a correrlo cuando cambien. Los íconos
 actuales son los de la plantilla de Expo (provisionales).
 

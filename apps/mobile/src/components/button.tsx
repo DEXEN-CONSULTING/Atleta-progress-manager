@@ -1,6 +1,6 @@
 import { Text } from "@/components/text"
 import { colors, radius, radiusLg } from "@/lib/theme"
-import type { LucideIcon } from "lucide-react-native"
+import type { ComponentType } from "react"
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 
 type Variant = "primary" | "destructive" | "secondary" | "outline" | "ghost"
@@ -13,7 +13,8 @@ type Props = {
   variant?: Variant
   /** `lg` es el botón grande del pie del ejecutor (min-h-16 text-xl en la web). */
   size?: "md" | "lg"
-  icon?: LucideIcon
+  /** Un icono de lucide u otro componente con la misma firma (p. ej. el logo de Google). */
+  icon?: ComponentType<{ color: string; size: number; strokeWidth: number }>
   style?: StyleProp<ViewStyle>
 }
 

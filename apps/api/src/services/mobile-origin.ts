@@ -5,10 +5,10 @@ import type { BetterAuthPlugin } from "better-auth"
 // @better-auth/expo envía el esquema de la app en `expo-origin`; lo copiamos a
 // `origin` para que se valide contra trustedOrigins ("atleta://").
 //
-// Es la única parte del plugin de servidor de @better-auth/expo que usa el MVP
-// (solo correo y contraseña). No instalamos ese paquete en la API porque pnpm le
-// resuelve Expo y React Native como peers y la imagen de Docker crece ~370 MB.
-// Si la app llega a usar Google, hará falta el plugin oficial.
+// Es la única parte del plugin de servidor de @better-auth/expo que usa la app.
+// No instalamos ese paquete en la API porque pnpm le resuelve Expo y React Native
+// como peers y la imagen de Docker crece ~370 MB. Google y la sesión del navegador
+// no usan ese plugin: pasan por la web (ver mobile-handoff.ts).
 export const mobileOrigin = (): BetterAuthPlugin => ({
   id: "mobile-origin",
   async onRequest(request) {

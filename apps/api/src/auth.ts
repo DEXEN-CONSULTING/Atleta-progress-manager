@@ -7,6 +7,7 @@ import { Resend } from "resend"
 import { createRateLimiter } from "./lib/rate-limit"
 import { OAUTH_ACCESS_TOKEN_PREFIX, OAUTH_CLIENT_SECRET_PREFIX, OAUTH_REFRESH_TOKEN_PREFIX } from "./mcp/auth"
 import { OAUTH_SCOPES, mcpResourceUrl, webUrl } from "./mcp/config"
+import { mobileHandoff } from "./services/mobile-handoff"
 import { mobileOrigin } from "./services/mobile-origin"
 import { notifyNewSignup, notifyPasswordReset, telegramEnabled } from "./services/telegram"
 
@@ -118,6 +119,8 @@ export const auth = betterAuth({
     : {},
   plugins: [
     mobileOrigin(),
+    // Login de la app móvil con la sesión del navegador o con Google (ver services/mobile-handoff.ts)
+    mobileHandoff(),
     // Servidor de autorización OAuth 2.1 para el conector MCP (Claude, ChatGPT…). Issuer:
     // `${BETTER_AUTH_URL}/api/auth` (origen web). Consentimiento obligatorio, solo PKCE S256,
     // registro dinámico público (los conectores no tienen client secret) y tokens opacos
@@ -154,6 +157,8 @@ export const auth = betterAuth({
   trustedOrigins: [
     process.env.WEB_URL ?? "http://localhost:3000",
     "atleta://",
+    // App de testing (com.atleta.app.testing), con su propio esquema para no chocar con la de producción
+    "atletatest://",
     // Expo Go / dev client en desarrollo
     ...(process.env.NODE_ENV === "production" ? [] : ["exp://"]),
   ],
