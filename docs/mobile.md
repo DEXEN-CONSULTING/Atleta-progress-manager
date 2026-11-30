@@ -7,7 +7,7 @@ muestra historial. Por ahora solo Android.
 ## Estado
 
 - Hecho:
-  - Login con correo y contraseña.
+  - Login con correo y contraseña, con Google o con la sesión del navegador (ver "Autenticación").
   - Lista de rutinas pendientes de todos los equipos (`sessions.myPending`).
   - Vista previa de la sesión y botón para empezarla (`sessions.activate`) o continuarla.
   - Ejecutor de la rutina (`src/app/(app)/train/[id].tsx`), mismo flujo que el de la
@@ -61,50 +61,43 @@ La app usa el cliente de `@better-auth/expo`: guarda la cookie de sesión en
 `expo-secure-store` y la manda en cada llamada tRPC (`src/lib/trpc.tsx`).
 
 Como la app no envía cabecera `Origin`, el cliente manda `expo-origin: atleta://`
-y la API la copia a `origin` (`apps/api/src/services/mobile-origin.ts`) para
-validarla contra `trustedOrigins`.
+(`atleta-testing://` en la app de testing) y la API la copia a `origin`
+(`apps/api/src/services/mobile-origin.ts`) para validarla contra `trustedOrigins`.
+La API no instala `@better-auth/expo`: pnpm le resolvería Expo y React Native como
+peers y la imagen de Docker de la API crecería ~370 MB.
 
-**Continuar con Google.** El botón de `login.tsx` llama a `signIn.social` con
-`callbackURL: "/"` y `errorCallbackURL: "/login"`, que el cliente convierte en deep
-links del esquema de la app (`atleta://` en producción, `atleta-testing://` en la
-variante de testing; `src/lib/auth.ts` lo lee de `app.config.ts`). Google se abre en
-el navegador del sistema (`expo-web-browser`), que no tiene la cookie de estado OAuth
-que dejó la petición de la app; sin ella el callback falla con `state_mismatch`. Por
-eso la API replica, en el mismo plugin local, las dos piezas del plugin de servidor
-de `@better-auth/expo` que hacen falta: `GET /api/auth/expo-authorization-proxy` y un
-hook tras `/callback/:id` que, al redirigir a un deep link de la app, agrega
-`?cookie=` con la sesión. No instalamos el paquete oficial: pnpm le resolvería Expo
-y React Native como peers y la imagen de Docker de la API crecería ~370 MB. Al subir
-`better-auth`, compara con `dist/index.mjs` del paquete oficial.
+### Google y sesión del navegador
 
-Dominio de la cookie y rebote (`hop`). La app abre el proxy por el dominio de la API
-(`API_URL`), pero Google vuelve al dominio del web (`BETTER_AUTH_URL/api/auth/callback/google`)
-y una cookie solo viaja al dominio que la fijó; sin más, el callback daría
-`state_mismatch`. Por eso el primer salto del proxy no fija nada: valida la URL y
-redirige una vez a `BETTER_AUTH_URL/api/auth/expo-authorization-proxy?...&hop=1`
-(destino fijo; el web reenvía `/api/auth/*` a la API). Solo con `hop=1` se fija la
-cookie de estado, ya en el dominio del web, y se redirige a Google. El URI de
-redirección en Google sigue siendo el del web (ver [deploy.md](deploy.md)). En
-desarrollo, el emulador debe poder abrir `BETTER_AUTH_URL` (p. ej. `adb reverse
-tcp:3000 tcp:3000` si apunta a `localhost:3000`).
+El login tiene, además del correo, **Continuar con Google** y **Usar la sesión del
+navegador**. Ninguno hace OAuth desde la app: el estado OAuth de Google vive en una
+cookie del dominio web (`BETTER_AUTH_URL`), así que todo pasa por la web y la app
+recibe un código de un solo uso (`apps/api/src/services/mobile-handoff.ts`,
+`apps/web/src/app/(auth)/app-login/page.tsx`, `signInWithBrowser` en `src/lib/auth.ts`):
 
-Validación: el proxy solo acepta `https://accounts.google.com/o/oauth2/v2/auth` (host y
-ruta exactos, sin puerto ni credenciales, `client_id` igual a `GOOGLE_CLIENT_ID`) y
-redirige a la URL normalizada; el hook solo reescribe destinos que no son http/https y
-están en `trustedOrigins`. La API acepta `atleta://` y, con `MOBILE_APP_ORIGINS`,
-`atleta-testing://` (solo en testing).
+1. La app genera un verifier PKCE y abre en una pestaña del navegador (Custom Tab,
+   comparte cookies con Chrome) `API/api/auth/mobile-handoff/start?mode&challenge&return`,
+   que redirige a `WEB/app-login`. Así la app no necesita conocer la URL del web.
+2. `/app-login`:
+   - `mode=google`: va directo a Google (aunque el navegador tenga otra sesión) y al
+     volver sigue sin preguntar.
+   - `mode=browser`: con sesión en el navegador muestra la cuenta y pide confirmar
+     ("Usar otra cuenta" cierra la del navegador); sin sesión pasa por `/login`
+     (Google o correo) y vuelve sola.
+3. La web llama a `POST /mobile-handoff/create` (con su sesión, el challenge y
+   `return`) y navega al `return` con el código: `atleta://auth?code=…`. Si Chrome no
+   abre la app solo, queda el botón "Volver a la app".
+4. La app llama a `POST /mobile-handoff/exchange` con el código y el verifier: la API
+   crea una sesión **nueva** para la app (la del navegador no se toca) y el plugin de
+   Expo guarda la cookie.
 
-**Pendiente antes de producción: login-CSRF.** El proxy también es accesible por
-`WEB/api/auth/...`, así que alguien podría iniciar un flujo de Google con su propia
-cuenta y hacer que la víctima lo complete. Mitigación prevista (no implementada):
-aceptar solo estados cuyo `verification` tenga un `callbackURL` que no sea http/https
-y quitar la cookie de sesión del navegador (`set-cookie`) cuando el destino es un deep
-link, dejándola solo en el parámetro `cookie`.
+El código vence en 2 minutos, se borra al primer intento (bien o mal) y no sirve sin
+el verifier, que nunca sale de la app. La API solo devuelve códigos a `atleta:`,
+`atleta-testing:` y, fuera de producción, `exp:` (Expo Go). `+native-intent.tsx` evita
+que el router trate `atleta://auth` como pantalla. No hace falta configurar nada
+nuevo: usa el mismo `GOOGLE_CLIENT_ID` y la misma URI de redirección del web. Las
+cuentas nuevas creadas con Google entran directo, igual que en la web.
 
-Estado: sin probar en dispositivo.
-
-El registro con correo y la verificación siguen en la web; con Google la cuenta se
-crea directo desde la app.
+El registro y la verificación de correo siguen en la web.
 
 ## Build (APK de prueba)
 
@@ -125,9 +118,9 @@ Son dos apps distintas, así que se pueden instalar juntas (cada una con su sesi
 | Testing | `com.atleta.app.testing` | Atleta Test | `assets/testing/` (franja ámbar «TESTING») | testing |
 
 `app.config.ts` parte de `app.json` y, con `APP_VARIANT=testing` (lo define el workflow
-`android-apk.yml`), cambia identificador, nombre e íconos. El esquema `atleta` es el
-mismo en ambas: la API lo valida contra `trustedOrigins` y la app no usa enlaces
-profundos. Los íconos de testing se generan con `python3 apps/mobile/scripts/testing-icons.py`
+`android-apk.yml`), cambia identificador, nombre, íconos y esquema (`atleta-testing`, para
+que la vuelta del login con navegador o Google abra la app correcta; la API acepta
+ambos en `trustedOrigins`). Los íconos de testing se generan con `python3 apps/mobile/scripts/testing-icons.py`
 a partir de los de `assets/`; hay que volver a correrlo cuando cambien. Los íconos
 actuales son los de la plantilla de Expo (provisionales).
 

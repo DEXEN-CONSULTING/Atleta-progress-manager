@@ -81,6 +81,9 @@ const expoAuthorizationProxy = createAuthEndpoint(
   },
 )
 
+
+// Nota: la app ya no usa el proxy ni el hook (2-3): Google y la sesión del navegador pasan por la
+// web (ver mobile-handoff.ts). Solo queda en uso `onRequest`.
 export const mobileOrigin = (): BetterAuthPlugin => ({
   id: "mobile-origin",
   async onRequest(request) {

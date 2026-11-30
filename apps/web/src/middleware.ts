@@ -4,9 +4,10 @@ import { NextResponse, type NextRequest } from "next/server"
 
 // `/r` son las rutinas compartidas por enlace: se entrenan sin cuenta.
 // La cuenta se pide al terminar, en /reclamar, que sí exige sesión.
+// `/app-login` (login de la app móvil) exige sesión por su cuenta para no perder su query en el redirect.
 // `/oauth/consent` (conector MCP) llega con una query firmada que se perdería en un redirect
 // al login; la sesión la exige better-auth al consentir.
-const PUBLIC_PATHS = ["/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/r", "/oauth"]
+const PUBLIC_PATHS = ["/login", "/app-login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/r", "/oauth"]
 
 // Rutas que next.config.ts reescribe a la API y que llegan a better-auth (límites de tasa por IP).
 const API_PROXY_PATHS = ["/api/auth", "/.well-known"]

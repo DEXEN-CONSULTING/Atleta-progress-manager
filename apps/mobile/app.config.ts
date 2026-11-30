@@ -3,10 +3,10 @@ import type { ConfigContext, ExpoConfig } from "expo/config"
 
 // Sobre app.json (que sigue siendo la fuente de la versión y del resto). Con APP_VARIANT=testing
 // la app es OTRA instalación: otro identificador, nombre e íconos, así que se puede tener junto
-// a la de producción en el mismo teléfono. También tiene su propio esquema de enlaces profundos
-// ("atleta-testing"), para que al volver de Google (inicio de sesión) Android abra la app correcta
-// y no la otra; la API lo acepta con MOBILE_APP_ORIGINS. Los íconos de testing se generan con
-// scripts/testing-icons.py.
+// a la de producción en el mismo teléfono. También cambia el esquema ("atleta-testing"): el login con
+// el navegador o Google vuelve a la app por un enlace atleta://auth y, con el mismo esquema, Android
+// no sabría a cuál de las dos abrir. La API acepta ambos en trustedOrigins. Los íconos de testing se
+// generan con scripts/testing-icons.py.
 const testing = process.env.APP_VARIANT === "testing"
 
 // Notificaciones push (FCM): el google-services.json del proyecto de Firebase, con las dos apps
