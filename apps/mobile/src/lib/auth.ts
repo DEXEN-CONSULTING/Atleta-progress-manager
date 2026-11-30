@@ -7,7 +7,7 @@ import * as SecureStore from "expo-secure-store"
 import * as WebBrowser from "expo-web-browser"
 import { API_URL } from "./config"
 
-// "atleta" en producción, "atletatest" en la app de testing (app.config.ts)
+// "atleta" en producción, "atleta-testing" en la app de testing (app.config.ts)
 const scheme = (Constants.expoConfig?.scheme as string | undefined) ?? "atleta"
 
 // La sesión (cookie de better-auth) se guarda cifrada en el Keystore de Android.

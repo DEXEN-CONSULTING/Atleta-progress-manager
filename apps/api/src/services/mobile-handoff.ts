@@ -28,7 +28,7 @@ const CODE_TTL_MS = 2 * 60_000
 
 // Esquemas a los que se puede devolver el código: producción y testing. Expo Go (exp://) solo fuera
 // de producción: un exp:// puede apuntar a un servidor ajeno, que recibiría el código.
-const RETURN_PROTOCOLS = ["atleta:", "atletatest:", ...(process.env.NODE_ENV === "production" ? [] : ["exp:"])]
+const RETURN_PROTOCOLS = ["atleta:", "atleta-testing:", ...(process.env.NODE_ENV === "production" ? [] : ["exp:"])]
 
 export function isMobileReturnUrl(value: string): boolean {
   try {

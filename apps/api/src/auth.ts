@@ -158,7 +158,7 @@ export const auth = betterAuth({
     process.env.WEB_URL ?? "http://localhost:3000",
     "atleta://",
     // App de testing (com.atleta.app.testing), con su propio esquema para no chocar con la de producción
-    "atletatest://",
+    "atleta-testing://",
     // Expo Go / dev client en desarrollo
     ...(process.env.NODE_ENV === "production" ? [] : ["exp://"]),
   ],

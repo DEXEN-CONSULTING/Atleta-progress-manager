@@ -61,7 +61,7 @@ La app usa el cliente de `@better-auth/expo`: guarda la cookie de sesión en
 `expo-secure-store` y la manda en cada llamada tRPC (`src/lib/trpc.tsx`).
 
 Como la app no envía cabecera `Origin`, el cliente manda `expo-origin: atleta://`
-(`atletatest://` en la app de testing) y la API la copia a `origin`
+(`atleta-testing://` en la app de testing) y la API la copia a `origin`
 (`apps/api/src/services/mobile-origin.ts`) para validarla contra `trustedOrigins`.
 La API no instala `@better-auth/expo`: pnpm le resolvería Expo y React Native como
 peers y la imagen de Docker de la API crecería ~370 MB.
@@ -92,7 +92,7 @@ recibe un código de un solo uso (`apps/api/src/services/mobile-handoff.ts`,
 
 El código vence en 2 minutos, se borra al primer intento (bien o mal) y no sirve sin
 el verifier, que nunca sale de la app. La API solo devuelve códigos a `atleta:`,
-`atletatest:` y, fuera de producción, `exp:` (Expo Go). `+native-intent.tsx` evita
+`atleta-testing:` y, fuera de producción, `exp:` (Expo Go). `+native-intent.tsx` evita
 que el router trate `atleta://auth` como pantalla. No hace falta configurar nada
 nuevo: usa el mismo `GOOGLE_CLIENT_ID` y la misma URI de redirección del web. Las
 cuentas nuevas creadas con Google entran directo, igual que en la web.
@@ -118,7 +118,7 @@ Son dos apps distintas, así que se pueden instalar juntas (cada una con su sesi
 | Testing | `com.atleta.app.testing` | Atleta Test | `assets/testing/` (franja ámbar «TESTING») | testing |
 
 `app.config.ts` parte de `app.json` y, con `APP_VARIANT=testing` (lo define el workflow
-`android-apk.yml`), cambia identificador, nombre, íconos y esquema (`atletatest`, para
+`android-apk.yml`), cambia identificador, nombre, íconos y esquema (`atleta-testing`, para
 que la vuelta del login con navegador o Google abra la app correcta; la API acepta
 ambos en `trustedOrigins`). Los íconos de testing se generan con `python3 apps/mobile/scripts/testing-icons.py`
 a partir de los de `assets/`; hay que volver a correrlo cuando cambien. Los íconos

@@ -3,7 +3,7 @@ import type { ConfigContext, ExpoConfig } from "expo/config"
 
 // Sobre app.json (que sigue siendo la fuente de la versión y del resto). Con APP_VARIANT=testing
 // la app es OTRA instalación: otro identificador, nombre e íconos, así que se puede tener junto
-// a la de producción en el mismo teléfono. También cambia el esquema ("atletatest"): el login con
+// a la de producción en el mismo teléfono. También cambia el esquema ("atleta-testing"): el login con
 // el navegador o Google vuelve a la app por un enlace atleta://auth y, con el mismo esquema, Android
 // no sabría a cuál de las dos abrir. La API acepta ambos en trustedOrigins. Los íconos de testing se
 // generan con scripts/testing-icons.py.
@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...base,
     name: "Atleta Test",
-    scheme: "atletatest",
+    scheme: "atleta-testing",
     icon: "./assets/testing/icon.png",
     android: {
       ...base.android,
