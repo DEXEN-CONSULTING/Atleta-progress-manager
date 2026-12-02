@@ -6,8 +6,8 @@ import { z } from "zod"
 import { hasFeature } from "../lib/features"
 import { buildAthleteWeek, type AthleteWeek, type WeekSessionInput } from "../services/athlete-week"
 import { todayUtc } from "../services/session-assign"
-import { MAX_CALENDAR_DAYS } from "../services/session-calendar"
-import { enduranceViewsFor, zoneDateOf } from "../services/session-endurance"
+import { calendarDate, MAX_CALENDAR_DAYS } from "../services/session-calendar"
+import { enduranceViewsFor } from "../services/session-endurance"
 import { featureProcedure, router } from "../trpc"
 import { assertCanReadAthlete } from "./teams"
 
@@ -23,7 +23,8 @@ export const insightsRouter = router({
       if (span > MAX_CALENDAR_DAYS) throw new TRPCError({ code: "BAD_REQUEST", message: `El rango máximo es de ${MAX_CALENDAR_DAYS} días` })
       await assertCanReadAthlete(ctx.session.user.id, input.teamId, input.athleteId)
 
-      const day = sql`coalesce(${trainingSession.scheduledDate}, (${trainingSession.startedAt} at time zone 'UTC')::date)`
+      const today = todayUtc()
+      const createdDay = sql`(${trainingSession.startedAt} at time zone 'UTC')::date`
       const rows = await db
         .select({
           sessionId: trainingSession.id,
@@ -45,14 +46,25 @@ export const insightsRouter = router({
         .where(and(
           eq(athleteSession.athleteId, input.athleteId),
           eq(trainingSession.teamId, input.teamId),
-          // Las que canceló el coach no cuentan; las que el atleta saltó sí (como en myCalendar)
+          // Las que canceló el coach no cuentan; las que el atleta saltó sí (como en myCalendar). Saltar cierra el padre
+          // como cancelado, así que no se distingue de una cancelación posterior del coach ni de `cancelAthlete` (D38)
           sql`(${trainingSession.status} <> 'cancelled' or ${athleteSession.status} = 'cancelled')`,
-          sql`${day} between ${input.from}::date and ${input.to}::date`,
+          // Misma fecha que myCalendar (calendarDate): una sin fecha y pendiente cae en hoy, así que entra si hoy está en el rango
+          sql`(
+            (${trainingSession.scheduledDate} between ${input.from}::date and ${input.to}::date)
+            or (${trainingSession.scheduledDate} is null and (
+              ${athleteSession.status} in ('scheduled', 'active')
+              or ${createdDay} between ${input.from}::date and ${input.to}::date
+            ))
+          )`,
         ))
 
       // Las evaluaciones solo las ve quien tiene el flag `evaluation` (igual que el resto de lecturas)
       const canSeeEvaluation = hasFeature(ctx.session.user, "evaluation")
-      const visible = rows.filter((r) => canSeeEvaluation || r.category !== "evaluation")
+      const visible = rows
+        .filter((r) => canSeeEvaluation || r.category !== "evaluation")
+        .map((r) => ({ ...r, day: calendarDate({ scheduledDate: r.scheduledDate, startedAt: r.startedAt, athleteStatus: r.athleteStatus, today }) }))
+        .filter((r) => r.day >= input.from && r.day <= input.to)
 
       // Estimate con las zonas del atleta vigentes en la fecha de cada sesión (una consulta de zonas por todo el rango)
       const views = await enduranceViewsFor(visible, () => input.athleteId)
@@ -60,13 +72,13 @@ export const insightsRouter = router({
         sessionId: r.sessionId,
         name: r.name,
         discipline: r.discipline,
-        date: zoneDateOf(r),
+        date: r.day,
         position: r.position,
         athleteStatus: r.athleteStatus,
         rpe: r.rpe,
         comment: r.comment,
         estimate: views[i]?.estimate ?? null,
       }))
-      return buildAthleteWeek(sessions, { from: input.from, to: input.to, today: todayUtc() })
+      return buildAthleteWeek(sessions, { from: input.from, to: input.to, today })
     }),
 })

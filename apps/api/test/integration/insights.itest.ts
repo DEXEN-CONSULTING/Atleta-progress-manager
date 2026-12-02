@@ -238,4 +238,73 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     await assert.rejects(week(athlete2), isTrpc("FORBIDDEN"))
     assert.equal((await week(athlete2, FROM, TO, athlete2Id)).totals.sessions.planned, 2)
   })
+
+  it("sesión \"Ahora\" vieja y pendiente: cae en hoy (como myCalendar), no es vencida y no aparece en la semana pasada", async () => {
+    const { coachA } = fx.callers
+    const [{ db }, { trainingSession }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    const before = await week(coachA, addDays(T, -1), T, athlete2Id)
+    const s = await coachA.sessions.create({ routineId: routines.Carrera!, teamId, athleteIds: [athlete2Id] })
+    const id = (Array.isArray(s) ? s[0] : s)!.id
+    // Creada hace 5 días y sin fecha
+    await db.update(trainingSession).set({ scheduledDate: null, startedAt: new Date(Date.now() - 5 * DAY_MS) }).where(eq(trainingSession.id, id))
+    const cur = await week(coachA, addDays(T, -1), T, athlete2Id)
+    assert.equal(dis(cur, "run").sessions.planned, dis(before, "run").sessions.planned + 1)
+    assert.equal(dis(cur, "run").sessions.overdue, dis(before, "run").sessions.overdue)
+    const past = await week(coachA, addDays(T, -8), addDays(T, -3), athlete2Id)
+    assert.equal(past.totals.sessions.planned, 0)
+  })
+
+  it("cancelaciones: cancelada por el coach fuera; tras un salto o con cancelAthlete cuenta como saltada (D38)", async () => {
+    const { coachA, athlete2: _ } = { ...fx.callers, athlete2 }
+    const d4 = addDays(T, -4)
+    const a = await assign(routines.Carrera!, d4, [athlete2Id])
+    await athlete2.sessions.skipMyStep({ sessionId: a })
+    assert.equal(dis(await week(coachA, d4, d4, athlete2Id), "run").sessions.skipped, 1)
+    // Saltar ya cerró el padre como cancelado; que el coach lo cancele después no cambia nada (sigue saltada)
+    await coachA.sessions.cancel({ id: a })
+    assert.deepEqual(dis(await week(coachA, d4, d4, athlete2Id), "run").sessions, { planned: 1, completed: 0, skipped: 1, pending: 0, overdue: 0 })
+    // Cancelada por el coach sin que el atleta la haya saltado: fuera
+    const b = await assign(routines.Carrera!, d4, [athlete2Id])
+    await coachA.sessions.cancel({ id: b })
+    assert.equal(dis(await week(coachA, d4, d4, athlete2Id), "run").sessions.planned, 1)
+
+    // Evaluación: cancelAthlete deja al atleta en "cancelled", indistinguible de un salto
+    const d1 = addDays(T, -1)
+    const ev = await coachA.routines.create({ teamId, name: "Eval insights", category: "evaluation", content: { v: 1, items: [] } })
+    const [es] = await coachA.sessions.createMany({ routineId: ev.id, teamId, athleteIds: [athlete2Id], dates: [d1] })
+    const base = (await week(coachA, d1, d1, athlete2Id)).disciplines.find((x) => x.discipline === "strength")!.sessions
+    assert.equal(base.planned, 1)
+    // El propio atleta sin el flag `evaluation` no la ve
+    assert.equal(dis(await week(athlete2, d1, d1, athlete2Id), "strength").sessions.planned, 0)
+    await coachA.sessions.cancelAthlete({ sessionId: es!.id, athleteId: athlete2Id })
+    assert.equal(dis(await week(coachA, d1, d1, athlete2Id), "strength").sessions.skipped, 1)
+  })
+
+  it("varias personas en la misma sesión: solo cuenta el atleta pedido", async () => {
+    const { coachA, athleteA } = fx.callers
+    const d = addDays(T, -12)
+    const id = await assign(routines.Carrera!, d, [athleteId, athlete2Id])
+    await athleteA.sessions.completeMySession({ sessionId: id, rpe: 9, comment: "Solo mío" })
+    const mine = await week(coachA, d, d)
+    assert.deepEqual(mine.totals.sessions, { planned: 1, completed: 1, skipped: 0, pending: 0, overdue: 0 })
+    assert.equal(mine.comments.length, 1)
+    const other = await week(coachA, d, d, athlete2Id)
+    assert.deepEqual(other.totals.sessions, { planned: 1, completed: 0, skipped: 0, pending: 1, overdue: 1 })
+    assert.equal(other.totals.rpe.count, 0)
+    assert.deepEqual(other.comments, [])
+  })
+
+  it("coach selfAthlete pidiéndose a sí mismo; ex-miembro FORBIDDEN; 63 días exactos BAD_REQUEST", async () => {
+    const { coachA } = fx.callers
+    const me = fx.users.coachA.id
+    await assert.rejects(week(coachA, FROM, TO, me), isTrpc("NOT_FOUND"))
+    await coachA.teams.toggleSelfTraining({ teamId, enabled: true })
+    const own = await week(coachA, FROM, TO, me)
+    assert.equal(own.totals.sessions.planned, 0)
+    await assert.rejects(week(coachA, addDays(T, -63), T), isTrpc("BAD_REQUEST"))
+    // Ex-miembro: ya no es del equipo
+    await coachA.teams.removeMember({ teamId, userId: athlete2Id })
+    await assert.rejects(week(athlete2, FROM, TO, athlete2Id), isTrpc("FORBIDDEN"))
+    await assert.rejects(week(coachA, FROM, TO, athlete2Id), isTrpc("NOT_FOUND"))
+  })
 })
