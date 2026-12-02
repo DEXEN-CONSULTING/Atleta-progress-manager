@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2 y P3a hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3a y P3b hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 31 decisiones cerradas (D1–D31). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 34 decisiones cerradas (D1–D34). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -48,9 +48,19 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Prueba: `test/integration/endurance-routines.itest.ts` y `test/services/routine-output.test.ts`. Sin migración.
 - Decisiones nuevas: D27–D31 en [decisiones.md](decisiones.md).
 
+## Hecho: P3b — Lecturas con estimate y zonas (2026-12-02)
+
+- `@atleta/endurance`: `estimate`/`render` aceptan un tercer parámetro opcional `{ ftp }` (`RenderOptions`); `render` muestra `75 % FTP (≈ 180 W)` (D22). En `estimate` se acepta por simetría y no cambia el cálculo.
+- API: `services/endurance-view.ts` (`buildEnduranceView`, pura), `services/session-endurance.ts` (`enduranceViewsFor`: una consulta de zonas por lote) y `getZonesForDates`/`getZonesForAthletes`/`pickEffectiveZoneRow` en `athlete-zones.ts` (misma regla que `getEffectiveZones`). Fecha de las zonas = `scheduledDate ?? día UTC de startedAt`; equipo = el de la sesión (D24).
+- `sessions.get/list/myList/myPending` devuelven `discipline`, `estimate` y `lines` (`null` en fuerza); `myCalendar` (`MyCalendarItem`) gana `discipline` y `estimate`. `get` acepta `athleteId?`; `list` ya tenía ese filtro. Ninguna lista devuelve `content`.
+- `toSessionOutput`: `sessions.get/create/createMany/createSequence/activate/cancel` devuelven `content` placeholder y el v2 en `endurance` (D27, D33).
+- Hueco de P3a cerrado: el `insertIndex` de un coach sin flag cuenta solo las sesiones visibles y se traduce a la posición real (`toRealIndex`, D34).
+- Pruebas: `test/integration/endurance-sessions.itest.ts` y `test/services/endurance-view.test.ts`. Sin migración.
+- Decisiones nuevas: D32–D34 en [decisiones.md](decisiones.md).
+
 ## Siguiente paso
 
-**P3b**: devolver `estimate` (y `render`) en las lecturas de rutinas y sesiones **usando `getEffectiveZones`** del atleta (y convertir `%FTP` a W, D22a); `sessions.*` devolverá `discipline`. **P3c**: `completeMySession` con RPE y comentario (migración: columna `comment` y CHECK de `rpe`). **P3d**: `insights.athleteWeek`. Después: P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P3c**: `completeMySession` con RPE y comentario (migración: columna `comment` y CHECK de `rpe`). **P3d**: `insights.athleteWeek`. Después: P4 (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView`) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -65,6 +75,6 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por P3b (estimate y render en las lecturas) del plan de la fase 1 (P1, P2 y P3a ya están hechos): muéstrame un plan
+decisiones.md están cerradas. Empieza por P3c (RPE y comentario al terminar) del plan de la fase 1 (P1, P2, P3a y P3b ya están hechos): muéstrame un plan
 corto de implementación antes de escribir código.
 ```
