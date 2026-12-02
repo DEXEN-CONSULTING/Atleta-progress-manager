@@ -51,6 +51,69 @@ export type RoutineContent = {
   items: Array<RoutineItemExercise | RoutineItemBlock>
 }
 
+// ─── Contenido de resistencia (v: 2) ───────────────────────────────────────────
+// Natación, ciclismo y carrera. Ver docs/multideporte/plan-fase-1.md §3.2.
+
+export type EnduranceDiscipline = "swim" | "bike" | "run"
+export type EnduranceEnvironment = "pool_25" | "pool_50" | "open_water" | "indoor" | "outdoor" | "track" | "trail"
+export type EndurancePhase = "warmup" | "main" | "cooldown" | "drills" | "recovery"
+export type SwimStroke = "free" | "back" | "breast" | "fly" | "im" | "choice"
+export type SwimVariant = "full" | "kick" | "pull" | "drill"
+export type SwimEquipment = "pull_buoy" | "paddles" | "fins" | "kickboard" | "snorkel"
+
+/** Cómo se mide un paso: por distancia, por tiempo o abierto ("técnica libre"). */
+export type EnduranceMeasure =
+  | { kind: "distance"; meters: number }
+  | { kind: "time"; seconds: number }
+  | { kind: "open" }
+
+export type EnduranceTarget = {
+  zone?: number                    // 1..10, según las zonas del atleta
+  zoneTo?: number                  // rango o progresivo Z3–Z4
+  progressive?: boolean
+  rpe?: number                     // 1..10, si no se usan zonas
+  paceSecondsPerKm?: number        // carrera (alternativa a zona)
+  paceSecondsPer100m?: number      // natación
+  powerPctFtp?: number             // ciclismo
+  cadenceRpm?: [number, number]
+}
+
+export type EnduranceRest =
+  | { kind: "rest"; seconds: number }      // descanso fijo
+  | { kind: "sendoff"; seconds: number }   // salida cada (c/)
+
+export type EnduranceStep = {
+  type: "step"
+  id: string                       // uuid estable
+  phase: EndurancePhase
+  measure: EnduranceMeasure
+  target?: EnduranceTarget
+  swim?: { stroke?: SwimStroke; variant?: SwimVariant; equipment?: SwimEquipment[] }
+  rest?: EnduranceRest
+  label?: string
+  notes?: string
+}
+
+export type EnduranceRepeat = {
+  type: "repeat"
+  id: string
+  times: number                    // 2..50
+  steps: EnduranceNode[]           // a lo más 2 niveles de anidación
+  restAfterSeconds?: number        // descanso entre bloques
+  label?: string
+}
+
+export type EnduranceNode = EnduranceStep | EnduranceRepeat
+
+export type EnduranceContent = {
+  v: 2
+  format: "endurance"
+  discipline: EnduranceDiscipline
+  environment?: EnduranceEnvironment
+  notes?: string
+  steps: EnduranceNode[]
+}
+
 // ─── Schema ────────────────────────────────────────────────────────────────────
 
 export const routineCategoryEnum = pgEnum("routine_category", ["evaluation", "training"])
@@ -58,6 +121,10 @@ export const routineCategoryEnum = pgEnum("routine_category", ["evaluation", "tr
 /** Tipo fijo de un entrenamiento (no aplica a evaluaciones): calentamiento, principal o recuperación. */
 export const routineKindEnum = pgEnum("routine_kind", ["warmup", "main", "recovery"])
 export type RoutineKind = (typeof routineKindEnum.enumValues)[number]
+
+/** Disciplina de la rutina: `strength` (todo lo existente) o resistencia (natación, ciclismo, carrera). */
+export const disciplineEnum = pgEnum("discipline", ["strength", "swim", "bike", "run"])
+export type Discipline = (typeof disciplineEnum.enumValues)[number]
 
 export const routine = pgTable("routine", {
   id:        uuid("id").primaryKey().defaultRandom(),
@@ -67,6 +134,10 @@ export const routine = pgTable("routine", {
   category:  routineCategoryEnum("category").notNull().default("training"),
   // category='evaluation' → null; category='training' → not null (default 'main'). Regla aplicada en la API.
   kind:      routineKindEnum("kind"),
+  discipline: disciplineEnum("discipline").notNull().default("strength"),
+  // El tipo de la columna sigue siendo v1: ensancharlo a `RoutineContent | EnduranceContent` rompe ~100 usos
+  // (api, web, mobile). Las rutinas de resistencia guardan `EnduranceContent` (v: 2) y se leen con
+  // `routineAnyContentSchema`; los consumidores se adaptan en P3.
   content:   jsonb("content").$type<RoutineContent>().notNull().default({ v: 1, items: [] } as RoutineContent),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

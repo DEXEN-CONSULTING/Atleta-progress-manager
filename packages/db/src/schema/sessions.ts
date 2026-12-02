@@ -2,7 +2,7 @@ import { date, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text
 import { user } from "./auth"
 import { exercise } from "./exercises"
 import { trainingPlanAssignment, trainingPlanWorkout } from "./plans"
-import { routine, routineKindEnum, type RoutineContent } from "./routines"
+import { disciplineEnum, routine, routineKindEnum, type RoutineContent } from "./routines"
 import { team } from "./teams"
 
 export const rmSourceEnum = pgEnum("rm_source", ["auto", "manual"])
@@ -26,6 +26,8 @@ export const trainingSession = pgTable(
     scheduledDate: date("scheduled_date"),
     // Tipo copiado de la rutina al asignar (null en evaluaciones)
     kind: routineKindEnum("kind"),
+    // Disciplina copiada de la rutina al asignar
+    discipline: disciplineEnum("discipline").notNull().default("strength"),
     // Orden dentro del día para un mismo atleta (warmup=0, main=1, recovery=2 por defecto)
     position: integer("position").notNull().default(0),
     // Hora sugerida, solo informativa

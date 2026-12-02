@@ -57,6 +57,13 @@
       "when": 1793481683870,
       "tag": "0007_real_titanium_man",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796174906027,
+      "tag": "0008_high_paper_doll",
+      "breakpoints": true
     }
   ]
 }
