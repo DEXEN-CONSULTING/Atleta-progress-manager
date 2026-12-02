@@ -105,6 +105,8 @@ Estados por forma: relleno con ✓ hecho, anillo pendiente, anillo punteado salt
 
 ## 6. Dependencias y pendientes
 
+> **Forma de trabajo:** todo el desarrollo se delega a agentes Sonnet, uno por tarea acotada, para ahorrar contexto y tokens. Esta conversación define la visión y revisa lo entregado.
+
 - **Tabla de puntajes ECOs** del cliente (o captura por equipo, V12). Fórmula en [../multideporte/aiym.md](../multideporte/aiym.md) §3.1.
 - **Macrociclo y competencias/tests** no existen en el modelo (V7): requiere diseño de datos.
 - **Editor manual de resistencia** (V6) reabre D17.
@@ -124,7 +126,7 @@ Estados por forma: relleno con ✓ hecho, anillo pendiente, anillo punteado salt
 
 ## 8. Línea de temporada (decisiones 2026-12-02)
 
-Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (layout del atleta por elegir).
+Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (vista del atleta elegida: B en escritorio, C en móvil).
 
 | # | Decisión | Por qué |
 |---|---|---|
@@ -133,3 +135,4 @@ Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (layout del atle
 | V27 | Registrar un **test propone zonas nuevas** (rangos actuales contra nuevos); el coach confirma y se guarda una versión nueva desde la fecha del test (append-only, D25) | Cierra el ciclo test → zonas sin edición manual |
 | V28 | Carga por semana **programada y hecha** (ECOs), igual que en el Expediente | Muestra si la temporada va según lo planeado |
 | V29 | Las fases van en una **rampa de grises** (Transición clara → Competición negra) | Más oscuro = más cerca de competir; el color queda para disciplinas, zonas y la competencia A |
+| V30 | Temporada del atleta: **B · carga protagonista** en escritorio (carga semanal al centro, fases como bandas, competencias como banderas) y **C · vertical** en móvil | B cuenta la periodización como una forma y repite la curva del constructor; C es la que mejor cabe en una pantalla angosta sin inventar otra vista |
