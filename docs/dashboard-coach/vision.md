@@ -121,3 +121,15 @@ Estados por forma: relleno con ✓ hecho, anillo pendiente, anillo punteado salt
 | V22 | Al aplicar un mesociclo a atletas, **cada atleta recibe su copia editable** | Encaja con el modelo actual: lo asignado es una copia y editarlo no toca la plantilla ni a otros atletas |
 | V23 | Layout elegido: **semana con zoom** (opción B de https://claude.ai/artifact/QpHW6w29u16yy43MY5mDB3) más la **curva de carga diaria** de la opción C arriba: barras de ECOs por día, línea de media de 7 días, la semana elegida resaltada y clic para ir a ella. Debajo, la tira de semanas (ECOs, horas, sesiones), la semana L–D en grande y el resumen de carga, disciplinas y zonas | Mismo lenguaje que el Expediente; la curva conserva la visión de la periodización completa sin la rejilla apretada |
 | V24 | Mientras el panel de edición está abierto, la barra lateral se encoge a iconos (modo enfoque) | Sin eso la semana no cabe junto al editor en 1200 px |
+
+## 8. Línea de temporada (decisiones 2026-12-02)
+
+Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (layout del atleta por elegir).
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V25 | Dos vistas: **equipo** (un carril por atleta, fila de competencias con cuántos atletas van) y **atleta** (fases, mesociclos, competencias, tests y carga) | El coach planifica eventos para el grupo y periodiza a cada uno |
+| V26 | Competencias con prioridad **A/B/C**; la A ancla la periodización hacia atrás y es el único evento con el acento | Estándar en triatlón; el acento marca lo más importante de la temporada |
+| V27 | Registrar un **test propone zonas nuevas** (rangos actuales contra nuevos); el coach confirma y se guarda una versión nueva desde la fecha del test (append-only, D25) | Cierra el ciclo test → zonas sin edición manual |
+| V28 | Carga por semana **programada y hecha** (ECOs), igual que en el Expediente | Muestra si la temporada va según lo planeado |
+| V29 | Las fases van en una **rampa de grises** (Transición clara → Competición negra) | Más oscuro = más cerca de competir; el color queda para disciplinas, zonas y la competencia A |
