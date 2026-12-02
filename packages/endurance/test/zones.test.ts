@@ -93,6 +93,17 @@ describe("defaultZoneTemplate", () => {
     assert.throws(() => defaultZoneTemplate("run", { hrThreshold: 0 }), ZoneTemplateError)
   })
 
+  it("rechaza referencias fuera de rango (extremos que romperían zones.set)", () => {
+    assert.throws(() => defaultZoneTemplate("run", { thresholdPaceSecondsPerKm: 2500 }), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("run", { thresholdPaceSecondsPerKm: 119 }), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("swim", { cssSecondsPer100m: 1000 }), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("swim", { cssSecondsPer100m: 39 }), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("bike", { ftp: 1501 }), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("run", { hrThreshold: 260 }), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("run", { hrMax: 236 }), ZoneTemplateError)
+    assert.doesNotThrow(() => defaultZoneTemplate("bike", { ftp: 1500 }))
+  })
+
   it("rechaza un número de zonas no soportado", () => {
     assert.throws(() => defaultZoneTemplate("run", { hrMax: 190 }, 6 as never), ZoneTemplateError)
   })

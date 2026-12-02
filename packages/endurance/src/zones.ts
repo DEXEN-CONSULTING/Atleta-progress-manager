@@ -18,6 +18,12 @@ export type ZoneReference = {
   cssSecondsPer100m?: number
 }
 
+/** Límites aceptados de la referencia: con ellos la plantilla siempre produce zonas válidas y sin traslape. */
+export const REFERENCE_HR_RANGE = [50, 235] as const
+export const REFERENCE_FTP_RANGE = [20, 1500] as const
+export const REFERENCE_THRESHOLD_PACE_RANGE = [120, 1800] as const
+export const REFERENCE_CSS_RANGE = [40, 600] as const
+
 /** Sin FC de umbral, se estima como esta fracción de la FC máxima. */
 export const HR_THRESHOLD_FRACTION_OF_MAX = 0.9
 
@@ -66,6 +72,8 @@ export class ZoneTemplateError extends Error {
   }
 }
 
+const inRange = (n: number | undefined, r: readonly [number, number]) => n === undefined || (Number.isFinite(n) && n >= r[0] && n <= r[1])
+
 const positive = (n: number | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0
 
 /** Rango entero de la zona `i`: el mínimo es el máximo de la anterior + 1, así no se traslapan. */
@@ -96,6 +104,16 @@ export function defaultZoneTemplate(
   zoneCount: ZoneCount = DEFAULT_ZONE_COUNT,
 ): AthleteZones {
   if (!ZONE_COUNTS.includes(zoneCount)) throw new ZoneTemplateError("La plantilla admite 5, 7 u 8 zonas")
+  const checks: [string, number | undefined, readonly [number, number]][] = [
+    ["FC máxima", reference.hrMax, REFERENCE_HR_RANGE],
+    ["FC de umbral", reference.hrThreshold, REFERENCE_HR_RANGE],
+    ["FTP", reference.ftp, REFERENCE_FTP_RANGE],
+    ["ritmo de umbral", reference.thresholdPaceSecondsPerKm, REFERENCE_THRESHOLD_PACE_RANGE],
+    ["CSS", reference.cssSecondsPer100m, REFERENCE_CSS_RANGE],
+  ]
+  for (const [name, v, r] of checks) {
+    if (!inRange(v, r)) throw new ZoneTemplateError(`${name} fuera de rango (${r[0]}–${r[1]})`)
+  }
   const hrThreshold = positive(reference.hrThreshold)
     ? reference.hrThreshold
     : positive(reference.hrMax)
