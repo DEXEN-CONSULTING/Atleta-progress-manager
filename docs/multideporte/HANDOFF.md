@@ -1,10 +1,10 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02.
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1 hecho).
 
 ## Dónde está todo
 
-- **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Hasta ahora solo hay documentación; no hay código.
+- **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
   1. [decisiones.md](decisiones.md): 17 decisiones cerradas (D1–D17). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
@@ -20,20 +20,23 @@ conector MCP**. La fase 1 agrega sesiones de natación, ciclismo y carrera en pa
 atleta, una vista simple en la app con "Marcar como terminado" (RPE + comentario) y herramientas MCP para que la
 IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos no cambian.
 
+## Hecho: P1 — Modelo (2026-12-02)
+
+- BD: enum `discipline` y columna en `routine` y `training_session` (default `strength`), migración `0008`.
+  Tipos `EnduranceContent`/`EnduranceStep`/`EnduranceRepeat` en `@atleta/db/schema`. El tipo de la columna
+  `content` sigue siendo v1 (ensancharlo rompía ~100 usos); se adapta en P3.
+- API: `apps/api/src/services/endurance-content-schema.ts` (schema v2, `routineAnyContentSchema`,
+  `assertDisciplineMatchesContent`, topes como constantes). Los consumidores v1 no se tocaron.
+- Paquete `packages/endurance` (`@atleta/endurance`): `estimate` y `render` con zonas por parámetro y pruebas.
+- Flag `endurance` registrado (aún no bloquea endpoints).
+- Decisiones nuevas: D18–D21 en [decisiones.md](decisiones.md).
+
 ## Siguiente paso
 
-Implementar **P1 — Modelo** (`plan-fase-1.md` §3 y §7):
-1. Enum y columna `discipline` en `routine` y `training_session` (default `strength`), con migración
-   (ver `docs/migraciones.md`).
-2. Schema zod del contenido de resistencia (`v: 2`) en `apps/api/src/services/` y unión con el v1 actual
-   (`routine-content-schema.ts`). Strength solo v1; resistencia solo v2.
-3. Módulo puro compartido (en `packages/`) con `estimate(content, zones?)` y `render(content, zones?)`, más
-   pruebas unitarias con los ejemplos de `notacion.md` y los de AIYM (`4 × 25 m Z4 · desc. 20 s`,
-   `2 × (5 × 300 m …)`, salida `c/1:45`).
-4. Todo detrás del flag nuevo `endurance` (`apps/api/src/lib/features.ts`, ver `docs/feature-flags.md`).
-
-Después: P2 (zonas) → P3 (API de sesiones) → P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con
-`design-preview` antes) → P7 (piloto).
+**P2 — Zonas** (`plan-fase-1.md` §3.4 y §7): tabla `athlete_zone_set` con migración, router `zones.*`,
+plantilla por defecto del equipo (8 zonas) y pruebas; conectar la tabla con `estimate`/`render` (que ya reciben
+las zonas por parámetro). Después: P3 (API de sesiones: adaptar consumidores a `v1 | v2`, exigir el flag) →
+P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -48,6 +51,6 @@ Después: P2 (zonas) → P3 (API de sesiones) → P4 (MCP, el más importante pa
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por el paquete P1 (modelo) del plan de la fase 1: muéstrame un plan
+decisiones.md están cerradas. Empieza por el paquete P2 (zonas) del plan de la fase 1 (P1 ya está hecho): muéstrame un plan
 corto de implementación antes de escribir código.
 ```
