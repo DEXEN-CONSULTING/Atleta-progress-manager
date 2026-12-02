@@ -2,7 +2,7 @@
 
 Registro de lo que tiene el producto y en qué estado está, para no perder el rastro. Cubre la web y menciona la app móvil.
 
-> **Última revisión:** 2026-11-30.
+> **Última revisión:** 2026-12-02.
 > **Cómo mantenerlo:** cuando una función cambie de estado, muévela de sección y actualiza la fecha. Las limitadas por usuario viven en `apps/api/src/lib/features.ts` (ver [feature-flags.md](feature-flags.md)); los nombres visibles, en [terminologia-ui.md](terminologia-ui.md).
 
 ## Estados
@@ -86,4 +86,5 @@ Fuera del alcance de esta lista web; el detalle está en [mobile.md](mobile.md).
 | RM por atleta | Cálculo y almacenamiento del RM para cargas en % RM; ver [rm-atleta.md](rm-atleta.md). Depende de evaluación. |
 | Planes de entrenamiento en la web | Ver, crear y programar planes desde la interfaz web (hoy solo por el conector MCP); ver [rutinas-normales.md](rutinas-normales.md). |
 | Más habilidades del editor de IA | Ajustar a una duración, duplicar/agrupar/separar bloques, restricciones de equipo o lesión, convertir RPE a % RM, crear variantes, ; las de cuenta/atletas ya existen como herramientas del conector MCP ([mcp.md](mcp.md)); ver [habilidades-ia-rutinas.md](habilidades-ia-rutinas.md). Sin implementar. |
+| Multideporte y periodización | Sesiones de natación, ciclismo y carrera con pasos estructurados, zonas por atleta, temporada/macrociclo con competencias y tests, organización sobre equipos y datos reales de Garmin. En discusión; ver [multideporte/README.md](multideporte/README.md). Sin implementar. |
 | Experiencia inmersiva (móvil) | Guía por voz con audífonos y avance automático, sin tocar el teléfono; se habilita sola en entrenamientos que se pueden cronometrar. Será limitada con flag. Ver [experiencia-inmersiva.md](experiencia-inmersiva.md). Sin implementar. |

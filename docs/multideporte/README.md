@@ -1,0 +1,83 @@
+# Multideporte y periodización — Propuesta
+
+> **Estado:** En discusión. Nada implementado.
+> **Última revisión:** 2026-12-02.
+> **Decisiones:** [decisiones.md](decisiones.md) (registro con fecha; lo que no esté ahí sigue abierto).
+
+## Contexto
+
+Un cliente con un software propio de entrenamiento y monitoreo para natación, ciclismo y carrera
+(y sus combinaciones: triatlón, duatlón, acuatlón) pidió evaluarlo. Al mismo tiempo, Atleta necesita
+planes más largos (macrociclos). Este documento junta las dos cosas: qué tomar de ese sistema y cómo
+encajarlo en Atleta.
+
+Notas y capturas originales: Notion, página "App de entrenamiento".
+
+## Lo que hace el sistema de referencia (AIYM)
+
+- **Línea de tiempo por atleta**: semanas numeradas con filas de Macrociclo, Programa (mesociclos),
+  Competiciones y Tests.
+- **Biblioteca de mesociclos** identificados por códigos (`ME1TSPRNB2C…`), filtrables por modalidad
+  (triatlón, duatlón, acuatlón), número de mesociclo, distancia (p. ej. SPR) y nivel/contenido por
+  disciplina. Se pueden combinar. También hay microciclos, macrociclos y una librería personal.
+- **Vista semanal**: sesiones por día con hora y disciplina; la prescripción es texto
+  ("4 x 25 Mts Zona 4 r'=20 Seg") con métricas: ECOs, zona, km, minutos.
+- **Programado vs. real** por semana: minutos y km por zona (1–10) y disciplina, % de cumplimiento;
+  totales de sesiones, horas, ECOs y calorías. Sesgo por fases (% tiempo / % carga).
+- **Zonas por atleta y deporte**: FC, ritmo, velocidad, RPE (y kcal/min en la edición).
+- **Detalle de actividad** importada (Garmin/Strava): laps, gráfica de dos variables, exportar a Excel.
+- **Ficha del atleta**: niveles N/B/C, contrato, entrevista, electro, contacto de emergencia, informes,
+  seguimiento (notas), objetivos con el coach, mensajes.
+- **Organización**: "filiales", una por estado; dentro de la filial todos los entrenadores ven todo.
+  Los eventos (competencias) son globales: cualquiera los crea y todos los ven.
+
+### Problemas observados
+
+- Accesos compartidos por filial (sin cuentas individuales ni auditoría).
+- Filiales como parche de multi-tenencia.
+- Prescripción en texto libre: difícil de calcular, comparar o enviar al reloj.
+- Códigos crípticos como interfaz principal; pantallas densas; sin experiencia móvil.
+
+## Encaje con Atleta
+
+| Concepto de referencia | Hoy en Atleta | Lo que faltaría |
+|---|---|---|
+| Filial / federación | Equipo | Capa **Organización** sobre equipos: biblioteca y eventos compartidos, cuentas y roles por coach |
+| Mesociclo | Plan de 1–16 semanas (`training_plans`, solo MCP) | UI web; atributos (modalidad, nivel, distancia) en lugar de códigos |
+| Macrociclo | — | **Temporada del atleta**: línea de tiempo con fases, mesociclos colocados, competencias y tests |
+| Sesión nado/bici/carrera | Solo fuerza (builder actual) | **Sesión de resistencia** con pasos estructurados (repeticiones × distancia/tiempo, zona, descanso) |
+| Zonas | — | Zonas por atleta y disciplina, con historial (los tests las actualizan) |
+| Competencias | — | Catálogo de eventos a nivel organización; atleta inscrito con prioridad A/B/C |
+| Tests | Evaluación (limitada) | Reusar y extender a tests de resistencia |
+| Programado vs. real | — | Importar actividades y calcular carga/volumen por zona |
+
+Pieza clave: **pasos estructurados**. Permiten calcular solos km/min por zona y la carga, comparar
+contra lo real y, después, exportar al reloj.
+
+## Plataforma: Atleta vs. Odoo
+
+Propuesta inicial: crecer Atleta (mismo stack, app móvil y conector MCP) y dejar Odoo, si se necesita,
+para facturación/CRM integrado por API. Pendiente de confirmar en [decisiones.md](decisiones.md).
+
+## Riesgos por verificar
+
+1. **Strava**: el acuerdo de API (desde fines de 2024) restringiría mostrar datos de un atleta a
+   terceros como su coach. Confirmar antes de depender de Strava.
+2. **Garmin**: el programa de desarrolladores (actividades y Training API) requiere aprobación.
+   Alternativa: subir archivos `.FIT`.
+3. **ECOs**: unidad de carga de un método concreto de triatlón. ¿Obligatoria o basta una carga
+   genérica (TSS/TRIMP)?
+
+## Fases tentativas
+
+1. Organización (equipos + roles por coach) y planes en la web.
+2. Sesiones de resistencia estructuradas + zonas por atleta + métricas planeadas por zona.
+3. Temporada / macrociclo: línea de tiempo con competencias y tests.
+4. Datos reales (Garmin / `.FIT`), cumplimiento y carga.
+
+## Preguntas abiertas para el cliente
+
+- ¿Buscan licenciar Atleta o algo a la medida?
+- ¿Cuántos coaches, atletas y filiales? ¿Datos a migrar?
+- ¿Qué significan exactamente los códigos y los niveles N/B/C?
+- ¿Las filiales deben verse entre sí o solo compartir eventos y biblioteca?
