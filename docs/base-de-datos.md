@@ -155,7 +155,10 @@ Atleta participando en una sesión. El entrenador puede cancelarle la sesión in
 | `id` | uuid PK | |
 | `session_id` | uuid FK → training_session | cascade delete |
 | `athlete_id` | text FK → user | |
-| `status` | enum | `active` \| `cancelled` |
+| `status` | enum | `scheduled` \| `active` \| `cancelled` \| `completed` |
+| `started_at`, `completed_at` | timestamptz null | |
+| `rpe` | integer null | Esfuerzo percibido que el atleta registra al cerrar. CHECK `athlete_session_rpe_range`: `rpe IS NULL OR rpe BETWEEN 1 AND 10` (migración `0010`) |
+| `comment` | text null | Comentario del atleta al cerrar (≤ 500, lo valida la API; migración `0010`) |
 
 ### `set_record`
 Serie individual registrada durante la sesión. Captura **lo que realmente ocurrió** — siempre en libras.

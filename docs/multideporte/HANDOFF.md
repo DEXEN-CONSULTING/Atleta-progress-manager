@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3a y P3b hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3a, P3b y P3c hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 34 decisiones cerradas (D1–D34). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 37 decisiones cerradas (D1–D37). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -58,9 +58,17 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Pruebas: `test/integration/endurance-sessions.itest.ts` y `test/services/endurance-view.test.ts`. Sin migración.
 - Decisiones nuevas: D32–D34 en [decisiones.md](decisiones.md).
 
+## Hecho: P3c — Cierre con RPE y comentario (2026-12-02)
+
+- BD: migración `0010` (aditiva): `athlete_session.comment text` y CHECK `athlete_session_rpe_range` (`rpe` nulo o 1–10). Nada escribía `rpe` antes, así que no hay filas que lo violen.
+- API: `completeMySession({ sessionId, localDate?, rpe?, comment? })` en todas las disciplinas. Resistencia: se completa sin activar; rechaza cancelada, futura (`FUTURE_SESSION`) y orden del día (`lockForSession`); fija `startedAt` y cierra el padre `scheduled`/`active`. Fuerza igual que antes. Re-completar actualiza `rpe`/`comment` sin tocar `completedAt`.
+- Lecturas: `sessions.get` y `list` (coach) devuelven `rpe`, `comment`, `completedAt` por atleta (el atleta solo ve los suyos en `get`); `myList` los trae del propio atleta. `myPending` no (solo trae pendientes) ni `myCalendar` (tipo compartido con móvil; queda para la UI).
+- Prueba: `test/integration/endurance-complete.itest.ts`.
+- Decisiones nuevas: D35–D37 en [decisiones.md](decisiones.md).
+
 ## Siguiente paso
 
-**P3c**: `completeMySession` con RPE y comentario (migración: columna `comment` y CHECK de `rpe`). **P3d**: `insights.athleteWeek`. Después: P4 (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView`) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P3d**: `insights.athleteWeek`. Después: P4 (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView`) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
