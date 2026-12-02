@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/api/**"
       - "packages/db/**"
+      - "packages/endurance/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/api-tests.yml"
   workflow_dispatch:
@@ -52,6 +53,11 @@ jobs:
 
       - name: Unit tests
         run: pnpm --filter @atleta/api test
+
+      - name: Endurance package typecheck and tests
+        run: |
+          pnpm --filter @atleta/endurance typecheck
+          pnpm --filter @atleta/endurance test
 
       - name: Integration tests
         env:

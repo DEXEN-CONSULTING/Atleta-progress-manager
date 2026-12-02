@@ -1,7 +1,7 @@
 import type { NextConfig } from "next"
 
 const config: NextConfig = {
-  transpilePackages: ["@atleta/api", "@atleta/db"],
+  transpilePackages: ["@atleta/api", "@atleta/db", "@atleta/endurance"],
   async rewrites() {
     return [
       {
