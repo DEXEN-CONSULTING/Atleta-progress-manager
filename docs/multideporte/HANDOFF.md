@@ -133,6 +133,21 @@ Para verlo en un entorno (testing/multideporte) hay que activar el flag `enduran
 (lista separada por comas, sin espacios necesarios; admite correos, ids de usuario o `*`; ver [feature-flags.md](../feature-flags.md)).
 Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_SESSIONS_USERS`, y para el MCP `FEATURE_MCP_USERS` (y `FEATURE_TRAINING_PLANS_USERS` para planes, que exige `scheduled_sessions`).
 
+## Notas para la sesión de diseño de P5/P6 (2026-12-02)
+
+Aún no hay vista previa de diseño hecha: se empezó y se detuvo para que otra sesión la lleve. Lo útil para diseñar:
+
+- **Requisitos de UI:** plan §6.1 (app del atleta) y §6.2 (web del coach). Notación de pasos en [notacion.md](notacion.md); terminología en [../terminologia-ui.md](../terminologia-ui.md).
+- **Qué devuelve la API (no inventar campos):** las lecturas del atleta (`sessions.myList`, `myPending`, `myCalendar`, `get`, `dayPlan`) traen `discipline` (`strength|swim|bike|run`), `endurance` (contenido v2 o `null`) y la vista `{ lines: string[], estimate }` de `buildEnduranceView` (`apps/api/src/services/endurance-view.ts`). `lines` ya viene renderizado en la notación, con el rango personal de zona cuando el atleta tiene zonas (sin zonas sale solo "Z3"). `estimate` (`packages/endurance/src/estimate.ts`): `durationSeconds`, `distanceMeters`, `estimated` (true → mostrar "≈"), `byZone` (segundos y metros por zona, para la barra de intensidad), `unzoned`, `restSeconds`, `openSteps`.
+- **En las de resistencia, `content` es un placeholder** `{v:1, items:[]}` (D27/D33): la UI debe ramificar por `discipline`/`endurance`, nunca por `content.items` vacío.
+- **Cierre:** `sessions.completeMySession` con `{ rpe?: 1..10, comment?: string ≤ 500 }`, ambos opcionales. Para resistencia es el único cierre (no hay series). Responde `CONFLICT` si la sesión ya está terminada o saltada; no se puede terminar una sesión futura (mostrar el botón deshabilitado con motivo). Las listas devuelven `rpe`, `comment`, `completedAt` para pintar el estado "terminada".
+- **Mis zonas (atleta):** `zones.list({ teamId, athleteId })` → `current` (vigentes por disciplina) e `history`. Formato de rangos: FC en lpm, potencia en W, ritmo en s/km (carrera) o s/100 m (natación); en ritmo `paceMin` es el **más rápido**. Formatear a mm:ss. Ciclismo puede traer `ftp`.
+- **Web del coach (P6):** `insights.athleteWeek` (programado contra terminado por zona y disciplina, RPE, sRPE, comentarios) y `zones.set`/`zones.template` para la tabla editable con historial (append-only, D25).
+- **Visibilidad:** todo exige el flag `endurance`; sin él, las sesiones de resistencia no aparecen (D27/D31). Probar con las cuentas demo de abajo en el entorno multideporte.
+- **Estilo existente a respetar (app):** `apps/mobile/src/app/(app)/(tabs)/index.tsx` (calendario y día), `profile.tsx`, `session/[id].tsx`, `components/workout/cards.tsx`, `collapsible-calendar.tsx`, `confirm-sheet.tsx`. Las sesiones de fuerza siguen con el ejecutor actual (`train/[id].tsx`); resistencia es **solo lectura**, sin temporizadores.
+- **Pantallas de P5:** tarjeta en el día (icono de disciplina, nombre, duración y distancia, zona principal; estados pendiente/terminada/saltada), vista detallada (encabezado con ambiente, barra por zona, Calentamiento/Principal/Vuelta a la calma, notas del coach, botón fijo "Marcar como terminado"), hoja de RPE (escala con descripciones cortas) + comentario, y "Mis zonas" en el perfil.
+- **Pendientes abiertos con el usuario:** confirmar si se queda el `CONFLICT` al completar una sesión de **fuerza** ya saltada (cambio de P3c; antes pasaba a completada); porcentajes de zonas propios de AIYM (hoy se usa la plantilla genérica de `packages/endurance/src/zones.ts`).
+
 ## Siguiente paso
 
 **P5** (app móvil) y **P6** (web), que pueden avanzar en paralelo sobre la API de P3. Ambos crean vistas, componentes y flujos nuevos, así que según las skills del repo (`.claude/skills/design-preview`) hay que ofrecer un **design-preview** (mínimo tres opciones) y que el usuario elija antes de escribir código de UI. Antes o en paralelo: la prueba real de P4 con Claude (sección anterior). Después: P7 (piloto).
