@@ -1,8 +1,10 @@
 # Multideporte y periodización — Propuesta
 
-> **Estado:** En discusión. Nada implementado.
+> **Estado:** Fase 1 planeada ([plan-fase-1.md](plan-fase-1.md)). Nada implementado.
 > **Última revisión:** 2026-12-02.
 > **Decisiones:** [decisiones.md](decisiones.md) (registro con fecha; lo que no esté ahí sigue abierto).
+> **Plan de la fase 1:** [plan-fase-1.md](plan-fase-1.md) (sesiones de resistencia, zonas, IA vía MCP, vista simple en la app).
+> **Notación de sesiones:** [notacion.md](notacion.md).
 > **Análisis a fondo del sistema de referencia:** [aiym.md](aiym.md) (metodología ECOs, modelo de datos, pantallas, limitaciones, mercado y oportunidades).
 
 ## Contexto
@@ -59,8 +61,7 @@ contra lo real y, después, exportar al reloj.
 
 ## Plataforma: Atleta vs. Odoo
 
-Propuesta inicial: crecer Atleta (mismo stack, app móvil y conector MCP) y dejar Odoo, si se necesita,
-para facturación/CRM integrado por API. Pendiente de confirmar en [decisiones.md](decisiones.md).
+Decidido: crecer Atleta (D3 en [decisiones.md](decisiones.md)). Odoo, si hace falta, solo para cobranza o CRM integrado por API.
 
 ## Riesgos por verificar
 
@@ -71,14 +72,16 @@ para facturación/CRM integrado por API. Pendiente de confirmar en [decisiones.m
 3. **ECOs**: método de Cejuela y Esteve-Lanao (co-fundador de AIYM). Fórmula conocida; falta la tabla
    de puntajes por zona. Ver [aiym.md](aiym.md#31-ecos--equivalente-de-carga-objetiva).
 
-## Fases tentativas
+## Fases
 
-1. Organización (equipos + roles por coach) y planes en la web.
-2. Sesiones de resistencia estructuradas + zonas por atleta + métricas planeadas por zona.
-3. Temporada / macrociclo: línea de tiempo con competencias y tests.
-4. Datos reales (Garmin / `.FIT`), cumplimiento y carga.
+1. **Fase 1** — sesiones de natación, ciclismo y carrera estructuradas, zonas por atleta, vista simple con
+   "Marcar como terminado" (RPE + comentario) y planificación con IA vía MCP sobre los planes existentes.
+   Detalle: [plan-fase-1.md](plan-fase-1.md).
+2. **Fase 1b** — editor manual de sesiones de resistencia en la web; ajustes del piloto.
+3. **Fase 2** — temporada o macrociclo (línea de tiempo con competencias y tests), ECOs y tests que recalculan zonas.
+4. **Fase 3** — datos reales (`.FIT`, Garmin) y organización sobre equipos (filiales).
 
-## Preguntas abiertas para el cliente
+## Preguntas abiertas para el cliente (pendientes)
 
 - ¿Buscan licenciar Atleta o algo a la medida?
 - ¿Cuántos coaches, atletas y filiales? ¿Datos a migrar?
