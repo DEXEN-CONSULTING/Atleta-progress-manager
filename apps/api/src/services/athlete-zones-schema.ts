@@ -1,6 +1,7 @@
 // Esquema zod de las zonas por atleta (plan-fase-1 §3.4, D12). Módulo puro, sin base de datos.
 // Formato fijado en @atleta/endurance (types.ts): FC en lpm, potencia en W, ritmo en segundos
 // (por km en carrera y ciclismo, por 100 m en natación; `paceMin` es el más rápido) y RPE 1–10.
+import { REFERENCE_CSS_RANGE, REFERENCE_FTP_RANGE, REFERENCE_HR_RANGE, REFERENCE_THRESHOLD_PACE_RANGE } from "@atleta/endurance"
 import { z } from "zod"
 import { MAX_ZONE, MIN_ZONE } from "./endurance-content-schema"
 
@@ -17,8 +18,8 @@ export const POWER_WATTS_RANGE = [0, 3000] as const
 export const ZONE_PACE_SECONDS_PER_KM_RANGE = [30, 3600] as const
 export const ZONE_PACE_SECONDS_PER_100M_RANGE = [10, 1200] as const
 export const RPE_RANGE = [1, 10] as const
-/** FTP (W) y CSS (s por 100 m) de referencia. */
-export const FTP_WATTS_RANGE = [20, 3000] as const
+/** Años aceptados en `effective_from` (fuera de esto Postgres puede fallar con 500). */
+export const EFFECTIVE_FROM_YEAR_RANGE = [1900, 2100] as const
 
 const range = (r: readonly [number, number]) => z.number().min(r[0]).max(r[1])
 const intRange = (r: readonly [number, number]) => z.number().int().min(r[0]).max(r[1])
@@ -70,11 +71,11 @@ export const athleteZoneListSchema = z
 
 export const zoneReferenceSchema = z
   .object({
-    hrMax: intRange(HR_RANGE).optional(),
-    hrThreshold: intRange(HR_RANGE).optional(),
-    ftp: intRange(FTP_WATTS_RANGE).optional(),
-    thresholdPaceSecondsPerKm: range(ZONE_PACE_SECONDS_PER_KM_RANGE).optional(),
-    cssSecondsPer100m: range(ZONE_PACE_SECONDS_PER_100M_RANGE).optional(),
+    hrMax: intRange(REFERENCE_HR_RANGE).optional(),
+    hrThreshold: intRange(REFERENCE_HR_RANGE).optional(),
+    ftp: intRange(REFERENCE_FTP_RANGE).optional(),
+    thresholdPaceSecondsPerKm: range(REFERENCE_THRESHOLD_PACE_RANGE).optional(),
+    cssSecondsPer100m: range(REFERENCE_CSS_RANGE).optional(),
   })
   .strict()
   .superRefine((r, ctx) => {
@@ -88,8 +89,10 @@ export const effectiveFromSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha con formato YYYY-MM-DD")
   .refine((d) => {
     const t = Date.parse(`${d}T00:00:00Z`)
-    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d
-  }, "Fecha inexistente")
+    if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== d) return false
+    const year = Number(d.slice(0, 4))
+    return year >= EFFECTIVE_FROM_YEAR_RANGE[0] && year <= EFFECTIVE_FROM_YEAR_RANGE[1]
+  }, "Fecha inexistente o fuera de 1900–2100")
 
 export const zoneDisciplineSchema = z.enum(ZONE_DISCIPLINES)
 
