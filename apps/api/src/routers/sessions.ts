@@ -526,11 +526,22 @@ export const sessionsRouter = router({
         withAthletes.map((r) => ({ ...r, teamId: input.teamId })),
         (r) => input.athleteId ?? (isCoach ? soleAthleteId(r.athletes) : ctx.session.user.id),
       )
+      // Quien no es coach recibe su propio cierre (RPE, comentario, hora) en `mine`: una consulta por los ids listados
+      // y solo sus filas; el coach lo ve por atleta en `athletes`
+      const mineById = new Map<string, { rpe: number | null; comment: string | null; completedAt: Date | null }>()
+      if (!isCoach && rows.length > 0) {
+        const own = await db
+          .select({ sessionId: athleteSession.sessionId, rpe: athleteSession.rpe, comment: athleteSession.comment, completedAt: athleteSession.completedAt })
+          .from(athleteSession)
+          .where(and(eq(athleteSession.athleteId, ctx.session.user.id), inArray(athleteSession.sessionId, rows.map((r) => r.id))))
+        for (const o of own) mineById.set(o.sessionId, { rpe: o.rpe, comment: o.comment, completedAt: o.completedAt })
+      }
       return (await withZoneProfiles(withAthletes)).map((r, i) => ({
         ...r,
         scheduledTime: toHHMM(r.scheduledTime),
         estimate: views[i]?.estimate ?? null,
         lines: views[i]?.lines ?? null,
+        mine: isCoach ? null : mineById.get(r.id) ?? null,
       }))
     }),
 

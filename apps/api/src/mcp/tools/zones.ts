@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { ZONE_DISCIPLINES } from "../../services/athlete-zones-schema"
 import { MAX_ZONE_LABEL_CHARS } from "../../services/athlete-zones-schema"
+import { boundedDateSchema, PLAN_DATE_RANGE } from "../../services/training-plan-input"
 import { addDays, mondayOf } from "../../services/plan-calendar"
 import { todayUtc } from "../../services/session-assign"
 import { resolveTeamId } from "../context"
@@ -124,7 +125,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
       teamId: teamIdInput,
       athleteId: z.string().min(1),
       weeks: z.number().int().min(1).max(MAX_HISTORY_WEEKS).optional().describe(`Semanas a revisar (por defecto ${DEFAULT_HISTORY_WEEKS})`),
-      endDate: dateInput.optional().describe("La última semana es la que contiene esta fecha (por defecto hoy UTC)"),
+      endDate: boundedDateSchema.optional().describe(`La última semana es la que contiene esta fecha, ${PLAN_DATE_RANGE[0]} a ${PLAN_DATE_RANGE[1]} (por defecto hoy UTC)`),
     },
     async run(args, c) {
       const teamId = await resolveTeamId(c, args.teamId, "member")

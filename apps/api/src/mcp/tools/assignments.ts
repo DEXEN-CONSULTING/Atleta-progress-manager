@@ -126,12 +126,8 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
         planAssignmentId: args.planAssignmentId,
         limit: args.limit ?? DEFAULT_LIST_LIMIT,
       })
-      // Resistencia: el atleta recibe su propio cierre (RPE, comentario, hora); sessions.list solo lo da al coach
-      const today = todayUtc(ctx.now())
-      const own = !isCoach && rows.some((r) => r.discipline !== "strength")
-        ? new Map((await ctx.caller.sessions.myList({ teamId, localDate: today })).map((r) => [r.id, r]))
-        : null
-      return { teamId, today, assignments: rows.map((r) => toAssignmentView(r, { includeAthletes: isCoach, own: own?.get(r.id) })) }
+      // Resistencia: el atleta recibe su propio cierre (RPE, comentario, hora) en `mine`, que ya trae sessions.list
+      return { teamId, today: todayUtc(ctx.now()), assignments: rows.map((r) => toAssignmentView(r, { includeAthletes: isCoach, own: r.mine ?? undefined })) }
     },
   })
 

@@ -97,7 +97,7 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - `tools/zones.ts`: `get_athlete_zones` (vigentes por disciplina o fecha + historial), `set_athlete_zones` (coach; `zones` o `fromTemplate`; append-only, mismo día reemplaza, D25) y `get_athlete_history` (`weeks` 1..8, lunes–domingo vía `insights.athleteWeek` por semana, `Promise.all`). Flag `endurance`.
 - `services/plan-estimate.ts` (puro, `estimatePlanLoad`) y `estimatePlan` en `training-plans.ts`; router `plans.estimate` (flags `training_plans` + `endurance`; `planId` para miembros, `draft` para coach; `athleteId` coach o el propio atleta). Tool `estimate_plan` (D49).
 - `list_assignments`/`toAssignmentView`: en resistencia añade `discipline`, `estimate` resumido, `lines` y rpe/comment/completedAt por atleta (`mine` para el atleta, vía `sessions.myList`); fuerza sin cambios. `whoami.limits.endurance` con los topes de D19 (solo con flag).
-- Peso de `tools/list` (todos los flags): 68.231 antes; **75.303** ahora (schemas compactos, D45). Sin el flag `endurance`: 60.713, sin cambio.
+- Peso de `tools/list` (todos los flags): 68.231 antes; **75.379** ahora (tras la revisión de P4c) (schemas compactos, D45). Sin el flag `endurance`: 60.713, sin cambio.
 - Pruebas: `test/services/plan-estimate.test.ts`, `test/mcp/server.test.ts`, `test/integration/tools-endurance-insights.itest.ts` (y listas de herramientas en `e2e-agent` y `plans.itest`). Sin migración.
 - Decisión nueva: D49 en [decisiones.md](decisiones.md).
 

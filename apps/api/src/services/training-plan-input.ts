@@ -18,6 +18,13 @@ export const MAX_SCHEDULE_ATHLETES = 50
 /** Sesiones de atleta (huecos programados × atletas) por aplicación del plan. */
 export const MAX_SCHEDULE_SESSIONS = 200
 
+/** Fechas de startDate/endDate de las herramientas de estimación e historial: fuera de esto el cálculo de semanas se rompe. */
+export const PLAN_DATE_RANGE = ["2000-01-01", "2100-12-31"] as const
+export const boundedDateSchema = z
+  .string()
+  .date()
+  .refine((d) => d >= PLAN_DATE_RANGE[0] && d <= PLAN_DATE_RANGE[1], `Fecha fuera de ${PLAN_DATE_RANGE[0]} a ${PLAN_DATE_RANGE[1]}`)
+
 export const MAX_PLAN_NAME_CHARS = 120
 export const MAX_PLAN_DESCRIPTION_CHARS = 2000
 export const MAX_PLAN_GOAL_CHARS = 300
@@ -184,7 +191,7 @@ export const planEstimateInputSchema = z
     teamId: z.string().uuid().optional(),
     draft: planEstimateDraftSchema.optional(),
     athleteId: z.string().min(1).optional(),
-    startDate: z.string().date().optional(),
+    startDate: boundedDateSchema.optional(),
   })
   .strict()
   .superRefine((v, ctx) => {

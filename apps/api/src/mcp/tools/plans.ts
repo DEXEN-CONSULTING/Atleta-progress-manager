@@ -15,6 +15,8 @@ import {
   planCreateShapeWith,
   planDuplicateShape,
   planEstimateInputSchema,
+  boundedDateSchema,
+  PLAN_DATE_RANGE,
   planInlineStrengthRoutineSchema,
   planScheduleShape,
   planUpdateShapeWith,
@@ -160,15 +162,16 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       scope: "atleta:read",
       feature: FEATURE,
       input: {
-        teamId: z.string().uuid().optional().describe("Solo con draft; si se omite, el único donde eres coach"),
+        teamId: z.string().uuid().optional().describe("Solo con draft (si se omite, el único donde eres coach); con planId no se admite"),
         planId: z.string().uuid().optional(),
         draft: estimateDraftPublished,
         athleteId: z.string().min(1).optional().describe("Usa las zonas de este atleta (coach del equipo o el propio atleta)"),
-        startDate: z.string().date().optional().describe("YYYY-MM-DD; por defecto hoy UTC"),
+        startDate: boundedDateSchema.optional().describe(`YYYY-MM-DD, ${PLAN_DATE_RANGE[0]} a ${PLAN_DATE_RANGE[1]}; por defecto hoy UTC`),
       },
       run: async (args, c) => {
         const xor = (args.planId === undefined) === (args.draft === undefined)
         if (xor) throw new McpToolError("INVALID_INPUT", "Indica exactamente uno de planId o draft.")
+        if (args.planId && args.teamId) throw new McpToolError("INVALID_INPUT", "Con planId no se indica teamId (es el del plan).")
         const input = args.draft
           ? { draft: args.draft, teamId: await resolveTeamId(c, args.teamId, "coach"), athleteId: args.athleteId, startDate: args.startDate }
           : { planId: args.planId, athleteId: args.athleteId, startDate: args.startDate }

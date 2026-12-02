@@ -202,6 +202,31 @@ describe("MCP: zonas, historial y estimación de planes (P4c)", { skip: integrat
     assert.equal(plans.plans.length, 1)
   })
 
+  it("fechas extremas: endDate y startDate fuera de 2000–2100 son INVALID_INPUT (tool) y BAD_REQUEST (tRPC)", async () => {
+    for (const endDate of ["0001-01-03", "9999-12-31", "1999-12-31", "2101-01-01"]) {
+      assert.equal((await coach.fail("get_athlete_history", { athleteId, endDate })).code, "INVALID_INPUT", endDate)
+    }
+    assert.equal((await coach.ok<{ weeks: unknown[] }>("get_athlete_history", { athleteId, weeks: 1, endDate: "2100-12-31" })).weeks.length, 1)
+    const draft = { weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: runRoutine }] }
+    for (const startDate of ["9999-12-31", "0001-01-01"]) assert.equal((await coach.fail("estimate_plan", { draft, startDate })).code, "INVALID_INPUT", startDate)
+    await assert.rejects(fx.callers.coachA.plans.estimate({ teamId, draft, startDate: "9999-12-31" } as never), (e: { code?: string }) => e.code === "BAD_REQUEST")
+    await coach.ok("estimate_plan", { draft, startDate: "2100-12-31" })
+  })
+
+  it("estimate_plan: un atleta no estima borradores; planId con teamId se rechaza; rutina borrada cuenta en withoutRoutine", async () => {
+    const draft = { weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: runRoutine }] }
+    assert.equal((await athlete.fail("estimate_plan", { draft })).code, "FORBIDDEN")
+    assert.equal((await athlete.fail("estimate_plan", { teamId, draft })).code, "FORBIDDEN")
+    const r = await coach.ok<{ routineId: string }>("create_routine", { name: "Para borrar", discipline: "run", endurance: run1k() })
+    const plan = await coach.ok<{ planId: string }>("create_plan", { name: "Con rutina borrada", weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: r.routineId }, { week: 1, weekday: 2, routineId: runRoutine }] })
+    assert.equal((await coach.fail("estimate_plan", { planId: plan.planId, teamId })).code, "INVALID_INPUT")
+    const [{ db }, { routine }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    await db.delete(routine).where(eq(routine.id, r.routineId))
+    const est = await coach.ok<PlanEst & { withoutRoutine: number }>("estimate_plan", { planId: plan.planId, startDate: "2027-03-01" })
+    assert.equal(est.withoutRoutine, 1)
+    assert.equal(est.totals.sessions, 1)
+  })
+
   // ─── Flags y whoami ───────────────────────────────────────────────────────────
 
   it("sin el flag endurance no aparecen las herramientas nuevas ni limits.endurance; con él, whoami los publica", async () => {
