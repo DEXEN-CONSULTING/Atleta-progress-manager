@@ -136,3 +136,12 @@ Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (vista del atlet
 | V28 | Carga por semana **programada y hecha** (ECOs), igual que en el Expediente | Muestra si la temporada va según lo planeado |
 | V29 | Las fases van en una **rampa de grises** (Transición clara → Competición negra) | Más oscuro = más cerca de competir; el color queda para disciplinas, zonas y la competencia A |
 | V30 | Temporada del atleta: **B · carga protagonista** en escritorio (carga semanal al centro, fases como bandas, competencias como banderas) y **C · vertical** en móvil | B cuenta la periodización como una forma y repite la curva del constructor; C es la que mejor cabe en una pantalla angosta sin inventar otra vista |
+
+## 9. Biblioteca de plantillas (decisiones 2026-12-02)
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V31 | Una sola **biblioteca** con filtro por nivel: sesión, semana, mesociclo y temporada | Un lugar para todo; el nivel es un filtro, no una pantalla distinta |
+| V32 | Cada plantilla es **personal** del coach y puede **publicarse al equipo** | Cada quien trabaja sus borradores; lo probado se comparte |
+| V33 | Editar una plantilla **no cambia lo ya asignado** (lo asignado es copia) | Mismo modelo que las rutinas hoy; nadie ve su plan cambiar sin aviso |
+| V34 | Se busca por **disciplina, fase y duración**, con vista previa de la **curva de carga** | Se elige por la forma del trabajo, no solo por el nombre |
