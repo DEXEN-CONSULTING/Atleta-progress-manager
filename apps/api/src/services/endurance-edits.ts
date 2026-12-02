@@ -24,6 +24,7 @@ import {
   MAX_TEXT_CHARS,
   MIN_REPEAT_TIMES,
 } from "./endurance-content-schema"
+import { deepestIssue, issueMessageEs } from "../mcp/errors"
 import { outerRepeatInputSchema, stepInputSchema } from "./endurance-content-input"
 
 /** Operaciones por llamada. */
@@ -129,20 +130,12 @@ function describe(n: EnduranceNode): string {
   return `paso ${n.phase} ${size}${n.label ? ` "${n.label}"` : ""}`
 }
 
-/** Mensajes legibles de un ZodError: las uniones se reducen a la rama más específica (ruta más larga). */
+/** Mensajes en español de un ZodError (los mismos que la validación de entrada del MCP; uniones → rama más específica). */
 export function formatIssues(issues: readonly ZodIssue[], limit = 3): string {
-  const flat: ZodIssue[] = []
-  const expand = (i: ZodIssue): void => {
-    if (i.code === "invalid_union") {
-      const branches = i.unionErrors.map((e) => e.issues)
-      const best = branches.reduce((a, b) => (Math.max(...b.map((x) => x.path.length)) > Math.max(...a.map((x) => x.path.length)) ? b : a))
-      best.forEach(expand)
-    } else flat.push(i)
-  }
-  issues.forEach(expand)
-  return flat
+  return issues
+    .map(deepestIssue)
     .slice(0, limit)
-    .map((i) => `${i.path.length > 0 ? `${i.path.join(".")}: ` : ""}${i.message}`)
+    .map((i) => `${i.path.length > 0 ? `${i.path.join(".")}: ` : ""}${issueMessageEs(i)}`)
     .join("; ")
 }
 
@@ -268,6 +261,9 @@ export function applyEnduranceEdits(content: EnduranceContent, rawOps: unknown, 
       }
       case "remove_node": {
         const f = need(op.nodeId)
+        if (f.parent && f.list.length === 1) {
+          fail(`el bloque ${f.parent.id} quedaría sin pasos; quita el bloque entero con remove_node`)
+        }
         f.list.splice(f.index, 1)
         const inner = f.node.type === "repeat" ? ` (con ${f.node.steps.length} elemento${f.node.steps.length === 1 ? "" : "s"})` : ""
         changes.push({ opIndex: i, type: op.op, nodeId: f.node.id, summary: `Quitó ${describe(f.node)}${inner}` })
@@ -280,6 +276,9 @@ export function applyEnduranceEdits(content: EnduranceContent, rawOps: unknown, 
           fail("no se puede mover un bloque dentro de sí mismo")
         }
         checkDepth(dest, f.node)
+        if (f.parent && f.list.length === 1 && dest.list !== f.list) {
+          fail(`el bloque ${f.parent.id} quedaría sin pasos; quita el bloque entero con remove_node`)
+        }
         f.list.splice(f.index, 1)
         if (op.index > dest.list.length) fail(`index ${op.index} fuera de rango (0..${dest.list.length} una vez quitado el nodo de su lugar)`)
         dest.list.splice(op.index, 0, f.node)

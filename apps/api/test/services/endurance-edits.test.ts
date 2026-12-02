@@ -168,6 +168,17 @@ describe("applyEnduranceEdits", () => {
     assert.deepEqual((same.content.steps[1] as EnduranceRepeat).steps.map((n) => n.id), [REST, WORK])
   })
 
+  it("remove_node y move_node del último paso de un repeat: mensaje claro", () => {
+    const c = base()
+    const withOne = apply([{ op: "remove_node", nodeId: REST }], c).content
+    failsAt([{ op: "remove_node", nodeId: WORK }], 0, new RegExp(`bloque ${REP} quedaría sin pasos; quita el bloque entero con remove_node`), withOne)
+    failsAt([{ op: "move_node", nodeId: WORK, index: 0 }], 0, /quedaría sin pasos/, withOne)
+    // dentro del mismo bloque sí se puede reubicar
+    assert.equal(apply([{ op: "move_node", nodeId: WORK, parentId: REP, index: 0 }], withOne).content.steps.length, 3)
+    // y los mensajes de la segunda etapa salen en español
+    failsAt([{ op: "update_step", nodeId: WARM, patch: { target: { zone: 99 } } }], 0, /menor o igual que 10/)
+  })
+
   it("move_node: errores (en sí mismo, descendiente, profundidad, rango, destino paso)", () => {
     failsAt([{ op: "move_node", nodeId: REP, parentId: REP, index: 0 }], 0, /sí mismo/)
     failsAt([{ op: "move_node", nodeId: REP, parentId: WORK, index: 0 }], 0, /sí mismo|no es un bloque|es un paso/)

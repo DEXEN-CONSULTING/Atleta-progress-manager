@@ -499,6 +499,81 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
     assert.equal(okPlan.createdRoutines.length, 1)
   })
 
+
+  // ─── P4b (revisión): permisos, programación real y planes mixtos ──────────────────
+
+  it("edit_endurance_routine: coach de otro equipo y atleta reciben FORBIDDEN", async () => {
+    const r = await mcp.ok<Created>("create_routine", { name: "Permisos", discipline: "run", endurance: runContent() })
+    const op = { op: "set_meta", notes: "x" }
+    for (const u of [fx.users.coachB, fx.users.athleteA]) {
+      const other = await mcpClientFor(u)
+      try {
+        const e = await other.fail("edit_endurance_routine", { routineId: r.routineId, ops: [op] })
+        assert.ok(["FORBIDDEN", "NOT_FOUND"].includes(e.code), e.code)
+        assert.equal(e.code, "FORBIDDEN")
+      } finally {
+        await other.close()
+      }
+    }
+  })
+
+  const mondayAhead = () => {
+    const soon = new Date(Date.now() + 14 * 86_400_000)
+    return new Date(soon.getTime() + ((8 - (soon.getUTCDay() || 7)) % 7) * 86_400_000).toISOString().slice(0, 10)
+  }
+
+  it("schedule_plan sin dryRun con inline v2: las sesiones quedan con discipline y snapshot v: 2", async () => {
+    const plan = await mcp.ok<{ planId: string }>("create_plan", {
+      name: "Programar resistencia", weeks: 1,
+      routines: [{ key: "n", name: "Prog: natación", discipline: "swim", endurance: swimContent() }, { key: "c", name: "Prog: carrera", discipline: "run", endurance: runContent() }],
+      workouts: [{ week: 1, weekday: 1, routineKey: "n" }, { week: 1, weekday: 2, routineKey: "c" }],
+    })
+    const res = await mcp.ok<{ assignmentId: string; sessions: { sessionId: string }[] }>("schedule_plan", { planId: plan.planId, athleteIds: [athleteId], startDate: mondayAhead() })
+    assert.equal(res.sessions.length, 2)
+    const [{ db }, { trainingSession }, { inArray }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    const rows = await db.select().from(trainingSession).where(inArray(trainingSession.id, res.sessions.map((x) => x.sessionId)))
+    assert.deepEqual(rows.map((r) => r.discipline).sort(), ["run", "swim"])
+    assert.ok(rows.every((r) => (r.content as unknown as { v: number }).v === 2))
+  })
+
+  it("plan mixto: rutina de fuerza y de resistencia inline en la misma llamada", async () => {
+    const exerciseId = (await catalogExerciseIds(1))[0]!
+    const plan = await mcp.ok<{ createdRoutines: { key: string; routineId: string }[]; workoutCount: number }>("create_plan", {
+      name: "Mixto", weeks: 1,
+      routines: [
+        { key: "f", name: "Mixto: fuerza", content: { items: [{ type: "exercise", exerciseId, sets: { count: 3, setType: "reps", targetReps: 5 } }] } },
+        { key: "b", name: "Mixto: bici", discipline: "bike", endurance: bikeContent() },
+      ],
+      workouts: [{ week: 1, weekday: 1, routineKey: "f" }, { week: 1, weekday: 3, routineKey: "b" }],
+    })
+    assert.equal(plan.workoutCount, 2)
+    const byKey = Object.fromEntries(plan.createdRoutines.map((c) => [c.key, c.routineId]))
+    const f = await mcp.ok<Detail & { discipline?: string }>("get_routine", { routineId: byKey.f!, format: "detail" })
+    const b = await mcp.ok<Detail & { discipline?: string }>("get_routine", { routineId: byKey.b!, format: "detail" })
+    assert.equal(f.discipline, undefined)
+    assert.ok(f.content && !f.endurance)
+    assert.equal(b.discipline, "bike")
+    assert.ok(b.endurance)
+  })
+
+  it("update_plan con replaceWorkouts e inline v2", async () => {
+    const plan = await mcp.ok<{ planId: string; updatedAt: string }>("create_plan", {
+      name: "Reemplazo", weeks: 2,
+      routines: [{ key: "a", name: "Rep: carrera", discipline: "run", endurance: runContent() }],
+      workouts: [{ week: 1, weekday: 1, routineKey: "a" }],
+    })
+    const upd = await mcp.ok<{ createdRoutines: { key: string; routineId: string }[]; workoutCount: number }>("update_plan", {
+      planId: plan.planId, expectedUpdatedAt: plan.updatedAt,
+      routines: [{ key: "n", name: "Rep: natación", discipline: "swim", endurance: swimContent() }],
+      replaceWorkouts: [{ week: 2, weekday: 4, routineKey: "n" }],
+    })
+    assert.equal(upd.workoutCount, 1)
+    const d = await mcp.ok<Detail & { discipline?: string }>("get_routine", { routineId: upd.createdRoutines[0]!.routineId, format: "detail" })
+    assert.equal(d.discipline, "swim")
+    const got = await mcp.ok<{ schedule: { week: number; days: { weekday: number }[] }[] }>("get_plan", { planId: plan.planId })
+    assert.deepEqual(got.schedule.flatMap((w) => w.days.map((x) => [w.week, x.weekday])), [[2, 4]])
+  })
+
   it("tools/list sigue por debajo del límite de peso con el flag endurance", async () => {
     const size = JSON.stringify((await mcp.client.listTools()).tools).length
     assert.ok(size < 80_000, `con flag pesa ${size}`)

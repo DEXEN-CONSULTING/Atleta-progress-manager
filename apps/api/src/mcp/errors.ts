@@ -71,7 +71,7 @@ const typeName = (t: string) => TYPE_NAMES[t] ?? t
 // Una unión (p. ej. `sets`: lista de series o atajo { count, … }) falla con un "Invalid input"
 // genérico; el issue útil es el más profundo de sus alternativas (el campo concreto que falló).
 // A igual profundidad gana el que no es un simple "tipo equivocado" de la alternativa entera.
-function deepestIssue(issue: ZodIssue): ZodIssue {
+export function deepestIssue(issue: ZodIssue): ZodIssue {
   if (issue.code !== "invalid_union") return issue
   const candidates = issue.unionErrors.flatMap((e) => e.issues.map(deepestIssue))
   let best: ZodIssue = issue
