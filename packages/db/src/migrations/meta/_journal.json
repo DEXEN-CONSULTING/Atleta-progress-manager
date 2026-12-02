@@ -64,6 +64,13 @@
       "when": 1796174906027,
       "tag": "0008_high_paper_doll",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796176133264,
+      "tag": "0009_living_norman_osborn",
+      "breakpoints": true
     }
   ]
 }
