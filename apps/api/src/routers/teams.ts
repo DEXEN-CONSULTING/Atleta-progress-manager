@@ -208,3 +208,10 @@ export async function assertAthleteInTeam(athleteId: string, teamId: string) {
   if (!member) throw new TRPCError({ code: "NOT_FOUND" })
   return member
 }
+
+/** Lectura de datos de un atleta: él mismo (basta ser miembro) o un coach del equipo; el atleta debe ser del equipo. */
+export async function assertCanReadAthlete(userId: string, teamId: string, athleteId: string) {
+  if (userId === athleteId) await assertMember(userId, teamId)
+  else await assertCoach(userId, teamId)
+  await assertAthleteInTeam(athleteId, teamId)
+}

@@ -12,30 +12,23 @@ import {
 import { getEffectiveZones, listZoneVersions, saveZoneSet } from "../services/athlete-zones"
 import { todayUtc } from "../services/session-assign"
 import { featureProcedure, router } from "../trpc"
-import { assertAthleteInTeam, assertCoach, assertMember } from "./teams"
+import { assertAthleteInTeam, assertCanReadAthlete, assertCoach } from "./teams"
 
 // Zonas por atleta (flag `endurance`). Escribe el coach; lee el coach del equipo o el propio atleta.
 const athleteScope = z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1) })
-
-/** Lectura: el atleta lee las suyas (basta ser miembro); cualquier otra lectura es de coach. */
-async function assertCanRead(userId: string, teamId: string, athleteId: string) {
-  if (userId === athleteId) await assertMember(userId, teamId)
-  else await assertCoach(userId, teamId)
-  await assertAthleteInTeam(athleteId, teamId)
-}
 
 export const zonesRouter = router({
   get: featureProcedure("endurance")
     .input(athleteScope.extend({ discipline: zoneDisciplineSchema, date: effectiveFromSchema.optional() }))
     .query(async ({ ctx, input }) => {
-      await assertCanRead(ctx.session.user.id, input.teamId, input.athleteId)
+      await assertCanReadAthlete(ctx.session.user.id, input.teamId, input.athleteId)
       return getEffectiveZones(input.athleteId, input.teamId, input.discipline, input.date ?? todayUtc())
     }),
 
   list: featureProcedure("endurance")
     .input(athleteScope)
     .query(async ({ ctx, input }) => {
-      await assertCanRead(ctx.session.user.id, input.teamId, input.athleteId)
+      await assertCanReadAthlete(ctx.session.user.id, input.teamId, input.athleteId)
       const today = todayUtc()
       const current = await Promise.all(ZONE_DISCIPLINES.map((d) => getEffectiveZones(input.athleteId, input.teamId, d, today)))
       return {

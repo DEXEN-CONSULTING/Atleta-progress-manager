@@ -1,0 +1,241 @@
+// insights.athleteWeek (P3d, D38–D43): semana mixta contra Postgres, volumen/zonas contra estimate de @atleta/endurance,
+// RPE/sRPE, comentarios, estimated, zonas que cambian a mitad de semana, validación de rango y permisos.
+
+import assert from "node:assert/strict"
+import { after, before, describe, it } from "node:test"
+import type { EnduranceContent } from "@atleta/db/schema"
+import { estimate } from "@atleta/endurance"
+import { TRPCError } from "@trpc/server"
+import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
+import { integrationSkip, startTestServer, type TestServer } from "./setup"
+
+const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
+
+const uuid = () => crypto.randomUUID()
+const DAY_MS = 86_400_000
+const T = new Date().toISOString().slice(0, 10)
+const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
+const round1 = (n: number) => Math.round(n * 10) / 10
+
+const step = (measure: EnduranceContent["steps"][number] extends infer S ? S extends { measure: infer M } ? M : never : never, target?: object) =>
+  ({ type: "step", id: uuid(), phase: "main", measure, ...(target ? { target } : {}) }) as EnduranceContent["steps"][number]
+const swimContent: EnduranceContent = { v: 2, format: "endurance", discipline: "swim", steps: [step({ kind: "distance", meters: 400 }, { zone: 2 })] }
+const bikeContent: EnduranceContent = { v: 2, format: "endurance", discipline: "bike", steps: [step({ kind: "time", seconds: 1200 }, { powerPctFtp: 75 })] }
+const runContent: EnduranceContent = { v: 2, format: "endurance", discipline: "run", steps: [step({ kind: "distance", meters: 5000 }, { zone: 3 })] }
+// Z3 al ritmo dado (s/km); las demás zonas solo completan la numeración 1..3
+const runZones = (pace: number) => [
+  { zone: 1, paceMin: 400, paceMax: 420 },
+  { zone: 2, paceMin: 350, paceMax: 370 },
+  { zone: 3, paceMin: pace, paceMax: pace },
+]
+
+describe("insights.athleteWeek", { skip: integrationSkip }, () => {
+  let server: TestServer
+  let fx: Fixtures
+  let teamId: string
+  let athleteId: string
+  let athlete2: Caller
+  let athlete2Id: string
+  const routines: Record<string, string> = {}
+  const FROM = addDays(T, -10)
+  const TO = addDays(T, 3)
+  const zonesV1 = runZones(300)
+  const zonesV2 = runZones(240)
+  const V2_FROM = addDays(T, -7)
+  let sessionIds: Record<string, string> = {}
+
+  const assign = async (routineId: string, date: string, ids = [athleteId]) => {
+    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: ids, dates: [date], position: 0 })
+    return s!.id
+  }
+  const week = (c: Caller, from = FROM, to = TO, who = athleteId) => c.insights.athleteWeek({ teamId, athleteId: who, from, to })
+  const dis = (w: Awaited<ReturnType<typeof week>>, d: string) => w.disciplines.find((x) => x.discipline === d)!
+
+  before(async () => {
+    server = await startTestServer({ env: { FEATURE_ENDURANCE_USERS: "atleta-2-insights@test.local" } })
+    fx = await createFixtures(server.baseUrl)
+    teamId = fx.teams.a.id
+    athleteId = fx.users.athleteA.id
+    const { coachA, athleteA } = fx.callers
+    const u2 = await signUp(server.baseUrl, "atleta-2-insights@test.local", "Atleta 2")
+    athlete2 = await callerFor(u2)
+    athlete2Id = u2.id
+    const [{ db }, { team }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    await db.update(team).set({ maxAthletes: 6 }).where(eq(team.id, teamId))
+    const { token } = await coachA.teams.generateInviteLink({ teamId })
+    await athlete2.teams.joinViaInvite({ token })
+
+    for (const [name, discipline, content] of [["Nado", "swim", swimContent], ["Bici", "bike", bikeContent], ["Carrera", "run", runContent]] as const) {
+      routines[name] = (await coachA.routines.create({ teamId, name, discipline, content })).id
+    }
+    const exerciseId = (await catalogExerciseIds(1))[0]!
+    routines.Fuerza = (await coachA.routines.create({
+      teamId, name: "Fuerza",
+      content: { v: 1, items: [{ type: "exercise", id: uuid(), exerciseId, order: 0, sets: [{ setNumber: 1, setType: "reps", targetReps: 5 }] } as never] },
+    })).id
+
+    // Las zonas de carrera cambian a mitad de semana; ciclismo con FTP; natación sin zonas (ritmo por defecto)
+    await coachA.zones.set({ teamId, athleteId, discipline: "run", zones: zonesV1, effectiveFrom: addDays(T, -30) })
+    await coachA.zones.set({ teamId, athleteId, discipline: "run", zones: zonesV2, effectiveFrom: V2_FROM })
+    await coachA.zones.set({ teamId, athleteId, discipline: "bike", zones: [{ zone: 1, powerMin: 0, powerMax: 150 }], reference: { ftp: 240 }, effectiveFrom: addDays(T, -30) })
+
+    const d = (n: number) => addDays(T, n)
+    sessionIds = {
+      swim: await assign(routines.Nado!, d(-10)),
+      bike: await assign(routines.Bici!, d(-9)),
+      run1: await assign(routines.Carrera!, d(-8)), // zonas v1
+      strength: await assign(routines.Fuerza!, d(-7)), // zonas v2 desde aquí
+      runSkipped: await assign(routines.Carrera!, d(-6)),
+      runOverdue: await assign(routines.Carrera!, d(-5)),
+      runCoachCancelled: await assign(routines.Carrera!, d(-4)),
+      run2: await assign(routines.Carrera!, d(-3)),
+      runFuture: await assign(routines.Carrera!, d(3)),
+    }
+    // Otro atleta del equipo: no debe mezclarse con el primero
+    await assign(routines.Carrera!, d(-2), [athlete2Id])
+
+    await athleteA.sessions.completeMySession({ sessionId: sessionIds.swim!, rpe: 6, comment: "Brazada fluida" })
+    await athleteA.sessions.completeMySession({ sessionId: sessionIds.bike!, rpe: 8, comment: "Viento en contra" })
+    await athleteA.sessions.completeMySession({ sessionId: sessionIds.run1!, rpe: 7 })
+    await athleteA.sessions.activate({ id: sessionIds.strength! })
+    await athleteA.sessions.completeMySession({ sessionId: sessionIds.strength!, rpe: 5, comment: "Piernas cargadas" })
+    await athleteA.sessions.skipMyStep({ sessionId: sessionIds.runSkipped! })
+    await coachA.sessions.cancel({ id: sessionIds.runCoachCancelled! })
+    await athleteA.sessions.completeMySession({ sessionId: sessionIds.run2!, rpe: 4, comment: "  Suave  " })
+  })
+
+  after(async () => {
+    await server?.close()
+  })
+
+  it("semana mixta: conteos por disciplina, cancelada por el coach fuera, cumplimiento sin futuras", async () => {
+    const w = await week(fx.callers.coachA)
+    assert.deepEqual(w.disciplines.map((x) => x.discipline), ["swim", "bike", "run", "strength"])
+    assert.equal(w.today, T)
+    assert.deepEqual(dis(w, "swim").sessions, { planned: 1, completed: 1, skipped: 0, pending: 0, overdue: 0 })
+    assert.deepEqual(dis(w, "bike").sessions, { planned: 1, completed: 1, skipped: 0, pending: 0, overdue: 0 })
+    // run: d-8 ok, d-6 saltada, d-5 vencida, d-3 ok, d+3 futura; la cancelada por el coach (d-4) no cuenta
+    assert.deepEqual(dis(w, "run").sessions, { planned: 5, completed: 2, skipped: 1, pending: 2, overdue: 1 })
+    assert.equal(dis(w, "run").compliancePct, 50)
+    assert.equal(dis(w, "swim").compliancePct, 100)
+    assert.deepEqual(dis(w, "strength").sessions, { planned: 1, completed: 1, skipped: 0, pending: 0, overdue: 0 })
+    assert.deepEqual(w.totals.sessions, { planned: 8, completed: 5, skipped: 1, pending: 2, overdue: 1 })
+    assert.equal(w.totals.compliancePct, round1((5 / 7) * 100))
+  })
+
+  it("minutos, metros y zonas coinciden con estimate y las zonas vigentes de cada fecha (cambian a mitad de semana)", async () => {
+    const w = await week(fx.callers.coachA)
+    const e1 = estimate(runContent, zonesV1)
+    const e2 = estimate(runContent, zonesV2)
+    assert.equal(e1.estimated, false)
+    assert.notEqual(e1.durationSeconds, e2.durationSeconds)
+    const run = dis(w, "run")
+    // planeadas: d-8 con v1; d-6, d-5, d-3 y d+3 con v2. Completadas: d-8 (v1) y d-3 (v2)
+    assert.deepEqual(run.minutes, { planned: round1((e1.durationSeconds + 4 * e2.durationSeconds) / 60), completed: round1((e1.durationSeconds + e2.durationSeconds) / 60) })
+    assert.deepEqual(run.meters, { planned: Math.round(e1.distanceMeters + 4 * e2.distanceMeters), completed: Math.round(e1.distanceMeters + e2.distanceMeters) })
+    assert.equal(run.byZone?.length, 1)
+    assert.deepEqual(run.byZone![0], {
+      zone: 3,
+      plannedMinutes: round1((e1.byZone[3]!.seconds + 4 * e2.byZone[3]!.seconds) / 60),
+      plannedMeters: Math.round(e1.byZone[3]!.meters + 4 * e2.byZone[3]!.meters),
+      completedMinutes: round1((e1.byZone[3]!.seconds + e2.byZone[3]!.seconds) / 60),
+      completedMeters: Math.round(e1.byZone[3]!.meters + e2.byZone[3]!.meters),
+    })
+    assert.equal(run.estimated, false)
+
+    const swim = estimate(swimContent)
+    assert.equal(dis(w, "swim").minutes?.planned, round1(swim.durationSeconds / 60))
+    assert.equal(dis(w, "swim").meters?.completed, Math.round(swim.distanceMeters))
+    assert.deepEqual(dis(w, "swim").byZone?.map((z) => z.zone), [2])
+    const bike = estimate(bikeContent, undefined, { ftp: 240 })
+    assert.equal(dis(w, "bike").minutes?.completed, round1(bike.durationSeconds / 60))
+
+    const sum = (f: (d: typeof run) => number) => ["swim", "bike", "run"].reduce((a, d) => a + f(dis(w, d)), 0)
+    assert.equal(w.totals.minutes.planned, round1(sum((d) => d.minutes!.planned)))
+    assert.equal(w.totals.meters.completed, sum((d) => d.meters!.completed))
+    // Fuerza: solo conteos, sin volumen
+    assert.equal(dis(w, "strength").minutes, null)
+    assert.equal(dis(w, "strength").meters, null)
+    assert.equal(dis(w, "strength").byZone, null)
+  })
+
+  it("RPE medio y sRPE (RPE × minutos programados); fuerza cuenta RPE pero no sRPE", async () => {
+    const w = await week(fx.callers.coachA)
+    const e1 = estimate(runContent, zonesV1)
+    const e2 = estimate(runContent, zonesV2)
+    const run = dis(w, "run")
+    assert.deepEqual(run.rpe, { count: 2, mean: 5.5 })
+    assert.deepEqual(run.srpe, { sessions: 2, total: Math.round((7 * e1.durationSeconds + 4 * e2.durationSeconds) / 60) })
+    assert.deepEqual(dis(w, "strength").rpe, { count: 1, mean: 5 })
+    assert.deepEqual(dis(w, "strength").srpe, { sessions: 0, total: null })
+    assert.deepEqual(w.totals.rpe, { count: 5, mean: round1((6 + 8 + 7 + 5 + 4) / 5) })
+    const swimMin = estimate(swimContent).durationSeconds / 60
+    const bikeMin = estimate(bikeContent, undefined, { ftp: 240 }).durationSeconds / 60
+    assert.equal(w.totals.srpe.total, Math.round(6 * swimMin + 8 * bikeMin + (7 * e1.durationSeconds + 4 * e2.durationSeconds) / 60))
+    assert.equal(w.totals.srpe.sessions, 4)
+  })
+
+  it("comentarios de las completadas, con fecha, sesión, nombre, disciplina y RPE, en orden", async () => {
+    const w = await week(fx.callers.coachA)
+    assert.deepEqual(w.comments, [
+      { date: addDays(T, -10), sessionId: sessionIds.swim, name: "Nado", discipline: "swim", rpe: 6, comment: "Brazada fluida" },
+      { date: addDays(T, -9), sessionId: sessionIds.bike, name: "Bici", discipline: "bike", rpe: 8, comment: "Viento en contra" },
+      { date: addDays(T, -7), sessionId: sessionIds.strength, name: "Fuerza", discipline: "strength", rpe: 5, comment: "Piernas cargadas" },
+      { date: addDays(T, -3), sessionId: sessionIds.run2, name: "Carrera", discipline: "run", rpe: 4, comment: "Suave" },
+    ])
+  })
+
+  it("estimated: true con ritmo por defecto (natación sin zonas), false si las zonas cubren la sesión", async () => {
+    const { coachA } = fx.callers
+    const swim = await week(coachA, FROM, FROM)
+    assert.equal(dis(swim, "swim").estimated, true)
+    assert.equal(swim.totals.estimated, true)
+    const run = await week(coachA, addDays(T, -8), addDays(T, -8))
+    assert.equal(dis(run, "run").estimated, false)
+    assert.equal(run.totals.estimated, false)
+    assert.equal((await week(coachA)).totals.estimated, true)
+  })
+
+  it("rango vacío, aislamiento entre atletas y fecha de las sesiones sin scheduledDate", async () => {
+    const { coachA } = fx.callers
+    const empty = await week(coachA, addDays(T, -60), addDays(T, -40))
+    assert.equal(empty.totals.sessions.planned, 0)
+    assert.equal(empty.totals.compliancePct, null)
+    assert.deepEqual(empty.comments, [])
+    // El segundo atleta solo tiene su carrera de d-2 (pendiente vencida)
+    const other = await week(coachA, FROM, TO, athlete2Id)
+    assert.deepEqual(dis(other, "run").sessions, { planned: 1, completed: 0, skipped: 0, pending: 1, overdue: 1 })
+    assert.equal(other.totals.sessions.planned, 1)
+    // Una sesión "Ahora" (sin fecha) cae en el día UTC en que se creó
+    const now = await coachA.sessions.create({ routineId: routines.Carrera!, teamId, athleteIds: [athlete2Id] })
+    const w = await week(coachA, T, T, athlete2Id)
+    assert.equal(w.totals.sessions.planned, 1)
+    assert.equal(dis(w, "run").sessions.pending, 1)
+    assert.ok(now)
+  })
+
+  it("rango inválido: from > to y más de 62 días son BAD_REQUEST; 62 días exactos vale", async () => {
+    const { coachA } = fx.callers
+    await assert.rejects(week(coachA, TO, FROM), isTrpc("BAD_REQUEST"))
+    await assert.rejects(week(coachA, addDays(T, -63), T), isTrpc("BAD_REQUEST"))
+    await assert.doesNotReject(week(coachA, addDays(T, -62), T))
+    await assert.rejects(coachA.insights.athleteWeek({ teamId, athleteId, from: "2026-13-01", to: "2026-13-02" }), isTrpc("BAD_REQUEST"))
+  })
+
+  it("permisos: coach del equipo y el propio atleta sí; otro equipo, atleta a otro y sin flag no", async () => {
+    const { coachA, coachB, athleteA, noMcp } = fx.callers
+    assert.equal((await week(athleteA)).totals.sessions.planned, 8)
+    assert.deepEqual(await week(athleteA), await week(coachA))
+    // Atleta pidiendo a otro (otro atleta o el coach)
+    await assert.rejects(week(athleteA, FROM, TO, athlete2Id), isTrpc("FORBIDDEN"))
+    await assert.rejects(week(athleteA, FROM, TO, fx.users.coachA.id), isTrpc("FORBIDDEN"))
+    // Coach de otro equipo
+    await assert.rejects(week(coachB), isTrpc("FORBIDDEN"))
+    // Atleta del equipo sin el flag (athlete2 sí lo tiene; noMcp no tiene ninguno) y atleta fuera del equipo
+    await assert.rejects(week(noMcp), isTrpc("FORBIDDEN"))
+    await assert.rejects(week(coachA, FROM, TO, fx.users.coachB.id), isTrpc("NOT_FOUND"))
+    // Otro atleta con flag lee lo suyo pero no lo del primero
+    await assert.rejects(week(athlete2), isTrpc("FORBIDDEN"))
+    assert.equal((await week(athlete2, FROM, TO, athlete2Id)).totals.sessions.planned, 2)
+  })
+})
