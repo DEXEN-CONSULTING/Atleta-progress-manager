@@ -118,6 +118,14 @@ Zonas por atleta (D22). Todo exige el flag `endurance` (también al atleta). Det
 | `zones.set` | mutation | `{teamId, athleteId, discipline, zones (1..10, numeradas 1..n), reference?, effectiveFrom? = hoy UTC}`. Crea una versión nueva; si ya existe la de ese `effectiveFrom`, la reemplaza (única sobrescritura). `BAD_REQUEST` por zod (huecos, min > max, topes, sin rango); `NOT_FOUND` si el atleta no es del equipo. | Coach del equipo |
 | `zones.template` | query | `{discipline, reference, zoneCount: 8\|7\|5 = 8}` → zonas por defecto calculadas desde FC de umbral o máxima, FTP, ritmo de umbral o CSS. No guarda nada. `BAD_REQUEST` si faltan datos de referencia. | Cualquier usuario con el flag |
 
+### `insights`
+
+Métricas por atleta (D38–D42). Exige el flag `endurance`. Lectura: coach del equipo o el propio atleta (`FORBIDDEN` si un atleta pide a otro o es de otro equipo; `NOT_FOUND` si el atleta no es del equipo).
+
+| Procedimiento | Tipo | Descripción | Autorización |
+|---|---|---|---|
+| `insights.athleteWeek` | query | `{teamId, athleteId, from, to}` (YYYY-MM-DD, `from ≤ to`, máx. 62 días; si no, `BAD_REQUEST`) → `AthleteWeek` (tipo en `services/athlete-week.ts`): `{from, to, today, disciplines, totals, comments}`. `disciplines` son siempre cuatro, en orden `swim`, `bike`, `run`, `strength`: `{discipline, sessions: {planned, completed, skipped, pending, overdue}, compliancePct, minutes: {planned, completed}\|null, meters: {planned, completed}\|null, byZone: [{zone, plannedMinutes, plannedMeters, completedMinutes, completedMeters}]\|null, unzoned: {...}\|null, rpe: {count, mean}, srpe: {sessions, total}, estimated}` (en fuerza `minutes`, `meters`, `byZone` y `unzoned` son `null`; `srpe.total` es `null` sin sesiones que lo aporten). `totals` es lo mismo sumado, sin `byZone` ni `unzoned`, y con `minutes` y `meters` de resistencia. `comments`: `[{date, sessionId, name, discipline, rpe, comment}]` de las completadas, por fecha. Reglas: sesiones del atleta en el equipo con fecha `scheduledDate` o día UTC de `startedAt`, sin las canceladas por el coach (las saltadas por el atleta sí); `completed` = estimado de las completadas con las zonas vigentes de su fecha (`estimate`, FTP incluido); `compliancePct` = completadas / (completadas + saltadas + vencidas), pendientes de hoy o futuras fuera, `null` sin nada exigible; sRPE = RPE × minutos programados (solo resistencia); `estimated` si alguna usó ritmo por defecto. | Coach del equipo, o el propio atleta |
+
 ### `mcp`
 
 Conector MCP: lo usa la página "Conectar IA" (`/settings/conectar-ia`). Todo requiere el flag `mcp` y una sesión web:

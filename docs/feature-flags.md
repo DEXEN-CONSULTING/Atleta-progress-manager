@@ -18,7 +18,7 @@ Formato: lista separada por comas de **correos o ids de usuario** (sin distingui
 | `FEATURE_GROUPS_USERS` | `groups` | Grupos de atletas dentro de Equipo (crear, agregar y quitar miembros). |
 | `FEATURE_MCP_USERS` | `mcp` | Conector MCP para asistentes de IA (Claude, ChatGPT…): endpoint `/mcp`, router `mcp.*` y la página "Conectar IA". Ver `mcp.md`. |
 | `FEATURE_TRAINING_PLANS_USERS` | `training_plans` | Planes de entrenamiento multi-semana (router `plans.*` y sus herramientas MCP). Requiere además `scheduled_sessions`. |
-| `FEATURE_ENDURANCE_USERS` | `endurance` | Multideporte: rutinas y sesiones de natación, ciclismo y carrera (contenido `v: 2`, zonas por atleta). Desde P2, todo `zones.*` exige este flag (también para que el atleta lea sus zonas); desde P3a también `routines.*` y la asignación de rutinas de resistencia (ver abajo); el MCP y la interfaz llegan en P4–P6. Ver `multideporte/plan-fase-1.md`. |
+| `FEATURE_ENDURANCE_USERS` | `endurance` | Multideporte: rutinas y sesiones de natación, ciclismo y carrera (contenido `v: 2`, zonas por atleta). Desde P2, todo `zones.*` exige este flag (también para que el atleta lea sus zonas); desde P3a también `routines.*` y la asignación de rutinas de resistencia (ver abajo); desde P3d también `insights.athleteWeek`; el MCP y la interfaz llegan en P4–P6. Ver `multideporte/plan-fase-1.md`. |
 | `FEATURE_ALL_USERS` | todas | Atajo: activa todas las claves para esos usuarios. |
 
 Ejemplo para el dueño: `FEATURE_ALL_USERS=dueno@ejemplo.com`.

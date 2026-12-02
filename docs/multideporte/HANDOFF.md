@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3a, P3b y P3c hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3a, P3b, P3c y P3d hechos; P3 completo).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 37 decisiones cerradas (D1–D37). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 42 decisiones cerradas (D1–D42). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -66,9 +66,17 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Prueba: `test/integration/endurance-complete.itest.ts`.
 - Decisiones nuevas: D35–D37 en [decisiones.md](decisiones.md).
 
+## Hecho: P3d — `insights.athleteWeek` (2026-12-02)
+
+- API: `routers/insights.ts` (`insights.athleteWeek({ teamId, athleteId, from, to })`, flag `endurance`, rango ≤ 62 días) y agregación pura `services/athlete-week.ts` (`buildAthleteWeek`, tipo `AthleteWeek`). Lee las sesiones del atleta en el equipo, estima con las zonas vigentes de cada fecha en lote (`enduranceViewsFor`) y agrega por disciplina y total: conteos, cumplimiento, minutos y metros programados y completados, volumen por zona, RPE medio, sRPE y comentarios.
+- Permisos: helper `assertCanReadAthlete` en `routers/teams.ts` (coach del equipo o el propio atleta), reusado por `zones`.
+- Pruebas: `test/integration/insights.itest.ts` y `test/services/athlete-week.test.ts`. Sin migración.
+- Decisiones nuevas: D38–D42 en [decisiones.md](decisiones.md) (cumplimiento, "completado", sRPE y fuerza, forma de salida, permisos y "hoy").
+- Con esto P3 queda completo.
+
 ## Siguiente paso
 
-**P3d**: `insights.athleteWeek`. Después: P4 (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView`) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P4** (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView` y una herramienta de la semana puede llamar a `insights.athleteWeek`). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -83,6 +91,6 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por P3c (RPE y comentario al terminar) del plan de la fase 1 (P1, P2, P3a y P3b ya están hechos): muéstrame un plan
+decisiones.md están cerradas. Empieza por P4 (MCP) del plan de la fase 1 (P1 a P3 ya están hechos): muéstrame un plan
 corto de implementación antes de escribir código.
 ```
