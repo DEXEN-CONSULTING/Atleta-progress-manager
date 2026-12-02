@@ -137,6 +137,32 @@ describe("zonas por atleta (zones.*)", { skip: integrationSkip }, () => {
     await assert.rejects(db.insert(athleteZoneSet).values({ teamId, athleteId, discipline: "strength", zones: [{ zone: 1, hrMin: 100 }], effectiveFrom: today(), createdBy: fx.users.coachA.id }))
   })
 
+  it("fecha fuera de 1900–2100 es BAD_REQUEST (no 500) en get y set", async () => {
+    const { coachA } = fx.callers
+    await assert.rejects(coachA.zones.get({ teamId, athleteId, discipline: "run", date: "0000-01-01" }), BAD_INPUT)
+    await assert.rejects(coachA.zones.set({ teamId, athleteId, discipline: "run", zones: runZones(5), effectiveFrom: "0000-01-01" }), BAD_INPUT)
+  })
+
+  it("coach selfAthlete lee y escribe sus zonas, con zonas distintas por equipo", async () => {
+    const { coachA } = fx.callers
+    const me = fx.users.coachA.id
+    await assert.rejects(coachA.zones.get({ teamId, athleteId: me, discipline: "run" }), isTrpc("NOT_FOUND"))
+    const [{ db }, { team }, { inArray }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    const teamC = await coachA.teams.create({ name: "Equipo C" })
+    // Plazas de atleta suficientes para el auto-entrenamiento
+    await db.update(team).set({ maxAthletes: 10 }).where(inArray(team.id, [teamId, teamC.id]))
+    await coachA.teams.toggleSelfTraining({ teamId, enabled: true })
+    await coachA.teams.toggleSelfTraining({ teamId: teamC.id, enabled: true })
+
+    await coachA.zones.set({ teamId, athleteId: me, discipline: "run", zones: runZones(5) })
+    await coachA.zones.set({ teamId: teamC.id, athleteId: me, discipline: "run", zones: runZones(3) })
+    assert.equal((await coachA.zones.get({ teamId, athleteId: me, discipline: "run" }))?.zones.length, 5)
+    assert.equal((await coachA.zones.get({ teamId: teamC.id, athleteId: me, discipline: "run" }))?.zones.length, 3)
+    assert.equal((await coachA.zones.list({ teamId: teamC.id, athleteId: me })).history.length, 1)
+    // El atleta del equipo A no ve las zonas del coach en A
+    await assert.rejects(fx.callers.athleteA.zones.get({ teamId, athleteId: me, discipline: "run" }), isTrpc("FORBIDDEN"))
+  })
+
   it("template devuelve 8 zonas por defecto y admite 7 y 5", async () => {
     const { coachA } = fx.callers
     const t8 = await coachA.zones.template({ discipline: "run", reference: { thresholdPaceSecondsPerKm: 300, hrMax: 190 } })
@@ -144,6 +170,7 @@ describe("zonas por atleta (zones.*)", { skip: integrationSkip }, () => {
     assert.equal((await coachA.zones.template({ discipline: "bike", reference: { ftp: 250 }, zoneCount: 7 })).length, 7)
     assert.equal((await coachA.zones.template({ discipline: "swim", reference: { cssSecondsPer100m: 90 }, zoneCount: 5 })).length, 5)
     await assert.rejects(coachA.zones.template({ discipline: "bike", reference: {}, zoneCount: 8 }), BAD_INPUT)
+    await assert.rejects(coachA.zones.template({ discipline: "bike", reference: { ftp: 1501 }, zoneCount: 8 }), BAD_INPUT)
     await assert.rejects(coachA.zones.template({ discipline: "run", reference: { hrMax: 190 }, zoneCount: 6 as never }), BAD_INPUT)
     // La plantilla es válida para guardarla tal cual con `set`
     const saved = await coachA.zones.set({ teamId, athleteId, discipline: "run", zones: t8, effectiveFrom: addDays(today(), -5) })

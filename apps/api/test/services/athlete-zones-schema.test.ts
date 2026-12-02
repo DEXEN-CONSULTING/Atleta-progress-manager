@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
+import { defaultZoneTemplate, REFERENCE_CSS_RANGE, REFERENCE_FTP_RANGE, REFERENCE_HR_RANGE, REFERENCE_THRESHOLD_PACE_RANGE, type ZoneCount } from "@atleta/endurance"
 import {
   athleteZonesInputSchema,
   effectiveFromSchema,
@@ -95,6 +96,42 @@ describe("athleteZonesInputSchema", () => {
     bad(input({ effectiveFrom: "02/12/2026" }))
     bad(input({ effectiveFrom: "2026-02-30" }))
     bad(input({ effectiveFrom: "2026-13-01" }))
+    bad(input({ effectiveFrom: "0000-01-01" }))
+    bad(input({ effectiveFrom: "1899-12-31" }))
+    bad(input({ effectiveFrom: "2101-01-01" }))
+    ok(input({ effectiveFrom: "1900-01-01" }))
+    assert.equal(effectiveFromSchema.safeParse("0000-01-01").success, false)
     assert.equal(effectiveFromSchema.safeParse("2026-12-02T00:00:00Z").success, false)
   })
+})
+
+describe("plantilla -> athleteZonesInputSchema", () => {
+  const [hrLo, hrHi] = REFERENCE_HR_RANGE
+  const refs = {
+    run: [{ thresholdPaceSecondsPerKm: REFERENCE_THRESHOLD_PACE_RANGE[0], hrThreshold: hrLo }, { thresholdPaceSecondsPerKm: REFERENCE_THRESHOLD_PACE_RANGE[1], hrThreshold: hrHi, hrMax: hrHi }, { hrMax: hrLo }, { hrMax: hrHi }],
+    bike: [{ ftp: REFERENCE_FTP_RANGE[0], hrThreshold: hrLo }, { ftp: REFERENCE_FTP_RANGE[1], hrThreshold: hrHi, hrMax: hrHi }],
+    swim: [{ cssSecondsPer100m: REFERENCE_CSS_RANGE[0] }, { cssSecondsPer100m: REFERENCE_CSS_RANGE[1], hrThreshold: hrHi }],
+  } as const
+  for (const discipline of ["swim", "bike", "run"] as const) {
+    for (const n of [8, 7, 5] as ZoneCount[]) {
+      it(`${discipline} con ${n} zonas en los extremos permitidos`, () => {
+        for (const reference of refs[discipline]) {
+          const zones = defaultZoneTemplate(discipline, reference, n)
+          const r = athleteZonesInputSchema.safeParse({ discipline, zones, reference })
+          assert.equal(r.success, true, JSON.stringify({ reference, r }))
+          for (const [lo, hi] of [["hrMin", "hrMax"], ["powerMin", "powerMax"], ["paceMin", "paceMax"]] as const) {
+            zones.forEach((z, i) => {
+              if (z[lo] === undefined) return
+              assert.ok(z[lo]! <= z[hi]!, `${lo}>${hi} zona ${i + 1}`)
+              if (i > 0) {
+                // FC y potencia crecen; el ritmo baja (zona más rápida = segundos menores)
+                if (lo === "paceMin") assert.ok(z.paceMax! < zones[i - 1]!.paceMin!, `traslape de ritmo en zona ${i + 1}`)
+                else assert.ok(z[lo]! > zones[i - 1]![hi]!, `traslape de ${lo} en zona ${i + 1}`)
+              }
+            })
+          }
+        }
+      })
+    }
+  }
 })
