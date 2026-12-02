@@ -31,7 +31,7 @@ const PENDING = ["scheduled", "active"] as const
 
 export async function loadDayPlan(
   reader: Reader,
-  a: { teamId: string; athleteIds: string[]; date: string; today: string },
+  a: { teamId: string; athleteIds: string[]; date: string; today: string; /** false = oculta resistencia (coach sin el flag); la asignación usa true para no pisar posiciones */ includeEndurance?: boolean },
 ): Promise<DayPlanEntry[]> {
   if (a.athleteIds.length === 0) return []
   const dayStart = new Date(`${a.date}T00:00:00.000Z`)
@@ -73,6 +73,7 @@ export async function loadDayPlan(
       ne(trainingSession.status, "cancelled"),
       ne(athleteSession.status, "cancelled"),
       sql`coalesce(${routine.category}, 'training') = 'training'`,
+      a.includeEndurance === false ? eq(trainingSession.discipline, "strength") : undefined,
       or(eq(trainingSession.scheduledDate, a.date), undated),
     ))
     .orderBy(asc(trainingSession.position), asc(trainingSession.startedAt), asc(trainingSession.id))

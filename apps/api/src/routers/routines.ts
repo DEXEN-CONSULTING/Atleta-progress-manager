@@ -343,6 +343,7 @@ export const routinesRouter = router({
       const [r] = await db.select().from(routine).where(eq(routine.id, input.id)).limit(1)
       if (!r) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, r.teamId)
+      assertRoutineFeature(ctx.session.user, r)
       const [row] = await db
         .select({ athletes: countDistinct(athleteSession.athleteId) })
         .from(trainingSession)

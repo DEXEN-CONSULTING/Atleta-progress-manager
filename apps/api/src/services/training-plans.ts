@@ -25,7 +25,7 @@ import {
 } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
-import { assertFeature } from "../lib/features"
+import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails } from "../mcp/errors"
 import { assertCoach, assertMember } from "../routers/teams"
 import { assertExercisesVisible } from "./exercise-visibility"
@@ -194,11 +194,12 @@ export async function listPlans(actor: PlanActor, input: { teamId: string; inclu
 export async function getPlan(actor: PlanActor, input: { planId: string }) {
   const plan = await loadPlan(input.planId)
   const member = await assertMember(actor.id, plan.teamId)
+  const canSeeEndurance = hasFeature(actor, "endurance")
 
   const [weeks, workouts] = await Promise.all([
     db.select().from(trainingPlanWeek).where(eq(trainingPlanWeek.planId, plan.id)).orderBy(asc(trainingPlanWeek.weekNumber)),
     db
-      .select({ workout: trainingPlanWorkout, routineName: routine.name })
+      .select({ workout: trainingPlanWorkout, routineName: routine.name, discipline: routine.discipline })
       .from(trainingPlanWorkout)
       .leftJoin(routine, eq(trainingPlanWorkout.routineId, routine.id))
       .where(eq(trainingPlanWorkout.planId, plan.id))
@@ -207,10 +208,17 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
 
   const schedule = weeks.map((w) => {
     const days = new Map<number, { workoutId: string; position: number; routineId: string | null; routineName: string | null; notes: string | null }[]>()
-    for (const { workout, routineName } of workouts) {
+    for (const { workout, routineName, discipline } of workouts) {
       if (workout.weekNumber !== w.weekNumber) continue
       const list = days.get(workout.weekday) ?? []
-      list.push({ workoutId: workout.id, position: workout.position, routineId: workout.routineId, routineName: routineName ?? null, notes: workout.notes })
+      // Sin el flag `endurance` no se exponen las rutinas de resistencia (marcador neutro, D28)
+      const hidden = discipline != null && discipline !== "strength" && !canSeeEndurance
+      list.push({
+        workoutId: workout.id, position: workout.position,
+        routineId: hidden ? null : workout.routineId,
+        routineName: hidden ? "Rutina de resistencia (sin acceso)" : routineName ?? null,
+        notes: workout.notes,
+      })
       days.set(workout.weekday, list)
     }
     return {

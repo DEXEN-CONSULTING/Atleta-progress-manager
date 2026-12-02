@@ -73,8 +73,8 @@ function lockCandidate(r: PendingCheck): LockCandidate {
 }
 
 // locked / lockReason de cada fila del atleta (no pendientes: locked false)
-async function lockFields(athleteId: string, rows: PendingCheck[], today: string) {
-  const locks = await computeSessionLocks(athleteId, rows.map(lockCandidate), today)
+async function lockFields(athleteId: string, rows: PendingCheck[], today: string, canSeeEndurance: boolean) {
+  const locks = await computeSessionLocks(athleteId, rows.map(lockCandidate), today, db, canSeeEndurance)
   return (sessionId: string): { locked: boolean; lockReason: SessionLockReason | null } => {
     const lockReason = locks.get(sessionId) ?? null
     return { locked: lockReason !== null, lockReason }
@@ -179,7 +179,7 @@ export const sessionsRouter = router({
       const lockOf = await lockFields(athleteId, visible.map((r) => ({
         sessionId: r.id, scheduledDate: r.scheduledDate, position: r.position, category: r.routineCategory,
         sessionStatus: r.status, athleteStatus: r.athleteSessionStatus,
-      })), resolveAthleteToday(input.localDate))
+      })), resolveAthleteToday(input.localDate), canSeeEndurance)
       return (await withZoneProfiles(visible)).map((row) => ({
         ...row,
         scheduledTime: toHHMM(row.scheduledTime),
@@ -231,7 +231,7 @@ export const sessionsRouter = router({
     const lockOf = await lockFields(athleteId, visible.map((r) => ({
       sessionId: r.id, scheduledDate: r.scheduledDate, position: r.position, category: r.routineCategory,
       sessionStatus: r.sessionStatus, athleteStatus: r.status,
-    })), resolveAthleteToday(input?.localDate))
+    })), resolveAthleteToday(input?.localDate), canSeeEndurance)
     return visible.map(({ sessionStatus: _sessionStatus, ...r }) => ({ ...r, scheduledTime: toHHMM(r.scheduledTime), ...lockOf(r.id) }))
   }),
 
@@ -243,9 +243,12 @@ export const sessionsRouter = router({
     const rows = await db
       .select({ completedAt: athleteSession.completedAt })
       .from(athleteSession)
+      .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
       .where(and(
         eq(athleteSession.athleteId, ctx.session.user.id),
         eq(athleteSession.status, "completed"),
+        // Sin el flag `endurance` no cuentan las sesiones de resistencia (D28)
+        hasFeature(ctx.session.user, "endurance") ? undefined : eq(trainingSession.discipline, "strength"),
         gte(athleteSession.completedAt, since),
       ))
       .orderBy(desc(athleteSession.completedAt))
@@ -313,7 +316,7 @@ export const sessionsRouter = router({
       const lockOf = await lockFields(athleteId, visible.map((r) => ({
         sessionId: r.sessionId, scheduledDate: r.scheduledDate, position: r.position, category: r.category,
         sessionStatus: r.sessionStatus, athleteStatus: r.athleteStatus,
-      })), today)
+      })), today, canSeeEndurance)
 
       return visible
         .map((r): MyCalendarItem => ({
@@ -485,7 +488,7 @@ export const sessionsRouter = router({
     }))
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
-      const plan = await loadDayPlan(db, { teamId: input.teamId, athleteIds: [...new Set(input.athleteIds)], date: input.date, today: todayUtc() })
+      const plan = await loadDayPlan(db, { teamId: input.teamId, athleteIds: [...new Set(input.athleteIds)], date: input.date, today: todayUtc(), includeEndurance: hasFeature(ctx.session.user, "endurance") })
       return plan.map(({ scheduledDate: _d, ...e }) => e)
     }),
 
@@ -703,7 +706,7 @@ export const sessionsRouter = router({
         ? (await lockFields(ctx.session.user.id, [{
             sessionId: session.id, scheduledDate: session.scheduledDate, position: session.position, category,
             sessionStatus: session.status, athleteStatus: mine?.status ?? "active",
-          }], resolveAthleteToday(input.localDate)))(session.id)
+          }], resolveAthleteToday(input.localDate), hasFeature(ctx.session.user, "endurance")))(session.id)
         : { locked: false, lockReason: null }
 
       return {
@@ -746,6 +749,7 @@ export const sessionsRouter = router({
           userId,
           { sessionId: session.id, scheduledDate: session.scheduledDate, position: session.position, isTraining: true, pending: true },
           resolveAthleteToday(input.localDate),
+          hasFeature(ctx.session.user, "endurance"),
         )
         if (lock) throw startRefusalError(lock)
 

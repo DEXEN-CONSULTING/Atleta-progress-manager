@@ -6,7 +6,7 @@
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 30 decisiones cerradas (D1–D30). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 31 decisiones cerradas (D1–D31). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -46,7 +46,7 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Asignar: `sessions.create/createMany/createSequence` y `plans.schedule` copian `discipline` al `training_session` (bug corregido en `createAssignedSessions`) y guardan el snapshot v2; `duplicate_plan` copia la disciplina. El atleta sin flag no ve esas sesiones (D28).
 - Sin romper: `share.createLink` rechaza resistencia (D30), `onboarding` solo mira fuerza, el MCP lista/lee rutinas v2 (con `discipline` e `itemCount` = pasos) y la edición fina da un error claro hasta P4.
 - Prueba: `test/integration/endurance-routines.itest.ts` y `test/services/routine-output.test.ts`. Sin migración.
-- Decisiones nuevas: D27–D30 en [decisiones.md](decisiones.md).
+- Decisiones nuevas: D27–D31 en [decisiones.md](decisiones.md).
 
 ## Siguiente paso
 

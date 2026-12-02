@@ -100,6 +100,7 @@ export type RoutineView = ReturnType<typeof toRoutineSummary> & {
   teamId: string
   items?: ReturnType<typeof routineOutline>
   content?: RoutineContentInput
+  note?: string
   exerciseNames?: Record<string, string>
 }
 
@@ -114,6 +115,9 @@ export function toRoutineView(
   format: RoutineFormat = "outline",
 ): RoutineView {
   const base = { ...toRoutineSummary(r), teamId: r.teamId }
+  if (format === "detail" && r.endurance) {
+    return { ...base, note: "La edición de rutinas de resistencia por MCP llega en P4; por ahora esta rutina solo se puede leer en resumen.", exerciseNames: {} }
+  }
   if (format === "detail") return { ...base, content: toContentInput(r.content), exerciseNames: { ...r.exerciseNames } }
   return { ...base, items: routineOutline(r.content, r.exerciseNames) }
 }

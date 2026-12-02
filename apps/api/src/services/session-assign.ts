@@ -9,6 +9,7 @@ import { db } from "@atleta/db/client"
 import { athleteSession, routine, sessionExercise, sessionSetTarget, teamMember, trainingSession } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, eq, or, sql } from "drizzle-orm"
+import { userIdsWithoutFeature } from "./feature-recipients"
 import { flattenContent, targetsForExercise } from "./routine-content"
 import { loadDayPlan, openSlot } from "./day-plan"
 import { toHHMM, type RoutineKind } from "./routine-kind"
@@ -88,6 +89,13 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
   }
   if (a.positions && a.positions.length !== a.dates.length) {
     throw new Error("positions debe tener la misma longitud que dates")
+  }
+  // Un atleta sin el flag `endurance` no vería ni podría completar la sesión (D28): se rechaza al asignar (D31)
+  if (a.routine.discipline !== "strength") {
+    const without = await userIdsWithoutFeature(a.athleteIds, "endurance")
+    if (without.length > 0) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Una o más personas seleccionadas no tienen habilitado el entrenamiento de resistencia (flag endurance), así que no se les puede asignar esta rutina" })
+    }
   }
   const isTraining = a.routine.category === "training"
   if (!isTraining && (a.kind !== undefined || a.position !== undefined || a.positions !== undefined || a.insertIndex !== undefined)) {
