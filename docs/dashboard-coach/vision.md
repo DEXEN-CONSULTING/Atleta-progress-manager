@@ -110,3 +110,12 @@ Estados por forma: relleno con ✓ hecho, anillo pendiente, anillo punteado salt
 - **Editor manual de resistencia** (V6) reabre D17.
 - Este dashboard absorbe el P6 de [../multideporte/plan-fase-1.md](../multideporte/plan-fase-1.md) (semana del atleta y zonas en la web).
 - Coordinar con el trabajo en curso de multideporte (P5/P6) para no duplicar pantallas.
+
+## 7. Constructor de mesociclos (decisiones 2026-12-02)
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V19 | Un mesociclo nace de tres formas con el mismo peso: **desde plantilla** (filtrada por modalidad, distancia y nivel), **desde cero** o **con IA desde el conector MCP** (lo que crea la IA aparece en la web como cualquier otro) | La IA vive en el cliente MCP del coach; la web no duplica un chat |
+| V20 | El editor de cada sesión se abre en un **panel lateral** sin salir del calendario | El coach no pierde el contexto de la semana al editar |
+| V21 | La carga semanal en vivo **solo informa** (ECOs, volumen y zonas por semana); sin objetivos ni alertas por ahora | Menos configuración; los avisos se pueden sumar después |
+| V22 | Al aplicar un mesociclo a atletas, **cada atleta recibe su copia editable** | Encaja con el modelo actual: lo asignado es una copia y editarlo no toca la plantilla ni a otros atletas |
