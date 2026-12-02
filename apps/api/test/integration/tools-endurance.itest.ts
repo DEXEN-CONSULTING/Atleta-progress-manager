@@ -1,6 +1,7 @@
 // Herramientas MCP de rutinas de resistencia (P4a) contra la API real: create_routine con discipline y
 // endurance, get_routine (outline con lines y estimate, con y sin athleteId; detail con ids), update_routine
 // conservando ids, list_routines con discipline, fetch con lines, coach sin el flag y fuerza sin cambios.
+// P4b: edit_endurance_routine (edición fina por operaciones), planes con rutinas inline de resistencia y duplicate_routine v2.
 
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
@@ -45,21 +46,24 @@ const bikeContent = () => ({
 
 const ids = (nodes: Step[]): string[] => nodes.flatMap((n) => (n.type === "repeat" ? [n.id, ...ids(n.steps ?? [])] : [n.id]))
 
-describe("MCP: rutinas de resistencia (P4a)", { skip: integrationSkip }, () => {
+describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, () => {
   let server: TestServer
   let fx: Fixtures
   let mcp: McpTestClient
   let noFlag: McpTestClient
+  let noFlagUser: Awaited<ReturnType<typeof signUp>>
   let athleteId: string
   const created: Record<string, Created> = {}
 
   before(async () => {
     // El coach "sin flag" tiene el conector (mcp) pero no endurance
-    server = await startTestServer({ env: { FEATURE_MCP_USERS: NO_FLAG_EMAIL } })
+    // (con planes programados para probar las rutinas inline de resistencia sin el flag)
+    server = await startTestServer({ env: { FEATURE_MCP_USERS: NO_FLAG_EMAIL, FEATURE_SCHEDULED_SESSIONS_USERS: NO_FLAG_EMAIL, FEATURE_TRAINING_PLANS_USERS: NO_FLAG_EMAIL } })
     fx = await createFixtures(server.baseUrl)
     athleteId = fx.users.athleteA.id
     mcp = await mcpClientFor(fx.users.coachA)
     const u = await signUp(server.baseUrl, NO_FLAG_EMAIL, "Coach sin endurance")
+    noFlagUser = u
     await (await callerFor(u)).teams.create({ name: "Equipo sin endurance" })
     noFlag = await mcpClientFor(u)
     // Zonas de carrera del atleta de A: la zona 3 a 4:40–5:00 por km
@@ -223,11 +227,13 @@ describe("MCP: rutinas de resistencia (P4a)", { skip: integrationSkip }, () => {
     assert.equal(renamed.discipline, "swim")
   })
 
-  it("las herramientas de edición fina rechazan rutinas de resistencia con un mensaje que apunta a update_routine", async () => {
+  it("las herramientas de edición fina de fuerza rechazan rutinas de resistencia y apuntan a edit_endurance_routine", async () => {
     const e = await mcp.fail("update_sets", { routineId: created.run!.routineId, itemId: crypto.randomUUID(), sets: [{ setType: "reps", targetReps: 5 }] })
     assert.equal(e.code, "BAD_REQUEST")
-    assert.match(e.message, /update_routine/)
+    assert.match(e.message, /edit_endurance_routine/)
     assert.doesNotMatch(e.message, /P4/)
+    const e2 = await mcp.fail("edit_routine", { routineId: created.run!.routineId, ops: [{ op: "remove_item", itemId: crypto.randomUUID() }] })
+    assert.match(e2.message, /edit_endurance_routine/)
   })
 
   it("list_routines: filtro discipline y discipline en el resumen de resistencia (fuerza sin cambios)", async () => {
@@ -287,6 +293,210 @@ describe("MCP: rutinas de resistencia (P4a)", { skip: integrationSkip }, () => {
     // Y con el flag los parámetros sí se publican
     const withFlag = (await mcp.client.listTools()).tools.find((t) => t.name === "create_routine")!
     assert.ok("discipline" in (withFlag.inputSchema.properties as object))
+  })
+
+
+  // ─── P4b: edit_endurance_routine ───────────────────────────────────────────────
+
+  it("edit_endurance_routine: ciclo completo (agregar, actualizar, mover, quitar, meta), ids y lines", async () => {
+    const r = await mcp.ok<Created>("create_routine", { name: "Edición fina", discipline: "swim", endurance: swimContent() })
+    const d0 = await mcp.ok<Detail>("get_routine", { routineId: r.routineId, format: "detail" })
+    const [warm, rep] = d0.endurance!.steps as [Step, Step]
+    const inner = rep.steps![0]!
+
+    const out = await mcp.ok<{ updatedAt: string; changes: { opIndex: number; type: string; nodeId?: string; summary: string }[]; lines: string[] }>("edit_endurance_routine", {
+      routineId: r.routineId,
+      expectedUpdatedAt: d0.updatedAt,
+      ops: [
+        { op: "add_step", step: { phase: "cooldown", measure: { kind: "distance", meters: 200 }, label: "vuelta a la calma" } },
+        { op: "update_step", nodeId: inner.id, patch: { measure: { kind: "distance", meters: 200 }, target: { zone: 4 }, rest: null } },
+        { op: "update_repeat", nodeId: rep.id, patch: { times: 8, restAfterSeconds: null } },
+        { op: "add_step", parentId: rep.id, index: 0, step: { phase: "drills", measure: { kind: "distance", meters: 50 }, swim: { variant: "kick" } } },
+        { op: "move_node", nodeId: warm.id, index: 1 },
+        { op: "set_meta", notes: "Editada", environment: "pool_50" },
+      ],
+    })
+    assert.equal(out.changes.length, 6)
+    assert.deepEqual(out.changes.map((c) => c.type), ["add_step", "update_step", "update_repeat", "add_step", "move_node", "set_meta"])
+    assert.ok(out.changes[0]!.nodeId && /^[0-9a-f-]{36}$/.test(out.changes[0]!.nodeId!))
+    assert.ok(out.lines.length > 0)
+    assert.ok(Date.parse(out.updatedAt) > Date.parse(d0.updatedAt))
+
+    const d1 = await mcp.ok<Detail>("get_routine", { routineId: r.routineId, format: "detail" })
+    assert.equal(d1.updatedAt, out.updatedAt)
+    assert.equal(d1.endurance!.environment, "pool_50")
+    const steps = d1.endurance!.steps
+    assert.equal(steps[0]!.type, "repeat")
+    assert.equal(steps[1]!.id, warm.id) // el paso movido conserva su id
+    assert.equal(steps[0]!.id, rep.id)
+    assert.equal((steps[0] as Step & { times: number }).times, 8)
+    assert.equal(steps[0]!.steps![1]!.id, inner.id)
+    assert.equal(steps[0]!.steps![0]!.measure!.meters, 50)
+    assert.equal(steps.at(-1)!.label, "vuelta a la calma")
+
+    // remove_node de un bloque quita sus pasos
+    const rm = await mcp.ok<{ changes: { summary: string }[] }>("edit_endurance_routine", { routineId: r.routineId, ops: [{ op: "remove_node", nodeId: rep.id }] })
+    assert.match(rm.changes[0]!.summary, /Quitó bloque/)
+    const d2 = await mcp.ok<Detail>("get_routine", { routineId: r.routineId, format: "detail" })
+    assert.deepEqual(ids(d2.endurance!.steps), [warm.id, steps.at(-1)!.id])
+  })
+
+  it("edit_endurance_routine es atómica y los errores traen el índice de la operación", async () => {
+    const r = await mcp.ok<Created>("create_routine", { name: "Atómica", discipline: "run", endurance: runContent() })
+    const before = await mcp.ok<Detail>("get_routine", { routineId: r.routineId, format: "detail" })
+    const first = before.endurance!.steps[0]!
+    const e = await mcp.fail("edit_endurance_routine", {
+      routineId: r.routineId,
+      ops: [{ op: "update_step", nodeId: first.id, patch: { label: "cambiado" } }, { op: "remove_node", nodeId: crypto.randomUUID() }],
+    })
+    assert.equal(e.code, "BAD_REQUEST")
+    assert.match(e.message, /ops\.1 \(remove_node\).*no existe/)
+    assert.equal(e.details?.opIndex, 1)
+    // regla de la disciplina: ritmo de natación en carrera
+    const bad = await mcp.fail("edit_endurance_routine", { routineId: r.routineId, ops: [{ op: "update_step", nodeId: first.id, patch: { target: { paceSecondsPer100m: 100 } } }] })
+    assert.match(bad.message, /ops\.0 \(update_step\).*paceSecondsPer100m/)
+    // entrada mal formada: ZodError con la ruta ops.N
+    const shape = await mcp.fail("edit_endurance_routine", { routineId: r.routineId, ops: [{ op: "update_step", nodeId: first.id, patch: {} }] })
+    assert.equal(shape.code, "INVALID_INPUT")
+    assert.match(shape.message, /ops\.0\.patch/)
+    const unknownOp = await mcp.fail("edit_endurance_routine", { routineId: r.routineId, ops: [{ op: "explode" }] })
+    assert.equal(unknownOp.code, "INVALID_INPUT")
+    const after = await mcp.ok<Detail>("get_routine", { routineId: r.routineId, format: "detail" })
+    assert.equal(after.updatedAt, before.updatedAt)
+    assert.deepEqual(after.endurance, before.endurance)
+  })
+
+  it("edit_endurance_routine: CONFLICT con expectedUpdatedAt viejo; rutina de fuerza rechazada", async () => {
+    const r = await mcp.ok<Created>("create_routine", { name: "Conflicto", discipline: "bike", endurance: bikeContent() })
+    const d = await mcp.ok<Detail>("get_routine", { routineId: r.routineId, format: "detail" })
+    const op = { op: "set_meta", notes: "uno" }
+    await mcp.ok("edit_endurance_routine", { routineId: r.routineId, expectedUpdatedAt: d.updatedAt, ops: [op] })
+    const conflict = await mcp.fail("edit_endurance_routine", { routineId: r.routineId, expectedUpdatedAt: d.updatedAt, ops: [{ op: "set_meta", notes: "dos" }] })
+    assert.equal(conflict.code, "CONFLICT")
+    assert.ok(conflict.details?.updatedAt)
+
+    const exerciseId = (await catalogExerciseIds(1))[0]!
+    const strength = await mcp.ok<Created>("create_routine", { name: "Fuerza para edit_endurance", content: { items: [{ type: "exercise", exerciseId, sets: { count: 3, setType: "reps", targetReps: 5 } }] } })
+    const e = await mcp.fail("edit_endurance_routine", { routineId: strength.routineId, ops: [op] })
+    assert.equal(e.code, "BAD_REQUEST")
+    assert.match(e.message, /edit_routine/)
+  })
+
+  it("edit_endurance_routine no aparece sin el flag endurance y fuerza no cambia", async () => {
+    const { tools } = await noFlag.client.listTools()
+    assert.ok(!tools.some((t) => t.name === "edit_endurance_routine"))
+    assert.ok((await mcp.client.listTools()).tools.some((t) => t.name === "edit_endurance_routine"))
+  })
+
+  it("duplicate_routine de una rutina v2 conserva disciplina y contenido con ids nuevos", async () => {
+    const copy = await mcp.ok<{ routineId: string }>("duplicate_routine", { routineId: created.swim!.routineId, name: "Natación copia" })
+    const [a, b] = await Promise.all([
+      mcp.ok<Detail & { discipline?: string }>("get_routine", { routineId: created.swim!.routineId, format: "detail" }),
+      mcp.ok<Detail & { discipline?: string }>("get_routine", { routineId: copy.routineId, format: "detail" }),
+    ])
+    assert.equal(b.discipline, "swim")
+    assert.equal(b.endurance!.steps.length, a.endurance!.steps.length)
+    assert.equal(b.endurance!.environment, a.endurance!.environment)
+    const idsA = new Set(ids(a.endurance!.steps))
+    assert.ok(ids(b.endurance!.steps).every((i) => !idsA.has(i)))
+  })
+
+  // ─── P4b: planes con rutinas inline de resistencia ──────────────────────────────
+
+  it("create_plan con rutinas inline de natación, ciclismo y carrera + schedule_plan dryRun", async () => {
+    const plan = await mcp.ok<{ planId: string; updatedAt: string; createdRoutines: { key: string; routineId: string }[]; workoutCount: number }>("create_plan", {
+      name: "Mesociclo triatlón", weeks: 2,
+      routines: [
+        { key: "nat", name: "Plan: natación", discipline: "swim", endurance: swimContent() },
+        { key: "bici", name: "Plan: bici", discipline: "bike", endurance: bikeContent() },
+        { key: "run", name: "Plan: carrera", discipline: "run", endurance: runContent() },
+      ],
+      workouts: [
+        { week: 1, weekday: 1, routineKey: "nat" },
+        { week: 1, weekday: 3, routineKey: "bici" },
+        { week: 2, weekday: 5, routineKey: "run" },
+      ],
+    })
+    assert.equal(plan.workoutCount, 3)
+    const byKey = Object.fromEntries(plan.createdRoutines.map((c) => [c.key, c.routineId]))
+    for (const [key, discipline] of [["nat", "swim"], ["bici", "bike"], ["run", "run"]] as const) {
+      const d = await mcp.ok<Detail & { discipline?: string }>("get_routine", { routineId: byKey[key]!, format: "detail" })
+      assert.equal(d.discipline, discipline)
+      assert.ok(d.endurance!.steps.length > 0)
+    }
+    // Un lunes futuro: la semana 1 empieza ese día y ningún hueco queda antes de startDate
+    const soon = new Date(Date.now() + 14 * 86_400_000)
+    const startDate = new Date(soon.getTime() + ((8 - (soon.getUTCDay() || 7)) % 7) * 86_400_000).toISOString().slice(0, 10)
+    const dry = await mcp.ok<{ dryRun: boolean; sessions: unknown[]; skipped: unknown[] }>("schedule_plan", { planId: plan.planId, athleteIds: [athleteId], startDate, dryRun: true })
+    assert.equal(dry.dryRun, true)
+    assert.equal(dry.sessions.length, 3)
+    assert.equal(dry.skipped.length, 0)
+
+    // update_plan: rutina inline de resistencia nueva + hueco
+    const upd = await mcp.ok<{ createdRoutines: { key: string; routineId: string }[] }>("update_plan", {
+      planId: plan.planId, expectedUpdatedAt: plan.updatedAt,
+      routines: [{ key: "nat2", name: "Plan: natación 2", discipline: "swim", endurance: swimContent() }],
+      addWorkouts: [{ week: 2, weekday: 2, routineKey: "nat2" }],
+    })
+    assert.equal(upd.createdRoutines.length, 1)
+    const d2 = await mcp.ok<{ discipline?: string }>("get_routine", { routineId: upd.createdRoutines[0]!.routineId, format: "detail" })
+    assert.equal(d2.discipline, "swim")
+  })
+
+  it("rutinas inline: XOR de content y endurance, disciplina y errores con la ruta", async () => {
+    const base = { name: "Inválido", weeks: 1, workouts: [{ week: 1, weekday: 1, routineKey: "x" }] }
+    const exerciseId = (await catalogExerciseIds(1))[0]!
+    const strength = { items: [{ type: "exercise", exerciseId, sets: { count: 3, setType: "reps", targetReps: 5 } }] }
+    for (const routine of [
+      { key: "x", name: "N", discipline: "swim", content: strength },
+      { key: "x", name: "N", discipline: "swim" },
+      { key: "x", name: "N", endurance: swimContent() },
+      { key: "x", name: "N", discipline: "strength", endurance: swimContent() },
+      { key: "x", name: "N" },
+      { key: "x", name: "N", discipline: "run", endurance: { environment: "pool_25", steps: [] } },
+    ]) {
+      const e = await mcp.fail("create_plan", { ...base, routines: [routine] })
+      assert.ok(["INVALID_INPUT", "BAD_REQUEST"].includes(e.code), `${JSON.stringify(routine).slice(0, 60)}: ${e.code}`)
+    }
+    const deep = await mcp.fail("create_plan", { ...base, routines: [{ key: "x", name: "N", discipline: "run", endurance: { steps: [{ type: "step", phase: "main" }] } }] })
+    assert.equal(deep.code, "INVALID_INPUT")
+    assert.match(deep.message, /routines\.0\.endurance\.steps\.0\.measure/)
+    // Fuerza inline sigue igual
+    const ok = await mcp.ok<{ createdRoutines: unknown[] }>("create_plan", { ...base, routines: [{ key: "x", name: "Fuerza inline", content: strength }] })
+    assert.equal(ok.createdRoutines.length, 1)
+  })
+
+  it("sin el flag endurance: create_plan/update_plan no publican discipline/endurance y plans.create con inline v2 es FORBIDDEN", async () => {
+    const { tools } = await noFlag.client.listTools()
+    const inlineProps = (name: string) => {
+      const routines = (tools.find((t) => t.name === name)!.inputSchema.properties as Record<string, { items: { properties: object } }>).routines!
+      return Object.keys(routines.items.properties)
+    }
+    assert.deepEqual(inlineProps("create_plan").sort(), ["content", "key", "name"])
+    assert.deepEqual(inlineProps("update_plan").sort(), ["content", "key", "name"])
+    const withFlag = (await mcp.client.listTools()).tools
+    const flagged = (withFlag.find((t) => t.name === "create_plan")!.inputSchema.properties as Record<string, { items: { properties: object } }>).routines!
+    assert.ok(["discipline", "endurance"].every((k) => k in flagged.items.properties))
+
+    const body = { name: "Sin flag", weeks: 1, routines: [{ key: "x", name: "N", discipline: "swim", endurance: swimContent() }], workouts: [{ week: 1, weekday: 1, routineKey: "x" }] }
+    const e = await noFlag.fail("create_plan", body)
+    assert.equal(e.code, "INVALID_INPUT")
+
+    // tRPC directo: el flag también se exige en el router
+    const caller = await callerFor(noFlagUser)
+    const [team] = await caller.teams.list()
+    await assert.rejects(
+      () => caller.plans.create({ teamId: team!.team.id, ...body } as never),
+      (err: unknown) => (err as { code?: string }).code === "FORBIDDEN",
+    )
+    // y con fuerza inline el mismo usuario sí puede
+    const exerciseId = (await catalogExerciseIds(1))[0]!
+    const okPlan = await noFlag.ok<{ createdRoutines: unknown[] }>("create_plan", {
+      name: "Fuerza sin flag", weeks: 1,
+      routines: [{ key: "x", name: "F", content: { items: [{ type: "exercise", exerciseId, sets: { count: 3, setType: "reps", targetReps: 5 } }] } }],
+      workouts: [{ week: 1, weekday: 1, routineKey: "x" }],
+    })
+    assert.equal(okPlan.createdRoutines.length, 1)
   })
 
   it("tools/list sigue por debajo del límite de peso con el flag endurance", async () => {

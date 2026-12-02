@@ -6,6 +6,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z, ZodError } from "zod"
 import { applyEdits, editOpSchema, RoutineEditError } from "../../services/ai-routine-edits"
+import { applyEnduranceEdits, ENDURANCE_EDIT_OP_NAMES, EnduranceEditError, MAX_ENDURANCE_EDIT_OPS } from "../../services/endurance-edits"
 import { normalizeText } from "../../services/ai-routine-editor/avoid"
 import { buildEnduranceView, type EnduranceView } from "../../services/endurance-view"
 import { MAX_ENDURANCE_NODES } from "../../services/endurance-content-schema"
@@ -45,7 +46,7 @@ const CONTENT_HELP =
 // pasos anidados sin $ref) pesaba ~8.000 caracteres por herramienta en tools/list (límite de ~80.000 en
 // adversarial.itest.ts); aquí se describe el formato en texto y se valida completo en run()
 // (normalizeEnduranceContent), con errores por ruta igual que cualquier otro campo.
-const enduranceCompactSchema = z
+export const enduranceCompactSchema = z
   .object({
     environment: z.enum(["pool_25", "pool_50", "open_water", "indoor", "outdoor", "track", "trail"]).optional(),
     notes: z.string().max(2000).optional(),
@@ -54,6 +55,14 @@ const enduranceCompactSchema = z
 
 const ENDURANCE_HELP =
   "Contenido de resistencia (natación, ciclismo, carrera): { environment?, notes?, steps: [...] }. Cada paso es { type: \"step\", phase: warmup|main|cooldown|drills|recovery, measure: { kind: \"distance\", meters } | { kind: \"time\", seconds } | { kind: \"open\" }, target?: { zone?, zoneTo?, rpe?, paceSecondsPer100m?, paceSecondsPerKm?, powerPctFtp?, cadenceRpm? }, swim?: { stroke?: free|back|breast|fly|im|choice, variant?: full|kick|pull|drill, equipment?: [pull_buoy|paddles|fins|kickboard|snorkel] }, rest?: { kind: \"rest\" | \"sendoff\", seconds }, label?, notes? } o una repetición { type: \"repeat\", times 2–50, steps[], restAfterSeconds?, label? } (hasta 2 niveles). El id de pasos y bloques es opcional; conserva el de los que no cambien. Se valida completo al guardar; guía y ejemplos en atleta://guia/resistencia. No uses `content` junto con `endurance`."
+
+const ENDURANCE_EDIT_HELP =
+  `Edita una rutina de resistencia (natación, ciclismo, carrera) con 1 a ${MAX_ENDURANCE_EDIT_OPS} operaciones en orden; se guardan juntas y es atómica (si una falla no se aplica ninguna). Los nodeId/parentId (pasos y bloques repeat) salen de get_routine format "detail"; los nodos nuevos reciben id (se devuelve en changes). Cada operación es { op, … }: ` +
+  "add_step { parentId?, index?, step } y add_repeat { parentId?, index?, repeat } (sin parentId en la raíz; sin index al final; step/repeat con el formato de create_routine.endurance), " +
+  "update_step { nodeId, patch: { phase?, measure?, target?, swim?, rest?, label?, notes? } } (merge parcial: target y swim se mezclan campo a campo; null borra el campo o el objeto entero; measure y rest se reemplazan), " +
+  "update_repeat { nodeId, patch: { times?, restAfterSeconds?, label? } } (null borra), remove_node { nodeId } (un bloque se quita con sus pasos), " +
+  "move_node { nodeId, parentId?, index } (index = posición final en el destino; sin parentId a la raíz), set_meta { notes?, environment? } (null borra). " +
+  "Cada operación debe dejar la sesión válida. Guarda en la rutina (no es borrador): confirma con el usuario. expectedUpdatedAt opcional (CONFLICT si la rutina cambió). Devuelve updatedAt, changes y lines (notación de la sesión resultante)."
 
 /** Sin el flag `evaluation` la categoría solo admite "training" (igual que en la web). */
 function categoryInput(ctx: McpToolContext) {
@@ -253,6 +262,35 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
       }
       const updated = await saveRoutineContent(ctx, args.routineId, edited.content, expected)
       return { routineId: args.routineId, updatedAt: updated.updatedAt.toISOString(), changes: compactChanges(edited.changes) }
+    },
+  })
+
+  registerAtletaTool(server, ctx, {
+    name: "edit_endurance_routine",
+    title: "Editar rutina de resistencia (varias operaciones)",
+    description: ENDURANCE_EDIT_HELP,
+    scope: "atleta:write",
+    feature: "endurance",
+    annotations: { destructiveHint: true, idempotentHint: false },
+    input: {
+      routineId: routineIdInput,
+      expectedUpdatedAt: expectedUpdatedAtInput,
+      // Schema compacto (D45): el formato de cada operación va en la descripción y se valida completo aquí
+      ops: z.array(z.object({ op: z.enum(ENDURANCE_EDIT_OP_NAMES) }).passthrough()).min(1).max(MAX_ENDURANCE_EDIT_OPS),
+    },
+    async run(args, ctx) {
+      const { routine, expected } = await loadRoutineForEdit(ctx, args.routineId, args.expectedUpdatedAt, "endurance")
+      let edited: ReturnType<typeof applyEnduranceEdits>
+      try {
+        edited = applyEnduranceEdits(routine.endurance!, args.ops)
+      } catch (err) {
+        if (err instanceof EnduranceEditError) throw new McpToolError("BAD_REQUEST", `${err.message}. No se aplicó ningún cambio.`, { opIndex: err.opIndex })
+        if (err instanceof ZodError) throw new ZodError(err.issues.map((i) => ({ ...i, path: ["ops", ...i.path] })))
+        throw err
+      }
+      const updated = await saveRoutineContent(ctx, args.routineId, edited.content, expected)
+      const view = buildEnduranceView(edited.content)
+      return { routineId: args.routineId, updatedAt: updated.updatedAt.toISOString(), changes: edited.changes, lines: view.lines }
     },
   })
 

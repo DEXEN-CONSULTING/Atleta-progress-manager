@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3a, P3b, P3c y P3d hechos; P3 completo).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3 y P4a y P4b hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 42 decisiones cerradas (D1–D42). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 48 decisiones cerradas (D1–D48). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -82,6 +82,16 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Pruebas: `test/services/endurance-content-input.test.ts`, `test/mcp/format.test.ts`, `test/mcp/server.test.ts` y `test/integration/tools-endurance.itest.ts`. Sin migración.
 - Decisiones nuevas: D43–D45 en [decisiones.md](decisiones.md).
 
+## Hecho: P4b — MCP, edición fina y planes con resistencia (2026-12-02)
+
+- `services/endurance-edits.ts` (puro): `applyEnduranceEdits(content, ops)` → `{content, changes}` con las operaciones `add_step`, `add_repeat`, `update_step`, `update_repeat`, `remove_node`, `move_node` y `set_meta` (D46). Valida tras cada operación con `enduranceContentSchema`; `EnduranceEditError` lleva el índice.
+- Tool `edit_endurance_routine({routineId, expectedUpdatedAt?, ops[1..25]})` (flag `endurance`, scope write): atómica, `CONFLICT` con `expectedUpdatedAt`, devuelve `{updatedAt, changes, lines}`. `loadRoutineForEdit` y `saveRoutineContent` (`tools/skills.ts`) aceptan ahora v2; las herramientas finas de fuerza rechazan v2 apuntando a `edit_endurance_routine`, y esta rechaza fuerza apuntando a `edit_routine`.
+- Planes: `planInlineRoutineInputSchema` = `{key, name, discipline?, content?, endurance?}` con XOR (D47); `prepareInlineRoutines`/`insertInlineRoutines` con ramas v1/v2 y `assertFeature(actor, "endurance")`; el router `plans.create/update` usa el mismo schema. En MCP `discipline` y `endurance` solo se publican con el flag (`inlineRoutineInput`, `planCreateShapeWith`/`planUpdateShapeWith`).
+- `duplicate_routine` v2: ya funcionaba, queda con prueba (D48).
+- Peso de `tools/list` (todos los flags): 64.346 antes; **68.231** ahora. Sin el flag `endurance`: sin cambio (60.687 en la medición con el usuario de la prueba).
+- Pruebas: `test/services/endurance-edits.test.ts`, `test/mcp/server.test.ts` y `test/integration/tools-endurance.itest.ts` (ciclo completo, atomicidad, CONFLICT, planes inline con `schedule_plan` en `dryRun`, sin flag, `plans.create` FORBIDDEN). Sin migración.
+- Pendiente de P4: `estimate_plan` (lectura de carga/volumen de un plan con zonas de un atleta) se movió a P4c junto con zonas e historial.
+
 ## Cómo probar multideporte (cuentas demo)
 
 Con `SEED_DEMO_DATA=true` la API siembra (idempotente) el equipo **Demo Resistencia** (`packages/db/sql/03_accounts.sql`, generado por `build-sql.ts`). Contraseña de las tres cuentas: `12345678` (pública en el repo).
@@ -99,7 +109,7 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 
 ## Siguiente paso
 
-**P4b** (MCP: edición fina de resistencia `edit_endurance_routine`, `estimate_plan` y `create_plan`/`update_plan` con rutinas v2; reusar `buildEnduranceView` y `getEffectiveZones`), luego P4c (zonas e historial: `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` sobre `insights.athleteWeek`) y P4d (guías `atleta://guia/resistencia` y `periodizacion-resistencia` y prompts). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P4c** (zonas e historial: `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` sobre `insights.athleteWeek`, y `estimate_plan` si se mantiene; reusar `buildEnduranceView` y `getEffectiveZones`) luego P4d (guías `atleta://guia/resistencia` y `periodizacion-resistencia` y prompts). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -114,6 +124,6 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por P4 (MCP) del plan de la fase 1 (P1 a P3 ya están hechos): muéstrame un plan
+decisiones.md están cerradas. Empieza por P4c (MCP) del plan de la fase 1 (P1 a P3, P4a y P4b ya están hechos): muéstrame un plan
 corto de implementación antes de escribir código.
 ```

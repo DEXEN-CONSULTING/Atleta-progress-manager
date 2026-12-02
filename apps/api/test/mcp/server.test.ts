@@ -101,6 +101,8 @@ const WRITE_TOOLS = [
   "assign_routine", "assign_sequence", "cancel_assignment",
 ]
 // Solo con el flag training_plans
+// Solo con el flag endurance
+const ENDURANCE_WRITE_TOOLS = ["edit_endurance_routine"]
 const PLAN_READ_TOOLS = ["list_plans", "get_plan"]
 const PLAN_WRITE_TOOLS = ["create_plan", "update_plan", "duplicate_plan", "schedule_plan", "cancel_plan_assignment"]
 
@@ -211,6 +213,20 @@ describe("createMcpServer", () => {
       assert.ok(props(tools1, "get_routine").includes("athleteId"))
       const disc = (tools1.find((t) => t.name === "create_routine")!.inputSchema.properties as Record<string, { enum?: string[] }>).discipline!
       assert.deepEqual(disc.enum, ["strength", "swim", "bike", "run"])
+    })
+
+    it("edit_endurance_routine solo existe con el flag y las ops con op desconocida son INVALID_INPUT sin llamar a la API", async () => {
+      assert.ok(!(await (await connect(makeCtx())).listTools()).tools.some((t) => t.name === "edit_endurance_routine"))
+      const calls: Call[] = []
+      const client = await connect(makeCtx({ features: ["mcp", "endurance"], calls }))
+      const tool = (await client.listTools()).tools.find((t) => t.name === "edit_endurance_routine")!
+      assert.equal(tool.annotations?.readOnlyHint, false)
+      assert.deepEqual(Object.keys(tool.inputSchema.properties as object).sort(), ["expectedUpdatedAt", "ops", "routineId"])
+      const r = await client.callTool({ name: "edit_endurance_routine", arguments: { routineId: ROUTINE, ops: [{ op: "explode" }] } })
+      assert.equal(errorOf(r).code, "INVALID_INPUT")
+      const empty = await client.callTool({ name: "edit_endurance_routine", arguments: { routineId: ROUTINE, ops: [] } })
+      assert.equal(errorOf(empty).code, "INVALID_INPUT")
+      assert.equal(calls.length, 0)
     })
 
     it("create_routine: discipline y endurance se exigen entre sí, son excluyentes con content y se normalizan", async () => {
@@ -460,7 +476,7 @@ describe("createMcpServer con todos los flags", () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name)
     assert.equal(new Set(names).size, names.length)
-    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS].sort())
+    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS].sort())
     for (const t of tools) assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...PLAN_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
     for (const name of ["update_plan", "cancel_plan_assignment"]) assert.equal(tools.find((t) => t.name === name)!.annotations?.destructiveHint, true, name)
 

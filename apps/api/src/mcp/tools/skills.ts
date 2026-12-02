@@ -11,7 +11,7 @@
 // También exporta los pasos comunes que usa edit_routine (tools/routines.ts).
 
 import { db } from "@atleta/db/client"
-import { exercise, type RoutineContent } from "@atleta/db/schema"
+import { exercise, type EnduranceContent, type RoutineContent } from "@atleta/db/schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { TRPCError } from "@trpc/server"
 import { and, inArray } from "drizzle-orm"
@@ -37,17 +37,25 @@ export const expectedUpdatedAtInput = z
 
 type LoadedRoutine = Awaited<ReturnType<McpToolContext["caller"]["routines"]["get"]>>
 
-/** Las herramientas de edición fina solo operan sobre rutinas de fuerza; la de resistencia llega después (P4b). */
+/** Las herramientas de edición fina de fuerza solo operan sobre rutinas de fuerza; la resistencia tiene edit_endurance_routine (P4b). */
 function assertStrengthRoutine(routine: LoadedRoutine) {
   if (routine.endurance) {
-    throw new McpToolError("BAD_REQUEST", "Esta herramienta solo edita rutinas de fuerza. Para una rutina de resistencia usa update_routine con el contenido completo (get_routine con format \"detail\" devuelve `endurance`); la edición fina llega pronto.")
+    throw new McpToolError("BAD_REQUEST", "Esta herramienta solo edita rutinas de fuerza. Para una rutina de resistencia usa edit_endurance_routine (edición por operaciones sobre pasos y bloques) o update_routine con el contenido completo (get_routine con format \"detail\" devuelve `endurance`).")
+  }
+}
+
+/** edit_endurance_routine solo opera sobre rutinas de resistencia. */
+function assertEnduranceRoutine(routine: LoadedRoutine) {
+  if (!routine.endurance) {
+    throw new McpToolError("BAD_REQUEST", "Esta rutina es de fuerza: usa edit_routine (o las herramientas de edición de fuerza). edit_endurance_routine solo edita rutinas de natación, ciclismo o carrera.")
   }
 }
 
 /** Rutina guardada + la versión contra la que se escribirá. */
-export async function loadRoutineForEdit(ctx: McpToolContext, routineId: string, expectedUpdatedAt?: string) {
+export async function loadRoutineForEdit(ctx: McpToolContext, routineId: string, expectedUpdatedAt?: string, kind: "strength" | "endurance" = "strength") {
   const routine: LoadedRoutine = await ctx.caller.routines.get({ id: routineId })
-  assertStrengthRoutine(routine)
+  if (kind === "strength") assertStrengthRoutine(routine)
+  else assertEnduranceRoutine(routine)
   // Si ya es otra versión, se falla antes de editar sobre un contenido que el cliente no vio
   // (updateContent lo vuelve a comprobar con la fila bloqueada)
   if (expectedUpdatedAt !== undefined && Date.parse(expectedUpdatedAt) !== routine.updatedAt.getTime()) {
@@ -106,8 +114,8 @@ export async function knownExercises(ctx: McpToolContext, routine: LoadedRoutine
 }
 
 /** Guarda el contenido editado con la versión esperada. */
-export async function saveRoutineContent(ctx: McpToolContext, routineId: string, content: RoutineContent, expected: string) {
-  assertRoutineLimits(content)
+export async function saveRoutineContent(ctx: McpToolContext, routineId: string, content: RoutineContent | EnduranceContent, expected: string) {
+  if (content.v === 1) assertRoutineLimits(content)
   return ctx.caller.routines.updateContent({ id: routineId, content, expectedUpdatedAt: expected })
 }
 

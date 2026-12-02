@@ -93,7 +93,35 @@ La entrada es `{ environment?, notes?, steps[] }` con los mismos campos del sche
 repiten y valida con `enduranceContentSchema` (topes de la sesión, ambiente según la disciplina, etc.);
 `toEnduranceInput(content)` es la inversa (formato `detail` de `get_routine`, conserva los ids). Peso de
 `tools/list`: el campo se publica compacto y se valida completo en `run()` (D45); con todos los flags pesa
-~64.300 caracteres (límite de prueba: 80.000).
+~68.200 caracteres (límite de prueba: 80.000); sin el flag no cambia.
+
+### Edición fina de resistencia (`endurance-edits.ts`, P4b)
+
+`edit_endurance_routine` (flag `endurance`, W, coach) aplica de 1 a 25 operaciones en orden sobre el árbol de pasos y
+bloques y las guarda juntas (atómica; `CONFLICT` con `expectedUpdatedAt`; D46). Cada operación es `{ op, … }`, con
+`nodeId`/`parentId` de `get_routine` format "detail" (los nodos nuevos reciben id, que sale en `changes`):
+
+| `op` | Campos | Efecto |
+|---|---|---|
+| `add_step` / `add_repeat` | `{parentId?, index?, step \| repeat}` | agrega al final (o en `index`) de la raíz o del bloque `parentId`; el `type` del nodo es opcional |
+| `update_step` | `{nodeId, patch: {phase?, measure?, target?, swim?, rest?, label?, notes?}}` | merge parcial; `target` y `swim` se mezclan campo a campo; `measure` y `rest` se reemplazan; `null` borra el campo (o el objeto entero) |
+| `update_repeat` | `{nodeId, patch: {times?, restAfterSeconds?, label?}}` | `null` borra `restAfterSeconds` o `label` |
+| `remove_node` | `{nodeId}` | quita el paso o el bloque con todo lo que contiene |
+| `move_node` | `{nodeId, parentId?, index}` | lo lleva a la raíz o a un bloque; `index` es la posición final en el destino |
+| `set_meta` | `{notes?, environment?}` | notas y ambiente de la sesión (`null` borra) |
+
+Tras cada operación la sesión completa se valida (topes, ambiente según la disciplina, ritmos por disciplina, 2
+niveles de bloques, ids únicos): un error es `BAD_REQUEST` con `ops.N (op): …` y `details.opIndex` (base 0) y no se
+guarda nada. La respuesta es `{routineId, updatedAt, changes[{opIndex, type, nodeId?, summary}], lines}` (`lines` =
+notación de la sesión resultante con zonas por defecto). Una rutina de fuerza se rechaza apuntando a `edit_routine`.
+El schema publicado de `ops` es compacto (solo `op`; el formato va en la descripción) y se valida completo en `run()`.
+
+### Rutinas inline de resistencia en planes (P4b)
+
+Con el flag `endurance`, `routines[]` de `create_plan` y `update_plan` acepta además `{key, name, discipline, endurance}`
+(`discipline` = `swim`, `bike` o `run`; mismo `endurance` que `create_routine`) en lugar de `content`; son excluyentes
+y los huecos las referencian por `routineKey` como siempre (D47). `plans.create/update` por tRPC usan el mismo schema
+y exigen el flag (`FORBIDDEN`). Sin el flag el schema publicado no cambia y esos campos son `INVALID_INPUT`.
 
 ### Reglas de seguridad corregidas en A
 
@@ -316,6 +344,7 @@ guardar, asignar, cancelar o archivar".
 | `create_routine` | W, coach | `{teamId?, name 1..120, category?="training", kind?="main" (solo entrenamientos), content?: RoutineContentInput, discipline?, endurance? (flag endurance)}` | `{routineId, teamId, name, kind, updatedAt, itemCount}` (+ `discipline` en resistencia) |
 | `update_routine` | W, coach | `{routineId, expectedUpdatedAt, name?, kind?, content?, endurance? (flag endurance)}` (al menos uno) | `{routineId, name, kind, updatedAt, itemCount}` (+ `discipline`); `CONFLICT` |
 | `edit_routine` | W, coach | `{routineId, expectedUpdatedAt?, ops[1..25]}` (operaciones `{op, …}` del editor) | `{routineId, updatedAt, changes[{type,itemId,summary}]}`; atómica |
+| `edit_endurance_routine` | W, coach (flag endurance) | `{routineId, expectedUpdatedAt?, ops[1..25]}` (`add_step`, `add_repeat`, `update_step`, `update_repeat`, `remove_node`, `move_node`, `set_meta`; ver "Edición fina de resistencia") | `{routineId, updatedAt, changes[{opIndex,type,nodeId?,summary}], lines}`; atómica |
 | `add_exercise`, `replace_exercise`, `remove_item`, `move_item`, `update_sets`, `update_item_fields`, `update_block`, `adjust_difficulty`, `adjust_rest` | W, coach | `{routineId, expectedUpdatedAt?}` + la entrada de la habilidad | `{routineId, updatedAt, saved, result, message?, changes[]}` |
 | `duplicate_routine` | W, coach | `{routineId, name?}` | `{routineId, name, updatedAt}` |
 | `archive_routine` | W, coach, destructiva | `{routineId, archived?=true}` | `{routineId, archived, updatedAt}` |
@@ -334,8 +363,8 @@ Las herramientas de planes (`list_plans`, `get_plan`, `create_plan`, `update_pla
   series resumidas como "3 × 8 reps @ RPE 7"); "detail" da `content` exactamente en el formato de entrada
   (`toContentInput`), listo para modificar y enviar a `update_routine`, conservando los ids. En rutinas de
   resistencia "outline" da `lines` (la notación de `@atleta/endurance`) y `estimate`, y "detail" da `endurance`
-  (sin `content`). Las herramientas de edición fina (`add_exercise`, `update_sets`…) siguen siendo solo de fuerza:
-  una rutina de resistencia se reemplaza completa con `update_routine`.
+  (sin `content`). Las herramientas de edición fina (`add_exercise`, `update_sets`…) y `edit_routine` son solo de
+  fuerza: una rutina de resistencia se edita con `edit_endurance_routine` o se reemplaza completa con `update_routine`.
 - Las ediciones guardan directamente (no hay borrador). `expectedUpdatedAt` es obligatorio en `update_routine`
   y opcional en `edit_routine` y las habilidades: si no coincide con la rutina falla con `CONFLICT`
   (`details.updatedAt` = versión vigente) antes de editar; sin él se usa el `updatedAt` recién leído.
@@ -515,7 +544,7 @@ cualquier rol).
 |---|---|---|
 | `list_plans` (R) | `{teamId?, includeArchived?}` | `{teamId, plans[{planId, name, goal, weeks, status, workoutCount, activeAssignments, updatedAt}]}` |
 | `get_plan` (R) | `{planId}` | `{planId, teamId, name, description, goal, weeks, status, createdAt, updatedAt, schedule[{week, name, focus, notes, days[{weekday, workouts[{workoutId, position, routineId, routineName, notes}]}]}], assignments[{assignmentId, startDate, status, createdAt, cancelledAt, athletes[{athleteId, name}], sessions{total, completed, cancelled}}]}` |
-| `create_plan` (W, coach) | `{teamId?, name, description?, goal?, weeks, weekMeta?[{week, name?, focus?, notes?}], routines?[{key, name, content}], workouts[{week, weekday, routineId? \| routineKey?, notes?}]}` | `{planId, updatedAt, createdRoutines[{key, routineId}], workoutCount}` |
+| `create_plan` (W, coach) | `{teamId?, name, description?, goal?, weeks, weekMeta?[{week, name?, focus?, notes?}], routines?[{key, name, content}] (con el flag endurance también `{key, name, discipline, endurance}`), workouts[{week, weekday, routineId? \| routineKey?, notes?}]}` | `{planId, updatedAt, createdRoutines[{key, routineId}], workoutCount}` |
 | `update_plan` (W, coach, destructiva) | `{planId, expectedUpdatedAt, name?, description?, goal?, weeks?, status?, weekMeta?, routines?, addWorkouts?, removeWorkoutIds?, replaceWorkouts?}` (`null` borra `description`, `goal` o un campo de `weekMeta`; `replaceWorkouts` no se combina con `addWorkouts` ni `removeWorkoutIds`) | `{planId, updatedAt, createdRoutines, workoutCount}`; `CONFLICT` |
 | `duplicate_plan` (W, coach) | `{planId, name?, copyRoutines?=false}` | `{planId, name, updatedAt, workoutCount, createdRoutines[{sourceRoutineId, routineId, name}]}` |
 | `schedule_plan` (W, coach) | `{planId, athleteIds[1..50], startDate, dryRun?=false}` | `{assignmentId \| null, dryRun, startDate, athleteIds, sessions[{date, week, weekday, position, workoutId, routineId, routineName, sessionId?, status?}], skipped[{workoutId, week, weekday, reason}], duplicateOf?}` (`duplicateOf` solo en `dryRun`); `CONFLICT` con `details.assignmentId` si ya está programado igual |

@@ -4,6 +4,7 @@
 // La lógica con base de datos vive en training-plans.ts. Ver docs/mcp.md.
 
 import { z } from "zod"
+import { enduranceContentInputSchema, ROUTINE_DISCIPLINES } from "./endurance-content-input"
 import { routineContentInputSchema } from "./routine-content-input"
 
 // ─── Límites v1 ────────────────────────────────────────────────────────────────
@@ -43,14 +44,37 @@ export const planWeekMetaInputSchema = z
   })
   .strict()
 
-/** Rutina nueva creada junto con el plan; los huecos la referencian por `key`. */
+const routineName = z.string().trim().min(1).max(MAX_PLAN_NAME_CHARS)
+const KEY_DESCRIPTION = "Clave local para referenciarla desde workouts[].routineKey"
+
+/** Rutina de fuerza nueva creada junto con el plan (lo que publican las herramientas MCP sin el flag `endurance`). */
+export const planInlineStrengthRoutineSchema = z
+  .object({ key: routineKey.describe(KEY_DESCRIPTION), name: routineName, content: routineContentInputSchema })
+  .strict()
+
+/**
+ * Rutina nueva creada junto con el plan; los huecos la referencian por `key`. Fuerza: `content` (sin `discipline`
+ * o con `strength`). Resistencia: `discipline` (swim, bike, run) y `endurance` (D47); exige el flag `endurance`.
+ */
 export const planInlineRoutineInputSchema = z
   .object({
-    key: routineKey.describe("Clave local para referenciarla desde workouts[].routineKey"),
-    name: z.string().trim().min(1).max(MAX_PLAN_NAME_CHARS),
-    content: routineContentInputSchema,
+    key: routineKey.describe(KEY_DESCRIPTION),
+    name: routineName,
+    discipline: z.enum(ROUTINE_DISCIPLINES).optional(),
+    content: routineContentInputSchema.optional(),
+    endurance: enduranceContentInputSchema.optional(),
   })
   .strict()
+  .superRefine((r, ctx) => {
+    const d = r.discipline ?? "strength"
+    if (d === "strength") {
+      if (r.endurance) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endurance"], message: "`endurance` solo aplica a rutinas de natación, ciclismo o carrera: indica discipline (swim, bike o run) o usa `content` para fuerza" })
+      else if (!r.content) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["content"], message: "Falta `content` (rutina de fuerza)" })
+    } else {
+      if (r.content) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["content"], message: `Una rutina de ${d} usa \`endurance\`, no \`content\` (que es para fuerza)` })
+      if (!r.endurance) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endurance"], message: `Una rutina de ${d} requiere \`endurance\` con sus pasos` })
+    }
+  })
 
 /** Hueco del plan: semana + día + rutina (por id existente o por key de `routines`). */
 export const planWorkoutInputSchema = z
@@ -72,8 +96,8 @@ export type PlanWeekMetaInput = z.infer<typeof planWeekMetaInputSchema>
 export type PlanInlineRoutineInput = z.infer<typeof planInlineRoutineInputSchema>
 export type PlanWorkoutInput = z.infer<typeof planWorkoutInputSchema>
 
+const routineListOf = <T extends z.ZodTypeAny>(item: T) => z.array(item).max(MAX_PLAN_INLINE_ROUTINES)
 const weekMetaList = z.array(planWeekMetaInputSchema).max(MAX_PLAN_WEEKS)
-const routineList = z.array(planInlineRoutineInputSchema).max(MAX_PLAN_INLINE_ROUTINES)
 const workoutList = z.array(planWorkoutInputSchema).max(MAX_PLAN_WORKOUTS)
 
 // Reglas cruzadas comunes a create y update
@@ -107,15 +131,17 @@ function checkKeysAndWeekMeta(
 // ─── Operaciones ──────────────────────────────────────────────────────────────
 
 /** Shape de create (sin teamId: el router lo exige y la herramienta MCP lo resuelve). */
-export const planCreateShape = {
+export const planCreateShapeWith = <T extends z.ZodTypeAny>(inlineRoutine: T) => ({
   name: z.string().trim().min(1).max(MAX_PLAN_NAME_CHARS),
   description: z.string().trim().max(MAX_PLAN_DESCRIPTION_CHARS).optional(),
   goal: z.string().trim().max(MAX_PLAN_GOAL_CHARS).optional(),
   weeks: week.describe(`Número de semanas (1..${MAX_PLAN_WEEKS})`),
   weekMeta: weekMetaList.optional(),
-  routines: routineList.optional(),
+  routines: routineListOf(inlineRoutine).optional(),
   workouts: workoutList,
-}
+})
+/** Shape completo (router tRPC): rutinas inline de fuerza o resistencia. */
+export const planCreateShape = planCreateShapeWith(planInlineRoutineInputSchema)
 
 type PlanCreateFields = z.infer<z.ZodObject<typeof planCreateShape>>
 
@@ -134,7 +160,7 @@ export const planCreateInputSchema = z
   .strict()
   .superRefine(checkPlanCreate)
 
-export const planUpdateShape = {
+export const planUpdateShapeWith = <T extends z.ZodTypeAny>(inlineRoutine: T) => ({
   planId: z.string().uuid(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).describe("updatedAt que devolvió la última lectura o escritura del plan"),
   name: z.string().trim().min(1).max(MAX_PLAN_NAME_CHARS).optional(),
@@ -143,11 +169,12 @@ export const planUpdateShape = {
   weeks: week.optional(),
   status: planStatusSchema.optional(),
   weekMeta: weekMetaList.optional().describe("Cambia nombre/enfoque/notas de esas semanas (null borra el campo)"),
-  routines: routineList.optional(),
+  routines: routineListOf(inlineRoutine).optional(),
   addWorkouts: workoutList.optional(),
   removeWorkoutIds: z.array(z.string().uuid()).max(MAX_PLAN_WORKOUTS).optional(),
   replaceWorkouts: workoutList.optional().describe("Reemplaza TODOS los huecos del plan (no combina con addWorkouts/removeWorkoutIds)"),
-}
+})
+export const planUpdateShape = planUpdateShapeWith(planInlineRoutineInputSchema)
 
 type PlanUpdateFields = z.infer<z.ZodObject<typeof planUpdateShape>>
 

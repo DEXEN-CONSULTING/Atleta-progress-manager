@@ -10,17 +10,22 @@ import {
   MAX_PLAN_WEEKS,
   MAX_PLAN_WORKOUTS,
   MAX_SCHEDULE_SESSIONS,
+  MAX_ROUTINE_KEY_CHARS,
   planCancelAssignmentShape,
-  planCreateShape,
+  planCreateShapeWith,
   planDuplicateShape,
+  planInlineStrengthRoutineSchema,
   planScheduleShape,
-  planUpdateShape,
+  planUpdateShapeWith,
 } from "../../services/training-plan-input"
+import { ROUTINE_DISCIPLINES } from "../../services/endurance-content-input"
+import { routineContentInputSchema } from "../../services/routine-content-input"
 import { resolveTeamId } from "../context"
 import { McpToolError } from "../errors"
 import { toResourceError } from "../resources"
 import { isToolAvailable, registerAtletaTool } from "../tool"
 import type { McpToolContext } from "../types"
+import { enduranceCompactSchema } from "./routines"
 import { addSearchFetchProvider, webUrl, type FetchResult, type SearchResult } from "./search-fetch"
 
 const FEATURE = "training_plans" as const
@@ -30,7 +35,31 @@ const CALENDAR_RULES =
   "Calendario: weekday ISO (1 = lunes … 7 = domingo); la semana 1 es la semana lunes–domingo que contiene startDate; " +
   "fecha = lunes de esa semana + (semana − 1)·7 + (weekday − 1). Los huecos antes de startDate, antes de hoy (UTC) o sin rutina se omiten y se reportan en skipped."
 
+/**
+ * Rutina nueva dentro de `routines[]`. Sin el flag `endurance` es la de fuerza de siempre (mismo schema publicado
+ * que antes de P4b); con él admite también `discipline` + `endurance` (formato de create_routine, compacto: se
+ * valida completo al guardar; D45, D47).
+ */
+function inlineRoutineInput(ctx: McpToolContext): z.ZodTypeAny {
+  if (!ctx.features.has("endurance")) return planInlineStrengthRoutineSchema
+  return z
+    .object({
+      key: z.string().trim().min(1).max(MAX_ROUTINE_KEY_CHARS).describe("Clave local para referenciarla desde workouts[].routineKey"),
+      name: z.string().trim().min(1).max(120),
+      content: routineContentInputSchema.optional().describe("Rutina de fuerza (sin discipline o con strength)"),
+      discipline: z.enum(ROUTINE_DISCIPLINES).optional().describe("swim, bike o run: la rutina usa `endurance` en vez de `content`"),
+      endurance: enduranceCompactSchema.optional().describe("Con discipline swim|bike|run: mismo formato que create_routine.endurance (atleta://guia/resistencia)"),
+    })
+    .strict()
+}
+
 export function registerPlanTools(server: McpServer, ctx: McpToolContext): void {
+  const inlineRoutine = inlineRoutineInput(ctx)
+  const planCreateShape = planCreateShapeWith(inlineRoutine)
+  const planUpdateShape = planUpdateShapeWith(inlineRoutine)
+  const ENDURANCE_NOTE = ctx.features.has("endurance")
+    ? " Las rutinas de resistencia nuevas llevan discipline (swim, bike, run) y endurance en vez de content."
+    : ""
   registerAtletaTool(server, ctx, {
     name: "list_plans",
     title: "Listar planes",
@@ -65,6 +94,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       `Crea un plan de 1 a ${MAX_PLAN_WEEKS} semanas en una sola transacción. Cada entrenamiento (workouts[]) va en una semana y un día ` +
       "ISO (1 = lunes … 7 = domingo) y referencia exactamente una rutina: routineId (rutina de entrenamiento existente, no archivada) " +
       "o routineKey (una rutina nueva definida en routines[] con key, name y content, con el mismo formato de contenido que create_routine). " +
+      ENDURANCE_NOTE.trimStart() + (ENDURANCE_NOTE ? " " : "") +
       `Varios entrenamientos el mismo día se ordenan como llegan. Máximo ${MAX_PLAN_WORKOUTS} entrenamientos. El plan se crea en borrador ` +
       "y no asigna nada: después usa schedule_plan. Confirma el plan con el usuario antes de crearlo.",
     scope: "atleta:write",
@@ -73,7 +103,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     input: { teamId: teamIdInput, ...planCreateShape },
     run: async (args, c) => {
       const teamId = await resolveTeamId(c, args.teamId, "coach")
-      return c.caller.plans.create({ ...args, teamId })
+      return c.caller.plans.create({ ...args, teamId } as Parameters<typeof c.caller.plans.create>[0])
     },
   })
 
@@ -84,12 +114,12 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "Modifica un plan con concurrencia optimista (expectedUpdatedAt = updatedAt de get_plan; si cambió → CONFLICT). " +
       "Permite cambiar nombre, descripción, objetivo, semanas, estado (draft/active/archived), metadatos por semana, " +
       "agregar huecos (addWorkouts, con rutinas nuevas en routines[]), quitarlos (removeWorkoutIds) o reemplazarlos todos " +
-      "(replaceWorkouts). Reducir semanas solo se permite si no quedan huecos fuera. No cambia lo ya programado.",
+      "(replaceWorkouts). Reducir semanas solo se permite si no quedan huecos fuera. No cambia lo ya programado." + ENDURANCE_NOTE,
     scope: "atleta:write",
     feature: FEATURE,
     annotations: { destructiveHint: true },
     input: planUpdateShape,
-    run: (args, c) => c.caller.plans.update(args),
+    run: (args, c) => c.caller.plans.update(args as Parameters<typeof c.caller.plans.update>[0]),
   })
 
   registerAtletaTool(server, ctx, {

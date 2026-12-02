@@ -21,15 +21,20 @@ import {
   trainingPlanWorkout,
   trainingSession,
   user,
+  isEnduranceContent,
+  type AnyRoutineContent,
+  type Discipline,
   type RoutineContent,
 } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
+import { ZodError } from "zod"
 import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails } from "../mcp/errors"
 import { assertCoach, assertMember } from "../routers/teams"
 import { assertExercisesVisible } from "./exercise-visibility"
 import { computePlanCalendar, type PlanCalendarSkip } from "./plan-calendar"
+import { normalizeEnduranceContent } from "./endurance-content-input"
 import { normalizeRoutineContent } from "./routine-content-input"
 import { cloneRoutineContent, flattenContent } from "./routine-content"
 import { notifyWorkoutAssigned } from "./push"
@@ -71,15 +76,29 @@ function nextUpdatedAt(previous?: Date): Date {
   return previous && now.getTime() <= previous.getTime() ? new Date(previous.getTime() + 1) : now
 }
 
-type PreparedRoutine = { key: string; name: string; content: RoutineContent }
+type PreparedRoutine = { key: string; name: string; discipline: Discipline; content: AnyRoutineContent }
 
 /**
  * Normaliza el contenido de las rutinas inline y exige que sus ejercicios sean visibles
  * para quien edita (mismo criterio que routines.updateContent). Fuera de la transacción.
+ * Las de resistencia (`discipline` swim, bike o run con `endurance`) exigen el flag `endurance` (D47) y no
+ * tienen ejercicios que comprobar.
  */
 async function prepareInlineRoutines(actor: PlanActor, teamId: string, routines: PlanInlineRoutineInput[] | undefined) {
-  const prepared: PreparedRoutine[] = (routines ?? []).map((r) => ({ key: r.key, name: r.name, content: normalizeRoutineContent(r.content) }))
-  const exerciseIds = prepared.flatMap((r) => flattenContent(r.content).map((e) => e.exerciseId))
+  const list = routines ?? []
+  if (list.some((r) => (r.discipline ?? "strength") !== "strength")) assertFeature(actor, "endurance")
+  const prepared: PreparedRoutine[] = list.map((r, i) => {
+    const discipline = r.discipline ?? "strength"
+    if (discipline === "strength") return { key: r.key, name: r.name, discipline, content: normalizeRoutineContent(r.content!) }
+    try {
+      return { key: r.key, name: r.name, discipline, content: normalizeEnduranceContent(r.endurance, discipline) }
+    } catch (err) {
+      if (!(err instanceof ZodError)) throw err
+      const where = err.issues.slice(0, 3).map((x) => `routines.${i}.endurance.${x.path.join(".")}: ${x.message}`).join("; ")
+      throw badRequest(where)
+    }
+  })
+  const exerciseIds = prepared.flatMap((r) => (isEnduranceContent(r.content) ? [] : flattenContent(r.content).map((e) => e.exerciseId)))
   await assertExercisesVisible(exerciseIds, { userId: actor.id, teamId })
   return prepared
 }
@@ -112,7 +131,11 @@ async function insertInlineRoutines(tx: Tx, actor: PlanActor, teamId: string, pr
   const now = new Date()
   const rows = await tx
     .insert(routine)
-    .values(prepared.map((r) => ({ name: r.name, teamId, createdBy: actor.id, category: "training" as const, kind: "main" as const, content: r.content, createdAt: now, updatedAt: now })))
+    .values(prepared.map((r) => ({
+      name: r.name, teamId, createdBy: actor.id, category: "training" as const, kind: "main" as const, discipline: r.discipline,
+      // La columna se tipa v1 (D18): el contenido v2 se guarda tal cual y se proyecta al salir
+      content: r.content as RoutineContent, createdAt: now, updatedAt: now,
+    })))
     .returning({ id: routine.id })
   const created = prepared.map((r, i) => ({ key: r.key, routineId: rows[i]!.id }))
   for (const c of created) keyToId.set(c.key, c.routineId)

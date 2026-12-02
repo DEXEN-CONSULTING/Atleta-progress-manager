@@ -31,7 +31,7 @@ export const MAX_ENDURANCE_INPUT_JSON_CHARS = 60_000
 
 const optionalId = z.string().uuid().optional()
 
-const stepInputSchema = enduranceStepSchema.extend({ id: optionalId })
+export const stepInputSchema = enduranceStepSchema.extend({ id: optionalId })
 
 const repeatFields = {
   type: z.literal("repeat"),
@@ -59,7 +59,7 @@ const innerRepeatInputSchema = z
   })
   .strict()
 
-const outerRepeatInputSchema = z
+export const outerRepeatInputSchema = z
   .object({
     ...repeatFields,
     steps: z.array(z.discriminatedUnion("type", [stepInputSchema, innerRepeatInputSchema])).min(1).max(MAX_ENDURANCE_NODES),
