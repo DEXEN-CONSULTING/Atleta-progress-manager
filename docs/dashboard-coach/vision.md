@@ -145,3 +145,6 @@ Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (vista del atlet
 | V32 | Cada plantilla es **personal** del coach y puede **publicarse al equipo** | Cada quien trabaja sus borradores; lo probado se comparte |
 | V33 | Editar una plantilla **no cambia lo ya asignado** (lo asignado es copia) | Mismo modelo que las rutinas hoy; nadie ve su plan cambiar sin aviso |
 | V34 | Se busca por **disciplina, fase y duración**, con vista previa de la **curva de carga** | Se elige por la forma del trabajo, no solo por el nombre |
+| V35 | Vista principal **B · lista + panel**, con un botón para cambiar a **C · jerarquía** | La lista escala con 50+ plantillas; la jerarquía explica cómo se arma una plantilla cuando hace falta |
+
+Vista previa: https://claude.ai/artifact/7eHSSYYtBJ3Pagc72Sfujf
