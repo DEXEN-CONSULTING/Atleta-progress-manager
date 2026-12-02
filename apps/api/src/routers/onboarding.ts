@@ -32,7 +32,7 @@ export const onboardingRouter = router({
     const own = await db
       .select({ id: routine.id, content: routine.content })
       .from(routine)
-      .where(and(eq(routine.teamId, teamId), eq(routine.createdBy, userId), eq(routine.category, "training")))
+      .where(and(eq(routine.teamId, teamId), eq(routine.createdBy, userId), eq(routine.category, "training"), eq(routine.discipline, "strength")))
       .orderBy(asc(routine.createdAt))
     const scope = own.map((r) => r.id)
     // El tutorial asigna el más reciente que ya tiene ejercicios (el que acaba de armar); si ninguno

@@ -37,9 +37,17 @@ export const expectedUpdatedAtInput = z
 
 type LoadedRoutine = Awaited<ReturnType<McpToolContext["caller"]["routines"]["get"]>>
 
+/** Las herramientas de edición fina solo operan sobre rutinas de fuerza; la resistencia llega en P4. */
+function assertStrengthRoutine(routine: LoadedRoutine) {
+  if (routine.discipline !== "strength") {
+    throw new McpToolError("BAD_REQUEST", "La edición de rutinas de resistencia por MCP llega en P4: por ahora solo se pueden editar rutinas de fuerza.")
+  }
+}
+
 /** Rutina guardada + la versión contra la que se escribirá. */
 export async function loadRoutineForEdit(ctx: McpToolContext, routineId: string, expectedUpdatedAt?: string) {
   const routine: LoadedRoutine = await ctx.caller.routines.get({ id: routineId })
+  assertStrengthRoutine(routine)
   // Si ya es otra versión, se falla antes de editar sobre un contenido que el cliente no vio
   // (updateContent lo vuelve a comprobar con la fila bloqueada)
   if (expectedUpdatedAt !== undefined && Date.parse(expectedUpdatedAt) !== routine.updatedAt.getTime()) {
@@ -167,6 +175,7 @@ export function registerSkillTools(server: McpServer, ctx: McpToolContext): void
       const { routineId, avoid, easier, ...rest } = args
       const input = findAlternativesSkill.inputSchema!.parse(rest)
       const routine: LoadedRoutine = await ctx.caller.routines.get({ id: routineId })
+      assertStrengthRoutine(routine)
       const rt = createRuntime({
         original: routine.content,
         names: { ...routine.exerciseNames },

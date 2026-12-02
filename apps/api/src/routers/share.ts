@@ -257,6 +257,9 @@ export const shareRouter = router({
           message: "Solo puedes compartir rutinas de entrenamiento",
         })
       }
+      if (r.discipline !== "strength") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Compartir rutinas de resistencia por enlace aún no está disponible" })
+      }
       if (r.content.items.length === 0) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Agrega ejercicios antes de compartir la rutina" })
       }

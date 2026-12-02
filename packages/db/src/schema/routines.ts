@@ -114,6 +114,14 @@ export type EnduranceContent = {
   steps: EnduranceNode[]
 }
 
+/** Cualquier contenido guardado en `routine.content` / `training_session.routine_snapshot`: v1 (fuerza) o v2 (resistencia). */
+export type AnyRoutineContent = RoutineContent | EnduranceContent
+
+/** Guard: contenido v2 (resistencia). Acepta null/undefined y cualquier valor desconocido. */
+export function isEnduranceContent(c: unknown): c is EnduranceContent {
+  return typeof c === "object" && c !== null && (c as { v?: unknown }).v === 2
+}
+
 // ─── Schema ────────────────────────────────────────────────────────────────────
 
 export const routineCategoryEnum = pgEnum("routine_category", ["evaluation", "training"])
@@ -137,7 +145,7 @@ export const routine = pgTable("routine", {
   discipline: disciplineEnum("discipline").notNull().default("strength"),
   // El tipo de la columna sigue siendo v1: ensancharlo a `RoutineContent | EnduranceContent` rompe ~100 usos
   // (api, web, mobile). Las rutinas de resistencia guardan `EnduranceContent` (v: 2) y se leen con
-  // `routineAnyContentSchema`; los consumidores se adaptan en P3.
+  // `routineAnyContentSchema`; las salidas de la API lo proyectan (`toRoutineOutput`, D27).
   content:   jsonb("content").$type<RoutineContent>().notNull().default({ v: 1, items: [] } as RoutineContent),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

@@ -39,6 +39,9 @@ type RoutineRow = {
   updatedAt: Date | string
   archivedAt: Date | string | null
   content: RoutineContent
+  /** Resistencia (v2): el contenido real; `content` es un placeholder vacío (D27). P4 lo expone completo. */
+  discipline?: string
+  endurance?: { steps: readonly unknown[] } | null
 }
 
 export function countExercises(content: RoutineContent): number {
@@ -53,7 +56,8 @@ export function toRoutineSummary(r: RoutineRow) {
     kind: r.kind,
     updatedAt: iso(r.updatedAt),
     archived: r.archivedAt != null,
-    itemCount: r.content.items.length,
+    ...(r.endurance && { discipline: r.discipline }),
+    itemCount: r.endurance ? r.endurance.steps.length : r.content.items.length,
     exerciseCount: countExercises(r.content),
   }
 }

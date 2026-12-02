@@ -1,4 +1,12 @@
-import type { RoutineContent, RoutineExerciseContent, RoutineSet } from "@atleta/db/schema"
+import {
+  isEnduranceContent,
+  type AnyRoutineContent,
+  type EnduranceContent,
+  type EnduranceNode,
+  type RoutineContent,
+  type RoutineExerciseContent,
+  type RoutineSet,
+} from "@atleta/db/schema"
 
 export type FlatExercise = RoutineExerciseContent & {
   blockId: string | null
@@ -70,7 +78,11 @@ export function targetsForExercise(sets: RoutineSet[]) {
  * (lo usan routines.duplicate y duplicate_plan con copyRoutines). Los ids no se pueden
  * reutilizar porque athleteSetCompletion.routineExerciseId referencia RoutineExerciseContent.id.
  */
-export function cloneRoutineContent(content: RoutineContent): RoutineContent {
+export function cloneRoutineContent(content: RoutineContent): RoutineContent
+export function cloneRoutineContent(content: EnduranceContent): EnduranceContent
+export function cloneRoutineContent(content: AnyRoutineContent): AnyRoutineContent {
+  // Las filas de resistencia (v2) llegan tipadas como v1 desde la columna: se detectan en ejecución
+  if (isEnduranceContent(content)) return cloneEnduranceContent(content)
   return {
     ...content,
     items: content.items.map((item) =>
@@ -83,4 +95,21 @@ export function cloneRoutineContent(content: RoutineContent): RoutineContent {
           },
     ),
   }
+}
+
+function cloneEnduranceNode(node: EnduranceNode): EnduranceNode {
+  if (node.type === "repeat") return { ...node, id: crypto.randomUUID(), steps: node.steps.map(cloneEnduranceNode) }
+  return {
+    ...node,
+    id: crypto.randomUUID(),
+    measure: { ...node.measure },
+    ...(node.target && { target: { ...node.target, ...(node.target.cadenceRpm && { cadenceRpm: [...node.target.cadenceRpm] as [number, number] }) } }),
+    ...(node.swim && { swim: { ...node.swim, ...(node.swim.equipment && { equipment: [...node.swim.equipment] }) } }),
+    ...(node.rest && { rest: { ...node.rest } }),
+  }
+}
+
+/** Copia contenido v2 con uuids nuevos en cada paso y repetición (recursivo); sin compartir referencias. */
+export function cloneEnduranceContent(content: EnduranceContent): EnduranceContent {
+  return { ...content, steps: content.steps.map(cloneEnduranceNode) }
 }

@@ -72,7 +72,8 @@ async function fetchRoutine(id: string, ctx: McpToolContext): Promise<FetchResul
       for (const e of it.exercises) lines.push(`   - ${e.exercise}: ${e.sets}${e.notes ? ` — ${e.notes}` : ""}`)
     }
   }
-  if (r.content.items.length === 0) lines.push("(sin ejercicios)")
+  if (r.endurance) lines.push(`Rutina de resistencia (${r.discipline}) con ${r.endurance.steps.length} pasos; el detalle en notación llega en P4.`)
+  else if (r.content.items.length === 0) lines.push("(sin ejercicios)")
   return {
     id: `routine:${r.id}`,
     title: r.name,

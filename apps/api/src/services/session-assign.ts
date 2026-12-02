@@ -127,10 +127,14 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
       .insert(trainingSession)
       .values({
         routineId: a.routine.id,
+        // La sesión hereda la disciplina de la rutina (antes quedaba siempre en el default `strength`)
+        discipline: a.routine.discipline,
         teamId: a.teamId,
         startedBy: a.startedBy,
         scheduledDate: date,
         status: isScheduled ? "scheduled" : "active",
+        // Snapshot tal cual: para resistencia es contenido v2 (`EnduranceContent`). La columna se sigue
+        // tipando v1 (D18) y las filas ya llegan con ese tipo, así que no hace falta cast; se lee con `isEnduranceContent`.
         content: a.routine.content,
         planAssignmentId: a.planAssignmentId ?? null,
         planWorkoutId: a.planWorkoutIds?.[i] ?? null,

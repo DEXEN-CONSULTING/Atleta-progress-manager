@@ -1,5 +1,6 @@
 import { db } from "@atleta/db/client"
 import {
+  type Discipline,
   athleteExerciseRm,
   athleteSession,
   athleteSessionExerciseCancelled,
@@ -81,18 +82,22 @@ async function lockFields(athleteId: string, rows: PendingCheck[], today: string
 }
 
 // Rutina a asignar: debe existir, ser del equipo y no estar archivada
-async function loadAssignableRoutine(routineId: string, teamId: string) {
+async function loadAssignableRoutine(routineId: string, teamId: string, user: FeatureUser) {
   const [r] = await db.select().from(routine).where(eq(routine.id, routineId)).limit(1)
   // Una rutina de otro equipo se trata como inexistente (no revela que existe)
   if (!r || r.teamId !== teamId) throw new TRPCError({ code: "NOT_FOUND" })
   if (r.archivedAt) throw new TRPCError({ code: "BAD_REQUEST", message: "La rutina está archivada; restáurala para poder asignarla" })
+  // Las rutinas de resistencia solo se asignan con el flag `endurance`
+  if (r.discipline !== "strength") assertFeature(user, "endurance")
   return r
 }
 
-// Las sesiones de evaluación solo son accesibles con el flag `evaluation`
-async function assertSessionFeature(user: FeatureUser, routineId: string | null) {
-  const category = await getRoutineCategory(routineId)
+// Las sesiones de evaluación solo son accesibles con el flag `evaluation`; las de resistencia
+// (discipline ≠ strength) con el flag `endurance` (D27: sin flag, el atleta no las ve)
+async function assertSessionFeature(user: FeatureUser, session: { routineId: string | null; discipline: Discipline }) {
+  const category = await getRoutineCategory(session.routineId)
   if (category === "evaluation") assertFeature(user, "evaluation")
+  if (session.discipline !== "strength") assertFeature(user, "endurance")
   return category
 }
 
@@ -102,6 +107,7 @@ async function loadSetForCoach(setId: string, user: FeatureUser) {
       set: setRecord,
       teamId: trainingSession.teamId,
       routineId: trainingSession.routineId,
+      discipline: trainingSession.discipline,
       sessionStatus: trainingSession.status,
     })
     .from(setRecord)
@@ -111,7 +117,7 @@ async function loadSetForCoach(setId: string, user: FeatureUser) {
     .limit(1)
   if (!row) throw new TRPCError({ code: "NOT_FOUND" })
   await assertCoach(user.id, row.teamId)
-  await assertSessionFeature(user, row.routineId)
+  await assertSessionFeature(user, row)
   if (await getRoutineCategory(row.routineId) === "training") throw new TRPCError({ code: "BAD_REQUEST", message: "No permitido en sesiones de entrenamiento" })
   return row
 }
@@ -155,6 +161,7 @@ export const sessionsRouter = router({
           routineName: routine.name,
           routineId: trainingSession.routineId,
           routineCategory: routine.category,
+          discipline: trainingSession.discipline,
           athleteSessionStatus: athleteSession.status,
           content: trainingSession.content,
         })
@@ -165,7 +172,10 @@ export const sessionsRouter = router({
         .orderBy(desc(trainingSession.startedAt))
 
       // Sin el flag las sesiones de evaluación quedan ocultas (no se borran)
-      const visible = hasFeature(ctx.session.user, "evaluation") ? rows : rows.filter((r) => r.routineCategory !== "evaluation")
+      // y, sin el flag `endurance`, las de resistencia (D27)
+      const canSeeEvaluation = hasFeature(ctx.session.user, "evaluation")
+      const canSeeEndurance = hasFeature(ctx.session.user, "endurance")
+      const visible = rows.filter((r) => (canSeeEvaluation || r.routineCategory !== "evaluation") && (canSeeEndurance || r.discipline === "strength"))
       const lockOf = await lockFields(athleteId, visible.map((r) => ({
         sessionId: r.id, scheduledDate: r.scheduledDate, position: r.position, category: r.routineCategory,
         sessionStatus: r.status, athleteStatus: r.athleteSessionStatus,
@@ -184,11 +194,13 @@ export const sessionsRouter = router({
   myPending: protectedProcedure.input(z.object({ localDate: localDateInput }).optional()).query(async ({ ctx, input }) => {
     const athleteId = ctx.session.user.id
     const canSeeEvaluation = hasFeature(ctx.session.user, "evaluation")
+    const canSeeEndurance = hasFeature(ctx.session.user, "endurance")
     const rows = await db
       .select({
         id: trainingSession.id,
         teamId: trainingSession.teamId,
         teamName: team.name,
+        discipline: trainingSession.discipline,
         sessionStatus: trainingSession.status,
         status: athleteSession.status,
         startedAt: trainingSession.startedAt,
@@ -215,6 +227,7 @@ export const sessionsRouter = router({
       .filter((r) => r.sessionStatus !== "cancelled")
       .filter((r) => r.status === "active" || r.routineCategory === "training")
       .filter((r) => canSeeEvaluation || r.routineCategory !== "evaluation")
+      .filter((r) => canSeeEndurance || r.discipline === "strength")
     const lockOf = await lockFields(athleteId, visible.map((r) => ({
       sessionId: r.id, scheduledDate: r.scheduledDate, position: r.position, category: r.routineCategory,
       sessionStatus: r.sessionStatus, athleteStatus: r.status,
@@ -253,6 +266,7 @@ export const sessionsRouter = router({
       const athleteId = ctx.session.user.id
       const today = resolveAthleteToday(input.localDate)
       const canSeeEvaluation = hasFeature(ctx.session.user, "evaluation")
+      const canSeeEndurance = hasFeature(ctx.session.user, "endurance")
       const createdDay = sql`(${trainingSession.startedAt} at time zone 'UTC')::date`
       const rows = await db
         .select({
@@ -269,6 +283,7 @@ export const sessionsRouter = router({
           scheduledTime: trainingSession.scheduledTime,
           routineName: routine.name,
           category: routine.category,
+          discipline: trainingSession.discipline,
           content: trainingSession.content,
         })
         .from(athleteSession)
@@ -291,6 +306,7 @@ export const sessionsRouter = router({
 
       const visible = rows
         .filter((r) => canSeeEvaluation || r.category !== "evaluation")
+        .filter((r) => canSeeEndurance || r.discipline === "strength")
         .map((r) => ({ ...r, day: calendarDate({ scheduledDate: r.scheduledDate, startedAt: r.startedAt, athleteStatus: r.athleteStatus, today }) }))
         .filter((r) => r.day >= input.from && r.day <= input.to)
 
@@ -326,7 +342,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertMember(athleteId, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
 
       const [as] = await db
         .select()
@@ -425,6 +441,8 @@ export const sessionsRouter = router({
         if (input.category === "evaluation") return []
         conditions.push(eq(routine.category, "training"))
       }
+      // Sin el flag `endurance` las sesiones de resistencia quedan ocultas (D27)
+      if (!hasFeature(ctx.session.user, "endurance")) conditions.push(eq(trainingSession.discipline, "strength"))
       if (input.category) conditions.push(eq(routine.category, input.category))
       const sessionDate = sql`coalesce(${trainingSession.scheduledDate}, (${trainingSession.startedAt} at time zone 'UTC')::date)`
       if (input.from) conditions.push(sql`${sessionDate} >= ${input.from}::date`)
@@ -489,7 +507,7 @@ export const sessionsRouter = router({
       await assertCoach(ctx.session.user.id, input.teamId)
       await assertAssignableAthletes(db, input.teamId, input.athleteIds)
 
-      const r = await loadAssignableRoutine(input.routineId, input.teamId)
+      const r = await loadAssignableRoutine(input.routineId, input.teamId, ctx.session.user)
       if (r.category === "evaluation") assertFeature(ctx.session.user, "evaluation")
       if (input.scheduledDate != null) assertFeature(ctx.session.user, "scheduled_sessions")
 
@@ -536,7 +554,7 @@ export const sessionsRouter = router({
       const athleteIds = [...new Set(input.athleteIds)]
       await assertAssignableAthletes(db, input.teamId, athleteIds)
 
-      const r = await loadAssignableRoutine(input.routineId, input.teamId)
+      const r = await loadAssignableRoutine(input.routineId, input.teamId, ctx.session.user)
       if (r.category === "evaluation") assertFeature(ctx.session.user, "evaluation")
       const today = resolveAthleteToday(input.localDate)
       if (input.dates.some((d) => d > today)) assertFeature(ctx.session.user, "scheduled_sessions")
@@ -576,7 +594,7 @@ export const sessionsRouter = router({
 
       const routines = new Map<string, Awaited<ReturnType<typeof loadAssignableRoutine>>>()
       for (const id of new Set(input.steps.map((st) => st.routineId))) {
-        const r = await loadAssignableRoutine(id, input.teamId)
+        const r = await loadAssignableRoutine(id, input.teamId, ctx.session.user)
         if (r.category !== "training") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Solo los entrenamientos pueden formar una secuencia; las evaluaciones no" })
         }
@@ -612,7 +630,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.id)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertMember(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
 
       const [r] = session.routineId
         ? await db.select({ name: routine.name, category: routine.category })
@@ -711,7 +729,7 @@ export const sessionsRouter = router({
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
 
       const member = await assertMember(userId, session.teamId)
-      const category = await assertSessionFeature(ctx.session.user, session.routineId)
+      const category = await assertSessionFeature(ctx.session.user, session)
 
       if (category === "training") {
         // En entrenamiento cada atleta activa su propia sesión
@@ -765,7 +783,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertMember(userId, session.teamId)
-      const category = await assertSessionFeature(ctx.session.user, session.routineId)
+      const category = await assertSessionFeature(ctx.session.user, session)
       if (category === "evaluation") throw new TRPCError({ code: "BAD_REQUEST", message: "Las evaluaciones no se pueden saltar" })
 
       const [as] = await db
@@ -799,7 +817,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertMember(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
 
       const [as] = await db
         .select()
@@ -831,7 +849,7 @@ export const sessionsRouter = router({
       // Coach puede registrar para cualquier atleta; atleta solo para sí mismo.
       // Si el coach registra para sí mismo (auto-entrenamiento), cuenta como atleta.
       const member = await assertMember(userId, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       const recordingForSelf = input.athleteId === userId
       if (member.role !== "coach" && !recordingForSelf) throw new TRPCError({ code: "FORBIDDEN" })
       if (member.role === "coach" && !recordingForSelf) {
@@ -898,7 +916,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       if (await getRoutineCategory(session.routineId) === "training") throw new TRPCError({ code: "BAD_REQUEST", message: "No permitido en sesiones de entrenamiento" })
       await db
         .update(athleteSession)
@@ -912,7 +930,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       if (await getRoutineCategory(session.routineId) === "training") throw new TRPCError({ code: "BAD_REQUEST", message: "No permitido en sesiones de entrenamiento" })
       await db
         .update(athleteSession)
@@ -936,7 +954,7 @@ export const sessionsRouter = router({
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       if (session.status !== "active") throw new TRPCError({ code: "BAD_REQUEST", message: "La sesión no está activa" })
       await assertCoach(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       if (await getRoutineCategory(session.routineId) === "training") throw new TRPCError({ code: "BAD_REQUEST", message: "No permitido en sesiones de entrenamiento" })
 
       return db.transaction(async (tx) => {
@@ -963,7 +981,7 @@ export const sessionsRouter = router({
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       if (session.status !== "active") throw new TRPCError({ code: "BAD_REQUEST", message: "La sesión no está activa" })
       await assertCoach(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       if (await getRoutineCategory(session.routineId) === "training") throw new TRPCError({ code: "BAD_REQUEST", message: "No permitido en sesiones de entrenamiento" })
       const [as] = await db
         .select()
@@ -983,7 +1001,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       if (await getRoutineCategory(session.routineId) === "training") throw new TRPCError({ code: "BAD_REQUEST", message: "No permitido en sesiones de entrenamiento" })
       const [as] = await db
         .select()
@@ -1007,7 +1025,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertMember(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       const [as] = await db
         .select()
         .from(athleteSession)
@@ -1028,7 +1046,7 @@ export const sessionsRouter = router({
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, session.teamId)
 
-      const category = await assertSessionFeature(ctx.session.user, session.routineId)
+      const category = await assertSessionFeature(ctx.session.user, session)
 
       // Entrenamiento: cerrar y guardar progreso, sin calcular PR
       if (category === "training") {
@@ -1132,7 +1150,7 @@ export const sessionsRouter = router({
         .limit(1)
       if (!as) throw new TRPCError({ code: "NOT_FOUND" })
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
-      if (session) await assertSessionFeature(ctx.session.user, session.routineId)
+      if (session) await assertSessionFeature(ctx.session.user, session)
       if (as.status === "completed") return as
       const [updated] = await db
         .update(athleteSession)
@@ -1189,7 +1207,7 @@ export const sessionsRouter = router({
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.id)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, session.teamId)
-      await assertSessionFeature(ctx.session.user, session.routineId)
+      await assertSessionFeature(ctx.session.user, session)
       const [updated] = await db.update(trainingSession).set({ status: "cancelled" }).where(eq(trainingSession.id, input.id)).returning()
       return updated
     }),

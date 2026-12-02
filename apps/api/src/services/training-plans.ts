@@ -92,7 +92,7 @@ function routineProblem(r: Pick<RoutineRow, "teamId" | "category" | "archivedAt"
   return null
 }
 
-async function loadUsableRoutines(reader: Pick<Tx, "select">, teamId: string, routineIds: readonly string[]) {
+async function loadUsableRoutines(reader: Pick<Tx, "select">, actor: PlanActor, teamId: string, routineIds: readonly string[]) {
   const unique = [...new Set(routineIds)]
   const rows = unique.length > 0 ? await reader.select().from(routine).where(inArray(routine.id, unique)) : []
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -101,6 +101,8 @@ async function loadUsableRoutines(reader: Pick<Tx, "select">, teamId: string, ro
     return problem ? [`${id} ${problem}`] : []
   })
   if (problems.length > 0) throw badRequest(`Rutina no válida para el plan: ${problems.slice(0, 5).join("; ")}`)
+  // Las rutinas de resistencia en un plan exigen el flag `endurance`
+  if (rows.some((r) => r.discipline !== "strength")) assertFeature(actor, "endurance")
   return byId
 }
 
@@ -294,7 +296,7 @@ async function assignmentsOf(planId: string) {
 export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
   await assertCoach(actor.id, input.teamId)
   const prepared = await prepareInlineRoutines(actor, input.teamId, input.routines)
-  await loadUsableRoutines(db, input.teamId, input.workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))
+  await loadUsableRoutines(db, actor, input.teamId, input.workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))
 
   return db.transaction(async (tx) => {
     const now = new Date()
@@ -334,7 +336,7 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
   const teamId = current.teamId
   const prepared = await prepareInlineRoutines(actor, teamId, input.routines)
   const incoming = [...(input.addWorkouts ?? []), ...(input.replaceWorkouts ?? [])]
-  await loadUsableRoutines(db, teamId, incoming.flatMap((w) => (w.routineId ? [w.routineId] : [])))
+  await loadUsableRoutines(db, actor, teamId, incoming.flatMap((w) => (w.routineId ? [w.routineId] : [])))
 
   return db.transaction(async (tx) => {
     const [plan] = await tx.select().from(trainingPlan).where(eq(trainingPlan.id, input.planId)).for("update")
@@ -431,11 +433,12 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
       const ids = [...new Set(workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))]
       const originals = ids.length > 0 ? await tx.select().from(routine).where(inArray(routine.id, ids)) : []
       const now = new Date()
+      if (originals.some((r) => r.discipline !== "strength")) assertFeature(actor, "endurance")
       for (const r of originals) {
         const name = `${r.name} (copia)`
         const [copy] = await tx
           .insert(routine)
-          .values({ name, teamId: r.teamId, createdBy: actor.id, category: r.category, kind: r.kind, content: cloneRoutineContent(r.content), createdAt: now, updatedAt: now })
+          .values({ name, teamId: r.teamId, createdBy: actor.id, category: r.category, kind: r.kind, discipline: r.discipline, content: cloneRoutineContent(r.content), createdAt: now, updatedAt: now })
           .returning({ id: routine.id })
         routineMap.set(r.id, copy!.id)
         createdRoutines.push({ sourceRoutineId: r.id, routineId: copy!.id, name })
@@ -540,7 +543,7 @@ export async function schedulePlan(actor: PlanActor, input: PlanScheduleInput, o
 
   const workouts = await db.select().from(trainingPlanWorkout).where(eq(trainingPlanWorkout.planId, plan.id))
   const { entries, skipped } = computePlanCalendar({ startDate: input.startDate, today: opts.today, workouts })
-  const routines = await loadUsableRoutines(db, plan.teamId, entries.map((e) => e.routineId))
+  const routines = await loadUsableRoutines(db, actor, plan.teamId, entries.map((e) => e.routineId))
 
   const total = entries.length * athleteIds.length
   if (total > MAX_SCHEDULE_SESSIONS) {

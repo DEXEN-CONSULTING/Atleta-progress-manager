@@ -1,5 +1,5 @@
 import { db } from "@atleta/db/client"
-import { athleteSession, exercise, routine, trainingSession, type RoutineContent } from "@atleta/db/schema"
+import { athleteSession, disciplineEnum, exercise, isEnduranceContent, routine, trainingSession, type AnyRoutineContent, type Discipline, type RoutineContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, countDistinct, eq, inArray, isNull } from "drizzle-orm"
 import { z } from "zod"
@@ -8,6 +8,8 @@ import { createTweakDeps } from "../services/ai-routine-editor/deps-real"
 import { tweakInputSchema } from "../services/ai-routine-editor/input"
 import { tweakRoutineWithAI } from "../services/ai-routine-editor/tweak"
 import { routineContentSchema } from "../services/routine-content-schema"
+import { assertDisciplineMatchesContent, routineAnyContentSchema } from "../services/endurance-content-schema"
+import { toRoutineOutput } from "../services/routine-output"
 import { resolveRoutineKind, routineKindSchema } from "../services/routine-kind"
 import { exerciseZones, zoneProfiles } from "../services/body-zones"
 import { assertExercisesVisible } from "../services/exercise-visibility"
@@ -28,6 +30,8 @@ const tweakRateLimiter = createRateLimiter({ max: TWEAK_RATE_MAX, windowMs: TWEA
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
 function extractExerciseIds(content: RoutineContent): string[] {
+  // Resistencia (v2) no referencia ejercicios del catálogo
+  if (isEnduranceContent(content)) return []
   return content.items.flatMap((item) =>
     item.type === "exercise"
       ? [item.exerciseId]
@@ -75,8 +79,13 @@ async function lockRoutine(tx: Tx, id: string, expectedUpdatedAt: string | undef
 }
 
 // Las rutinas de evaluación solo se pueden ver/tocar con el flag `evaluation`
-function assertRoutineFeature(user: { id: string; email: string }, category: "evaluation" | "training") {
-  if (category === "evaluation") assertFeature(user, "evaluation")
+// y las de resistencia (discipline ≠ strength) con el flag `endurance`
+function assertRoutineFeature(
+  user: { id: string; email: string },
+  r: { category: "evaluation" | "training"; discipline: Discipline },
+) {
+  if (r.category === "evaluation") assertFeature(user, "evaluation")
+  if (r.discipline !== "strength") assertFeature(user, "endurance")
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -89,23 +98,40 @@ export const routinesRouter = router({
       category: z.enum(["evaluation", "training"]).default("training"),
       // Solo entrenamientos (por defecto "main"); las evaluaciones no tienen tipo
       kind:     routineKindSchema.optional(),
-      // Opcional (herramientas MCP): la rutina nace con contenido en vez de vacía
-      content:  routineContentSchema.optional(),
+      // Disciplina: `strength` (por defecto) o resistencia; esta última exige el flag `endurance`
+      discipline: z.enum(disciplineEnum.enumValues).default("strength"),
+      // Opcional (herramientas MCP): la rutina nace con contenido en vez de vacía. v1 (fuerza) o v2 (resistencia)
+      content:  routineAnyContentSchema.optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
       if (input.category === "evaluation") assertFeature(ctx.session.user, "evaluation")
+      if (input.discipline !== "strength") {
+        assertFeature(ctx.session.user, "endurance")
+        if (input.category === "evaluation") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Las rutinas de resistencia solo pueden ser de entrenamiento" })
+        }
+        if (!input.content) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `Una rutina de ${input.discipline} requiere contenido v2` })
+        }
+      }
       const kind = resolveRoutineKind(input.category, input.kind)
-      const content = input.content ?? { v: 1 as const, items: [] }
-      if (input.content) {
+      const content: AnyRoutineContent = input.content ?? { v: 1, items: [] }
+      assertDisciplineMatchesContent(input.discipline, content)
+      if (!isEnduranceContent(content) && input.content) {
         assertRoutineLimits(content)
         await assertNewExercisesVisible(null, content, { userId: ctx.session.user.id, teamId: input.teamId })
       }
       const [r] = await db
         .insert(routine)
-        .values({ teamId: input.teamId, name: input.name, category: input.category, kind, createdBy: ctx.session.user.id, content })
+        .values({
+          teamId: input.teamId, name: input.name, category: input.category, kind, createdBy: ctx.session.user.id,
+          discipline: input.discipline,
+          // La columna se tipa v1 (D18): el contenido v2 se guarda aquí tal cual y se proyecta al salir
+          content: content as RoutineContent,
+        })
         .returning()
-      return r
+      return toRoutineOutput(r!)
     }),
 
   duplicate: protectedProcedure
@@ -114,7 +140,7 @@ export const routinesRouter = router({
       const [r] = await db.select().from(routine).where(eq(routine.id, input.id)).limit(1)
       if (!r) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, r.teamId)
-      assertRoutineFeature(ctx.session.user, r.category)
+      assertRoutineFeature(ctx.session.user, r)
 
       const [copy] = await db
         .insert(routine)
@@ -124,10 +150,11 @@ export const routinesRouter = router({
           createdBy: ctx.session.user.id,
           category: r.category,
           kind: r.kind,
+          discipline: r.discipline,
           content: cloneRoutineContent(r.content),
         })
         .returning()
-      return copy
+      return toRoutineOutput(copy!)
     }),
 
   list: protectedProcedure
@@ -138,6 +165,8 @@ export const routinesRouter = router({
       kind: routineKindSchema.optional(),
       // Las archivadas quedan fuera salvo que se pidan
       includeArchived: z.boolean().optional(),
+      // Solo rutinas de esa disciplina
+      discipline: z.enum(disciplineEnum.enumValues).optional(),
     }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
@@ -148,11 +177,17 @@ export const routinesRouter = router({
         if (input.category === "evaluation") return []
         conditions.push(eq(routine.category, "training"))
       }
+      // Sin el flag `endurance` las de resistencia quedan ocultas (no se borran)
+      if (!hasFeature(ctx.session.user, "endurance")) {
+        if (input.discipline && input.discipline !== "strength") return []
+        conditions.push(eq(routine.discipline, "strength"))
+      }
+      if (input.discipline) conditions.push(eq(routine.discipline, input.discipline))
       if (input.category) conditions.push(eq(routine.category, input.category))
       if (input.kind) conditions.push(eq(routine.kind, input.kind))
       const rows = await db.select().from(routine).where(and(...conditions))
       const profiles = await zoneProfiles(rows.map((r) => r.content))
-      return rows.map((r, i) => ({ ...r, zoneProfile: profiles[i] }))
+      return rows.map((r, i) => ({ ...toRoutineOutput(r), zoneProfile: profiles[i] }))
     }),
 
   get: protectedProcedure
@@ -161,7 +196,7 @@ export const routinesRouter = router({
       const [r] = await db.select().from(routine).where(eq(routine.id, input.id)).limit(1)
       if (!r) throw new TRPCError({ code: "NOT_FOUND" })
       await assertMember(ctx.session.user.id, r.teamId)
-      assertRoutineFeature(ctx.session.user, r.category)
+      assertRoutineFeature(ctx.session.user, r)
 
       const exerciseIds = extractExerciseIds(r.content)
       const exercises = exerciseIds.length > 0
@@ -180,7 +215,7 @@ export const routinesRouter = router({
       const zones = await exerciseZones(exerciseIds)
       const nameById = Object.fromEntries(exercises.map((e) => [e.id, e.name ?? "Ejercicio eliminado"]))
       const exerciseInfo = Object.fromEntries(exercises.map((e) => [e.id, { ...e, zone: zones.get(e.id) ?? null }]))
-      return { ...r, exerciseNames: nameById, exerciseInfo }
+      return { ...toRoutineOutput(r), exerciseNames: nameById, exerciseInfo }
     }),
 
   // `expectedUpdatedAt` (opcional): concurrencia optimista, CONFLICT si la rutina cambió desde esa
@@ -188,7 +223,8 @@ export const routinesRouter = router({
   updateContent: protectedProcedure
     .input(z.object({
       id:      z.string().uuid(),
-      content: routineContentSchema,
+      // v1 o v2; debe corresponder a la disciplina de la rutina (no se puede cambiar)
+      content: routineAnyContentSchema,
       name:    z.string().min(1).optional(),
       kind:    routineKindSchema.optional(),
       expectedUpdatedAt: expectedUpdatedAtSchema,
@@ -197,21 +233,24 @@ export const routinesRouter = router({
       return db.transaction(async (tx) => {
         const { routine: r, assertVersion } = await lockRoutine(tx, input.id, input.expectedUpdatedAt)
         await assertCoach(ctx.session.user.id, r.teamId)
-        assertRoutineFeature(ctx.session.user, r.category)
+        assertRoutineFeature(ctx.session.user, r)
         assertVersion()
-        await assertNewExercisesVisible(r.content, input.content, { userId: ctx.session.user.id, teamId: r.teamId })
+        assertDisciplineMatchesContent(r.discipline, input.content)
+        if (!isEnduranceContent(input.content)) {
+          await assertNewExercisesVisible(r.content, input.content, { userId: ctx.session.user.id, teamId: r.teamId })
+        }
 
         const [updated] = await tx
           .update(routine)
           .set({
-            content: input.content,
+            content: input.content as RoutineContent,
             ...(input.name !== undefined && { name: input.name }),
             ...(input.kind !== undefined && { kind: resolveRoutineKind(r.category, input.kind, r.kind) }),
             updatedAt: new Date(),
           })
           .where(eq(routine.id, input.id))
           .returning()
-        return updated!
+        return toRoutineOutput(updated!)
       })
     }),
 
@@ -222,14 +261,14 @@ export const routinesRouter = router({
       const [r] = await db.select().from(routine).where(eq(routine.id, input.id)).limit(1)
       if (!r) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, r.teamId)
-      assertRoutineFeature(ctx.session.user, r.category)
+      assertRoutineFeature(ctx.session.user, r)
       const now = new Date()
       const [updated] = await db
         .update(routine)
         .set({ archivedAt: input.archived ? (r.archivedAt ?? now) : null, updatedAt: now })
         .where(eq(routine.id, input.id))
         .returning()
-      return updated!
+      return toRoutineOutput(updated!)
     }),
 
   aiAvailable: protectedProcedure
@@ -282,7 +321,7 @@ export const routinesRouter = router({
       return db.transaction(async (tx) => {
         const { routine: r, assertVersion } = await lockRoutine(tx, input.id, input.expectedUpdatedAt)
         await assertCoach(ctx.session.user.id, r.teamId)
-        assertRoutineFeature(ctx.session.user, r.category)
+        assertRoutineFeature(ctx.session.user, r)
         assertVersion()
         const [updated] = await tx
           .update(routine)
@@ -293,7 +332,7 @@ export const routinesRouter = router({
           })
           .where(eq(routine.id, input.id))
           .returning()
-        return updated!
+        return toRoutineOutput(updated!)
       })
     }),
 
@@ -322,7 +361,7 @@ export const routinesRouter = router({
       const [r] = await db.select().from(routine).where(eq(routine.id, input.id)).limit(1)
       if (!r) throw new TRPCError({ code: "NOT_FOUND" })
       await assertCoach(ctx.session.user.id, r.teamId)
-      assertRoutineFeature(ctx.session.user, r.category)
+      assertRoutineFeature(ctx.session.user, r)
       // Las sesiones asignadas pendientes sobreviven al borrado (routine_id pasa a null) y la app móvil las
       // mostraba como "Sesión libre" mientras "Asignados" las ocultaba: se cancelan junto con la plantilla.
       // Las completadas se conservan como historial.

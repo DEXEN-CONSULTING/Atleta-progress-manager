@@ -101,7 +101,7 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
       const teamId = await resolveTeamId(ctx, args.teamId, "coach")
       const content = args.content ? normalizeRoutineContent(args.content) : undefined
       const r = await ctx.caller.routines.create({ teamId, name: args.name, category: args.category ?? "training", kind: args.kind, content })
-      return { routineId: r!.id, teamId, name: r!.name, kind: r!.kind, updatedAt: r!.updatedAt.toISOString(), itemCount: r!.content.items.length }
+      return { routineId: r!.id, teamId, name: r!.name, kind: r!.kind, updatedAt: r!.updatedAt.toISOString(), itemCount: r!.endurance ? r!.endurance.steps.length : r!.content.items.length }
     },
   })
 
@@ -132,7 +132,7 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
             expectedUpdatedAt: args.expectedUpdatedAt,
           })
         : await ctx.caller.routines.rename({ id: args.routineId, name: args.name, kind: args.kind, expectedUpdatedAt: args.expectedUpdatedAt })
-      return { routineId: updated.id, name: updated.name, kind: updated.kind, updatedAt: updated.updatedAt.toISOString(), itemCount: updated.content.items.length }
+      return { routineId: updated.id, name: updated.name, kind: updated.kind, updatedAt: updated.updatedAt.toISOString(), itemCount: updated.endurance ? updated.endurance.steps.length : updated.content.items.length }
     },
   })
 
