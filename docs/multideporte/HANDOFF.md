@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1 y P2 hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2 y P3a hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 26 decisiones cerradas (D1–D26). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 30 decisiones cerradas (D1–D30). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -39,12 +39,18 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Prueba de integración `zones.itest.ts`, incluido pasar las zonas vigentes a `estimate` y `render`.
 - Decisiones nuevas: D22–D26 en [decisiones.md](decisiones.md).
 
+## Hecho: P3a — Rutinas y asignación (2026-12-02)
+
+- `routines.*` acepta `discipline` y contenido `v1 | v2` (`routineAnyContentSchema`); `create` y `updateContent` validan que coincidan, la disciplina no cambia, `duplicate` copia disciplina y uuids nuevos (`cloneEnduranceContent`), `list` filtra por `discipline`. Todo exige el flag `endurance` para `discipline ≠ strength`.
+- Salida: `toRoutineOutput` (`services/routine-output.ts`): `content` placeholder `{v:1,items:[]}` y campo `endurance` (D27). Guard `isEnduranceContent` y tipo `AnyRoutineContent` en `@atleta/db/schema`.
+- Asignar: `sessions.create/createMany/createSequence` y `plans.schedule` copian `discipline` al `training_session` (bug corregido en `createAssignedSessions`) y guardan el snapshot v2; `duplicate_plan` copia la disciplina. El atleta sin flag no ve esas sesiones (D28).
+- Sin romper: `share.createLink` rechaza resistencia (D30), `onboarding` solo mira fuerza, el MCP lista/lee rutinas v2 (con `discipline` e `itemCount` = pasos) y la edición fina da un error claro hasta P4.
+- Prueba: `test/integration/endurance-routines.itest.ts` y `test/services/routine-output.test.ts`. Sin migración.
+- Decisiones nuevas: D27–D30 en [decisiones.md](decisiones.md).
+
 ## Siguiente paso
 
-**P3 — API de sesiones** (`plan-fase-1.md` §3 y §7): adaptar los consumidores a `v1 | v2`, exigir el flag `endurance`,
-asignar y programar rutinas de resistencia, devolver `estimate` en las lecturas **usando `getEffectiveZones`** del
-atleta (y convertir `%FTP` a W, D22a), `completeMySession` con RPE y comentario e `insights.athleteWeek`. Después:
-P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P3b**: devolver `estimate` (y `render`) en las lecturas de rutinas y sesiones **usando `getEffectiveZones`** del atleta (y convertir `%FTP` a W, D22a); `sessions.*` devolverá `discipline`. **P3c**: `completeMySession` con RPE y comentario (migración: columna `comment` y CHECK de `rpe`). **P3d**: `insights.athleteWeek`. Después: P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -59,6 +65,6 @@ P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-p
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por el paquete P3 (API de sesiones) del plan de la fase 1 (P1 y P2 ya están hechos): muéstrame un plan
+decisiones.md están cerradas. Empieza por P3b (estimate y render en las lecturas) del plan de la fase 1 (P1, P2 y P3a ya están hechos): muéstrame un plan
 corto de implementación antes de escribir código.
 ```
