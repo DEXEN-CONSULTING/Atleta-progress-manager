@@ -143,13 +143,20 @@ function walk(nodes: EnduranceNode[], mult: number, ids: string[], t: Totals, co
     t.steps += mult
     if (node.measure.kind === "distance") t.meters += node.measure.meters * mult
     if (node.measure.kind === "time") t.seconds += node.measure.seconds * mult
-    if (node.rest) t.seconds += node.rest.seconds * mult
+    if (node.rest?.kind === "rest") t.seconds += node.rest.seconds * mult
+    // Salida (c/): incluye el trabajo. En pasos por tiempo suma solo el descanso real, max(0, c/ - trabajo);
+    // en pasos por distancia el trabajo no se cuenta en segundos aquí, así que suma la salida completa.
+    if (node.rest?.kind === "sendoff") {
+      const work = node.measure.kind === "time" ? node.measure.seconds : 0
+      t.seconds += Math.max(0, node.rest.seconds - work) * mult
+    }
     checkStepForDiscipline(node, content.discipline, ctx, p)
   })
 }
 
 function checkStepForDiscipline(step: EnduranceStep, discipline: EnduranceContent["discipline"], ctx: z.RefinementCtx, path: (string | number)[]) {
   const bad = (sub: string, message: string) => ctx.addIssue({ code: "custom", path: [...path, sub], message })
+  if (step.rest?.kind === "sendoff" && step.measure.kind === "open") bad("rest", "La salida (sendoff) no aplica a pasos abiertos; usa un descanso fijo (rest)")
   if (step.swim && discipline !== "swim") bad("swim", "El bloque swim solo aplica a natación")
   if (step.target?.paceSecondsPer100m !== undefined && discipline !== "swim") bad("target", "paceSecondsPer100m solo aplica a natación")
   if (step.target?.paceSecondsPerKm !== undefined && discipline !== "run") bad("target", "paceSecondsPerKm solo aplica a carrera")

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { TRPCError } from "@trpc/server"
 import type { EnduranceContent, EnduranceNode, EnduranceStep } from "@atleta/db/schema"
+import { content as strengthFixture } from "./ai-routine-editor/helpers"
 import {
   assertDisciplineMatchesContent,
   enduranceContentSchema,
@@ -56,6 +57,7 @@ describe("enduranceContentSchema", () => {
     bad(content([step({ target: { zone: 11 } })]))
     ok(content([step({ target: { zone: 10 } })]))
     bad(content([step({ target: { zone: 4, zoneTo: 3 } })]), /zoneTo/)
+    bad(content([step({ target: { zone: 4, zoneTo: 4 } })]), /zoneTo/)
     bad(content([step({ target: { zoneTo: 4 } })]), /zone/)
     bad(content([step({ target: { zone: 3, progressive: true } })]), /progressive/)
     ok(content([step({ target: { zone: 3, zoneTo: 4, progressive: true } })]))
@@ -104,6 +106,16 @@ describe("enduranceContentSchema", () => {
     assert.ok(MAX_SESSION_METERS.bike > MAX_SESSION_METERS.run && MAX_SESSION_METERS.run > MAX_SESSION_METERS.swim)
   })
 
+  it("sendoff no aplica a pasos abiertos, el descanso fijo sí", () => {
+    bad(content([step({ measure: { kind: "open" }, rest: { kind: "sendoff", seconds: 60 } })]), /sendoff/)
+    ok(content([step({ measure: { kind: "open" }, rest: { kind: "rest", seconds: 60 } })]))
+  })
+
+  it("el tope de tiempo cuenta de la salida solo el descanso real", () => {
+    // 40 × (4 min c/5:00) = 12 h exactas de reloj: no excede; contar trabajo + salida (24 h) sí lo haría
+    ok(content([rep(40, [step({ measure: { kind: "time", seconds: 240 }, rest: { kind: "sendoff", seconds: 300 } })])], { discipline: "run" }))
+  })
+
   it("rechaza claves desconocidas y versiones incorrectas", () => {
     bad({ ...content([step()]), extra: 1 })
     bad({ ...content([step()]), v: 1 })
@@ -116,6 +128,9 @@ describe("routineAnyContentSchema (unión v1 | v2)", () => {
 
   it("despacha por v", () => {
     assert.equal(routineAnyContentSchema.safeParse(v1).success, true)
+    const real = routineAnyContentSchema.safeParse(strengthFixture())
+    assert.equal(real.success, true, JSON.stringify(real))
+    assert.deepEqual(real.success && real.data, strengthFixture())
     assert.equal(routineAnyContentSchema.safeParse(content([step()])).success, true)
   })
 

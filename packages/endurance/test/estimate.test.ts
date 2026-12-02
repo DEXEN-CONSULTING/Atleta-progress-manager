@@ -90,4 +90,30 @@ describe("estimate", () => {
     assert.equal(e.durationSeconds, 0)
     assert.equal(e.estimated, false)
   })
+
+  it("descanso fijo en un paso abierto cuenta", () => {
+    const e = estimate(mk("swim", [step({ measure: { kind: "open" }, rest: { kind: "rest", seconds: 30 } })]))
+    assert.equal(e.durationSeconds, 30)
+    assert.equal(e.restSeconds, 30)
+    assert.equal(e.openSteps, 1)
+  })
+
+  it("descanso tras la última repetición: 4 × 25 m desc. 20 s da restSeconds 80", () => {
+    const e = estimate(mk("swim", [rep(4, [step({ measure: { kind: "distance", meters: 25 }, rest: { kind: "rest", seconds: 20 } })])]))
+    assert.equal(e.restSeconds, 80)
+  })
+
+  it("sendoff inalcanzable: c/1:45 con el ritmo por defecto (2:00/100 m) no deja descanso", () => {
+    const e = estimate(mk("swim", [rep(4, [step({ measure: { kind: "distance", meters: 100 }, rest: { kind: "sendoff", seconds: 105 } })])]))
+    assert.equal(e.restSeconds, 0)
+    assert.equal(e.durationSeconds, 4 * DEFAULT_SWIM_PACE_SECONDS_PER_100M)
+    assert.equal(e.estimated, true)
+  })
+
+  it("ciclismo con zona y ritmo de zona (s/km)", () => {
+    const e = estimate(mk("bike", [step({ measure: { kind: "distance", meters: 20000 }, target: { zone: 3 } })]), [{ zone: 3, paceMin: 100, paceMax: 110 }])
+    assert.equal(e.estimated, false)
+    assert.equal(e.durationSeconds, 2100)
+    assert.equal(e.byZone[3]?.seconds, 2100)
+  })
 })

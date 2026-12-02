@@ -75,7 +75,9 @@ export function estimate(content: EnduranceContent, zones?: AthleteZones): Endur
   const visitStep = (step: EnduranceStep, mult: number) => {
     const m = step.measure
     if (m.kind === "open") {
+      // Sin medida no suma trabajo, pero el descanso fijo sí cuenta (el sendoff no aplica: el schema lo rechaza)
       out.openSteps += mult
+      if (step.rest?.kind === "rest") addRest(step.rest.seconds * mult)
       return
     }
     let work: number
