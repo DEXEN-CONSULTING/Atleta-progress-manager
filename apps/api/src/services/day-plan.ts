@@ -5,7 +5,7 @@
 // "Día" de una sesión: su `scheduledDate`; sin fecha ("Ahora") es HOY mientras el atleta no la termine y, ya
 // hecha, el día UTC en que se creó (mismo criterio que `calendarDate`). Las evaluaciones no entran.
 
-import { athleteSession, routine, trainingSession, user } from "@atleta/db/schema"
+import { athleteSession, routine, trainingSession, user, type Discipline } from "@atleta/db/schema"
 import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
 import type { RoutineKind } from "./routine-kind"
@@ -25,6 +25,8 @@ export type DayPlanEntry = {
   status: DayPlanStatus
   /** Fecha guardada (null = "Ahora"); uso interno. */
   scheduledDate: string | null
+  /** Disciplina de la sesión; uso interno (traducir el índice visible del coach sin flag, ver `toRealIndex`). */
+  discipline: Discipline
 }
 
 const PENDING = ["scheduled", "active"] as const
@@ -58,6 +60,7 @@ export async function loadDayPlan(
       startedAt: trainingSession.startedAt,
       position: trainingSession.position,
       kind: trainingSession.kind,
+      discipline: trainingSession.discipline,
       routineName: routine.name,
       athleteId: athleteSession.athleteId,
       athleteName: user.name,
@@ -84,7 +87,7 @@ export async function loadDayPlan(
     if (!e) {
       e = {
         sessionId: r.sessionId, routineName: r.routineName ?? "Entrenamiento", kind: r.kind, position: r.position,
-        athleteNames: [], status: "pending", scheduledDate: r.scheduledDate, startedAt: r.startedAt,
+        athleteNames: [], status: "pending", scheduledDate: r.scheduledDate, discipline: r.discipline, startedAt: r.startedAt,
       }
       bySession.set(r.sessionId, e)
     }
@@ -93,6 +96,21 @@ export async function loadDayPlan(
     else if (r.athleteStatus === "active" && e.status !== "completed") e.status = "active"
   }
   return [...bySession.values()].map(({ startedAt: _s, ...e }) => ({ ...e, athleteNames: e.athleteNames.sort((x, y) => x.localeCompare(y)) }))
+}
+
+/**
+ * Un coach sin el flag `endurance` ve (en `sessions.dayPlan`) el día sin las sesiones de resistencia, así que su
+ * `insertIndex` cuenta solo las visibles. La asignación trabaja con el día completo: esto traduce el índice
+ * visible a la posición real. `i < n visibles`: justo antes de esa sesión visible; `i = n`: al final del día
+ * (después de lo visible, y de lo oculto que siga). Con `hideEndurance` falso devuelve el índice tal cual.
+ */
+export function toRealIndex(plan: DayPlanEntry[], insertIndex: number, hideEndurance: boolean): number {
+  if (!hideEndurance) return insertIndex
+  const visible = plan.filter((e) => e.discipline === "strength")
+  if (!Number.isInteger(insertIndex) || insertIndex < 0 || insertIndex > visible.length) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Ese lugar no existe: el día tiene ${visible.length} rutina(s), elige un lugar entre 0 y ${visible.length}` })
+  }
+  return insertIndex === visible.length ? plan.length : plan.indexOf(visible[insertIndex]!)
 }
 
 /**

@@ -3,7 +3,7 @@
 import { db } from "@atleta/db/client"
 import { athleteZoneSet, type AthleteZoneReference } from "@atleta/db/schema"
 import type { AthleteZones } from "@atleta/endurance"
-import { and, desc, eq, lte } from "drizzle-orm"
+import { and, desc, eq, inArray, lte } from "drizzle-orm"
 import type { ZoneDiscipline } from "./athlete-zones-schema"
 
 export type EffectiveZones = {
@@ -53,6 +53,68 @@ export async function getEffectiveZones(athleteId: string, teamId: string, disci
     .orderBy(desc(athleteZoneSet.effectiveFrom))
     .limit(1)
   return row ? toEffective(row) : null
+}
+
+type ZoneRow = typeof athleteZoneSet.$inferSelect
+
+/**
+ * Regla única de "zona vigente" (la misma de `getEffectiveZones`): de las versiones de UNA disciplina, la de
+ * `effectiveFrom` más reciente que no supera `date`. Pura, sin importar el orden de entrada.
+ */
+export function pickEffectiveZoneRow<T extends { effectiveFrom: string }>(versions: T[], date: string): T | null {
+  let best: T | null = null
+  for (const v of versions) {
+    if (v.effectiveFrom <= date && (best === null || v.effectiveFrom > best.effectiveFrom)) best = v
+  }
+  return best
+}
+
+/** Resuelve las zonas vigentes de un (atleta, equipo) por disciplina y fecha, sin consultar la base. */
+export type ZonesResolver = (discipline: ZoneDiscipline, date: string) => EffectiveZones | null
+
+/**
+ * Zonas vigentes del atleta para varias disciplinas y fechas con UNA consulta (sin N+1): lee las versiones
+ * relevantes (disciplinas pedidas, `effective_from` no posterior a la fecha más tardía) y resuelve en memoria
+ * con la misma regla que `getEffectiveZones`.
+ */
+export async function getZonesForDates(athleteId: string, teamId: string, disciplines: ZoneDiscipline[], dates: string[]): Promise<ZonesResolver> {
+  const resolvers = await getZonesForAthletes([{ athleteId, teamId }], disciplines, dates)
+  return (discipline, date) => resolvers(athleteId, teamId, discipline, date)
+}
+
+/**
+ * Igual que `getZonesForDates` para varios pares (atleta, equipo) a la vez, también con una sola consulta
+ * (calendario del atleta en varios equipos; listas del coach con varios atletas).
+ */
+export async function getZonesForAthletes(
+  pairs: { athleteId: string; teamId: string }[],
+  disciplines: ZoneDiscipline[],
+  dates: string[],
+): Promise<(athleteId: string, teamId: string, discipline: ZoneDiscipline, date: string) => EffectiveZones | null> {
+  const byKey = new Map<string, ZoneRow[]>()
+  const key = (a: string, t: string, d: string) => `${a}|${t}|${d}`
+  if (pairs.length > 0 && disciplines.length > 0 && dates.length > 0) {
+    const maxDate = dates.reduce((a, b) => (a > b ? a : b))
+    const rows = await db
+      .select()
+      .from(athleteZoneSet)
+      .where(
+        and(
+          inArray(athleteZoneSet.athleteId, [...new Set(pairs.map((p) => p.athleteId))]),
+          inArray(athleteZoneSet.teamId, [...new Set(pairs.map((p) => p.teamId))]),
+          inArray(athleteZoneSet.discipline, disciplines),
+          lte(athleteZoneSet.effectiveFrom, maxDate),
+        ),
+      )
+    for (const r of rows) {
+      const k = key(r.athleteId, r.teamId, r.discipline)
+      byKey.set(k, [...(byKey.get(k) ?? []), r])
+    }
+  }
+  return (athleteId, teamId, discipline, date) => {
+    const row = pickEffectiveZoneRow(byKey.get(key(athleteId, teamId, discipline)) ?? [], date)
+    return row ? toEffective(row) : null
+  }
 }
 
 export async function saveZoneSet(input: {

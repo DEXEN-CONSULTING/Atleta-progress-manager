@@ -11,7 +11,7 @@ import { TRPCError } from "@trpc/server"
 import { and, eq, or, sql } from "drizzle-orm"
 import { userIdsWithoutFeature } from "./feature-recipients"
 import { flattenContent, targetsForExercise } from "./routine-content"
-import { loadDayPlan, openSlot } from "./day-plan"
+import { loadDayPlan, openSlot, toRealIndex } from "./day-plan"
 import { toHHMM, type RoutineKind } from "./routine-kind"
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -74,6 +74,11 @@ export type AssignSessionsInput = {
    * Se evalúa por fecha. Excluyente con `position`/`positions`.
    */
   insertIndex?: number
+  /**
+   * El coach que asigna no tiene el flag `endurance`: su `insertIndex` cuenta solo las sesiones visibles para él
+   * (las de fuerza), como en `sessions.dayPlan`, y se traduce a la posición real (ver `toRealIndex`).
+   */
+  hideEndurance?: boolean
   /** Hora sugerida "HH:MM", solo informativa. */
   scheduledTime?: string | null
 }
@@ -126,7 +131,7 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
         // Orden dentro del día: el pedido (insertIndex) o, por defecto, al final. Se serializa por equipo y día.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${a.teamId}:${date}`}))`)
         const plan = await loadDayPlan(tx, { teamId: a.teamId, athleteIds: a.athleteIds, date, today: a.today })
-        if (a.insertIndex !== undefined) position = await openSlot(tx, plan, a.insertIndex, a.today)
+        if (a.insertIndex !== undefined) position = await openSlot(tx, plan, toRealIndex(plan, a.insertIndex, a.hideEndurance === true), a.today)
         else position = plan.length === 0 ? 0 : Math.max(...plan.map((s) => s.position)) + 1
       }
     }

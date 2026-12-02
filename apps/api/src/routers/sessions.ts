@@ -26,6 +26,8 @@ import { computeSessionLocks, lockForSession, startRefusalError, type LockCandid
 import { triggerExerciseReport } from "../services/report-trigger"
 import { flattenContent } from "../services/routine-content"
 import { loadDayPlan } from "../services/day-plan"
+import { toSessionOutput } from "../services/routine-output"
+import { enduranceViewsFor } from "../services/session-endurance"
 import { assertAssignableAthletes, createAssignedSessions, resolveAthleteToday, todayUtc } from "../services/session-assign"
 import { assertFeature, hasFeature } from "../lib/features"
 import { protectedProcedure, router } from "../trpc"
@@ -143,6 +145,12 @@ async function withAssignedAthletes<T extends { id: string }>(isCoach: boolean, 
   return rows.map((r) => ({ ...r, athletes: byId.get(r.id) ?? [] }))
 }
 
+// Único atleta (no cancelado) de una sesión; con varios o ninguno, null (P3b: sin zonas, estimación `estimated`)
+function soleAthleteId(athletes: { userId: string; status: string }[]): string | null {
+  const active = athletes.filter((a) => a.status !== "cancelled")
+  return active.length === 1 ? active[0]!.userId : null
+}
+
 export const sessionsRouter = router({
   myList: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), localDate: localDateInput }))
@@ -180,8 +188,12 @@ export const sessionsRouter = router({
         sessionId: r.id, scheduledDate: r.scheduledDate, position: r.position, category: r.routineCategory,
         sessionStatus: r.status, athleteStatus: r.athleteSessionStatus,
       })), resolveAthleteToday(input.localDate), canSeeEndurance)
-      return (await withZoneProfiles(visible)).map((row) => ({
+      // Resistencia: estimate/lines con las zonas del propio atleta (una consulta); fuerza: null (P3b)
+      const views = await enduranceViewsFor(visible.map((r) => ({ ...r, teamId: input.teamId })), () => athleteId)
+      return (await withZoneProfiles(visible)).map((row, i) => ({
         ...row,
+        estimate: views[i]?.estimate ?? null,
+        lines: views[i]?.lines ?? null,
         scheduledTime: toHHMM(row.scheduledTime),
         ...lockOf(row.id),
         // Si la sesión entera fue cancelada por el coach, tiene precedencia sobre el estado individual
@@ -210,6 +222,7 @@ export const sessionsRouter = router({
         scheduledTime: trainingSession.scheduledTime,
         routineName: routine.name,
         routineCategory: routine.category,
+        content: trainingSession.content,
       })
       .from(athleteSession)
       .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
@@ -232,7 +245,15 @@ export const sessionsRouter = router({
       sessionId: r.id, scheduledDate: r.scheduledDate, position: r.position, category: r.routineCategory,
       sessionStatus: r.sessionStatus, athleteStatus: r.status,
     })), resolveAthleteToday(input?.localDate), canSeeEndurance)
-    return visible.map(({ sessionStatus: _sessionStatus, ...r }) => ({ ...r, scheduledTime: toHHMM(r.scheduledTime), ...lockOf(r.id) }))
+    // Resistencia: estimate/lines con las zonas del propio atleta (una consulta); fuerza: null. Sin devolver el content (P3b)
+    const views = await enduranceViewsFor(visible, () => athleteId)
+    return visible.map(({ sessionStatus: _sessionStatus, content: _content, ...r }, i) => ({
+      ...r,
+      estimate: views[i]?.estimate ?? null,
+      lines: views[i]?.lines ?? null,
+      scheduledTime: toHHMM(r.scheduledTime),
+      ...lockOf(r.id),
+    }))
   }),
 
   // Fechas de las sesiones que el atleta completó en el último año, para el
@@ -318,6 +339,10 @@ export const sessionsRouter = router({
         sessionStatus: r.sessionStatus, athleteStatus: r.athleteStatus,
       })), today, canSeeEndurance)
 
+      // Resistencia: estimate con las zonas del propio atleta (una consulta por todo el rango); fuerza: null (P3b)
+      const views = await enduranceViewsFor(visible, () => athleteId)
+      const viewOf = new Map(visible.map((r, i) => [r.sessionId, views[i] ?? null]))
+
       return visible
         .map((r): MyCalendarItem => ({
           sessionId: r.sessionId,
@@ -333,6 +358,8 @@ export const sessionsRouter = router({
           status: r.category === "evaluation" && r.sessionStatus === "scheduled" && r.athleteStatus === "active" ? "scheduled" : r.athleteStatus,
           completedAt: r.completedAt ? r.completedAt.toISOString() : null,
           exerciseCount: flattenContent(r.content).length,
+          discipline: r.discipline,
+          estimate: viewOf.get(r.sessionId)?.estimate ?? null,
           ...lockOf(r.sessionId),
         }))
         .sort(compareCalendarItems)
@@ -464,6 +491,7 @@ export const sessionsRouter = router({
         routineId: trainingSession.routineId,
         routineName: routine.name,
         planAssignmentId: trainingSession.planAssignmentId,
+        discipline: trainingSession.discipline,
         content: trainingSession.content,
       }
 
@@ -475,7 +503,21 @@ export const sessionsRouter = router({
         // Las de un mismo createMany comparten startedAt: desempata la fecha programada
         .orderBy(desc(trainingSession.startedAt), sql`${trainingSession.scheduledDate} desc nulls first`)
       const rows = await (input.limit ? filtered.limit(input.limit) : filtered)
-      return withAssignedAthletes(member.role === "coach", (await withZoneProfiles(rows)).map((r) => ({ ...r, scheduledTime: toHHMM(r.scheduledTime) })))
+      const isCoach = member.role === "coach"
+      const withAthletes = await withAssignedAthletes(isCoach, rows)
+      // Resistencia (P3b): estimate/lines con las zonas de un atleta. Con el filtro `athleteId`, las de ese atleta;
+      // sin él, el coach usa las del único atleta asignado (con varios, sin zonas: estimación marcada `estimated`);
+      // quien no es coach, las suyas. Una consulta de zonas por todo el lote. Fuerza: null.
+      const views = await enduranceViewsFor(
+        withAthletes.map((r) => ({ ...r, teamId: input.teamId })),
+        (r) => input.athleteId ?? (isCoach ? soleAthleteId(r.athletes) : ctx.session.user.id),
+      )
+      return (await withZoneProfiles(withAthletes)).map((r, i) => ({
+        ...r,
+        scheduledTime: toHHMM(r.scheduledTime),
+        estimate: views[i]?.estimate ?? null,
+        lines: views[i]?.lines ?? null,
+      }))
     }),
 
   // Lista ordenada (position asc) de entrenamientos no cancelados de ese día que involucran a alguno de esos
@@ -489,7 +531,7 @@ export const sessionsRouter = router({
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
       const plan = await loadDayPlan(db, { teamId: input.teamId, athleteIds: [...new Set(input.athleteIds)], date: input.date, today: todayUtc(), includeEndurance: hasFeature(ctx.session.user, "endurance") })
-      return plan.map(({ scheduledDate: _d, ...e }) => e)
+      return plan.map(({ scheduledDate: _d, discipline: _disc, ...e }) => e)
     }),
 
   create: protectedProcedure
@@ -526,6 +568,7 @@ export const sessionsRouter = router({
           kind: input.kind,
           position: input.position,
           insertIndex: input.insertIndex,
+          hideEndurance: !hasFeature(ctx.session.user, "endurance"),
           scheduledTime: input.scheduledTime,
         }),
       )
@@ -533,7 +576,7 @@ export const sessionsRouter = router({
         coachId: ctx.session.user.id, athleteIds: input.athleteIds, routineId: r.id,
         sessionIds: [session!.id], dates: [input.scheduledDate ?? null], today,
       })
-      return session!
+      return toSessionOutput(session!)
     }),
 
   // Varias fechas a la vez (una sesión por fecha, todas con los mismos atletas), en una
@@ -567,12 +610,13 @@ export const sessionsRouter = router({
         createAssignedSessions(tx, {
           routine: r, teamId: input.teamId, athleteIds, dates, startedBy: ctx.session.user.id, today,
           kind: input.kind, position: input.position, insertIndex: input.insertIndex, scheduledTime: input.scheduledTime,
+          hideEndurance: !hasFeature(ctx.session.user, "endurance"),
         }),
       )
       void notifyWorkoutAssigned({
         coachId: ctx.session.user.id, athleteIds, routineId: r.id, sessionIds: sessions.map((s) => s.id), dates, today,
       })
-      return sessions
+      return sessions.map(toSessionOutput)
     }),
 
   // Secuencia de entrenamientos por día (p. ej. calentamiento → principal → recuperación): por cada fecha crea
@@ -624,15 +668,16 @@ export const sessionsRouter = router({
         coachId: ctx.session.user.id, athleteIds, routineId: input.steps[0]!.routineId,
         sessionIds: sessions.map((s) => s.id), dates, today, sequenceSteps: input.steps.length,
       })
-      return sessions
+      return sessions.map(toSessionOutput)
     }),
 
   get: protectedProcedure
-    .input(z.object({ id: z.string().uuid(), localDate: localDateInput }))
+    // `athleteId` (opcional, para el coach): de qué atleta son las zonas con que se estima la resistencia
+    .input(z.object({ id: z.string().uuid(), localDate: localDateInput, athleteId: z.string().optional() }))
     .query(async ({ ctx, input }) => {
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.id)).limit(1)
       if (!session) throw new TRPCError({ code: "NOT_FOUND" })
-      await assertMember(ctx.session.user.id, session.teamId)
+      const member = await assertMember(ctx.session.user.id, session.teamId)
       await assertSessionFeature(ctx.session.user, session)
 
       const [r] = session.routineId
@@ -709,8 +754,22 @@ export const sessionsRouter = router({
           }], resolveAthleteToday(input.localDate), hasFeature(ctx.session.user, "endurance")))(session.id)
         : { locked: false, lockReason: null }
 
+      // Resistencia (P3b): zonas del atleta indicado; sin `athleteId`, quien no es coach usa las suyas y el coach las
+      // del único atleta de la sesión (con varios, sin zonas: estimación marcada `estimated`)
+      const isCoach = member.role === "coach"
+      if (input.athleteId !== undefined) {
+        if (!isCoach && input.athleteId !== ctx.session.user.id) throw new TRPCError({ code: "FORBIDDEN" })
+        if (!athletes.some((a) => a.athleteId === input.athleteId)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Ese atleta no está asignado a la sesión" })
+        }
+      }
+      const zonesAthleteId = input.athleteId ?? (isCoach ? soleAthleteId(athletes.map((a) => ({ userId: a.athleteId, status: a.status }))) : mine ? ctx.session.user.id : null)
+      const [view] = await enduranceViewsFor([session], () => zonesAthleteId)
+
       return {
-        ...session,
+        ...toSessionOutput(session),
+        estimate: view?.estimate ?? null,
+        lines: view?.lines ?? null,
         scheduledTime: toHHMM(session.scheduledTime),
         locked,
         lockReason,
@@ -761,7 +820,7 @@ export const sessionsRouter = router({
           await db.update(trainingSession).set({ status: "active" }).where(eq(trainingSession.id, input.id))
         }
 
-        return { ...session, status: "active" as const }
+        return { ...toSessionOutput(session), status: "active" as const }
       }
 
       // Evaluación: el coach activa toda la sesión
@@ -1213,6 +1272,6 @@ export const sessionsRouter = router({
       await assertCoach(ctx.session.user.id, session.teamId)
       await assertSessionFeature(ctx.session.user, session)
       const [updated] = await db.update(trainingSession).set({ status: "cancelled" }).where(eq(trainingSession.id, input.id)).returning()
-      return updated
+      return updated ? toSessionOutput(updated) : updated
     }),
 })

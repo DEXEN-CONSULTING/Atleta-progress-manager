@@ -14,3 +14,15 @@ export function toRoutineOutput<T extends { content: RoutineContent }>(
   if (isEnduranceContent(raw)) return { ...row, content: { v: 1, items: [] }, endurance: raw }
   return { ...row, endurance: null }
 }
+
+/**
+ * Misma proyección (D27) para filas `training_session`, cuyo `content` (snapshot) puede ser nulo. Sale por
+ * `sessions.create/createMany/createSequence/get/activate/cancel`.
+ */
+export function toSessionOutput<T extends { content: RoutineContent | null }>(
+  row: T,
+): Omit<T, "content"> & { content: RoutineContent | null; endurance: EnduranceContent | null } {
+  const raw: unknown = row.content
+  if (isEnduranceContent(raw)) return { ...row, content: { v: 1, items: [] }, endurance: raw }
+  return { ...row, endurance: null }
+}

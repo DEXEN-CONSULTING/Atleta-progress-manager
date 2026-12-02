@@ -1,5 +1,7 @@
 // Calendario del atleta (sessions.myCalendar): forma del item y reglas de fecha/orden, puras.
 
+import type { Discipline } from "@atleta/db/schema"
+import type { EnduranceEstimate } from "@atleta/endurance"
 import type { RoutineKind } from "./routine-kind"
 import type { SessionLockReason } from "./session-rules"
 
@@ -23,6 +25,10 @@ export type MyCalendarItem = {
   status: "scheduled" | "active" | "completed" | "cancelled"
   completedAt: string | null
   exerciseCount: number
+  /** `strength` o la disciplina de resistencia de la sesión. */
+  discipline: Discipline
+  /** Resistencia: estimación con las zonas vigentes del atleta (`estimated` si faltan); fuerza: null. */
+  estimate: EnduranceEstimate | null
   locked: boolean
   lockReason: SessionLockReason | null
 }
