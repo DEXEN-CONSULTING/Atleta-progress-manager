@@ -131,7 +131,7 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
         // Orden dentro del día: el pedido (insertIndex) o, por defecto, al final. Se serializa por equipo y día.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${a.teamId}:${date}`}))`)
         const plan = await loadDayPlan(tx, { teamId: a.teamId, athleteIds: a.athleteIds, date, today: a.today })
-        if (a.insertIndex !== undefined) position = await openSlot(tx, plan, toRealIndex(plan, a.insertIndex, a.hideEndurance === true), a.today)
+        if (a.insertIndex !== undefined) position = await openSlot(tx, plan, toRealIndex(plan, a.insertIndex, a.hideEndurance === true), a.today, a.hideEndurance === true)
         else position = plan.length === 0 ? 0 : Math.max(...plan.map((s) => s.position)) + 1
       }
     }

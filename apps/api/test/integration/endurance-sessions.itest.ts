@@ -277,4 +277,102 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     // Un índice fuera de lo visible es BAD_REQUEST
     await assert.rejects(assign(rA!.id, 5), isTrpc("BAD_REQUEST"))
   })
+
+  it("list: un atleta que pide el athleteId de otro es FORBIDDEN; el suyo, no", async () => {
+    const { athleteA } = fx.callers
+    const range = { teamId, from: dV2, to: dV2 }
+    await assert.rejects(athleteA.sessions.list({ ...range, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
+    const own = await athleteA.sessions.list({ ...range, athleteId })
+    assert.equal(own.find((r) => r.id === sessions.v2!)?.estimate?.durationSeconds, 270)
+    // Sin filtro, el atleta usa sus zonas aunque la sesión sea de varios
+    const all = await athleteA.sessions.list(range)
+    assert.equal(all.find((r) => r.id === sessions.multi!)?.estimate?.durationSeconds, 270)
+  })
+
+  it("get: atleta no asignado con su propio athleteId es BAD_REQUEST", async () => {
+    await assert.rejects(athlete2.sessions.get({ id: sessions.v2!, athleteId: athlete2Id }), isTrpc("BAD_REQUEST"))
+    await assert.rejects(fx.callers.athleteA.sessions.get({ id: sessions.multi!, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
+  })
+
+  it("activate de evaluación y cancel devuelven la proyección (endurance null en fuerza)", async () => {
+    const { coachA } = fx.callers
+    const { db } = await import("@atleta/db/client")
+    const { trainingSession } = await import("@atleta/db/schema")
+    const { eq } = await import("drizzle-orm")
+    const ev = await coachA.routines.create({ teamId, name: "Eval", category: "evaluation", content: { v: 1, items: [] } })
+    const [es] = await coachA.sessions.createMany({ routineId: ev.id, teamId, athleteIds: [athleteId], dates: [T] })
+    await db.update(trainingSession).set({ status: "scheduled" }).where(eq(trainingSession.id, es!.id))
+    const activated = await coachA.sessions.activate({ id: es!.id })
+    assert.equal(activated?.status, "active")
+    assert.equal(activated?.endurance, null)
+    assert.deepEqual(activated?.content, { v: 1, items: [] })
+    const cancelled = await coachA.sessions.cancel({ id: sessions.strength! })
+    assert.equal(cancelled?.endurance, null)
+    assert.equal((cancelled?.content as { items: unknown[] }).items.length, 1)
+  })
+
+  it("atleta en dos equipos con zonas distintas: myCalendar usa las del equipo de cada sesión (D24)", async () => {
+    const { coachB, athleteA, coachA } = fx.callers
+    const teamB = fx.teams.b.id
+    const { token } = await coachB.teams.generateInviteLink({ teamId: teamB })
+    await athleteA.teams.joinViaInvite({ token })
+    const rB = await coachB.routines.create({ teamId: teamB, name: "Carrera B", discipline: "run", content: runContent })
+    await coachB.zones.set({ teamId: teamB, athleteId, discipline: "run", zones: runZones(240, 170), effectiveFrom: addDays(T, -60) })
+    const date = addDays(T, -2)
+    const [sB] = await coachB.sessions.createMany({ routineId: rB.id, teamId: teamB, athleteIds: [athleteId], dates: [date] })
+    const [sA] = await coachA.sessions.createMany({ routineId: runRoutine, teamId, athleteIds: [athleteId], dates: [date] })
+    const cal = await athleteA.sessions.myCalendar({ from: date, to: date })
+    assert.equal(cal.find((i) => i.sessionId === sB!.id)?.estimate?.durationSeconds, 240)
+    assert.equal(cal.find((i) => i.sessionId === sA!.id)?.estimate?.durationSeconds, 270)
+    assert.deepEqual((await athleteA.sessions.get({ id: sB!.id })).lines, ["1 km Z3 (170–180 lpm)"])
+  })
+
+  it("createMany con varias fechas: coach con flag cuenta todo; coach sin flag, solo lo visible (ocultas distintas por día)", async () => {
+    const { coachA, noMcp } = fx.callers
+    const { db } = await import("@atleta/db/client")
+    const { athleteSession, routine, trainingSession } = await import("@atleta/db/schema")
+    const { and, asc, eq } = await import("drizzle-orm")
+    const d1 = addDays(T, -7)
+    const d2 = addDays(T, -8)
+    const namesOn = async (tid: string, date: string) =>
+      (await db.select({ name: routine.name }).from(trainingSession).innerJoin(routine, eq(trainingSession.routineId, routine.id)).where(and(eq(trainingSession.teamId, tid), eq(trainingSession.scheduledDate, date))).orderBy(asc(trainingSession.position))).map((r) => r.name)
+
+    // Con flag: S1 en ambos días, la carrera al inicio (0) y S2 en el índice 1 → R, S2, S1
+    const s1 = await coachA.routines.create({ teamId, name: "S1", content: { v: 1, items: [] } })
+    const s2 = await coachA.routines.create({ teamId, name: "S2", content: { v: 1, items: [] } })
+    await coachA.sessions.createMany({ routineId: s1.id, teamId, athleteIds: [athleteId], dates: [d1, d2] })
+    await coachA.sessions.createMany({ routineId: runRoutine, teamId, athleteIds: [athleteId], dates: [d1, d2], insertIndex: 0 })
+    await coachA.sessions.createMany({ routineId: s2.id, teamId, athleteIds: [athleteId], dates: [d1, d2], insertIndex: 1 })
+    for (const d of [d1, d2]) assert.deepEqual(await namesOn(teamId, d), ["Carrera Z3", "S2", "S1"])
+
+    // Sin flag, equipo propio: día 1 = A, E(oculta), B; día 2 = E2(oculta), C
+    const own = await noMcp.teams.create({ name: "Equipo sin endurance 2" })
+    const u = await signUp(server.baseUrl, "atleta-4@test.local", "Atleta 4")
+    const uc = await callerFor(u)
+    await uc.teams.joinViaInvite(await noMcp.teams.generateInviteLink({ teamId: own.id }))
+    const mk = async (name: string) => (await noMcp.routines.create({ teamId: own.id, name, content: { v: 1, items: [] } })).id
+    const [A, B, C, N] = await Promise.all(["A", "B", "C", "N"].map(mk))
+    const hidden = async (name: string, date: string, position: number, status: "scheduled" | "completed" = "scheduled") => {
+      const [r] = await db.insert(routine).values({ teamId: own.id, name, createdBy: fx.users.noMcp.id, discipline: "run", content: runContent as never }).returning()
+      const [t] = await db.insert(trainingSession).values({ routineId: r!.id, discipline: "run", teamId: own.id, startedBy: fx.users.noMcp.id, scheduledDate: date, status: "active", content: runContent as never, kind: "main", position }).returning()
+      await db.insert(athleteSession).values({ sessionId: t!.id, athleteId: u.id, status })
+    }
+    await noMcp.sessions.createMany({ routineId: A!, teamId: own.id, athleteIds: [u.id], dates: [d1] })
+    await hidden("E", d1, 1)
+    await noMcp.sessions.createMany({ routineId: B!, teamId: own.id, athleteIds: [u.id], dates: [d1] })
+    await hidden("E2", d2, 0)
+    await noMcp.sessions.createMany({ routineId: C!, teamId: own.id, athleteIds: [u.id], dates: [d2] })
+    await noMcp.sessions.createMany({ routineId: N!, teamId: own.id, athleteIds: [u.id], dates: [d1, d2], insertIndex: 1 })
+    assert.deepEqual(await namesOn(own.id, d1), ["A", "E", "N", "B"])
+    assert.deepEqual(await namesOn(own.id, d2), ["E2", "C", "N"])
+
+    // Una oculta ya completada que bloquea: el error no la revela
+    const d3 = addDays(T, -9)
+    await noMcp.sessions.createMany({ routineId: A!, teamId: own.id, athleteIds: [u.id], dates: [d3] })
+    await hidden("E3", d3, 1, "completed")
+    await assert.rejects(
+      noMcp.sessions.createMany({ routineId: N!, teamId: own.id, athleteIds: [u.id], dates: [d3], insertIndex: 0 }),
+      (err: unknown) => err instanceof TRPCError && err.code === "BAD_REQUEST" && !/complet/.test(err.message),
+    )
+  })
 })

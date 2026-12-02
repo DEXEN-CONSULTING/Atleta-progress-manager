@@ -123,11 +123,17 @@ export async function openSlot(
   plan: DayPlanEntry[],
   insertIndex: number,
   today: string,
+  hideEndurance = false,
 ): Promise<number> {
   if (!Number.isInteger(insertIndex) || insertIndex < 0 || insertIndex > plan.length) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Ese lugar no existe: el día tiene ${plan.length} rutina(s), elige un lugar entre 0 y ${plan.length}` })
   }
-  if (plan.slice(insertIndex).some((s) => s.status !== "pending")) {
+  const blocking = plan.slice(insertIndex).filter((s) => s.status !== "pending")
+  if (blocking.length > 0) {
+    // Si bloquea una sesión que el coach no ve (resistencia sin flag), el mensaje no la revela
+    if (hideEndurance && blocking.some((s) => s.discipline !== "strength")) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "No se puede asignar en esa posición del día; elige un lugar posterior" })
+    }
     throw new TRPCError({ code: "BAD_REQUEST", message: "No se puede asignar antes de una rutina que ya se completó o está en curso; elige un lugar posterior" })
   }
   for (const [i, s] of plan.entries()) {

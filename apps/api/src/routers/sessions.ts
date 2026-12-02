@@ -504,6 +504,8 @@ export const sessionsRouter = router({
         .orderBy(desc(trainingSession.startedAt), sql`${trainingSession.scheduledDate} desc nulls first`)
       const rows = await (input.limit ? filtered.limit(input.limit) : filtered)
       const isCoach = member.role === "coach"
+      // Quien no es coach solo puede pedir sus propias zonas (igual que `get`)
+      if (!isCoach && input.athleteId !== undefined && input.athleteId !== ctx.session.user.id) throw new TRPCError({ code: "FORBIDDEN" })
       const withAthletes = await withAssignedAthletes(isCoach, rows)
       // Resistencia (P3b): estimate/lines con las zonas de un atleta. Con el filtro `athleteId`, las de ese atleta;
       // sin él, el coach usa las del único atleta asignado (con varios, sin zonas: estimación marcada `estimated`);
@@ -834,7 +836,7 @@ export const sessionsRouter = router({
         .set({ status: "active" })
         .where(eq(trainingSession.id, input.id))
         .returning()
-      return updated
+      return toSessionOutput(updated!)
     }),
 
   // El atleta salta un entrenamiento pendiente o abandona uno en curso (su athlete_session pasa a "cancelled"; no se borran sus series) para
