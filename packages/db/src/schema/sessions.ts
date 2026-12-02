@@ -1,4 +1,5 @@
-import { date, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+import { check, date, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core"
 import { user } from "./auth"
 import { exercise } from "./exercises"
 import { trainingPlanAssignment, trainingPlanWorkout } from "./plans"
@@ -79,7 +80,11 @@ export const athleteSession = pgTable("athlete_session", {
   startedAt: timestamp("started_at", { withTimezone: true }),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   rpe: integer("rpe"),
-})
+  // Comentario libre del atleta al cerrar la sesión (≤ 500, lo valida la API)
+  comment: text("comment"),
+}, (t) => [
+  check("athlete_session_rpe_range", sql`${t.rpe} IS NULL OR ${t.rpe} BETWEEN 1 AND 10`),
+])
 
 export const athleteExerciseRm = pgTable("athlete_exercise_rm", {
   id: uuid("id").primaryKey().defaultRandom(),

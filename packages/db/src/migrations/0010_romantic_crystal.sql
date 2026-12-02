@@ -1,0 +1,2 @@
+ALTER TABLE "athlete_session" ADD COLUMN "comment" text;--> statement-breakpoint
+ALTER TABLE "athlete_session" ADD CONSTRAINT "athlete_session_rpe_range" CHECK ("athlete_session"."rpe" IS NULL OR "athlete_session"."rpe" BETWEEN 1 AND 10);
