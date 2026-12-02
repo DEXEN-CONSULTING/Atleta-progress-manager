@@ -53,6 +53,10 @@ export const MAX_SEQUENCE_SESSIONS = 120
 
 // "Hoy" del atleta: el cliente puede mandar su fecha local (ver resolveAthleteToday)
 const localDateInput = z.string().date().optional()
+// Cierre de sesión (P3c): RPE 1–10 entero; comentario con trim, ≤ 500 y vacío = null
+const rpeInput = z.number().int().min(1).max(10)
+export const COMMENT_MAX = 500
+const commentInput = z.string().trim().max(COMMENT_MAX).transform((c) => (c === "" ? null : c))
 const positionInput = z.number().int().min(0).max(99)
 // Lugar en la lista del día (sessions.dayPlan): 0 = al inicio, n = al final
 const insertIndexInput = z.number().int().min(0).max(99)
@@ -127,10 +131,10 @@ async function loadSetForCoach(setId: string, user: FeatureUser) {
 // Atletas asignados a cada sesión y su avance, para el seguimiento del entrenador.
 // Los atletas no ven a los demás: sin rol de coach se devuelve la lista vacía.
 async function withAssignedAthletes<T extends { id: string }>(isCoach: boolean, rows: T[]) {
-  const byId = new Map<string, { userId: string; name: string | null; status: "scheduled" | "active" | "completed" }[]>()
+  const byId = new Map<string, { userId: string; name: string | null; status: "scheduled" | "active" | "completed"; rpe: number | null; comment: string | null; completedAt: Date | null }[]>()
   if (isCoach && rows.length > 0) {
     const assigned = await db
-      .select({ sessionId: athleteSession.sessionId, userId: athleteSession.athleteId, name: user.name, status: athleteSession.status })
+      .select({ sessionId: athleteSession.sessionId, userId: athleteSession.athleteId, name: user.name, status: athleteSession.status, rpe: athleteSession.rpe, comment: athleteSession.comment, completedAt: athleteSession.completedAt })
       .from(athleteSession)
       .innerJoin(user, eq(athleteSession.athleteId, user.id))
       .where(and(inArray(athleteSession.sessionId, rows.map((r) => r.id)), sql`${athleteSession.status} <> 'cancelled'`))
@@ -138,7 +142,7 @@ async function withAssignedAthletes<T extends { id: string }>(isCoach: boolean, 
     for (const a of assigned) {
       if (a.status === "cancelled") continue
       const list = byId.get(a.sessionId) ?? []
-      list.push({ userId: a.userId, name: a.name, status: a.status })
+      list.push({ userId: a.userId, name: a.name, status: a.status, rpe: a.rpe, comment: a.comment, completedAt: a.completedAt })
       byId.set(a.sessionId, list)
     }
   }
@@ -171,6 +175,10 @@ export const sessionsRouter = router({
           routineCategory: routine.category,
           discipline: trainingSession.discipline,
           athleteSessionStatus: athleteSession.status,
+          // Lo que el atleta registró al cerrar (P3c)
+          rpe: athleteSession.rpe,
+          comment: athleteSession.comment,
+          completedAt: athleteSession.completedAt,
           content: trainingSession.content,
         })
         .from(athleteSession)
@@ -734,6 +742,9 @@ export const sessionsRouter = router({
           status: athleteSession.status,
           athleteName: user.name,
           athleteEmail: user.email,
+          rpe: athleteSession.rpe,
+          comment: athleteSession.comment,
+          completedAt: athleteSession.completedAt,
         })
         .from(athleteSession)
         .innerJoin(user, eq(athleteSession.athleteId, user.id))
@@ -779,7 +790,8 @@ export const sessionsRouter = router({
         routineCategory: category,
         zoneProfile,
         exercises: exercisesWithTargets.map((ex) => ({ ...ex, zone: zones.get(ex.exerciseId) ?? null })),
-        athletes,
+        // rpe/comment/completedAt: el coach los ve de todos; el atleta solo los suyos (P3c)
+        athletes: athletes.map((a) => (isCoach || a.athleteId === ctx.session.user.id ? a : { ...a, rpe: null, comment: null, completedAt: null })),
       }
     }),
 
@@ -1204,8 +1216,11 @@ export const sessionsRouter = router({
       return result
     }),
 
+  // Cierre del atleta con RPE y comentario opcionales (P3c, D35). Fuerza: igual que antes (más rpe/comment si llegan).
+  // Resistencia: se completa desde "scheduled" sin activar; rechaza sesión cancelada, futura (FUTURE_SESSION) y fuera de
+  // orden del día (PREVIOUS_STEP_PENDING / ANOTHER_ACTIVE). Si ya estaba completada, solo actualiza rpe/comment.
   completeMySession: protectedProcedure
-    .input(z.object({ sessionId: z.string().uuid() }))
+    .input(z.object({ sessionId: z.string().uuid(), localDate: localDateInput, rpe: rpeInput.optional(), comment: commentInput.optional() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id
       const [as] = await db
@@ -1216,15 +1231,43 @@ export const sessionsRouter = router({
       if (!as) throw new TRPCError({ code: "NOT_FOUND" })
       const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
       if (session) await assertSessionFeature(ctx.session.user, session)
-      if (as.status === "completed") return as
+      const closing: { rpe?: number; comment?: string | null } = {}
+      if (input.rpe !== undefined) closing.rpe = input.rpe
+      if (input.comment !== undefined) closing.comment = input.comment
+
+      if (as.status === "completed") {
+        // Re-completar: sin cambiar completedAt ni reabrir nada; solo actualiza lo que llegue
+        if (Object.keys(closing).length === 0) return as
+        const [again] = await db.update(athleteSession).set(closing).where(eq(athleteSession.id, as.id)).returning()
+        return again!
+      }
+
+      const now = new Date()
+      const isEndurance = session != null && session.discipline !== "strength"
+      const category = session ? await getRoutineCategory(session.routineId) : null
+      if (isEndurance) {
+        if (session.status === "cancelled" || as.status === "cancelled") throw new TRPCError({ code: "BAD_REQUEST", message: "La sesión fue cancelada" })
+        const today = resolveAthleteToday(input.localDate)
+        if (session.scheduledDate != null && session.scheduledDate > today) throw startRefusalError("FUTURE")
+        const lock = await lockForSession(
+          userId,
+          { sessionId: session.id, scheduledDate: session.scheduledDate, position: session.position, isTraining: category !== "evaluation", pending: as.status === "scheduled" },
+          today,
+          true,
+        )
+        if (lock) throw startRefusalError(lock)
+      }
+
       const [updated] = await db
         .update(athleteSession)
-        .set({ status: "completed", completedAt: new Date() })
+        .set({ status: "completed", completedAt: now, ...(isEndurance ? { startedAt: as.startedAt ?? now } : {}), ...closing })
         .where(eq(athleteSession.id, as.id))
         .returning()
 
-      // Auto-completar sesión de entrenamiento si todos los atletas terminaron
-      if (session?.status === "active" && await getRoutineCategory(session.routineId) === "training") {
+      // Auto-completar sesión de entrenamiento si todos los atletas terminaron. Fuerza: solo si estaba "active" (sin cambios).
+      // Resistencia se completa sin activar, así que el padre también puede estar "scheduled" (D35)
+      const parentOpen = isEndurance ? session.status === "active" || session.status === "scheduled" : session?.status === "active"
+      if (session && parentOpen && (isEndurance ? category !== "evaluation" : category === "training")) {
         const stillActive = await db
           .select({ id: athleteSession.id })
           .from(athleteSession)
