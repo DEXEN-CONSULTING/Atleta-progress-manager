@@ -119,3 +119,34 @@ describe("texto de las guías", () => {
     }
   })
 })
+
+describe("lo que la guía afirma en prosa se rechaza o se comporta así", () => {
+  const step = { type: "step", phase: "main", measure: { kind: "time", seconds: 300 } }
+  const norm = (steps: unknown[], d: "swim" | "bike" | "run" = "run", extra: object = {}) => normalizeEnduranceContent({ steps, ...extra }, d)
+
+  it("rechaza un tercer nivel de repeat", () => {
+    const l3 = { type: "repeat", times: 2, steps: [step] }
+    const l2 = { type: "repeat", times: 2, steps: [l3] }
+    assert.throws(() => norm([{ type: "repeat", times: 2, steps: [l2] }]))
+  })
+  it("rechaza sendoff en un paso open", () => {
+    assert.throws(() => norm([{ type: "step", phase: "main", measure: { kind: "open" }, rest: { kind: "sendoff", seconds: 60 } }]))
+  })
+  it("rechaza progressive sin rango de zonas", () => {
+    assert.throws(() => norm([{ ...step, target: { zone: 2, progressive: true } }]))
+  })
+  it("rechaza un ambiente de otra disciplina", () => {
+    assert.throws(() => norm([step], "bike", { environment: "pool_25" }))
+    assert.throws(() => norm([step], "swim", { environment: "trail" }))
+  })
+  it("update_step: target se mezcla campo a campo, null borra el campo o el objeto, measure se reemplaza", () => {
+    const content = norm([{ ...step, label: "x", target: { zone: 3, rpe: 6 }, rest: { kind: "rest", seconds: 30 } }])
+    const id = content.steps[0]!.id
+    const edit = (patch: object) => applyEnduranceEdits(content, [{ op: "update_step", nodeId: id, patch }]).content.steps[0] as { target?: Record<string, unknown>; label?: string; measure: unknown }
+    assert.deepEqual(edit({ target: { zone: 4 } }).target, { zone: 4, rpe: 6 })
+    assert.deepEqual(edit({ target: { rpe: null } }).target, { zone: 3 })
+    assert.equal(edit({ target: null }).target, undefined)
+    assert.equal(edit({ label: null }).label, undefined)
+    assert.deepEqual(edit({ measure: { kind: "distance", meters: 1000 } }).measure, { kind: "distance", meters: 1000 })
+  })
+})

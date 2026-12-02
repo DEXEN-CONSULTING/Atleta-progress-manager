@@ -6,6 +6,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
+import { MAX_PLAN_WEEKS } from "../services/training-plan-input"
 import type { McpToolContext } from "./types"
 
 const userText = (text: string): GetPromptResult => ({ messages: [{ role: "user", content: { type: "text", text } }] })
@@ -33,7 +34,7 @@ function registerEndurancePrompts(server: McpServer, ctx: McpToolContext): void 
         argsSchema: {
           atleta: z.string().describe("Atleta (nombre o athleteId de list_athletes); de él se leen zonas e historial"),
           disciplinas: z.string().describe("Disciplinas del plan: natación, ciclismo, carrera (y fuerza si se complementa)"),
-          semanas: z.string().describe(`Número de semanas (1..16)`),
+          semanas: z.string().describe(`Número de semanas (1..${MAX_PLAN_WEEKS})`),
           objetivo: z.string().describe("Objetivo del bloque y, si hay, la competencia (modalidad, distancia, fecha)"),
           dias_por_semana: z.string().optional().describe("Días de entrenamiento por semana, p. ej. 5"),
           nivel: z.string().optional().describe("principiante, intermedio o avanzado"),
@@ -48,10 +49,10 @@ Sigue este flujo con las herramientas de Atleta:
 1. whoami: equipo, fecha de hoy (UTC) y límites (limits.endurance). list_athletes si necesitas el athleteId.
 2. Lee atleta://guia/resistencia (formato de las sesiones) y atleta://guia/periodizacion-resistencia (reglas por defecto).
 3. get_athlete_zones del atleta en cada disciplina y get_athlete_history (4 semanas o más). ${NO_INVENT} Si faltan zonas, dímelo y propón guardarlas con set_athlete_zones solo con mis datos y mi confirmación.
-4. Haz un borrador en texto: semanas (con su enfoque, incluida una de descarga si corresponde), días, disciplina, objetivo y duración de cada sesión. Pregúntame lo que falte en vez de suponerlo.
-5. Valídalo con estimate_plan (draft con la misma forma que create_plan, athleteId del atleta, startDate) y muéstrame una tabla de minutos por zona por semana y disciplina. Ajusta el borrador si la progresión o la distribución de intensidad no cumplen la guía y avísame si estimated es true.
+4. Si no di la fecha de inicio, pregúntamela ahora (antes de estimar): la usarás igual en estimate_plan y en schedule_plan. Haz un borrador en texto: semanas (con su enfoque, incluida una de descarga si corresponde), días, disciplina, objetivo y duración de cada sesión. Pregúntame lo que falte en vez de suponerlo.
+5. Valídalo con estimate_plan (draft con la misma forma que create_plan, athleteId del atleta, startDate = la fecha de inicio acordada) y muéstrame una tabla de minutos por zona por semana y disciplina. Ajusta el borrador si la progresión o la distribución de intensidad no cumplen la guía y avísame si estimated es true.
 6. Espera mi confirmación. Solo entonces create_plan con las rutinas en routines[] (key, name, discipline, endurance) y los entrenamientos en workouts[]; usa weekMeta para nombrar las semanas.
-7. schedule_plan con dryRun: true para el atleta; muéstrame las fechas y lo omitido (skipped) y espera mi confirmación.
+7. schedule_plan con dryRun: true para el atleta y startDate = la misma fecha de inicio acordada que usaste en estimate_plan; muéstrame las fechas y lo omitido (skipped) y espera mi confirmación.
 8. Solo si confirmo, schedule_plan sin dryRun.
 
 Calendario: weekday ISO (1 = lunes … 7 = domingo); la semana 1 es la semana lunes–domingo que contiene la fecha de inicio. No guardes, asignes ni programes nada sin mi confirmación.`,
@@ -104,7 +105,7 @@ No guardes, cancelas ni programes nada sin mi confirmación.`,
           `Revisa la semana ${args.semana ? `del ${args.semana}` : "anterior"} del atleta ${args.atleta} en Atleta.
 Sigue este flujo con las herramientas de Atleta:
 1. whoami (equipo y fecha de hoy, UTC); list_athletes si necesitas el athleteId.
-2. get_athlete_history con weeks: 4 y endDate${args.semana ? ` = ${args.semana}` : " = un día de la semana a revisar (la anterior a hoy)"}: la última semana es la revisada y las anteriores sirven de comparación.
+2. get_athlete_history con weeks: 4 y endDate${args.semana ? ` = ${args.semana}` : " = hoy menos 7 días (whoami da la fecha de hoy)"}: la última semana es la revisada y las anteriores sirven de comparación.
 3. list_assignments del atleta con from y to de esa semana, para ver cada sesión (lines, estimate, estado, RPE y comentario).
 4. Resume en español, por disciplina y en total: cumplimiento y sesiones completadas, saltadas o vencidas; minutos y metros programados contra completados; volumen por zona (avisa si estimated es true); RPE y sRPE; y los comentarios del atleta. Compara con las semanas previas y marca alertas (cumplimiento bajo, RPE alto o creciente, dolor o fatiga en los comentarios).
 5. Termina con ajustes sugeridos para la semana siguiente según atleta://guia/periodizacion-resistencia. ${NO_INVENT}

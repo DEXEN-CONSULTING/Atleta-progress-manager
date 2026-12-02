@@ -86,7 +86,7 @@ export const ENDURANCE_GUIDE_EXAMPLES: Record<EnduranceGuideDiscipline, Enduranc
   // Ciclismo en rodillo: 4 × 8 min a 90 % FTP (zona como etiqueta) con cadencia
   bike: {
     environment: "indoor",
-    notes: "Sweet spot en rodillo. Si el atleta no tiene FTP en sus zonas, usa zonas o RPE en lugar de powerPctFtp.",
+    notes: "Sweet spot en rodillo. Aquí zone es solo una etiqueta (para el volumen por zona): manda powerPctFtp, Z3 no equivale a 90 % FTP. Sin FTP del atleta, usa zona o RPE en lugar de powerPctFtp.",
     steps: [
       { type: "step", phase: "warmup", label: "Calentamiento progresivo", measure: { kind: "time", seconds: 900 }, target: { zone: 1, zoneTo: 2, progressive: true } },
       {
@@ -222,7 +222,7 @@ ${exampleBlock("swim")}
 
 ## 4. Ciclismo
 
-Más por tiempo que por distancia (rodillo); intensidad por zona, ¤powerPctFtp¤ (si el atleta tiene FTP) o RPE; cadencia en rpm. Los W se calculan al mostrar si hay FTP en las zonas del atleta.
+Más por tiempo que por distancia (rodillo); intensidad por zona, ¤powerPctFtp¤ (si el atleta tiene FTP) o RPE; cadencia en rpm. Los W se calculan al mostrar si hay FTP en las zonas del atleta. Con ¤powerPctFtp¤ la zona es solo una etiqueta: manda el % FTP (Z3 no equivale a 90 % FTP).
 
 ${exampleBlock("bike")}
 
@@ -270,6 +270,7 @@ export function periodizationGuide(): string {
 Reglas por defecto para armar y ajustar mesociclos de natación, ciclismo y carrera. Son **orientativas**: si el coach o el atleta indican otra cosa (modalidad, nivel, competencia, lesiones, disponibilidad), manda lo que digan; si algo no lo defines aquí ni el coach lo dio, pregúntalo en vez de inventarlo. Formato de las sesiones: ¤atleta://guia/resistencia¤.
 
 ## Antes de planificar
+0. Las herramientas de planes (¤create_plan¤, ¤update_plan¤, ¤schedule_plan¤, ¤estimate_plan¤…) solo existen con la función ¤training_plans¤. Si no aparecen, propón las sesiones una por una como rutinas (¤create_routine¤) y asígnalas con ¤assign_routine¤ o ¤assign_sequence¤.
 1. ¤get_athlete_zones¤: sin zonas (o sin FTP, CSS o umbral) no inventes ritmos ni potencias; usa zonas por número o RPE y propón guardar zonas con ¤set_athlete_zones¤ (confirmando).
 2. ¤get_athlete_history¤ (4–8 semanas): volumen real por disciplina y zona, cumplimiento, RPE y comentarios. Parte de lo que el atleta **sí hace**, no de lo que "debería" hacer.
 3. Pregunta (o toma de las instrucciones del usuario) objetivo, modalidad y distancia de la competencia, fecha, semanas disponibles, días por semana y nivel.
@@ -286,7 +287,7 @@ Reglas por defecto para armar y ajustar mesociclos de natación, ciclismo y carr
 - Fuerza complementaria: puedes agregar sesiones de fuerza del catálogo (rutinas normales, 1–2 por semana si el coach lo quiere), lejos de las sesiones duras de carrera o bici. La fuerza cuenta sesiones, no minutos por zona.
 
 ## Volumen por disciplina
-Atleta no tiene proporciones fijas entre natación, bici y carrera: dependen de la modalidad, del punto débil del atleta y de la carga de impacto (la carrera sube más despacio que la bici o la natación). Parte del reparto real del historial y cámbialo gradualmente; si no hay historial, propón un reparto razonable, márcalo como supuesto y pide confirmación.
+No hay proporciones fijas entre natación, bici y carrera: dependen de la modalidad, del punto débil del atleta y de la carga de impacto (la carrera sube más despacio que la bici o la natación). Parte del reparto real del historial y cámbialo gradualmente; si no hay historial, propón un reparto razonable, márcalo como supuesto y pide confirmación.
 
 ## Ajustar con datos (¤get_athlete_history¤, ¤list_assignments¤)
 - **Cumplimiento** (completadas ÷ exigibles): sostenido alto y RPE razonable = hay margen para progresar; bajo o con sesiones vencidas = no subas la carga, revisa si el plan cabe en su semana (menos días o sesiones más cortas).
