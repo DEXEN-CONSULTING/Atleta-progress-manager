@@ -3,6 +3,7 @@
 > **Estado:** En discusión. Nada implementado.
 > **Última revisión:** 2026-12-02.
 > **Decisiones:** [decisiones.md](decisiones.md) (registro con fecha; lo que no esté ahí sigue abierto).
+> **Análisis a fondo del sistema de referencia:** [aiym.md](aiym.md) (metodología ECOs, modelo de datos, pantallas, limitaciones, mercado y oportunidades).
 
 ## Contexto
 
@@ -14,6 +15,8 @@ encajarlo en Atleta.
 Notas y capturas originales: Notion, página "App de entrenamiento".
 
 ## Lo que hace el sistema de referencia (AIYM)
+
+Resumen; el detalle está en [aiym.md](aiym.md).
 
 - **Línea de tiempo por atleta**: semanas numeradas con filas de Macrociclo, Programa (mesociclos),
   Competiciones y Tests.
@@ -61,12 +64,12 @@ para facturación/CRM integrado por API. Pendiente de confirmar en [decisiones.m
 
 ## Riesgos por verificar
 
-1. **Strava**: el acuerdo de API (desde fines de 2024) restringiría mostrar datos de un atleta a
-   terceros como su coach. Confirmar antes de depender de Strava.
-2. **Garmin**: el programa de desarrolladores (actividades y Training API) requiere aprobación.
-   Alternativa: subir archivos `.FIT`.
-3. **ECOs**: unidad de carga de un método concreto de triatlón. ¿Obligatoria o basta una carga
-   genérica (TSS/TRIMP)?
+1. **Strava**: desde nov-2024 una app solo puede mostrar los datos de un atleta a ese atleta; varios
+   análisis concluyen que el coach humano no debería verlos. No construir "lo real" sobre Strava.
+2. **Garmin**: el programa de desarrolladores requiere aprobación y, según reportes de sep-2026, las
+   solicitudes nuevas están en pausa. Plan B: subir archivos `.FIT`.
+3. **ECOs**: método de Cejuela y Esteve-Lanao (co-fundador de AIYM). Fórmula conocida; falta la tabla
+   de puntajes por zona. Ver [aiym.md](aiym.md#31-ecos--equivalente-de-carga-objetiva).
 
 ## Fases tentativas
 
