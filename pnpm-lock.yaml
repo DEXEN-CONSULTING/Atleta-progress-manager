@@ -16,6 +16,9 @@ importers:
       '@atleta/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@atleta/endurance':
+        specifier: workspace:*
+        version: link:../../packages/endurance
       '@better-auth/oauth-provider':
         specifier: 1.6.9
         version: 1.6.9(@better-auth/core@1.6.9(@better-auth/utils@0.4.0)(@better-fetch/fetch@1.1.21)(better-call@1.3.5(zod@3.25.76))(jose@6.2.3)(kysely@0.28.17)(nanostores@1.3.0))(@better-auth/utils@0.4.0)(@better-fetch/fetch@1.1.21)(better-auth@1.6.9(drizzle-orm@0.41.0(gel@2.2.0)(kysely@0.28.17)(postgres@3.4.9))(next@15.5.15(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(better-call@1.3.5(zod@3.25.76))

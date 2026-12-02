@@ -17,6 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.1",
     "@atleta/db": "workspace:*",
+    "@atleta/endurance": "workspace:*",
     "@better-auth/oauth-provider": "1.6.9",
     "@fastify/cors": "^10.0.0",
     "@google/generative-ai": "^0.24.1",

@@ -12,6 +12,7 @@ import { routinesRouter } from "./routines"
 import { sessionsRouter } from "./sessions"
 import { shareRouter } from "./share"
 import { teamsRouter } from "./teams"
+import { zonesRouter } from "./zones"
 
 export const appRouter = router({
   teams: teamsRouter,
@@ -27,6 +28,7 @@ export const appRouter = router({
   mcp: mcpRouter,
   notifications: notificationsRouter,
   plans: plansRouter,
+  zones: zonesRouter,
 })
 
 export type AppRouter = typeof appRouter
