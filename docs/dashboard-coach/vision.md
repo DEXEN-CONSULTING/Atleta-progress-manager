@@ -1,0 +1,96 @@
+# Visión — Dashboard del coach
+
+> **Estado:** visión acordada, sin implementar. **Fecha:** 2026-12-02.
+> **Siguiente paso:** elegir una de las tres direcciones de la vista previa de diseño y escribir el plan de implementación.
+
+## 1. Por qué
+
+Atleta pasa de "crear y asignar entrenamientos" a **planificar mesociclos y monitorear atletas** (fuerza y
+resistencia). Hoy el coach no tiene inicio: `/dashboard` redirige a la lista de Entrenamientos, y los datos de
+monitoreo que ya calcula la API (`insights.athleteWeek`, `zones.*`, `plans.estimate`) solo los usa la IA por el
+conector MCP. El dashboard es la pantalla que convierte esos datos en decisiones del coach.
+
+**Principio rector:** cada número responde a una decisión del coach. Si un dato no cambia lo que el coach va a
+hacer, no aparece.
+
+## 2. Decisiones cerradas
+
+| # | Tema | Decisión | Por qué |
+|---|---|---|---|
+| V1 | Escala | Diseñar para 10–40 atletas por coach | Rango real esperado; obliga a listas densas y escaneables en vez de tarjetas grandes por atleta |
+| V2 | Disciplinas | Fuerza (universal: gimnasio, calistenia…) + natación, ciclismo, carrera y sus combinaciones (triatlón, duatlón) | La fuerza sirve a todos los deportes; la resistencia es lo que pide el cliente piloto |
+| V3 | Carga | **ECOs** como métrica principal; **sRPE** (RPE × duración) como dato secundario | Es el método del cliente (AIYM). Mientras no exista la tabla de puntajes por zona (D8), se muestra sRPE en el lugar de ECOs, sin inventar números |
+| V4 | Datos | Solo datos de entrenamiento que existen. Sin sueño, FC en reposo, bienestar ni tarjetas sin datos | Precisión falsa = desconfianza |
+| V5 | Identidad | El coach estrena identidad visual; debe sentirse la misma marca (se conserva el logo del anillo PR). El atleta se decide después | La vista del coach es la que más cambia y la de menor riesgo para probar |
+| V6 | Planificación | Constructor completo de mesociclos en la web, con plantillas y todo editable, incluida la **edición manual de sesiones de resistencia** (antes aplazada a fase 1b por D17) | El coach debe poder ajustar sin depender de la IA |
+| V7 | Jerarquía | Macrociclo → mesociclo → semana → día → sesión, con línea de tiempo de temporada (competencias y tests), como AIYM | Hoy el nivel más alto es el plan de 1–16 semanas; se agrega el macro |
+| V8 | Plantillas | De macro, meso y semana; filtrables por modalidad, distancia y nivel | Así trabaja el cliente ("triatlón sprint, nivel B") |
+| V9 | Dispositivos | Escritorio: todo. Móvil: consulta y acciones rápidas (pendientes y comentarios, semana de un atleta, mover o cancelar una sesión de hoy). El constructor no va en móvil | Planificar es trabajo de escritorio; revisar es de bolsillo |
+| V10 | Tema | Claro primero; el oscuro se deriva después | La referencia y el uso prolongado con datos densos |
+| V11 | Tipografía | Inter (números tabulares) para UI y datos; Barlow Condensed solo para números héroe y títulos | Inter ya está y es casi la grotesca de la referencia; Barlow conserva el aire de "marcador" de la marca |
+| V12 | ECOs sin tabla | Cada equipo podrá capturar su tabla de puntajes por zona; sin tabla se muestra sRPE | No bloquea el diseño ni impone un método |
+| V13 | Mapa del cuerpo | Opcional: grupos musculares cargados en fuerza (los ejercicios ya tienen zonas del cuerpo). Se valida en la vista previa | Es la figura de la referencia, pero con datos reales |
+
+## 3. Arquitectura de información (coach)
+
+1. **Inicio — "¿quién me necesita hoy?"**: pendientes del día (sesión no hecha, RPE muy por encima de lo
+   planeado, comentario nuevo, atleta sin plan la próxima semana, atleta sin zonas) y lista de atletas con
+   cumplimiento de la semana, carga hecha contra programada, semana del mesociclo y marcador de atención.
+2. **Atletas → Expediente del atleta**: pestañas Semana · Plan · Zonas · Historial.
+3. **Planificación**: línea de tiempo de temporada, constructor de mesociclos (semana × día, arrastrar
+   sesiones, carga por semana en vivo) y plantillas.
+4. **Biblioteca**: entrenamientos y ejercicios (Explorar puede integrarse aquí).
+5. **Equipo**: miembros, invitaciones, ajustes.
+
+## 4. Lenguaje visual
+
+Referencia: "Health Records Dashboard" de Orbix Studio (Muzli). Lo que funciona y adoptamos:
+
+- **Números héroe** grandes con etiqueta pequeña, siempre con **delta** contra la semana anterior.
+- **Foco y contexto:** casi todo en gris; el color señala lo importante (la semana actual, el dato fuera de lo esperado).
+- Tarjetas blancas sobre fondo gris claro, separadas por **tono, no por sombras**, radio grande (~24 px).
+- Mosaico de tamaños distintos: el tamaño comunica jerarquía.
+- Todo lo interactivo es **píldora**; el CTA principal es negro con flecha.
+
+Lo que corregimos o descartamos: textos gris pálido sin contraste (todo pasa WCAG AA), barra lateral de solo
+iconos con siglas (icono + etiqueta en escritorio, barra inferior en móvil), figuras decorativas, decimales
+falsos y tarjetas sin datos.
+
+### Regla de color
+
+Conviven tres sistemas y no se mezclan:
+
+| Sistema | Tipo | Dónde aparece |
+|---|---|---|
+| Disciplina (fuerza, natación, ciclismo, carrera) | Categórico | Chips, puntos y series de gráficas |
+| Zona (Z1–Z8) | Rampa secuencial frío → caliente | Solo dentro de gráficas de intensidad |
+| Estado (hecho, pendiente, saltado, no hecho) | Forma + icono, además del color | Calendario, listas, lollipops |
+
+El chrome de la interfaz es monocromo; el color vive en los datos. El acento de marca se reserva para acciones y
+atención y no coincide con ninguna disciplina. El acento se elige entre las tres direcciones de la vista previa.
+
+### Traducción de la referencia al Expediente
+
+| Referencia | Atleta |
+|---|---|
+| Analytics (barras + pestañas) | Carga por semana del mesociclo: programado en gris, hecho encima, semana actual resaltada. Pestañas Carga · Volumen · Intensidad · Cumplimiento |
+| Oxygen 97.5 % | Cumplimiento de la semana con delta |
+| 89 bpm | RPE medio contra lo esperado |
+| Wellness | Totales de la semana: horas, km y sesiones por disciplina |
+| Tarjeta con el cuerpo | Distribución por zona, programado contra hecho (o mapa muscular, V13) |
+| Lollipops L–D | Carga diaria: relleno = hecho, hueco = pendiente, color = disciplina |
+| Take a breath | La voz del atleta: último comentario con RPE y fecha |
+
+## 5. Direcciones de la vista previa
+
+- **A — Bento fiel:** mosaico cercano a la referencia; acento azul de marca.
+- **B — Centro de mando:** lista densa de atletas + expediente en panel (master-detail); acento volt.
+- **C — Semana primero:** matriz atletas × días; el expediente gira alrededor del calendario; acento dorado.
+
+## 6. Dependencias y pendientes
+
+- **Tabla de puntajes ECOs** del cliente (o captura por equipo, V12). Fórmula en [../multideporte/aiym.md](../multideporte/aiym.md) §3.1.
+- **Macrociclo y competencias/tests** no existen en el modelo (V7): requiere diseño de datos.
+- **Editor manual de resistencia** (V6) reabre D17.
+- Este dashboard absorbe el P6 de [../multideporte/plan-fase-1.md](../multideporte/plan-fase-1.md) (semana del atleta y zonas en la web).
+- Coordinar con el trabajo en curso de multideporte (P5/P6) para no duplicar pantallas.
