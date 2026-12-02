@@ -148,3 +148,13 @@ Vista previa: https://claude.ai/artifact/EzaE1r6fywq9pWQ2UyXkHZ (vista del atlet
 | V35 | Vista principal **B · lista + panel**, con un botón para cambiar a **C · jerarquía** | La lista escala con 50+ plantillas; la jerarquía explica cómo se arma una plantilla cuando hace falta |
 
 Vista previa: https://claude.ai/artifact/7eHSSYYtBJ3Pagc72Sfujf
+
+## 10. Zonas del atleta (decisiones 2026-12-02)
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V36 | Las tres disciplinas en **una sola vista**: barra Z1–Z8 por disciplina con su referencia grande (FTP, ritmo umbral, CSS) | El coach de triatlón compara de un vistazo; menos clics que pestañas |
+| V37 | Editar la **referencia recalcula** las zonas; cada límite se puede **ajustar a mano** y queda marcado | Rápido por defecto, control total cuando hace falta, y se ve qué no viene de la fórmula |
+| V38 | **Historial** como mini gráfica de la referencia en la temporada (un punto por versión); dos versiones se comparan lado a lado | El progreso del atleta se ve como una línea; respeta el solo-agregar (D25) |
+| V39 | **Vista de equipo**: tabla de referencias con aviso de **zonas viejas** (más de 8 semanas sin test) | Dice a quién testear antes de que la carga estimada pierda sentido |
+| V40 | El **número de zonas se fija por equipo** (no por atleta) | La tabla de ECOs es por zona; mezclar 5 y 8 rompe la comparación de carga |
