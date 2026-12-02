@@ -39,7 +39,7 @@ type LoadedRoutine = Awaited<ReturnType<McpToolContext["caller"]["routines"]["ge
 
 /** Las herramientas de edición fina solo operan sobre rutinas de fuerza; la resistencia llega en P4. */
 function assertStrengthRoutine(routine: LoadedRoutine) {
-  if (routine.discipline !== "strength") {
+  if (routine.endurance) {
     throw new McpToolError("BAD_REQUEST", "La edición de rutinas de resistencia por MCP llega en P4: por ahora solo se pueden editar rutinas de fuerza.")
   }
 }
