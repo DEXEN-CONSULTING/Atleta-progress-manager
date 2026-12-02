@@ -281,6 +281,29 @@ sesiones (`training_session.plan_assignment_id`, con índice); no se guardan apa
 
 ---
 
+## Zonas por atleta (flag `endurance`)
+
+Ver `docs/multideporte/plan-fase-1.md` §3.4 y D22.
+
+### `athlete_zone_set`
+Una versión de las zonas de un atleta en un equipo y disciplina. **Append-only**: no se actualizan ni borran versiones; un cambio es una fila nueva con otro `effective_from` (guardar el mismo día reemplaza esa fila). La vigente en una fecha es la de `effective_from` más reciente que no la supera.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid PK | |
+| `team_id` | uuid FK → team | cascade delete; las zonas son del equipo donde se crearon |
+| `athlete_id` | text FK → user | cascade delete |
+| `discipline` | enum `discipline` | CHECK `<> 'strength'`: solo `swim`, `bike`, `run` |
+| `zones` | jsonb | `[{ zone, hrMin?, hrMax?, paceMin?, paceMax?, powerMin?, powerMax?, rpeMin?, rpeMax?, label? }]`, 1 a 10 zonas (validado por zod en la API). FC en lpm, potencia en W, ritmo en s/km (s/100 m en natación; `paceMin` es el más rápido) |
+| `reference` | jsonb nullable | `{ hrMax?, hrThreshold?, ftp?, thresholdPaceSecondsPerKm?, cssSecondsPer100m? }` |
+| `effective_from` | date | |
+| `created_by` | text FK → user | sin cascade |
+| `created_at` | timestamp | |
+
+Único `(team_id, athlete_id, discipline, effective_from)`; índice de lectura `(team_id, athlete_id, discipline, effective_from DESC)`. Migración `0009`, aditiva (tabla nueva).
+
+---
+
 ## Diagrama de relaciones
 
 ```

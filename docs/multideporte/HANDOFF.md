@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1 hecho).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1 y P2 hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 17 decisiones cerradas (D1–D17). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 26 decisiones cerradas (D1–D26). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -31,11 +31,19 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Flag `endurance` registrado (aún no bloquea endpoints).
 - Decisiones nuevas: D18–D21 en [decisiones.md](decisiones.md).
 
+## Hecho: P2 — Zonas (2026-12-02)
+
+- BD: tabla `athlete_zone_set` (append-only, único por equipo+atleta+disciplina+`effective_from`, CHECK sin fuerza), migración `0009` aditiva.
+- API: `services/athlete-zones-schema.ts` (zod, 1..10 zonas), `services/athlete-zones.ts` (`getEffectiveZones`, `saveZoneSet`, `listZoneVersions`) y router `zones.*` (`get`, `list`, `set`, `template`), todo con el flag `endurance`.
+- Paquete `@atleta/endurance`: `defaultZoneTemplate(discipline, reference, 8 | 7 | 5)` con porcentajes genéricos fijos.
+- Prueba de integración `zones.itest.ts`, incluido pasar las zonas vigentes a `estimate` y `render`.
+- Decisiones nuevas: D22–D26 en [decisiones.md](decisiones.md).
+
 ## Siguiente paso
 
-**P2 — Zonas** (`plan-fase-1.md` §3.4 y §7): tabla `athlete_zone_set` con migración, router `zones.*`,
-plantilla por defecto del equipo (8 zonas) y pruebas; conectar la tabla con `estimate`/`render` (que ya reciben
-las zonas por parámetro). Después: P3 (API de sesiones: adaptar consumidores a `v1 | v2`, exigir el flag) →
+**P3 — API de sesiones** (`plan-fase-1.md` §3 y §7): adaptar los consumidores a `v1 | v2`, exigir el flag `endurance`,
+asignar y programar rutinas de resistencia, devolver `estimate` en las lecturas **usando `getEffectiveZones`** del
+atleta (y convertir `%FTP` a W, D22a), `completeMySession` con RPE y comentario e `insights.athleteWeek`. Después:
 P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
@@ -51,6 +59,6 @@ P4 (MCP, el más importante para el cliente) → P5/P6 (app y web, con `design-p
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por el paquete P2 (zonas) del plan de la fase 1 (P1 ya está hecho): muéstrame un plan
+decisiones.md están cerradas. Empieza por el paquete P3 (API de sesiones) del plan de la fase 1 (P1 y P2 ya están hechos): muéstrame un plan
 corto de implementación antes de escribir código.
 ```

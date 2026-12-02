@@ -106,6 +106,17 @@ La autorización de rol (coach/atleta) se verifica dentro de cada procedimiento.
 | `sessions.complete` | mutation | Marcar sesión como completada. | Coach del equipo |
 | `sessions.cancel` | mutation | Cancelar sesión completa. | Coach del equipo |
 
+### `zones`
+
+Zonas por atleta (D22). Todo exige el flag `endurance` (también al atleta). Detalle del formato en `docs/multideporte/plan-fase-1.md` §3.4. Lectura: el propio atleta (miembro del equipo) o un coach del equipo; escritura: solo coach. Las zonas son del equipo donde se crearon.
+
+| Procedimiento | Tipo | Descripción | Autorización |
+|---|---|---|---|
+| `zones.get` | query | `{teamId, athleteId, discipline: swim\|bike\|run, date?}` → zonas vigentes en `date` (hoy UTC por defecto) `{id, discipline, zones, reference, effectiveFrom, createdAt}` o `null`. `zones` va en el formato de `@atleta/endurance` (se pasa a `estimate`/`render`). | Coach del equipo, o el propio atleta |
+| `zones.list` | query | `{teamId, athleteId}` → `{current: [vigente por disciplina, hoy], history: [{id, discipline, effectiveFrom, zoneCount, createdBy, createdAt}]}` (máx. 100, más reciente primero). | Coach del equipo, o el propio atleta |
+| `zones.set` | mutation | `{teamId, athleteId, discipline, zones (1..10, numeradas 1..n), reference?, effectiveFrom? = hoy UTC}`. Crea una versión nueva; si ya existe la de ese `effectiveFrom`, la reemplaza (única sobrescritura). `BAD_REQUEST` por zod (huecos, min > max, topes, sin rango); `NOT_FOUND` si el atleta no es del equipo. | Coach del equipo |
+| `zones.template` | query | `{discipline, reference, zoneCount: 8\|7\|5 = 8}` → zonas por defecto calculadas desde FC de umbral o máxima, FTP, ritmo de umbral o CSS. No guarda nada. `BAD_REQUEST` si faltan datos de referencia. | Cualquier usuario con el flag |
+
 ### `mcp`
 
 Conector MCP: lo usa la página "Conectar IA" (`/settings/conectar-ia`). Todo requiere el flag `mcp` y una sesión web:
