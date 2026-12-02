@@ -91,4 +91,15 @@ describe("render (notacion.md §3)", () => {
     assert.deepEqual(render(swim([step({ measure: { kind: "distance", meters: 100 }, target: { zone: 3 } })]), zones), ["100 m Z3 (1:40–1:45/100 m)"])
     assert.deepEqual(render(bike([step({ measure: { kind: "time", seconds: 600 }, target: { zone: 3 } })]), zones), ["10 min Z3 (200–230 W)"])
   })
+
+  it("%FTP a W con ftp (D22), sin ftp igual que antes y dentro de repeticiones", () => {
+    const c = bike([
+      step({ measure: { kind: "time", seconds: 1200 }, target: { powerPctFtp: 75 } }),
+      rep(3, [step({ measure: { kind: "time", seconds: 300 }, target: { powerPctFtp: 105, cadenceRpm: [90, 100] } })]),
+    ])
+    assert.deepEqual(render(c), ["20 min 75 % FTP", "3 × 5 min 105 % FTP 90–100 rpm"])
+    assert.deepEqual(render(c, undefined, {}), render(c))
+    assert.deepEqual(render(c, undefined, { ftp: 240 }), ["20 min 75 % FTP (≈ 180 W)", "3 × 5 min 105 % FTP (≈ 252 W) 90–100 rpm"])
+    assert.deepEqual(render(c, undefined, { ftp: 0 }), render(c))
+  })
 })

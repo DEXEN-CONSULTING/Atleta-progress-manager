@@ -1,6 +1,6 @@
 import type { EnduranceContent, EnduranceNode, EnduranceStep } from "@atleta/db/schema"
 import { DEFAULT_SECONDS_PER_METER } from "./defaults"
-import type { AthleteZones } from "./types"
+import type { AthleteZones, RenderOptions } from "./types"
 
 export type ZoneVolume = { seconds: number; meters: number }
 
@@ -39,7 +39,7 @@ function secondsPerMeter(content: EnduranceContent, step: EnduranceStep, zones?:
 }
 
 /** Calcula duración, distancia y volumen por zona. Función pura, sin base de datos. */
-export function estimate(content: EnduranceContent, zones?: AthleteZones): EnduranceEstimate {
+export function estimate(content: EnduranceContent, zones?: AthleteZones, _opts?: RenderOptions): EnduranceEstimate {
   const out: EnduranceEstimate = {
     durationSeconds: 0,
     distanceMeters: 0,

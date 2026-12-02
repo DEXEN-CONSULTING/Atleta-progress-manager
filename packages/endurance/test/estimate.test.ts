@@ -116,4 +116,9 @@ describe("estimate", () => {
     assert.equal(e.durationSeconds, 2100)
     assert.equal(e.byZone[3]?.seconds, 2100)
   })
+
+  it("el tercer parámetro { ftp } es aditivo y no cambia el cálculo", () => {
+    const c: EnduranceContent = { v: 2, format: "endurance", discipline: "bike", steps: [{ type: "step", id: "00000000-0000-4000-8000-0000000000aa", phase: "main", measure: { kind: "time", seconds: 600 }, target: { powerPctFtp: 80 } }] }
+    assert.deepEqual(estimate(c, undefined, { ftp: 250 }), estimate(c))
+  })
 })

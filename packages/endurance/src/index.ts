@@ -6,7 +6,7 @@ export {
   DEFAULT_SECONDS_PER_METER,
   DEFAULT_SWIM_PACE_SECONDS_PER_100M,
 } from "./defaults"
-export type { AthleteZone, AthleteZones } from "./types"
+export type { AthleteZone, AthleteZones, RenderOptions } from "./types"
 export {
   defaultZoneTemplate,
   DEFAULT_ZONE_COUNT,

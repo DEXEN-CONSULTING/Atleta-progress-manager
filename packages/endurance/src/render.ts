@@ -1,6 +1,6 @@
 // Texto de una sesión en la notación de docs/multideporte/notacion.md §3.
 import type { EnduranceContent, EnduranceNode, EnduranceStep, EnduranceTarget } from "@atleta/db/schema"
-import type { AthleteZone, AthleteZones } from "./types"
+import type { AthleteZone, AthleteZones, RenderOptions } from "./types"
 
 const STROKES = { free: "", back: "dorso", breast: "pecho", fly: "mariposa", im: "combinado", choice: "a elección" } as const
 const VARIANTS = { full: "", kick: "patada", pull: "pull", drill: "técnica" } as const
@@ -81,7 +81,7 @@ function zoneRangeAcross(discipline: EnduranceContent["discipline"], lo: Athlete
   return zoneRange(discipline, merged)
 }
 
-function renderTarget(discipline: EnduranceContent["discipline"], t: EnduranceTarget | undefined, zones?: AthleteZones): string[] {
+function renderTarget(discipline: EnduranceContent["discipline"], t: EnduranceTarget | undefined, zones?: AthleteZones, opts?: RenderOptions): string[] {
   if (!t) return []
   const parts: string[] = []
   // El valor explícito (ritmo o potencia) gana a la zona: la zona se muestra sin traducir al rango
@@ -92,13 +92,17 @@ function renderTarget(discipline: EnduranceContent["discipline"], t: EnduranceTa
   if (t.zone !== undefined) parts.push(renderZone(discipline, t, zones, !explicit))
   if (t.paceSecondsPerKm !== undefined) parts.push(`${formatClock(t.paceSecondsPerKm)}/km`)
   if (t.paceSecondsPer100m !== undefined) parts.push(`${formatClock(t.paceSecondsPer100m)}/100 m`)
-  if (t.powerPctFtp !== undefined) parts.push(`${t.powerPctFtp} % FTP`)
+  if (t.powerPctFtp !== undefined) {
+    // D22: con el FTP del atleta se muestra también la potencia en W
+    const ftp = opts?.ftp
+    parts.push(ftp !== undefined && ftp > 0 ? `${t.powerPctFtp} % FTP (≈ ${Math.round((t.powerPctFtp * ftp) / 100)} W)` : `${t.powerPctFtp} % FTP`)
+  }
   if (t.cadenceRpm) parts.push(t.cadenceRpm[0] === t.cadenceRpm[1] ? `${t.cadenceRpm[0]} rpm` : `${t.cadenceRpm[0]}–${t.cadenceRpm[1]} rpm`)
   if (t.rpe !== undefined) parts.push(`RPE ${t.rpe}`)
   return parts
 }
 
-export function renderStep(content: EnduranceContent, step: EnduranceStep, zones?: AthleteZones): string {
+export function renderStep(content: EnduranceContent, step: EnduranceStep, zones?: AthleteZones, opts?: RenderOptions): string {
   const m = step.measure
   const head: string[] = []
   head.push(m.kind === "distance" ? formatDistance(m.meters) : m.kind === "time" ? formatDuration(m.seconds) : "libre")
@@ -108,7 +112,7 @@ export function renderStep(content: EnduranceContent, step: EnduranceStep, zones
     if (stroke) head.push(stroke)
     if (variant) head.push(variant)
   }
-  head.push(...renderTarget(content.discipline, step.target, zones))
+  head.push(...renderTarget(content.discipline, step.target, zones, opts))
   const parts = [head.join(" ")]
   if (step.swim?.equipment?.length) parts.push(step.swim.equipment.map((e) => EQUIPMENT[e]).join(", "))
   if (step.rest) parts.push(step.rest.kind === "rest" ? `desc. ${formatDuration(step.rest.seconds)}` : `c/${formatClock(step.rest.seconds)}`)
@@ -116,10 +120,10 @@ export function renderStep(content: EnduranceContent, step: EnduranceStep, zones
   return step.label ? `${step.label}: ${text}` : text
 }
 
-function renderNode(content: EnduranceContent, node: EnduranceNode, zones?: AthleteZones): string {
-  if (node.type === "step") return renderStep(content, node, zones)
+function renderNode(content: EnduranceContent, node: EnduranceNode, zones?: AthleteZones, opts?: RenderOptions): string {
+  if (node.type === "step") return renderStep(content, node, zones, opts)
   const only = node.steps.length === 1 ? node.steps[0] : undefined
-  const body = only?.type === "step" ? renderStep(content, only, zones) : `(${node.steps.map((n) => renderNode(content, n, zones)).join(" + ")})`
+  const body = only?.type === "step" ? renderStep(content, only, zones, opts) : `(${node.steps.map((n) => renderNode(content, n, zones, opts)).join(" + ")})`
   const parts = [`${node.times} × ${body}`]
   if (node.restAfterSeconds) parts.push(`desc. entre series ${formatDuration(node.restAfterSeconds)}`)
   const text = parts.join(SEP)
@@ -127,6 +131,6 @@ function renderNode(content: EnduranceContent, node: EnduranceNode, zones?: Athl
 }
 
 /** Una línea de texto por cada paso o bloque de primer nivel. Función pura. */
-export function render(content: EnduranceContent, zones?: AthleteZones): string[] {
-  return content.steps.map((n) => renderNode(content, n, zones))
+export function render(content: EnduranceContent, zones?: AthleteZones, opts?: RenderOptions): string[] {
+  return content.steps.map((n) => renderNode(content, n, zones, opts))
 }

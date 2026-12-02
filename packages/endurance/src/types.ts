@@ -18,3 +18,10 @@ export type AthleteZone = {
 }
 
 export type AthleteZones = AthleteZone[]
+
+/**
+ * Opciones aditivas de `estimate` y `render` (D22): `ftp` es el FTP del atleta en W (`reference.ftp` de sus zonas
+ * de ciclismo). Con él, `render` muestra `% FTP` también en W. `estimate` la acepta por simetría; hoy no cambia
+ * el cálculo (el ritmo de ciclismo no depende de la potencia).
+ */
+export type RenderOptions = { ftp?: number }
