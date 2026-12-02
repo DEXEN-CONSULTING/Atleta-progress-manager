@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test"
 import { activeFeatures, hasFeature } from "../../src/lib/features"
 
 const user = { id: "u1", email: "coach@ejemplo.com" }
-const KEYS = ["FEATURE_ALL_USERS", "FEATURE_TRAINING_PLANS_USERS", "FEATURE_SCHEDULED_SESSIONS_USERS", "FEATURE_MCP_USERS"]
+const KEYS = ["FEATURE_ALL_USERS", "FEATURE_TRAINING_PLANS_USERS", "FEATURE_SCHEDULED_SESSIONS_USERS", "FEATURE_MCP_USERS", "FEATURE_ENDURANCE_USERS"]
 
 describe("features", () => {
   afterEach(() => {
@@ -25,5 +25,15 @@ describe("features", () => {
     process.env.FEATURE_ALL_USERS = "coach@ejemplo.com"
     assert.ok(activeFeatures(user).includes("mcp"))
     assert.ok(activeFeatures(user).includes("training_plans"))
+  })
+
+  it("endurance es independiente: se activa por su allowlist o con FEATURE_ALL_USERS", () => {
+    assert.equal(hasFeature(user, "endurance"), false)
+    process.env.FEATURE_ENDURANCE_USERS = "coach@ejemplo.com"
+    assert.equal(hasFeature(user, "endurance"), true)
+    assert.equal(hasFeature(user, "mcp"), false)
+    delete process.env.FEATURE_ENDURANCE_USERS
+    process.env.FEATURE_ALL_USERS = "*"
+    assert.ok(activeFeatures(user).includes("endurance"))
   })
 })

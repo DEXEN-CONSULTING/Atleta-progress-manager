@@ -19,6 +19,8 @@ export const FEATURES = [
   "mcp",
   // Planes de entrenamiento multi-semana (router plans.* y sus herramientas MCP)
   "training_plans",
+  // Multideporte: rutinas y sesiones de natación, ciclismo y carrera (contenido v2)
+  "endurance",
 ] as const
 export type FeatureKey = (typeof FEATURES)[number]
 

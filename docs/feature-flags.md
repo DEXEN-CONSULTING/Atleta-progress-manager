@@ -18,6 +18,7 @@ Formato: lista separada por comas de **correos o ids de usuario** (sin distingui
 | `FEATURE_GROUPS_USERS` | `groups` | Grupos de atletas dentro de Equipo (crear, agregar y quitar miembros). |
 | `FEATURE_MCP_USERS` | `mcp` | Conector MCP para asistentes de IA (Claude, ChatGPT…): endpoint `/mcp`, router `mcp.*` y la página "Conectar IA". Ver `mcp.md`. |
 | `FEATURE_TRAINING_PLANS_USERS` | `training_plans` | Planes de entrenamiento multi-semana (router `plans.*` y sus herramientas MCP). Requiere además `scheduled_sessions`. |
+| `FEATURE_ENDURANCE_USERS` | `endurance` | Multideporte: rutinas y sesiones de natación, ciclismo y carrera (contenido `v: 2`, zonas por atleta). En la fase 1 (P1) solo existe el modelo; los endpoints y la interfaz llegan en P2–P6. Ver `multideporte/plan-fase-1.md`. |
 | `FEATURE_ALL_USERS` | todas | Atajo: activa todas las claves para esos usuarios. |
 
 Ejemplo para el dueño: `FEATURE_ALL_USERS=dueno@ejemplo.com`.
@@ -42,6 +43,7 @@ Por defecto (sin variables) **todas las claves están apagadas para todos**, inc
 - `groups`: todo el router `groups.*` es `FORBIDDEN` y la sección Grupos desaparece de Equipo. Los datos existentes no se borran.
 - `mcp`: sin el flag `POST /mcp` responde 403 (error JSON-RPC `-32001`), todo `mcp.*` es `FORBIDDEN` y no aparece "Conectar IA" en Ajustes. Las herramientas MCP de las habilidades del editor **no** exigen `ai_routine_tweaks` (ese flag protege la UI y el costo del LLM interno; en MCP el modelo es el del cliente): basta `mcp`.
 - `training_plans`: todo `plans.*` es `FORBIDDEN` y las herramientas MCP de planes no se registran. Depende de `scheduled_sessions` porque programar un plan crea sesiones con fecha futura.
+- `endurance`: P1 solo agrega el modelo (columna `discipline`, schema `v: 2`, `@atleta/endurance`) y registra la clave; aún no bloquea ningún endpoint. Las rutas y herramientas MCP de resistencia (P2–P4) exigirán el flag.
 - `share_links`: `share.createLink` es `FORBIDDEN` y desaparece la opción "Invitado" en Nueva sesión. Los enlaces ya creados siguen funcionando: `/r/[code]`, `share.preview/start/workout/recordSet/complete/claim`, y su gestión (`share.forRoutine/listForTeam/attendance/revokeLink` y `/rutinas/enlace/[routineId]`).
 
 ## Agregar una función nueva
