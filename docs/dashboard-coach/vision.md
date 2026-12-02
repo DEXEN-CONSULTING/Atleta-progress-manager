@@ -1,7 +1,7 @@
 # Visión — Dashboard del coach
 
 > **Estado:** visión acordada, sin implementar. **Fecha:** 2026-12-02.
-> **Siguiente paso:** elegir una de las tres direcciones de la vista previa de diseño y escribir el plan de implementación.
+> **Siguiente paso:** diseñar el constructor de mesociclos; la dirección visual del Inicio y del Expediente ya está elegida (§5).
 
 ## 1. Por qué
 
@@ -81,11 +81,27 @@ atención y no coincide con ninguna disciplina. El acento se elige entre las tre
 | Lollipops L–D | Carga diaria: relleno = hecho, hueco = pendiente, color = disciplina |
 | Take a breath | La voz del atleta: último comentario con RPE y fecha |
 
-## 5. Direcciones de la vista previa
+## 5. Dirección elegida (2026-12-02)
 
-- **A — Bento fiel:** mosaico cercano a la referencia; acento azul de marca.
-- **B — Centro de mando:** lista densa de atletas + expediente en panel (master-detail); acento volt.
-- **C — Semana primero:** matriz atletas × días; el expediente gira alrededor del calendario; acento dorado.
+Vista previa: https://claude.ai/artifact/1hBxHgx4sqLwtMW8aDxjxM (opción D).
+
+Se mostraron tres direcciones: **A — Bento fiel** (mosaico cercano a la referencia), **B — Centro de mando**
+(lista + panel, master-detail) y **C — Semana primero** (matriz atletas × días, expediente alrededor del
+calendario). Se eligió una combinación, **D**:
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V14 | **Inicio de A**: números héroe del equipo, "¿Quién te necesita hoy?", cumplimiento por atleta y tabla de atletas con alternador **Lista / Semana** (la matriz atletas × días de C) | El bento da el estado del equipo de un vistazo; la matriz conserva la lectura por semana sin otra pantalla |
+| V15 | **Expediente de C**: mesociclo arriba, tres números héroe (cumplimiento, RPE, carga), la semana L–D como eje y abajo zonas, totales y la voz del atleta | El coach piensa en semanas de plan; los números quedan arriba para no perder la lectura rápida |
+| V16 | **Selector de atletas de B** en el expediente, ordenado por atención y con cumplimiento, **plegado por defecto** | Permite pasar de un atleta a otro sin volver al Inicio, sin quitarle espacio a la semana |
+| V17 | **Acento azul** (`#2D62EE`, texto blanco, 5.1:1) | Continuidad de marca, contraste AA y no compite con Carrera (naranja) ni con las zonas cálidas, como el dorado |
+| V18 | Navegación lateral con icono y etiqueta (Inicio · Atletas · Planificación · Biblioteca · Equipo); en móvil, barra inferior | Las etiquetas evitan el defecto críptico de la referencia y de AIYM |
+
+Paleta de datos propuesta en la vista previa: Fuerza `#7B3FC4`, Natación `#0B8EA0`, Ciclismo `#D02F6B`,
+Carrera `#E0601E`; zonas Z1–Z8 de `#C6DDF0` a `#8A1C2B`; chrome `#EEEEEC` / `#FFFFFF` / `#111111` / `#56564F`.
+Estados por forma: relleno con ✓ hecho, anillo pendiente, anillo punteado saltado, ✕ no hecho.
+
+**Siguiente:** diseñar el constructor de mesociclos (Planificación).
 
 ## 6. Dependencias y pendientes
 
