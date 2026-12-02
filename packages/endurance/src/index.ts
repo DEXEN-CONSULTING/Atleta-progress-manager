@@ -7,3 +7,18 @@ export {
   DEFAULT_SWIM_PACE_SECONDS_PER_100M,
 } from "./defaults"
 export type { AthleteZone, AthleteZones } from "./types"
+export {
+  defaultZoneTemplate,
+  DEFAULT_ZONE_COUNT,
+  HR_BOUNDARIES,
+  HR_THRESHOLD_FRACTION_OF_MAX,
+  POWER_BOUNDARIES,
+  RUN_SPEED_BOUNDARIES,
+  SWIM_SPEED_BOUNDARIES,
+  ZONE_COUNTS,
+  ZONE_LABELS,
+  ZoneTemplateError,
+  type ZoneCount,
+  type ZoneReference,
+  type ZoneTemplateDiscipline,
+} from "./zones"
