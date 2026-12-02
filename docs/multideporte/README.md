@@ -3,6 +3,7 @@
 > **Estado:** Fase 1 planeada ([plan-fase-1.md](plan-fase-1.md)). Nada implementado.
 > **Última revisión:** 2026-12-02.
 > **Decisiones:** [decisiones.md](decisiones.md) (registro con fecha; lo que no esté ahí sigue abierto).
+> **Retomar en otra sesión:** [HANDOFF.md](HANDOFF.md).
 > **Plan de la fase 1:** [plan-fase-1.md](plan-fase-1.md) (sesiones de resistencia, zonas, IA vía MCP, vista simple en la app).
 > **Notación de sesiones:** [notacion.md](notacion.md).
 > **Análisis a fondo del sistema de referencia:** [aiym.md](aiym.md) (metodología ECOs, modelo de datos, pantallas, limitaciones, mercado y oportunidades).
