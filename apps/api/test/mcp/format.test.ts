@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import type { RoutineContent } from "@atleta/db/schema"
+import type { EnduranceContent, RoutineContent } from "@atleta/db/schema"
+import { buildEnduranceView } from "../../src/services/endurance-view"
+import { enduranceContentInputSchema, normalizeEnduranceContent } from "../../src/services/endurance-content-input"
 import { summarizeSets, toAssignmentView, toRoutineSummary, toRoutineView } from "../../src/mcp/format"
 import { normalizeRoutineContent, routineContentInputSchema } from "../../src/services/routine-content-input"
 
@@ -75,6 +77,46 @@ describe("format", () => {
     routineContentInputSchema.parse(view.content) // lo acepta update_routine tal cual
     const again = normalizeRoutineContent(view.content!)
     assert.deepEqual(again.items.map((i) => i.id), [id(1), id(2)])
+  })
+
+  it("resistencia: summary con discipline y outline con lines y estimate (zonas por defecto = estimated)", () => {
+    const run: EnduranceContent = {
+      v: 2, format: "endurance", discipline: "run",
+      steps: [
+        { type: "step", id: id(31), phase: "warmup", measure: { kind: "time", seconds: 600 }, target: { zone: 1 } },
+        { type: "repeat", id: id(32), times: 4, steps: [{ type: "step", id: id(33), phase: "main", measure: { kind: "distance", meters: 1000 }, target: { zone: 4 }, rest: { kind: "rest", seconds: 60 } }] },
+      ],
+    }
+    const eRow = { ...row, name: "Carrera Z4", discipline: "run", content: { v: 1 as const, items: [] }, endurance: run, exerciseNames: {} }
+    assert.deepEqual(toRoutineSummary(eRow), {
+      id: id(9), name: "Carrera Z4", category: "training", kind: "main", updatedAt: "2026-10-01T10:00:00.123Z", archived: false,
+      discipline: "run", itemCount: 2, exerciseCount: 0,
+    })
+    const outline = toRoutineView(eRow)
+    assert.equal(outline.items, undefined)
+    assert.equal(outline.content, undefined)
+    assert.equal(outline.endurance, undefined)
+    assert.equal(outline.estimate?.estimated, true)
+    assert.deepEqual(outline.lines, buildEnduranceView(run).lines)
+    assert.ok(outline.lines!.length > 0)
+    // Con la vista que arma la herramienta (zonas del atleta) se usa esa
+    const custom = { lines: ["x"], estimate: { ...outline.estimate!, estimated: false } }
+    const withZones = toRoutineView(eRow, "outline", { view: custom })
+    assert.deepEqual(withZones.lines, ["x"])
+    assert.equal(withZones.estimate?.estimated, false)
+  })
+
+  it("resistencia detail: endurance con ids (sin content), aceptado tal cual por la entrada", () => {
+    const content = normalizeEnduranceContent(
+      { environment: "outdoor", steps: [{ type: "step", phase: "main", measure: { kind: "time", seconds: 1200 }, target: { zone: 3 } }] },
+      "run",
+    )
+    const view = toRoutineView({ ...row, discipline: "run", content: { v: 1, items: [] }, endurance: content, exerciseNames: {} }, "detail")
+    assert.equal(view.content, undefined)
+    assert.equal(view.lines, undefined)
+    enduranceContentInputSchema.parse(view.endurance)
+    assert.equal(view.endurance!.steps[0]!.id, content.steps[0]!.id)
+    assert.deepEqual(normalizeEnduranceContent(view.endurance, "run"), content)
   })
 
   it("toAssignmentView: athletes solo para coach y fechas en ISO", () => {

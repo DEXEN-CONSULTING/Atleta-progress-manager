@@ -1,7 +1,10 @@
 // Vistas compactas (con ids) de lo que devuelven las herramientas MCP. Puro: recibe las filas que ya
 // devolvieron los procedimientos tRPC. Nunca incluye datos de más (emails, contenido de sesiones…).
 
-import type { RoutineContent, RoutineExerciseContent, RoutineKind, RoutineSet } from "@atleta/db/schema"
+import type { EnduranceContent, RoutineContent, RoutineExerciseContent, RoutineKind, RoutineSet } from "@atleta/db/schema"
+import type { EnduranceEstimate } from "@atleta/endurance"
+import { buildEnduranceView, type EnduranceView } from "../services/endurance-view"
+import { toEnduranceInput, type EnduranceContentInput } from "../services/endurance-content-input"
 import { toContentInput, type RoutineContentInput } from "../services/routine-content-input"
 
 export type RoutineFormat = "outline" | "detail"
@@ -39,9 +42,9 @@ type RoutineRow = {
   updatedAt: Date | string
   archivedAt: Date | string | null
   content: RoutineContent
-  /** Resistencia (v2): el contenido real; `content` es un placeholder vacío (D27). P4 lo expone completo. */
+  /** Resistencia (v2): el contenido real; `content` es un placeholder vacío (D27). */
   discipline?: string
-  endurance?: { steps: readonly unknown[] } | null
+  endurance?: EnduranceContent | null
 }
 
 export function countExercises(content: RoutineContent): number {
@@ -100,7 +103,11 @@ export type RoutineView = ReturnType<typeof toRoutineSummary> & {
   teamId: string
   items?: ReturnType<typeof routineOutline>
   content?: RoutineContentInput
-  note?: string
+  /** Resistencia, formato "detail": el contenido en el formato exacto que aceptan create_routine y update_routine (con ids). */
+  endurance?: EnduranceContentInput
+  /** Resistencia, formato "outline": líneas en notación y estimación (zonas del atleta o, sin ellas, ritmos por defecto). */
+  lines?: string[]
+  estimate?: EnduranceEstimate
   exerciseNames?: Record<string, string>
 }
 
@@ -109,14 +116,20 @@ export type RoutineView = ReturnType<typeof toRoutineSummary> & {
  * - "outline": `items` legibles (series resumidas) con los ids que piden las herramientas de edición.
  * - "detail": `content` en el formato exacto que aceptan update_routine y create_routine (ids conservados)
  *   más `exerciseNames` (exerciseId → nombre).
+ * - Resistencia (v2): "outline" devuelve `lines` (notación) y `estimate`; "detail" devuelve `endurance` (con ids)
+ *   y no `content`. `view` trae la estimación con las zonas del atleta; sin ella se usan los ritmos por
+ *   defecto (`estimate.estimated: true`).
  */
 export function toRoutineView(
   r: RoutineRow & { teamId: string; exerciseNames: Readonly<Record<string, string>> },
   format: RoutineFormat = "outline",
+  opts: { view?: EnduranceView } = {},
 ): RoutineView {
   const base = { ...toRoutineSummary(r), teamId: r.teamId }
-  if (format === "detail" && r.endurance) {
-    return { ...base, note: "La edición de rutinas de resistencia por MCP llega en P4; por ahora esta rutina solo se puede leer en resumen.", exerciseNames: {} }
+  if (r.endurance) {
+    if (format === "detail") return { ...base, endurance: toEnduranceInput(r.endurance) }
+    const view = opts.view ?? buildEnduranceView(r.endurance)
+    return { ...base, lines: view.lines, estimate: view.estimate }
   }
   if (format === "detail") return { ...base, content: toContentInput(r.content), exerciseNames: { ...r.exerciseNames } }
   return { ...base, items: routineOutline(r.content, r.exerciseNames) }

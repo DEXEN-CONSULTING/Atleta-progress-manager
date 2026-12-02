@@ -261,12 +261,15 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
       assert.ok(run)
       assert.equal(run.discipline, "run")
       assert.equal(run.itemCount, 2)
-      const got = await mcp.ok<{ id: string; items: unknown[] }>("get_routine", { routineId: routines.run })
+      const got = await mcp.ok<{ id: string; items?: unknown[]; lines: string[] }>("get_routine", { routineId: routines.run })
       assert.equal(got.id, routines.run)
-      assert.deepEqual(got.items, [])
+      // Desde P4a: resistencia devuelve lines y estimate en vez de items
+      assert.equal(got.items, undefined)
+      assert.ok(got.lines.length > 0)
       await mcp.ok("get_routine", { routineId: routines.run, format: "detail" })
       const err = await mcp.fail("edit_routine", { routineId: routines.run, ops: [{ op: "remove_item", itemId: uuid() }] })
       assert.match(JSON.stringify(err), /resistencia/)
+      assert.match(err.message, /update_routine/)
     } finally {
       await mcp.close()
     }
@@ -344,12 +347,12 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     assert.deepEqual(await noMcp.sessions.dayPlan({ teamId: own.id, athleteIds: [fx.users.noMcp.id], date: today() }), [])
   })
 
-  it("MCP get_routine en detail de una rutina v2 no devuelve el placeholder y avisa de P4", async () => {
+  it("MCP get_routine en detail de una rutina v2 no devuelve el placeholder y trae endurance con ids", async () => {
     const mcp: McpTestClient = await mcpClientFor(fx.users.coachA)
     try {
-      const d = await mcp.ok<{ content?: unknown; note?: string }>("get_routine", { routineId: routines.run, format: "detail" })
+      const d = await mcp.ok<{ content?: unknown; endurance?: { steps: { id: string }[] } }>("get_routine", { routineId: routines.run, format: "detail" })
       assert.equal(d.content, undefined)
-      assert.match(d.note ?? "", /P4/)
+      assert.ok(d.endurance && d.endurance.steps.every((n) => typeof n.id === "string"))
     } finally {
       await mcp.close()
     }

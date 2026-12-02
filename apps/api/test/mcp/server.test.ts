@@ -170,6 +170,140 @@ describe("createMcpServer", () => {
     assert.deepEqual((create2.inputSchema.properties as Record<string, { enum?: string[] }>).category!.enum, ["training", "evaluation"])
   })
 
+  describe("resistencia (flag endurance)", () => {
+    const ATHLETE = "athlete-1"
+    const swimEndurance = () => ({
+      environment: "pool_25",
+      steps: [
+        { type: "step", phase: "warmup", measure: { kind: "distance", meters: 400 }, target: { zone: 1 } },
+        { type: "repeat", times: 4, steps: [{ type: "step", phase: "main", measure: { kind: "distance", meters: 100 }, target: { zone: 4 }, rest: { kind: "rest", seconds: 20 } }] },
+      ],
+    })
+    const stored = (input: { name?: string; discipline?: "swim" | "bike" | "run"; content?: unknown }) => ({
+      id: ROUTINE, teamId: TEAM, name: input.name ?? "Natación", category: "training", kind: "main", createdBy: "u1", createdAt: UPDATED, updatedAt: UPDATED, archivedAt: null,
+      discipline: input.discipline ?? "swim", content: { v: 1, items: [] }, endurance: input.content, exerciseNames: {}, exerciseInfo: {},
+    })
+
+    it("discipline y endurance solo se publican con el flag; sin él son campos desconocidos (INVALID_INPUT)", async () => {
+      const without = await connect(makeCtx())
+      const props = (tools: { name: string; inputSchema: { properties?: unknown } }[], name: string) =>
+        Object.keys(tools.find((t) => t.name === name)!.inputSchema.properties as Record<string, unknown>)
+      const tools0 = (await without.listTools()).tools
+      for (const n of ["create_routine", "update_routine", "list_routines", "get_routine"]) {
+        assert.ok(!props(tools0, n).some((k) => ["discipline", "endurance", "athleteId"].includes(k)), `${n} sin flag`)
+      }
+      const calls: Call[] = []
+      const noFlag = await connect(makeCtx({ calls }))
+      const r = await noFlag.callTool({ name: "create_routine", arguments: { name: "X", discipline: "swim", endurance: swimEndurance() } })
+      assert.equal(errorOf(r).code, "INVALID_INPUT")
+      assert.equal(calls.length, 0)
+
+      const tools1 = (await (await connect(makeCtx({ features: ["mcp", "endurance"] }))).listTools()).tools
+      assert.deepEqual(props(tools1, "create_routine").filter((k) => ["discipline", "endurance"].includes(k)).sort(), ["discipline", "endurance"])
+      assert.deepEqual(props(tools1, "update_routine").filter((k) => ["discipline", "endurance"].includes(k)), ["endurance"])
+      assert.ok(props(tools1, "list_routines").includes("discipline"))
+      assert.ok(props(tools1, "get_routine").includes("athleteId"))
+      const disc = (tools1.find((t) => t.name === "create_routine")!.inputSchema.properties as Record<string, { enum?: string[] }>).discipline!
+      assert.deepEqual(disc.enum, ["strength", "swim", "bike", "run"])
+    })
+
+    it("create_routine: discipline y endurance se exigen entre sí, son excluyentes con content y se normalizan", async () => {
+      const calls: Call[] = []
+      const client = await connect(makeCtx({
+        features: ["mcp", "endurance"], calls,
+        overrides: { "routines.create": ((input: { name: string; discipline?: "swim"; content?: unknown }) => stored(input)) as never },
+      }))
+      const create = (args: Record<string, unknown>) => client.callTool({ name: "create_routine", arguments: { name: "Natación", ...args } })
+      for (const bad of [
+        { discipline: "swim" },
+        { discipline: "swim", endurance: swimEndurance(), content: { items: [] } },
+        { endurance: swimEndurance() },
+        { discipline: "strength", endurance: swimEndurance() },
+        { discipline: "swim", endurance: { steps: [{ type: "step", phase: "main" }] } },
+        { discipline: "run", endurance: { environment: "pool_25", steps: [] } },
+      ]) {
+        const r = await create(bad)
+        assert.equal(errorOf(r).code, "INVALID_INPUT", JSON.stringify(bad))
+      }
+      assert.equal(calls.some((c) => c.path === "routines.create"), false)
+
+      const ok = await create({ discipline: "swim", endurance: swimEndurance() })
+      assert.equal(ok.isError, undefined)
+      const sent = calls.find((c) => c.path === "routines.create")!.input as { discipline: string; content: { v: number; discipline: string; steps: { id: string }[] } }
+      assert.equal(sent.discipline, "swim")
+      assert.equal(sent.content.v, 2)
+      assert.equal(sent.content.discipline, "swim")
+      assert.match(sent.content.steps[0]!.id, /^[0-9a-f-]{36}$/)
+      assert.equal(data<{ discipline: string; itemCount: number }>(ok).discipline, "swim")
+      assert.equal(data<{ itemCount: number }>(ok).itemCount, 2)
+
+      // Fuerza no cambia: sin discipline ni endurance llama como siempre (sin `discipline` en la entrada)
+      calls.length = 0
+      await create({ content: { items: [] } })
+      assert.equal("discipline" in (calls.find((c) => c.path === "routines.create")!.input as object), false)
+    })
+
+    it("update_routine: endurance usa la disciplina guardada; content en una de resistencia y endurance en una de fuerza fallan", async () => {
+      const calls: Call[] = []
+      let discipline: "strength" | "swim" = "swim"
+      const client = await connect(makeCtx({
+        features: ["mcp", "endurance"], calls,
+        overrides: {
+          "routines.get": (() => (discipline === "swim" ? stored({ discipline: "swim", content: { v: 2, format: "endurance", discipline: "swim", steps: [] } }) : { ...stored({}), discipline: "strength", endurance: null })) as never,
+          "routines.updateContent": ((input: { content: unknown }) => (discipline === "swim" ? stored({ discipline: "swim", content: input.content }) : { ...stored({}), discipline: "strength", endurance: null })) as never,
+        },
+      }))
+      const update = (args: Record<string, unknown>) => client.callTool({ name: "update_routine", arguments: { routineId: ROUTINE, expectedUpdatedAt: UPDATED.toISOString(), ...args } })
+      assert.equal(errorOf(await update({ endurance: swimEndurance(), content: { items: [] } })).code, "INVALID_INPUT")
+      assert.equal(errorOf(await update({ content: { items: [] } })).code, "INVALID_INPUT")
+      assert.equal(calls.some((c) => c.path === "routines.updateContent"), false)
+      const ok = await update({ endurance: swimEndurance() })
+      assert.equal(ok.isError, undefined, JSON.stringify(ok.content))
+      const sent = calls.find((c) => c.path === "routines.updateContent")!.input as { content: { discipline: string; v: number } }
+      assert.deepEqual([sent.content.v, sent.content.discipline], [2, "swim"])
+      assert.equal(data<{ discipline: string }>(ok).discipline, "swim")
+
+      discipline = "strength"
+      assert.equal(errorOf(await update({ endurance: swimEndurance() })).code, "INVALID_INPUT")
+      const strength = await update({ content: { items: [] } })
+      assert.equal(strength.isError, undefined)
+    })
+
+    it("get_routine: outline con lines y estimate; athleteId usa sus zonas de hoy; detail devuelve endurance sin content", async () => {
+      const calls: Call[] = []
+      const content = { v: 2, format: "endurance", discipline: "run", steps: [{ type: "step", id: id(40), phase: "main", measure: { kind: "distance", meters: 1000 }, target: { zone: 3 } }] }
+      const client = await connect(makeCtx({
+        features: ["mcp", "endurance"], calls,
+        overrides: {
+          "routines.get": (() => stored({ discipline: "run", content })) as never,
+          "zones.get": (() => ({ zones: [{ zone: 3, paceMin: 280, paceMax: 300 }], reference: null })) as never,
+        },
+      }))
+      const plain = data<{ lines: string[]; estimate: { estimated: boolean; durationSeconds: number }; content?: unknown }>(await client.callTool({ name: "get_routine", arguments: { routineId: ROUTINE } }))
+      assert.equal(plain.estimate.estimated, true)
+      assert.ok(plain.lines.length > 0)
+      assert.equal(plain.content, undefined)
+      assert.equal(calls.some((c) => c.path === "zones.get"), false)
+
+      const withAthlete = data<{ estimate: { estimated: boolean; durationSeconds: number } }>(await client.callTool({ name: "get_routine", arguments: { routineId: ROUTINE, athleteId: ATHLETE } }))
+      const zonesCall = calls.find((c) => c.path === "zones.get")!.input
+      assert.deepEqual(zonesCall, { teamId: TEAM, athleteId: ATHLETE, discipline: "run", date: "2026-10-05" })
+      assert.equal(withAthlete.estimate.estimated, false)
+      assert.equal(withAthlete.estimate.durationSeconds, 290)
+
+      const detail = data<{ endurance: { steps: { id: string }[] }; content?: unknown; lines?: unknown }>(await client.callTool({ name: "get_routine", arguments: { routineId: ROUTINE, format: "detail" } }))
+      assert.equal(detail.endurance.steps[0]!.id, id(40))
+      assert.equal(detail.content, undefined)
+    })
+
+    it("list_routines pasa el filtro discipline", async () => {
+      const calls: Call[] = []
+      const client = await connect(makeCtx({ features: ["mcp", "endurance"], calls, overrides: { "routines.list": (() => []) as never } }))
+      await client.callTool({ name: "list_routines", arguments: { discipline: "run" } })
+      assert.equal((calls.find((c) => c.path === "routines.list")!.input as { discipline: string }).discipline, "run")
+    })
+  })
+
   it("los errores vuelven con isError, código y mensaje en español", async () => {
     const client = await connect(makeCtx({
       overrides: {

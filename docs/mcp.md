@@ -79,6 +79,22 @@ acota por tipo: RPE 1–10, %RM 1–120, kg > 0 y ≤ 1000 (`loadValue` exige `l
 los límites de tamaño (p. ej. más de 20 elementos o de 12 series) sigue sin poder reescribirse entera con
 `update_routine`: se edita con las herramientas atómicas o en la web.
 
+### Contenido de resistencia (`endurance-content-input.ts`, P4a)
+
+Con el flag `endurance`, `create_routine` acepta `discipline` (`strength` por defecto, `swim`, `bike`, `run`) y
+`endurance`; `update_routine` acepta `endurance` (la disciplina es la de la rutina y no cambia, D29). `content` y
+`endurance` son excluyentes: `discipline` ≠ `strength` exige `endurance` y `strength` solo acepta `content`
+(`INVALID_INPUT` en cualquier otra combinación, también `content` sobre una rutina de resistencia y `endurance`
+sobre una de fuerza). Sin el flag esos campos no se publican y enviarlos es `INVALID_INPUT` (campo desconocido).
+
+La entrada es `{ environment?, notes?, steps[] }` con los mismos campos del schema guardado (pasos `step` con `phase`,
+`measure`, `target`, `swim`, `rest`, `label`, `notes`; bloques `repeat` con `times` 2–50 y hasta 2 niveles) y
+`id` opcional en pasos y bloques. `normalizeEnduranceContent(input, discipline)` genera los ids que faltan o se
+repiten y valida con `enduranceContentSchema` (topes de la sesión, ambiente según la disciplina, etc.);
+`toEnduranceInput(content)` es la inversa (formato `detail` de `get_routine`, conserva los ids). Peso de
+`tools/list`: el campo se publica compacto y se valida completo en `run()` (D45); con todos los flags pesa
+~63.800 caracteres (límite de prueba: 80.000).
+
 ### Reglas de seguridad corregidas en A
 
 - `exercises.get` solo devuelve un ejercicio si es del sistema, público, propio o de un equipo del usuario
@@ -295,10 +311,10 @@ guardar, asignar, cancelar o archivar".
 | `get_exercises` | R | `{teamId?, ids[1..30]}` | `{exercises[{id,name,description,difficulty,patterns,equipment,muscles,contraindications,videoUrl}], notFound[]}` |
 | `find_alternatives` | R, miembro | `{routineId, itemId, avoid?≤8, easier?}` | `{routineId, itemId, candidates[≤8]{id,name,pattern,muscles,equipment,difficulty}}` (equivalentes por patrón o músculo primario, dificultad no mayor, sin los ya presentes en la rutina; no modifica nada; ítem que no es ejercicio de la rutina → `BAD_REQUEST`) |
 | `create_exercise` | W, coach | `{teamId?, name 2..80, description≤400, difficulty, movementPatterns[≤4], contraindications?}` | `{id, name, teamId, existed}` (si ya hay uno visible con ese nombre exacto, sin distinguir mayúsculas, lo devuelve; la comparación es literal: `%` o `_` no son comodines) |
-| `list_routines` | R, miembro | `{teamId?, category?, kind?, query?, includeArchived?, limit?≤100=50}` | `{teamId, total, routines[{id,name,category,kind,updatedAt,archived,itemCount,exerciseCount}]}` (más reciente primero) |
-| `get_routine` | R | `{routineId, format?: "outline" o "detail"}` | `{id,teamId,name,category,updatedAt,archived,itemCount,exerciseCount}` + `items` (outline) o `content` + `exerciseNames` (detail) |
-| `create_routine` | W, coach | `{teamId?, name 1..120, category?="training", kind?="main" (solo entrenamientos), content?: RoutineContentInput}` | `{routineId, teamId, name, kind, updatedAt, itemCount}` |
-| `update_routine` | W, coach | `{routineId, expectedUpdatedAt, name?, kind?, content?}` (al menos uno) | `{routineId, name, kind, updatedAt, itemCount}`; `CONFLICT` |
+| `list_routines` | R, miembro | `{teamId?, category?, kind?, discipline? (flag endurance), query?, includeArchived?, limit?≤100=50}` | `{teamId, total, routines[{id,name,category,kind,updatedAt,archived,itemCount,exerciseCount}]}` (más reciente primero; las de resistencia añaden `discipline`) |
+| `get_routine` | R | `{routineId, format?: "outline" o "detail", athleteId? (flag endurance)}` | `{id,teamId,name,category,updatedAt,archived,itemCount,exerciseCount}` + `items` (outline) o `content` + `exerciseNames` (detail). Resistencia: `discipline` + `lines` y `estimate` (outline; con `athleteId` usa las zonas vigentes hoy de ese atleta, sin él las por defecto con `estimate.estimated: true`) o `endurance` con ids (detail) |
+| `create_routine` | W, coach | `{teamId?, name 1..120, category?="training", kind?="main" (solo entrenamientos), content?: RoutineContentInput, discipline?, endurance? (flag endurance)}` | `{routineId, teamId, name, kind, updatedAt, itemCount}` (+ `discipline` en resistencia) |
+| `update_routine` | W, coach | `{routineId, expectedUpdatedAt, name?, kind?, content?, endurance? (flag endurance)}` (al menos uno) | `{routineId, name, kind, updatedAt, itemCount}` (+ `discipline`); `CONFLICT` |
 | `edit_routine` | W, coach | `{routineId, expectedUpdatedAt?, ops[1..25]}` (operaciones `{op, …}` del editor) | `{routineId, updatedAt, changes[{type,itemId,summary}]}`; atómica |
 | `add_exercise`, `replace_exercise`, `remove_item`, `move_item`, `update_sets`, `update_item_fields`, `update_block`, `adjust_difficulty`, `adjust_rest` | W, coach | `{routineId, expectedUpdatedAt?}` + la entrada de la habilidad | `{routineId, updatedAt, saved, result, message?, changes[]}` |
 | `duplicate_routine` | W, coach | `{routineId, name?}` | `{routineId, name, updatedAt}` |
@@ -316,7 +332,10 @@ Las herramientas de planes (`list_plans`, `get_plan`, `create_plan`, `update_pla
 **Rutinas**
 - `get_routine` "outline" da elementos legibles (`position` desde 0, `id` del elemento, `exerciseId`, nombre y
   series resumidas como "3 × 8 reps @ RPE 7"); "detail" da `content` exactamente en el formato de entrada
-  (`toContentInput`), listo para modificar y enviar a `update_routine`, conservando los ids.
+  (`toContentInput`), listo para modificar y enviar a `update_routine`, conservando los ids. En rutinas de
+  resistencia "outline" da `lines` (la notación de `@atleta/endurance`) y `estimate`, y "detail" da `endurance`
+  (sin `content`). Las herramientas de edición fina (`add_exercise`, `update_sets`…) siguen siendo solo de fuerza:
+  una rutina de resistencia se reemplaza completa con `update_routine`.
 - Las ediciones guardan directamente (no hay borrador). `expectedUpdatedAt` es obligatorio en `update_routine`
   y opcional en `edit_routine` y las habilidades: si no coincide con la rutina falla con `CONFLICT`
   (`details.updatedAt` = versión vigente) antes de editar; sin él se usa el `updatedAt` recién leído.

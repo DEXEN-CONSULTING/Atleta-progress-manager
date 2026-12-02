@@ -12,6 +12,7 @@ import { z } from "zod"
 import { containsText } from "../../lib/text-search"
 import { attachDetails } from "../../routers/exercises"
 import { normalizeText } from "../../services/ai-routine-editor/avoid"
+import { buildEnduranceView } from "../../services/endurance-view"
 import { exerciseVisibilityWhere, memberTeamIds } from "../../services/exercise-visibility"
 import { McpToolError } from "../errors"
 import { routineOutline } from "../format"
@@ -72,8 +73,10 @@ async function fetchRoutine(id: string, ctx: McpToolContext): Promise<FetchResul
       for (const e of it.exercises) lines.push(`   - ${e.exercise}: ${e.sets}${e.notes ? ` — ${e.notes}` : ""}`)
     }
   }
-  if (r.endurance) lines.push(`Rutina de resistencia (${r.discipline}) con ${r.endurance.steps.length} pasos; el detalle en notación llega en P4.`)
-  else if (r.content.items.length === 0) lines.push("(sin ejercicios)")
+  if (r.endurance) {
+    const view = buildEnduranceView(r.endurance)
+    lines.push(`Rutina de resistencia (${r.discipline}). Estimado con ritmos por defecto: ${Math.round(view.estimate.durationSeconds / 60)} min, ${view.estimate.distanceMeters} m.`, "", ...view.lines)
+  } else if (r.content.items.length === 0) lines.push("(sin ejercicios)")
   return {
     id: `routine:${r.id}`,
     title: r.name,

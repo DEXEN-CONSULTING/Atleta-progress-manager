@@ -37,10 +37,10 @@ export const expectedUpdatedAtInput = z
 
 type LoadedRoutine = Awaited<ReturnType<McpToolContext["caller"]["routines"]["get"]>>
 
-/** Las herramientas de edición fina solo operan sobre rutinas de fuerza; la resistencia llega en P4. */
+/** Las herramientas de edición fina solo operan sobre rutinas de fuerza; la de resistencia llega después (P4b). */
 function assertStrengthRoutine(routine: LoadedRoutine) {
   if (routine.endurance) {
-    throw new McpToolError("BAD_REQUEST", "La edición de rutinas de resistencia por MCP llega en P4: por ahora solo se pueden editar rutinas de fuerza.")
+    throw new McpToolError("BAD_REQUEST", "Esta herramienta solo edita rutinas de fuerza. Para una rutina de resistencia usa update_routine con el contenido completo (get_routine con format \"detail\" devuelve `endurance`); la edición fina llega pronto.")
   }
 }
 

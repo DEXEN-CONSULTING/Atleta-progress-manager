@@ -74,6 +74,14 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Decisiones nuevas: D38–D42 en [decisiones.md](decisiones.md) (cumplimiento, "completado", sRPE y fuerza, forma de salida, permisos y "hoy").
 - Con esto P3 queda completo.
 
+## Hecho: P4a — MCP, rutinas v2 (2026-12-02)
+
+- `services/endurance-content-input.ts` (puro): entrada "amigable" con `id` opcional (`enduranceContentInputSchema`), `normalizeEnduranceContent(input, discipline)` y la inversa `toEnduranceInput`.
+- `create_routine` (`discipline` + `endurance`, excluyente con `content`), `update_routine` (`endurance`, usa `routines.updateContent`, D29), `get_routine` (outline v2 → `lines` + `estimate`, con `athleteId` usa las zonas vigentes de hoy vía `zones.get`; detail v2 → `endurance` con ids) y `list_routines` (`discipline`). `discipline`, `endurance` y `athleteId` solo se publican con el flag `endurance` (mismo patrón que `category`). `fetch` de una rutina v2 usa `lines`; el error de la edición fina apunta a `update_routine`.
+- Peso de `tools/list` (todos los flags): 60.713 antes; 77.586 con el schema completo de `endurance`; **63.840** con el schema compacto que se publica (validación completa en `run()`, D45). Sin flag: 61.149.
+- Pruebas: `test/services/endurance-content-input.test.ts`, `test/mcp/format.test.ts`, `test/mcp/server.test.ts` y `test/integration/tools-endurance.itest.ts`. Sin migración.
+- Decisiones nuevas: D43–D45 en [decisiones.md](decisiones.md).
+
 ## Cómo probar multideporte (cuentas demo)
 
 Con `SEED_DEMO_DATA=true` la API siembra (idempotente) el equipo **Demo Resistencia** (`packages/db/sql/03_accounts.sql`, generado por `build-sql.ts`). Contraseña de las tres cuentas: `12345678` (pública en el repo).
@@ -91,7 +99,7 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 
 ## Siguiente paso
 
-**P4** (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView` y una herramienta de la semana puede llamar a `insights.athleteWeek`). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P4b** (MCP: edición fina de resistencia `edit_endurance_routine`, `estimate_plan` y `create_plan`/`update_plan` con rutinas v2; reusar `buildEnduranceView` y `getEffectiveZones`), luego P4c (zonas e historial: `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` sobre `insights.athleteWeek`) y P4d (guías `atleta://guia/resistencia` y `periodizacion-resistencia` y prompts). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
