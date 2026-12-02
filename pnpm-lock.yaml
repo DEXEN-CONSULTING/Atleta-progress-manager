@@ -6091,9 +6091,7 @@ snapshots:
       metro-transform-plugins: 0.84.5
       metro-transform-worker: 0.84.5
     transitivePeerDependencies:
-      - bufferutil
       - supports-color
-      - utf-8-validate
 
   '@expo/osascript@2.7.1':
     dependencies:
