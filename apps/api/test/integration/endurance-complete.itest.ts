@@ -247,4 +247,67 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     const [{ athleteSession }, { eq }] = await Promise.all([import("@atleta/db/schema"), import("drizzle-orm")])
     await assert.rejects((await db()).update(athleteSession).set({ rpe: 11 }).where(eq(athleteSession.sessionId, id)))
   })
+
+  it("comment con NUL o control es BAD_REQUEST; \\n y \\t se conservan; rpe string o null es BAD_REQUEST", async () => {
+    const { athleteA } = fx.callers
+    const id = await assign(runRoutine, day())
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: id, comment: "a\u0000b" }), isTrpc("BAD_REQUEST"))
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: id, comment: "a\u0007b" }), isTrpc("BAD_REQUEST"))
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: id, rpe: "5" as never }), isTrpc("BAD_REQUEST"))
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: id, rpe: null as never }), isTrpc("BAD_REQUEST"))
+    assert.equal((await rowOf(id)).status, "scheduled")
+    assert.equal((await athleteA.sessions.completeMySession({ sessionId: id, comment: "uno\n\tdos" })).comment, "uno\n\tdos")
+    assert.equal((await athleteA.sessions.completeMySession({ sessionId: id, comment: "   " })).comment, null)
+  })
+
+  it("con varios atletas, get y lists de otro atleta no muestran rpe/comment ajenos", async () => {
+    const { athleteA, coachA } = fx.callers
+    const id = await assign(runRoutine, day(), { ids: [athleteId, athlete2Id] })
+    await athleteA.sessions.completeMySession({ sessionId: id, rpe: 4, comment: "secreto A" })
+    await athlete2.sessions.completeMySession({ sessionId: id, rpe: 9, comment: "secreto 2" })
+    const asAthlete2 = await athlete2.sessions.get({ id })
+    const other = asAthlete2.athletes.find((a) => a.athleteId === athleteId)!
+    assert.deepEqual([other.rpe, other.comment, other.completedAt], [null, null, null])
+    assert.equal(asAthlete2.athletes.find((a) => a.athleteId === athlete2Id)?.comment, "secreto 2")
+    // list: el coach ve ambos; el atleta no ve atletas ajenos
+    const coachRow = (await coachA.sessions.list({ teamId })).find((x) => x.id === id)!
+    assert.deepEqual(coachRow.athletes.map((a) => a.comment).sort(), ["secreto 2", "secreto A"])
+    const athleteRow = (await athlete2.sessions.list({ teamId })).find((x) => x.id === id)
+    assert.deepEqual(athleteRow?.athletes ?? [], [])
+    const mine = (await athlete2.sessions.myList({ teamId })).find((x) => x.id === id)
+    assert.deepEqual([mine?.rpe, mine?.comment], [9, "secreto 2"])
+  })
+
+  it("re-completar tras cancelar el coach (D36) actualiza solo rpe/comment; el padre cancelado no pasa a completed", async () => {
+    const { athleteA, coachA } = fx.callers
+    const id = await assign(runRoutine, day())
+    const first = await athleteA.sessions.completeMySession({ sessionId: id, rpe: 5 })
+    await coachA.sessions.cancel({ id })
+    const upd = await athleteA.sessions.completeMySession({ sessionId: id, rpe: 8, comment: "tarde" })
+    assert.equal(upd.status, "completed")
+    assert.deepEqual([upd.rpe, upd.comment], [8, "tarde"])
+    assert.deepEqual(upd.completedAt, first.completedAt)
+    assert.equal(await parentStatus(id), "cancelled")
+  })
+
+  it("el padre cancelado no pasa a completed al completar (carrera en curso) y una sesión saltada no se completa", async () => {
+    const { athleteA } = fx.callers
+    // Padre cancelado con el athlete_session aún pendiente: se rechaza y nada cambia
+    const id = await assign(runRoutine, day())
+    const [{ trainingSession }, { eq }] = await Promise.all([import("@atleta/db/schema"), import("drizzle-orm")])
+    await (await db()).update(trainingSession).set({ status: "cancelled" }).where(eq(trainingSession.id, id))
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: id }), isTrpc("BAD_REQUEST"))
+    assert.equal(await parentStatus(id), "cancelled")
+    // Saltada: no se puede completar ni, con rpe, "re-completar"
+    const b = await assign(runRoutine, day())
+    await athleteA.sessions.skipMyStep({ sessionId: b })
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: b, rpe: 5 }), isTrpc("BAD_REQUEST"))
+    assert.equal((await rowOf(b)).status, "cancelled")
+    assert.equal((await rowOf(b)).rpe, null)
+    // Fuerza saltada: tampoco se completa (guarda de estado)
+    const c = await assign(strengthRoutine, day())
+    await athleteA.sessions.skipMyStep({ sessionId: c })
+    await assert.rejects(athleteA.sessions.completeMySession({ sessionId: c }), isTrpc("CONFLICT"))
+    assert.equal((await rowOf(c)).status, "cancelled")
+  })
 })

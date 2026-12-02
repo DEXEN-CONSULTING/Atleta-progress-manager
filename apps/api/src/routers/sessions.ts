@@ -56,7 +56,11 @@ const localDateInput = z.string().date().optional()
 // Cierre de sesión (P3c): RPE 1–10 entero; comentario con trim, ≤ 500 y vacío = null
 const rpeInput = z.number().int().min(1).max(10)
 export const COMMENT_MAX = 500
-const commentInput = z.string().trim().max(COMMENT_MAX).transform((c) => (c === "" ? null : c))
+// Sin NUL ni otros caracteres de control (Postgres rechaza el NUL); se conservan \n, \r y \t
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/
+const commentInput = z.string().trim().max(COMMENT_MAX)
+  .refine((c) => !CONTROL_CHARS.test(c), "El comentario tiene caracteres no permitidos")
+  .transform((c) => (c === "" ? null : c))
 const positionInput = z.number().int().min(0).max(99)
 // Lugar en la lista del día (sessions.dayPlan): 0 = al inicio, n = al final
 const insertIndexInput = z.number().int().min(0).max(99)
@@ -1238,8 +1242,10 @@ export const sessionsRouter = router({
       if (as.status === "completed") {
         // Re-completar: sin cambiar completedAt ni reabrir nada; solo actualiza lo que llegue
         if (Object.keys(closing).length === 0) return as
-        const [again] = await db.update(athleteSession).set(closing).where(eq(athleteSession.id, as.id)).returning()
-        return again!
+        const [again] = await db.update(athleteSession).set(closing)
+          .where(and(eq(athleteSession.id, as.id), eq(athleteSession.status, "completed"))).returning()
+        if (!again) throw new TRPCError({ code: "CONFLICT", message: "El estado de la sesión cambió; vuelve a intentarlo" })
+        return again
       }
 
       const now = new Date()
@@ -1261,8 +1267,10 @@ export const sessionsRouter = router({
       const [updated] = await db
         .update(athleteSession)
         .set({ status: "completed", completedAt: now, ...(isEndurance ? { startedAt: as.startedAt ?? now } : {}), ...closing })
-        .where(eq(athleteSession.id, as.id))
+        .where(and(eq(athleteSession.id, as.id), inArray(athleteSession.status, ["scheduled", "active"])))
         .returning()
+      // Ya completada o saltada entretanto (o saltada antes, en fuerza): no se reabre ni se completa
+      if (!updated) throw new TRPCError({ code: "CONFLICT", message: "El estado de la sesión cambió; vuelve a intentarlo" })
 
       // Auto-completar sesión de entrenamiento si todos los atletas terminaron. Fuerza: solo si estaba "active" (sin cambios).
       // Resistencia se completa sin activar, así que el padre también puede estar "scheduled" (D35)
@@ -1273,7 +1281,8 @@ export const sessionsRouter = router({
           .from(athleteSession)
           .where(and(eq(athleteSession.sessionId, input.sessionId), inArray(athleteSession.status, ["active", "scheduled"])))
         if (stillActive.length === 0) {
-          await db.update(trainingSession).set({ status: "completed" }).where(eq(trainingSession.id, input.sessionId))
+          await db.update(trainingSession).set({ status: "completed" })
+            .where(and(eq(trainingSession.id, input.sessionId), inArray(trainingSession.status, ["active", "scheduled"])))
         }
       }
 
