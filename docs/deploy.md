@@ -157,7 +157,7 @@ En `packages/db/sql/` hay 4 scripts **idempotentes** (se pueden ejecutar más de
 |---|---|---|
 | 1 | `01_schema.sql` | Esquema completo. Registra la migración en `drizzle.__drizzle_migrations`, así la API no intenta recrear las tablas al arrancar |
 | 2 | `02_catalogs.sql` | Grupos musculares, músculos y equipamiento (incluye calistenia) |
-| 3 | `03_accounts.sql` | Equipo **Neo** y cuentas de prueba verificadas (ver tabla abajo) |
+| 3 | `03_accounts.sql` | Equipos **Neo** y **Demo Resistencia** y cuentas de prueba verificadas (ver tabla abajo) |
 | 4 | `04_exercises.sql` | Catálogo público de 638 ejercicios con video de YouTube (calistenia, gimnasio, halterofilia, movilidad, pilates…) de la cuenta del sistema `coach@atleta.com` + una rutina de ejemplo |
 
 ```bash
@@ -173,6 +173,11 @@ for f in packages/db/sql/0*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "
 | `arturogomezgz04@gmail.com` | `admin` | Coach (arma rutinas con los ejercicios públicos) |
 | `tester@gmail.com` | `12345678` | Atleta |
 | `abuela@gmail.com` | `12345678` | Atleta (perfil de pruebas de accesibilidad) |
+| `coach.resistencia@gmail.com` | `12345678` | Coach del equipo **Demo Resistencia** (multideporte; con rutinas de natación y carrera de ejemplo) |
+| `atleta.natacion@gmail.com` | `12345678` | Atleta de Demo Resistencia (zonas de natación de ejemplo) |
+| `atleta.triatlon@gmail.com` | `12345678` | Atleta de Demo Resistencia (zonas de carrera de ejemplo) |
+
+Las cuentas de Demo Resistencia solo muestran su contenido con el flag `endurance` activo (ver `docs/multideporte/HANDOFF.md`).
 
 > Si la base se sembró antes con otra cuenta como dueña de los ejercicios (el coach o `calixpert@gmail.com`), `04_exercises.sql` los transfiere a `coach@atleta.com` conservando sus IDs. Si existe la cuenta `calixpert@gmail.com`, `03_accounts.sql` la renombra a `coach@atleta.com`.
 

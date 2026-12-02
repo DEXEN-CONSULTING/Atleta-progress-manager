@@ -3,7 +3,7 @@
  *
  *   sql/01_schema.sql     Esquema completo + registro en drizzle.__drizzle_migrations
  *   sql/02_catalogs.sql   Grupos musculares, músculos y equipamiento
- *   sql/03_accounts.sql   Cuentas de prueba (verificadas) y equipo "Neo"
+ *   sql/03_accounts.sql   Cuentas de prueba (verificadas), equipo "Neo" y equipo "Demo Resistencia"
  *   sql/04_exercises.sql  Catálogo público de ejercicios con video de YouTube + rutina de ejemplo
  *                         (fuentes: data/calisthenics-exercises.json y data/exercises/*.json)
  *
@@ -139,7 +139,10 @@ function buildCatalogs(): string {
 
 export const TEAM = { id: stableUuid("team:neo"), name: "Neo", maxAthletes: 50, maxCoaches: 10 }
 
-type SeedAccount = { email: string; name: string; password: string; role: "coach" | "athlete" | null }
+/** Equipo demo de resistencia (multideporte): 1 coach y 2 atletas para probar rutinas v2, zonas y el MCP. */
+export const RESISTANCE_TEAM = { id: stableUuid("team:resistencia"), name: "Demo Resistencia", maxAthletes: 20, maxCoaches: 5 }
+
+type SeedAccount = { email: string; name: string; password: string; role: "coach" | "athlete" | null; team?: typeof TEAM }
 
 export const ACCOUNTS: SeedAccount[] = [
   // Cuenta del sistema: publica el catálogo oficial de ejercicios. No pertenece a ningún equipo,
@@ -148,12 +151,19 @@ export const ACCOUNTS: SeedAccount[] = [
   { email: "arturogomezgz04@gmail.com", name: "Arturo Gómez",  password: "admin",    role: "coach" },
   { email: "tester@gmail.com",          name: "Tester",        password: "12345678", role: "athlete" },
   { email: "abuela@gmail.com",          name: "Rosa Martínez", password: "12345678", role: "athlete" },
+  // Equipo "Demo Resistencia" (multideporte)
+  { email: "coach.resistencia@gmail.com", name: "Coach Resistencia", password: "12345678", role: "coach",   team: RESISTANCE_TEAM },
+  { email: "atleta.natacion@gmail.com",   name: "Atleta Natación",   password: "12345678", role: "athlete", team: RESISTANCE_TEAM },
+  { email: "atleta.triatlon@gmail.com",   name: "Atleta Triatlón",   password: "12345678", role: "athlete", team: RESISTANCE_TEAM },
 ]
 
 export const EXERCISE_OWNER_EMAIL = "coach@atleta.com"
 /** Cuentas que fueron dueñas del catálogo en versiones anteriores. */
 const LEGACY_OWNER_EMAILS = ["calixpert@gmail.com"]
 export const COACH_EMAIL = "arturogomezgz04@gmail.com"
+export const RESISTANCE_COACH_EMAIL = "coach.resistencia@gmail.com"
+export const SWIM_ATHLETE_EMAIL = "atleta.natacion@gmail.com"
+export const TRIATHLON_ATHLETE_EMAIL = "atleta.triatlon@gmail.com"
 
 function buildAccounts(): string {
   const lines: string[] = [
@@ -168,9 +178,13 @@ UPDATE "user" SET "email" = ${q(EXERCISE_OWNER_EMAIL)}, "updated_at" = now()
     `INSERT INTO "team" ("id", "name", "max_athletes", "max_coaches")
   VALUES ('${TEAM.id}', ${q(TEAM.name)}, ${TEAM.maxAthletes}, ${TEAM.maxCoaches})
   ON CONFLICT ("id") DO UPDATE SET "max_athletes" = EXCLUDED."max_athletes", "max_coaches" = EXCLUDED."max_coaches";`,
+    `INSERT INTO "team" ("id", "name", "max_athletes", "max_coaches")
+  VALUES ('${RESISTANCE_TEAM.id}', ${q(RESISTANCE_TEAM.name)}, ${RESISTANCE_TEAM.maxAthletes}, ${RESISTANCE_TEAM.maxCoaches})
+  ON CONFLICT ("id") DO UPDATE SET "max_athletes" = EXCLUDED."max_athletes", "max_coaches" = EXCLUDED."max_coaches";`,
   ]
 
   for (const a of ACCOUNTS) {
+    const team = a.team ?? TEAM
     const userId = stableUuid(`user:${a.email}`)
     const hash = hashPassword(a.password, a.email)
     lines.push(`
@@ -184,12 +198,86 @@ INSERT INTO "account" ("id", "account_id", "provider_id", "user_id", "password",
   SELECT '${stableUuid(`account:${a.email}`)}', u."id", 'credential', u."id", '${hash}', now(), now()
   FROM "user" u WHERE u."email" = ${q(a.email)};${a.role ? `
 INSERT INTO "team_member" ("team_id", "user_id", "role")
-  SELECT '${TEAM.id}', u."id", '${a.role}' FROM "user" u
+  SELECT '${team.id}', u."id", '${a.role}' FROM "user" u
   WHERE u."email" = ${q(a.email)}
-    AND NOT EXISTS (SELECT 1 FROM "team_member" tm WHERE tm."team_id" = '${TEAM.id}' AND tm."user_id" = u."id");` : ""}`)
+    AND NOT EXISTS (SELECT 1 FROM "team_member" tm WHERE tm."team_id" = '${team.id}' AND tm."user_id" = u."id");` : ""}`)
   }
 
-  return header("03 · Cuentas de prueba y equipo Neo", `BEGIN;\n${lines.join("\n")}\nCOMMIT;`)
+  lines.push(buildResistanceDemo())
+
+  return header("03 · Cuentas de prueba, equipo Neo y equipo Demo Resistencia", `BEGIN;\n${lines.join("\n")}\nCOMMIT;`)
+}
+
+
+/** Zonas y rutinas de ejemplo del equipo "Demo Resistencia" (contenido v2 válido según enduranceContentSchema). */
+function buildResistanceDemo(): string {
+  const id = (k: string) => stableUuid(`resistencia:${k}`)
+  const coach = `(SELECT "id" FROM "user" WHERE "email" = ${q(RESISTANCE_COACH_EMAIL)})`
+  const athlete = (email: string) => `(SELECT "id" FROM "user" WHERE "email" = ${q(email)})`
+  const tid = RESISTANCE_TEAM.id
+
+  // Natación: ritmo en s por 100 m (paceMin = el más rápido). CSS de ejemplo 1:40.
+  const swimZones = [
+    { zone: 1, paceMin: 118, paceMax: 140, rpeMin: 2, rpeMax: 3, label: "Recuperación" },
+    { zone: 2, paceMin: 108, paceMax: 118, rpeMin: 3, rpeMax: 4, label: "Aeróbica" },
+    { zone: 3, paceMin: 100, paceMax: 108, rpeMin: 5, rpeMax: 6, label: "Tempo" },
+    { zone: 4, paceMin: 94, paceMax: 100, rpeMin: 7, rpeMax: 8, label: "Umbral" },
+    { zone: 5, paceMin: 85, paceMax: 94, rpeMin: 9, rpeMax: 10, label: "VO2máx" },
+  ]
+  // Carrera: ritmo en s por km, FC en lpm. Umbral 4:30/km, FC máx. 190.
+  const runZones = [
+    { zone: 1, paceMin: 360, paceMax: 420, hrMin: 114, hrMax: 133, label: "Recuperación" },
+    { zone: 2, paceMin: 315, paceMax: 360, hrMin: 133, hrMax: 152, label: "Aeróbica" },
+    { zone: 3, paceMin: 290, paceMax: 315, hrMin: 152, hrMax: 163, label: "Tempo" },
+    { zone: 4, paceMin: 270, paceMax: 290, hrMin: 163, hrMax: 175, label: "Umbral" },
+    { zone: 5, paceMin: 240, paceMax: 270, hrMin: 175, hrMax: 190, label: "VO2máx" },
+  ]
+  const zoneSet = (key: string, email: string, discipline: "swim" | "run", zones: object[], reference: object) => `
+INSERT INTO "athlete_zone_set" ("id", "team_id", "athlete_id", "discipline", "zones", "reference", "effective_from", "created_by")
+  SELECT '${id(key)}', '${tid}', a."id", '${discipline}', ${q(JSON.stringify(zones))}::jsonb, ${q(JSON.stringify(reference))}::jsonb, '2026-01-01', ${coach}
+  FROM "user" a WHERE a."email" = ${q(email)}
+  ON CONFLICT ON CONSTRAINT "athlete_zone_set_version_unq" DO NOTHING;`
+
+  const swimContent = {
+    v: 2, format: "endurance", discipline: "swim", environment: "pool_25",
+    notes: "Sesión de ejemplo: 4 × 100 de técnica y 6 × 200 a ritmo de umbral con descansos.",
+    steps: [
+      { type: "step", id: id("swim:1"), phase: "warmup", measure: { kind: "distance", meters: 400 }, target: { zone: 1 }, swim: { stroke: "free" }, label: "Calentamiento" },
+      {
+        type: "repeat", id: id("swim:2"), times: 4, label: "Técnica",
+        steps: [{ type: "step", id: id("swim:2:1"), phase: "drills", measure: { kind: "distance", meters: 100 }, target: { zone: 2 }, swim: { stroke: "free", variant: "drill" }, rest: { kind: "rest", seconds: 20 } }],
+      },
+      {
+        type: "repeat", id: id("swim:3"), times: 6, label: "Serie principal", restAfterSeconds: 30,
+        steps: [{ type: "step", id: id("swim:3:1"), phase: "main", measure: { kind: "distance", meters: 200 }, target: { zone: 4 }, swim: { stroke: "free" }, rest: { kind: "rest", seconds: 20 } }],
+      },
+      { type: "step", id: id("swim:4"), phase: "cooldown", measure: { kind: "distance", meters: 200 }, target: { zone: 1 }, swim: { stroke: "choice" }, label: "Vuelta a la calma" },
+    ],
+  }
+  const runContent = {
+    v: 2, format: "endurance", discipline: "run", environment: "outdoor",
+    notes: "Sesión de ejemplo por zonas: 4 × 5 min en zona 4 con trote de recuperación.",
+    steps: [
+      { type: "step", id: id("run:1"), phase: "warmup", measure: { kind: "time", seconds: 600 }, target: { zone: 1, zoneTo: 2, progressive: true }, label: "Calentamiento" },
+      {
+        type: "repeat", id: id("run:2"), times: 4, label: "Intervalos de umbral",
+        steps: [
+          { type: "step", id: id("run:2:1"), phase: "main", measure: { kind: "time", seconds: 300 }, target: { zone: 4 } },
+          { type: "step", id: id("run:2:2"), phase: "recovery", measure: { kind: "time", seconds: 120 }, target: { zone: 1 } },
+        ],
+      },
+      { type: "step", id: id("run:3"), phase: "cooldown", measure: { kind: "time", seconds: 600 }, target: { zone: 1 }, label: "Vuelta a la calma" },
+    ],
+  }
+  const routine = (key: string, name: string, discipline: "swim" | "run", content: object) => `
+INSERT INTO "routine" ("id", "name", "team_id", "created_by", "category", "kind", "discipline", "content")
+  SELECT '${id(key)}', ${q(name)}, '${tid}', u."id", 'training', 'main', '${discipline}', ${q(JSON.stringify(content))}::jsonb
+  FROM "user" u WHERE u."email" = ${q(RESISTANCE_COACH_EMAIL)}
+  ON CONFLICT ("id") DO NOTHING;`
+
+  return `
+-- Equipo "${RESISTANCE_TEAM.name}": zonas de ejemplo (natación y carrera) y dos rutinas de resistencia
+-- Las rutinas y zonas solo se usan con el flag endurance activo (FEATURE_ENDURANCE_USERS).${zoneSet("zones:swim", SWIM_ATHLETE_EMAIL, "swim", swimZones, { cssSecondsPer100m: 100 })}${zoneSet("zones:run", TRIATHLON_ATHLETE_EMAIL, "run", runZones, { hrMax: 190, thresholdPaceSecondsPerKm: 270 })}${routine("routine:swim", "Natación: técnica y series de 200", "swim", swimContent)}${routine("routine:run", "Carrera: 4 × 5 min en umbral", "run", runContent)}`
 }
 
 // ─── 04 · Ejercicios ──────────────────────────────────────────────────────────

@@ -74,6 +74,21 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Decisiones nuevas: D38–D42 en [decisiones.md](decisiones.md) (cumplimiento, "completado", sRPE y fuerza, forma de salida, permisos y "hoy").
 - Con esto P3 queda completo.
 
+## Cómo probar multideporte (cuentas demo)
+
+Con `SEED_DEMO_DATA=true` la API siembra (idempotente) el equipo **Demo Resistencia** (`packages/db/sql/03_accounts.sql`, generado por `build-sql.ts`). Contraseña de las tres cuentas: `12345678` (pública en el repo).
+
+| Correo | Rol | Datos sembrados |
+|---|---|---|
+| `coach.resistencia@gmail.com` | Coach | Rutinas "Natación: técnica y series de 200" (swim, repeticiones y descansos) y "Carrera: 4 × 5 min en umbral" (run, por zonas) |
+| `atleta.natacion@gmail.com` | Atleta | Zonas de natación (5 zonas, CSS 1:40/100 m) vigentes desde 2026-01-01 |
+| `atleta.triatlon@gmail.com` | Atleta | Zonas de carrera (5 zonas, umbral 4:30/km, FC máx. 190) vigentes desde 2026-01-01 |
+
+Para verlo en un entorno (testing/multideporte) hay que activar el flag `endurance` para esas cuentas, por ejemplo
+`FEATURE_ENDURANCE_USERS=coach.resistencia@gmail.com,atleta.natacion@gmail.com,atleta.triatlon@gmail.com`
+(lista separada por comas, sin espacios necesarios; admite correos, ids de usuario o `*`; ver [feature-flags.md](../feature-flags.md)).
+Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_SESSIONS_USERS`, y para el MCP `FEATURE_MCP_USERS` (y `FEATURE_TRAINING_PLANS_USERS` para planes, que exige `scheduled_sessions`).
+
 ## Siguiente paso
 
 **P4** (MCP, el más importante para el cliente; `get_routine`/`estimate_plan` pueden reusar `buildEnduranceView` y una herramienta de la semana puede llamar a `insights.athleteWeek`). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
