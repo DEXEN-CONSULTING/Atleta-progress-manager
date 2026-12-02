@@ -23,6 +23,7 @@ import {
   user,
   isEnduranceContent,
   type AnyRoutineContent,
+  type EnduranceContent,
   type Discipline,
   type RoutineContent,
 } from "@atleta/db/schema"
@@ -31,7 +32,10 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
 import { ZodError } from "zod"
 import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails } from "../mcp/errors"
-import { assertCoach, assertMember } from "../routers/teams"
+import { assertCanReadAthlete, assertCoach, assertMember } from "../routers/teams"
+import { getZonesForDates } from "./athlete-zones"
+import { estimatePlanLoad, type PlanEstimate, type PlanEstimateWorkout } from "./plan-estimate"
+import { workoutDate } from "./plan-calendar"
 import { assertExercisesVisible } from "./exercise-visibility"
 import { computePlanCalendar, type PlanCalendarSkip } from "./plan-calendar"
 import { normalizeEnduranceContent } from "./endurance-content-input"
@@ -45,6 +49,7 @@ import {
   type PlanCancelAssignmentInput,
   type PlanCreateInput,
   type PlanDuplicateInput,
+  type PlanEstimateInput,
   type PlanInlineRoutineInput,
   type PlanScheduleInput,
   type PlanUpdateInput,
@@ -697,4 +702,67 @@ export async function cancelPlanAssignment(actor: PlanActor, input: PlanCancelAs
     }
     return { assignmentId: assignment.id, status, cancelledSessions: toCancel.length, keptSessions: open.length - toCancel.length }
   })
+}
+
+// ─── Estimar (P4c, D49) ───────────────────────────────────────────────────────
+
+const asRoutineInfo = (discipline: Discipline, content: unknown) => ({
+  discipline,
+  endurance: discipline !== "strength" && isEnduranceContent(content as AnyRoutineContent) ? (content as EnduranceContent) : null,
+})
+
+/**
+ * Carga estimada de un plan guardado o de un borrador (no guarda nada): sesiones, minutos, metros y volumen por zona por
+ * semana y disciplina. Exige el flag `endurance` además del de planes. Con `athleteId` usa las zonas de ese atleta
+ * vigentes en la fecha de cada sesión (coach del equipo o el propio atleta); sin él, ritmos por defecto (`estimated`).
+ */
+export async function estimatePlan(
+  actor: PlanActor,
+  input: PlanEstimateInput,
+  opts: { today: string },
+): Promise<PlanEstimate & { planId?: string; teamId: string; athleteId?: string }> {
+  assertFeature(actor, "endurance")
+  let teamId: string
+  let weeks: number
+  let workouts: PlanEstimateWorkout[]
+
+  if (input.planId) {
+    const plan = await loadPlan(input.planId)
+    teamId = plan.teamId
+    weeks = plan.weeksCount
+    await assertMember(actor.id, teamId)
+    const rows = await db
+      .select({ weekNumber: trainingPlanWorkout.weekNumber, weekday: trainingPlanWorkout.weekday, discipline: routine.discipline, content: routine.content })
+      .from(trainingPlanWorkout)
+      .leftJoin(routine, eq(trainingPlanWorkout.routineId, routine.id))
+      .where(eq(trainingPlanWorkout.planId, plan.id))
+    workouts = rows.map((r) => ({ week: r.weekNumber, weekday: r.weekday, routine: r.discipline ? asRoutineInfo(r.discipline, r.content) : null }))
+  } else {
+    const draft = input.draft!
+    teamId = input.teamId!
+    weeks = draft.weeks
+    await assertCoach(actor.id, teamId)
+    const prepared = await prepareInlineRoutines(actor, teamId, draft.routines)
+    const existing = await loadUsableRoutines(db, actor, teamId, draft.workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))
+    const byKey = new Map(prepared.map((r) => [r.key, asRoutineInfo(r.discipline, r.content)]))
+    workouts = draft.workouts.map((w) => {
+      const row = w.routineKey === undefined ? existing.get(w.routineId!) : undefined
+      const r = w.routineKey !== undefined ? byKey.get(w.routineKey) : row && asRoutineInfo(row.discipline, row.content)
+      return { week: w.week, weekday: w.weekday, routine: r ?? null }
+    })
+  }
+
+  if (input.athleteId) await assertCanReadAthlete(actor.id, teamId, input.athleteId)
+  const startDate = input.startDate ?? opts.today
+  const endurance = workouts.filter((w) => w.routine?.endurance)
+  const resolve = input.athleteId && endurance.length > 0
+    ? await getZonesForDates(
+        input.athleteId,
+        teamId,
+        [...new Set(endurance.map((w) => w.routine!.discipline as "swim" | "bike" | "run"))],
+        [...new Set(endurance.map((w) => workoutDate(startDate, w.week, w.weekday)))],
+      )
+    : null
+  const estimate = estimatePlanLoad({ weeks, startDate, workouts, zonesFor: (d, date) => resolve?.(d, date)?.zones ?? null })
+  return { ...(input.planId && { planId: input.planId }), teamId, ...(input.athleteId && { athleteId: input.athleteId }), ...estimate }
 }

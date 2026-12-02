@@ -2,6 +2,8 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
+import { MAX_ENDURANCE_EXPANDED_STEPS, MAX_ENDURANCE_NODES, MAX_REPEAT_DEPTH, MAX_REPEAT_TIMES, MAX_SESSION_METERS, MAX_SESSION_SECONDS, MAX_ZONE, MIN_REPEAT_TIMES } from "../../services/endurance-content-schema"
+import { MAX_ENDURANCE_EDIT_OPS } from "../../services/endurance-edits"
 import { MAX_BLOCK_EXERCISES, MAX_ITEMS, MAX_SETS_PER_EXERCISE } from "../../services/routine-content-input"
 import { todayUtc } from "../../services/session-assign"
 import { resolveTeamId } from "../context"
@@ -10,6 +12,18 @@ import type { McpToolContext } from "../types"
 
 /** Semanas máximas de un plan (training_plan_weeks_check en la BD). */
 const MAX_PLAN_WEEKS = 16
+
+// Topes de una sesión de resistencia (D19), solo con el flag `endurance`
+const ENDURANCE_LIMITS = {
+  maxNodes: MAX_ENDURANCE_NODES,
+  maxExpandedSteps: MAX_ENDURANCE_EXPANDED_STEPS,
+  maxSessionHours: MAX_SESSION_SECONDS / 3600,
+  maxSessionMeters: MAX_SESSION_METERS,
+  repeatTimes: [MIN_REPEAT_TIMES, MAX_REPEAT_TIMES] as [number, number],
+  maxRepeatDepth: MAX_REPEAT_DEPTH,
+  maxZones: MAX_ZONE,
+  maxEditOps: MAX_ENDURANCE_EDIT_OPS,
+}
 
 const teamIdInput = z.string().uuid().optional().describe("Equipo; omítelo si solo eres coach de uno (ver whoami)")
 
@@ -33,7 +47,10 @@ export function registerAccountTools(server: McpServer, ctx: McpToolContext): vo
         features: [...ctx.features],
         scopes: [...ctx.principal.scopes],
         today: todayUtc(ctx.now()),
-        limits: { maxItems: MAX_ITEMS, maxBlockExercises: MAX_BLOCK_EXERCISES, maxSets: MAX_SETS_PER_EXERCISE, maxPlanWeeks: MAX_PLAN_WEEKS },
+        limits: {
+          maxItems: MAX_ITEMS, maxBlockExercises: MAX_BLOCK_EXERCISES, maxSets: MAX_SETS_PER_EXERCISE, maxPlanWeeks: MAX_PLAN_WEEKS,
+          ...(ctx.features.has("endurance") && { endurance: ENDURANCE_LIMITS }),
+        },
       }
     },
   })

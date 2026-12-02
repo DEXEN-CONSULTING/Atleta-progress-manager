@@ -160,6 +160,39 @@ export const planCreateInputSchema = z
   .strict()
   .superRefine(checkPlanCreate)
 
+// ─── Estimación (P4c, D49) ────────────────────────────────────────────────────
+
+/** Plan sin guardar para estimar: `weeks`, `routines[]` y `workouts[]` con la misma forma que `create_plan`. */
+export const planEstimateDraftSchema = z
+  .object({
+    weeks: week.describe(`Número de semanas (1..${MAX_PLAN_WEEKS})`),
+    routines: routineListOf(planInlineRoutineInputSchema).optional(),
+    workouts: workoutList,
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    checkKeysAndWeekMeta({ routines: v.routines, workoutLists: [["workouts", v.workouts]] }, ctx)
+    for (const [i, w] of v.workouts.entries()) {
+      if (w.week > v.weeks) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["workouts", i, "week"], message: `La semana ${w.week} excede las ${v.weeks} del plan` })
+    }
+  })
+
+/** Entrada de `plans.estimate`: un plan guardado (`planId`) o un borrador (`draft` + `teamId`). */
+export const planEstimateInputSchema = z
+  .object({
+    planId: z.string().uuid().optional(),
+    teamId: z.string().uuid().optional(),
+    draft: planEstimateDraftSchema.optional(),
+    athleteId: z.string().min(1).optional(),
+    startDate: z.string().date().optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if ((v.planId === undefined) === (v.draft === undefined)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Indica exactamente uno de planId o draft" })
+    else if (v.draft && !v.teamId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["teamId"], message: "Con draft indica teamId" })
+    else if (v.planId && v.teamId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["teamId"], message: "Con planId no se indica teamId (es el del plan)" })
+  })
+
 export const planUpdateShapeWith = <T extends z.ZodTypeAny>(inlineRoutine: T) => ({
   planId: z.string().uuid(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).describe("updatedAt que devolvió la última lectura o escritura del plan"),
@@ -214,6 +247,7 @@ export const planCancelAssignmentShape = {
 }
 export const planCancelAssignmentInputSchema = z.object(planCancelAssignmentShape).strict()
 
+export type PlanEstimateInput = z.infer<typeof planEstimateInputSchema>
 export type PlanCreateInput = z.infer<typeof planCreateInputSchema>
 export type PlanUpdateInput = z.infer<typeof planUpdateInputSchema>
 export type PlanDuplicateInput = z.infer<typeof planDuplicateInputSchema>

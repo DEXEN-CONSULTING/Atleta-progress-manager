@@ -4,11 +4,13 @@ import {
   cancelPlanAssignment,
   createPlan,
   duplicatePlan,
+  estimatePlan,
   getPlan,
   listPlans,
   planCancelAssignmentInputSchema,
   planCreateInputSchema,
   planDuplicateInputSchema,
+  planEstimateInputSchema,
   planScheduleInputSchema,
   planUpdateInputSchema,
   schedulePlan,
@@ -48,6 +50,12 @@ export const plansRouter = router({
   schedule: planProcedure
     .input(planScheduleInputSchema)
     .mutation(({ ctx, input }) => schedulePlan(ctx.session.user, input, { today: todayUtc() })),
+
+  // Carga estimada (minutos, metros y zonas por semana y disciplina) de un plan o un borrador; no guarda nada.
+  // Exige además el flag `endurance` (assertFeature en el servicio). "Hoy" = UTC cuando no hay startDate.
+  estimate: planProcedure
+    .input(planEstimateInputSchema)
+    .query(({ ctx, input }) => estimatePlan(ctx.session.user, input, { today: todayUtc() })),
 
   cancelAssignment: planProcedure
     .input(planCancelAssignmentInputSchema)

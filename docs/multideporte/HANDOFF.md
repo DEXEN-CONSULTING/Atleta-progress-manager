@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3 y P4a y P4b hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3, P4a, P4b y P4c hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 48 decisiones cerradas (D1–D48). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 49 decisiones cerradas (D1–D49). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -90,7 +90,16 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - `duplicate_routine` v2: ya funcionaba, queda con prueba (D48).
 - Peso de `tools/list` (todos los flags): 64.346 antes; **68.231** ahora. Sin el flag `endurance`: sin cambio (60.687 en la medición con el usuario de la prueba).
 - Pruebas: `test/services/endurance-edits.test.ts`, `test/mcp/server.test.ts` y `test/integration/tools-endurance.itest.ts` (ciclo completo, atomicidad, CONFLICT, planes inline con `schedule_plan` en `dryRun`, sin flag, `plans.create` FORBIDDEN). Sin migración.
-- Pendiente de P4: `estimate_plan` (lectura de carga/volumen de un plan con zonas de un atleta) se movió a P4c junto con zonas e historial.
+- `estimate_plan` (carga de un plan con zonas de un atleta) pasó a P4c.
+
+## Hecho: P4c — MCP, zonas, historial y estimación (2026-12-02)
+
+- `tools/zones.ts`: `get_athlete_zones` (vigentes por disciplina o fecha + historial), `set_athlete_zones` (coach; `zones` o `fromTemplate`; append-only, mismo día reemplaza, D25) y `get_athlete_history` (`weeks` 1..8, lunes–domingo vía `insights.athleteWeek` por semana, `Promise.all`). Flag `endurance`.
+- `services/plan-estimate.ts` (puro, `estimatePlanLoad`) y `estimatePlan` en `training-plans.ts`; router `plans.estimate` (flags `training_plans` + `endurance`; `planId` para miembros, `draft` para coach; `athleteId` coach o el propio atleta). Tool `estimate_plan` (D49).
+- `list_assignments`/`toAssignmentView`: en resistencia añade `discipline`, `estimate` resumido, `lines` y rpe/comment/completedAt por atleta (`mine` para el atleta, vía `sessions.myList`); fuerza sin cambios. `whoami.limits.endurance` con los topes de D19 (solo con flag).
+- Peso de `tools/list` (todos los flags): 68.231 antes; **75.303** ahora (schemas compactos, D45). Sin el flag `endurance`: 60.713, sin cambio.
+- Pruebas: `test/services/plan-estimate.test.ts`, `test/mcp/server.test.ts`, `test/integration/tools-endurance-insights.itest.ts` (y listas de herramientas en `e2e-agent` y `plans.itest`). Sin migración.
+- Decisión nueva: D49 en [decisiones.md](decisiones.md).
 
 ## Cómo probar multideporte (cuentas demo)
 
@@ -109,7 +118,7 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 
 ## Siguiente paso
 
-**P4c** (zonas e historial: `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` sobre `insights.athleteWeek`, y `estimate_plan` si se mantiene; reusar `buildEnduranceView` y `getEffectiveZones`) luego P4d (guías `atleta://guia/resistencia` y `periodizacion-resistencia` y prompts). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P4d** (guías `atleta://guia/resistencia` y `periodizacion-resistencia` y prompts). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -124,6 +133,6 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por P4c (MCP) del plan de la fase 1 (P1 a P3, P4a y P4b ya están hechos): muéstrame un plan
+decisiones.md están cerradas. Empieza por P4d (guías y prompts MCP) del plan de la fase 1 (P1 a P3, P4a, P4b y P4c ya están hechos): muéstrame un plan
 corto de implementación antes de escribir código.
 ```

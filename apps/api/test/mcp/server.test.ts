@@ -102,7 +102,10 @@ const WRITE_TOOLS = [
 ]
 // Solo con el flag training_plans
 // Solo con el flag endurance
-const ENDURANCE_WRITE_TOOLS = ["edit_endurance_routine"]
+const ENDURANCE_WRITE_TOOLS = ["edit_endurance_routine", "set_athlete_zones"]
+const ENDURANCE_READ_TOOLS = ["get_athlete_zones", "get_athlete_history"]
+// estimate_plan: lectura, exige endurance y training_plans
+const ENDURANCE_PLAN_READ_TOOLS = ["estimate_plan"]
 const PLAN_READ_TOOLS = ["list_plans", "get_plan"]
 const PLAN_WRITE_TOOLS = ["create_plan", "update_plan", "duplicate_plan", "schedule_plan", "cancel_plan_assignment"]
 
@@ -464,6 +467,20 @@ describe("createMcpServer", () => {
     assert.deepEqual(r.features, ["mcp", "evaluation"])
     assert.deepEqual(r.scopes, ["atleta:read", "atleta:write"])
     assert.equal(r.limits.maxItems, 20)
+    assert.equal((r.limits as Record<string, unknown>).endurance, undefined)
+  })
+
+  it("whoami publica limits.endurance (D19) solo con el flag endurance", async () => {
+    const client = await connect(makeCtx({ features: ["mcp", "endurance"] }))
+    const r = data<{ limits: { endurance: { maxNodes: number; maxExpandedSteps: number; maxSessionHours: number; maxSessionMeters: Record<string, number>; repeatTimes: number[]; maxZones: number } } }>(
+      await client.callTool({ name: "whoami", arguments: {} }),
+    )
+    assert.equal(r.limits.endurance.maxNodes, 100)
+    assert.equal(r.limits.endurance.maxExpandedSteps, 500)
+    assert.equal(r.limits.endurance.maxSessionHours, 12)
+    assert.deepEqual(r.limits.endurance.maxSessionMeters, { swim: 15000, bike: 300000, run: 60000 })
+    assert.deepEqual(r.limits.endurance.repeatTimes, [2, 50])
+    assert.equal(r.limits.endurance.maxZones, 10)
   })
 })
 
@@ -476,8 +493,8 @@ describe("createMcpServer con todos los flags", () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name)
     assert.equal(new Set(names).size, names.length)
-    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS].sort())
-    for (const t of tools) assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...PLAN_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
+    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS].sort())
+    for (const t of tools) assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
     for (const name of ["update_plan", "cancel_plan_assignment"]) assert.equal(tools.find((t) => t.name === name)!.annotations?.destructiveHint, true, name)
 
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name).sort()
@@ -490,9 +507,9 @@ describe("createMcpServer con todos los flags", () => {
     const calls: Call[] = []
     const client = await connect(allFlags(["atleta:read"], calls))
     const { tools } = await client.listTools()
-    assert.deepEqual(tools.map((t) => t.name).sort(), [...READ_TOOLS, ...PLAN_READ_TOOLS].sort())
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...READ_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS].sort())
     for (const t of tools) assert.equal(t.annotations?.readOnlyHint, true, `${t.name}: readOnlyHint`)
-    for (const name of [...WRITE_TOOLS, ...PLAN_WRITE_TOOLS]) {
+    for (const name of [...WRITE_TOOLS, ...PLAN_WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS]) {
       const r = await client.callTool({ name, arguments: {} })
       assert.equal(errorOf(r).code, "INSUFFICIENT_SCOPE", name)
     }

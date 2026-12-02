@@ -137,6 +137,8 @@ export function toRoutineView(
 
 // ─── Asignados (sesiones) ─────────────────────────────────────────────────────
 
+type AssignmentAthlete = { userId: string; name: string | null; status: string; rpe?: number | null; comment?: string | null; completedAt?: Date | string | null }
+
 type SessionRow = {
   id: string
   status: "scheduled" | "active" | "completed" | "cancelled"
@@ -148,11 +150,41 @@ type SessionRow = {
   routineId: string | null
   routineName: string | null
   planAssignmentId?: string | null
-  athletes: { userId: string; name: string | null; status: string }[]
+  /** Ausente o "strength": la salida es la de siempre (D49). */
+  discipline?: string
+  estimate?: EnduranceEstimate | null
+  lines?: string[] | null
+  athletes: AssignmentAthlete[]
 }
 
-/** Sesión asignada. `athletes` solo si quien consulta es coach (la API no los da a los atletas). */
-export function toAssignmentView(s: SessionRow, opts: { includeAthletes: boolean }) {
+/** Estimación resumida (minutos, metros y minutos por zona) que acompaña a las sesiones de resistencia. */
+export function summarizeEstimate(e: EnduranceEstimate) {
+  return {
+    minutes: Math.round((e.durationSeconds / 60) * 10) / 10,
+    meters: Math.round(e.distanceMeters),
+    estimated: e.estimated,
+    byZone: Object.entries(e.byZone)
+      .map(([zone, v]) => ({ zone: Number(zone), minutes: Math.round((v.seconds / 60) * 10) / 10, meters: Math.round(v.meters) }))
+      .sort((a, b) => a.zone - b.zone),
+  }
+}
+
+const closing = (a: { rpe?: number | null; comment?: string | null; completedAt?: Date | string | null }) => ({
+  rpe: a.rpe ?? null,
+  comment: a.comment ?? null,
+  completedAt: a.completedAt ? iso(a.completedAt) : null,
+})
+
+/**
+ * Sesión asignada. `athletes` solo si quien consulta es coach (la API no los da a los atletas). En resistencia
+ * (`discipline` ≠ strength) añade `discipline`, `estimate` (resumen), `lines` y, por atleta, rpe/comment/completedAt; el
+ * atleta recibe lo suyo en `mine` (`own`). La salida de fuerza no cambia.
+ */
+export function toAssignmentView(
+  s: SessionRow,
+  opts: { includeAthletes: boolean; own?: { rpe?: number | null; comment?: string | null; completedAt?: Date | string | null } },
+) {
+  const endurance = s.discipline !== undefined && s.discipline !== "strength"
   return {
     sessionId: s.id,
     routineId: s.routineId,
@@ -164,8 +196,14 @@ export function toAssignmentView(s: SessionRow, opts: { includeAthletes: boolean
     startedAt: iso(s.startedAt),
     status: s.status,
     planAssignmentId: s.planAssignmentId ?? null,
-    ...(opts.includeAthletes && {
-      athletes: s.athletes.map((a) => ({ athleteId: a.userId, name: a.name, status: a.status })),
+    ...(endurance && {
+      discipline: s.discipline,
+      estimate: s.estimate ? summarizeEstimate(s.estimate) : null,
+      lines: s.lines ?? null,
     }),
+    ...(opts.includeAthletes && {
+      athletes: s.athletes.map((a) => ({ athleteId: a.userId, name: a.name, status: a.status, ...(endurance && closing(a)) })),
+    }),
+    ...(endurance && opts.own && { mine: closing(opts.own) }),
   }
 }

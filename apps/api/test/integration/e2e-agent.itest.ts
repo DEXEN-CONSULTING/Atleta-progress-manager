@@ -27,8 +27,8 @@ const isoWeekday = (d: string) => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) 
 const EXPECTED_TOOLS = [
   "add_exercise", "adjust_difficulty", "adjust_rest", "archive_routine", "assign_routine", "assign_sequence", "cancel_assignment",
   "cancel_plan_assignment", "create_exercise", "create_plan", "create_routine", "duplicate_plan", "duplicate_routine",
-  "edit_endurance_routine", "edit_routine", "fetch", "find_alternatives", "get_exercises", "get_plan", "get_routine", "list_assignments", "list_athletes", "list_plans",
-  "list_routines", "move_item", "remove_item", "replace_exercise", "schedule_plan", "search", "search_exercises",
+  "edit_endurance_routine", "edit_routine", "estimate_plan", "fetch", "find_alternatives", "get_athlete_history", "get_athlete_zones", "get_exercises", "get_plan", "get_routine", "list_assignments", "list_athletes", "list_plans",
+  "list_routines", "move_item", "remove_item", "replace_exercise", "schedule_plan", "search", "search_exercises", "set_athlete_zones",
   "update_block", "update_item_fields", "update_plan", "update_routine", "update_sets", "whoami",
 ]
 

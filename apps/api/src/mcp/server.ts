@@ -14,6 +14,7 @@ import { registerPlanTools } from "./tools/plans"
 import { registerRoutineTools } from "./tools/routines"
 import { registerSearchFetchTools } from "./tools/search-fetch"
 import { registerSkillTools } from "./tools/skills"
+import { registerZoneTools } from "./tools/zones"
 import { publishedInputSchema } from "./tool"
 import { MCP_SCOPES, type McpToolContext } from "./types"
 
@@ -47,6 +48,7 @@ const TOOL_MODULES: Register[] = [
   registerAssignmentTools,
   registerSearchFetchTools,
   registerPlanTools,
+  registerZoneTools,
 ]
 
 /** Nombres de herramientas que registran los módulos (envuelve registerTool solo para contarlas). */

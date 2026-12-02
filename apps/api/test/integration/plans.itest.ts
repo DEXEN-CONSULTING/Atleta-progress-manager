@@ -20,7 +20,7 @@ import { integrationSkip, startTestServer, type TestServer } from "./setup"
 const NO_PLANS_EMAIL = "sin-planes@test.local"
 const NO_SCHEDULED_EMAIL = "sin-programados@test.local"
 
-const PLAN_TOOLS = ["cancel_plan_assignment", "create_plan", "duplicate_plan", "get_plan", "list_plans", "schedule_plan", "update_plan"]
+const PLAN_TOOLS = ["cancel_plan_assignment", "create_plan", "duplicate_plan", "estimate_plan", "get_plan", "list_plans", "schedule_plan", "update_plan"]
 
 const silentLog = (() => {
   const noop = () => {}
@@ -461,7 +461,7 @@ describe("planes de entrenamiento (MCP + plans.*)", { skip: integrationSkip }, (
     assert.match(archived.message, /archivada/)
 
     const readOnly = await connect(fx.users.coachA, { scopes: ["atleta:read"] })
-    assert.deepEqual((await readOnly.listTools()).tools.map((t) => t.name).sort(), ["get_plan", "list_plans", "ping"])
+    assert.deepEqual((await readOnly.listTools()).tools.map((t) => t.name).sort(), ["estimate_plan", "get_plan", "list_plans", "ping"])
     assert.equal(readOnly.getServerCapabilities()?.prompts, undefined)
   })
 

@@ -123,6 +123,18 @@ Con el flag `endurance`, `routines[]` de `create_plan` y `update_plan` acepta ad
 y los huecos las referencian por `routineKey` como siempre (D47). `plans.create/update` por tRPC usan el mismo schema
 y exigen el flag (`FORBIDDEN`). Sin el flag el schema publicado no cambia y esos campos son `INVALID_INPUT`.
 
+### Zonas, historial y estimación (`tools/zones.ts`, `services/plan-estimate.ts`, P4c)
+
+Con el flag `endurance`: `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` y `estimate_plan` (esta además
+exige `training_plans`). Son envoltorios de `zones.*`, `insights.athleteWeek` y `plans.estimate` con el caller del
+usuario, así que los permisos son los de la API: el coach del equipo o el propio atleta leen; solo el coach escribe
+(un atleta recibe `FORBIDDEN`, igual que un coach de otro equipo). Las zonas se guardan append-only con `effectiveFrom`
+y guardar otra vez el mismo día reemplaza esa versión (D25); `fromTemplate` usa `zones.template` (no se inventan
+porcentajes). Los schemas publicados son compactos (`zones`, `reference` y el `draft` de `estimate_plan` se describen en
+texto) y se validan completos en la API (D45, D49). `list_assignments` añade, solo en resistencia, `discipline`,
+`estimate` (minutos, metros, minutos por zona), `lines` y, por atleta, `rpe`/`comment`/`completedAt`; el atleta recibe lo
+suyo en `mine`. La salida de fuerza no cambia. `whoami.limits.endurance` publica los topes de D19.
+
 ### Reglas de seguridad corregidas en A
 
 - `exercises.get` solo devuelve un ejercicio si es del sistema, público, propio o de un equipo del usuario
@@ -333,7 +345,7 @@ guardar, asignar, cancelar o archivar".
 
 | Herramienta | Scope / rol | Entrada | Salida |
 |---|---|---|---|
-| `whoami` | R | `{}` | `{user{id,name,email}, teams[{teamId,name,role,selfAthlete}], defaultTeamId, features[], scopes[], today, limits{maxItems,maxBlockExercises,maxSets,maxPlanWeeks}}` |
+| `whoami` | R | `{}` | `{user{id,name,email}, teams[{teamId,name,role,selfAthlete}], defaultTeamId, features[], scopes[], today, limits{maxItems,maxBlockExercises,maxSets,maxPlanWeeks, endurance?{maxNodes,maxExpandedSteps,maxSessionHours,maxSessionMeters{swim,bike,run},repeatTimes[2,50],maxRepeatDepth,maxZones,maxEditOps} (solo con el flag endurance, D19)}}` |
 | `list_athletes` | R, coach | `{teamId?}` | `{teamId, athletes[{athleteId,name,role,selfAthlete}], groups?[{groupId,name,athleteIds}]}`; sin correos; `groups` solo con el flag `groups` |
 | `search_exercises` | R, miembro | `{teamId?, query?≤80, movementPattern?, bodyZone?, difficulty?, warmupOnly?, avoid?≤8}` | `{teamId, results[≤12]{id,name,difficulty,patterns,equipment,primaryMuscles,warmup?,contraindications?}}` |
 | `get_exercises` | R | `{teamId?, ids[1..30]}` | `{exercises[{id,name,description,difficulty,patterns,equipment,muscles,contraindications,videoUrl}], notFound[]}` |
@@ -351,12 +363,16 @@ guardar, asignar, cancelar o archivar".
 | `assign_routine` | W, coach | `{routineId, athleteIds[1..50], dates?[1..60], kind?, insertIndex?, position?, scheduledTime? "HH:MM"}` | `{routineId, teamId, athleteIds, sessions[{sessionId,date,status,kind,position,scheduledTime}]}` |
 | `assign_sequence` | W, coach | `{athleteIds[1..50], dates[1..60], steps[1..10]: [{routineId, kind?, scheduledTime?}]}` (solo entrenamientos) | `{teamId, athleteIds, sessions[{sessionId,routineId,date,status,kind,position,scheduledTime}]}`; `position` = índice del paso; todo o nada; comparte el límite de 20/h con `assign_routine` |
 | `list_assignments` | R, miembro | `{teamId?, athleteId?, from?, to?, status?[], planAssignmentId?, limit?≤100=50}` | `{teamId, today, assignments[{sessionId,routineId,routineName,scheduledDate,kind,position,scheduledTime,startedAt,status,planAssignmentId,athletes?}]}` |
+| `get_athlete_zones` | R (flag endurance) | `{teamId?, athleteId, discipline?, date?}` | `{teamId, athleteId, date, current[{discipline, effectiveFrom, reference, zones[]}], history[{discipline, effectiveFrom, zoneCount}]}`; envuelve `zones.list`/`zones.get` (coach del equipo o el propio atleta) |
+| `set_athlete_zones` | W, coach (flag endurance) | `{teamId?, athleteId, discipline, zones?[1..10], reference?, effectiveFrom?, fromTemplate?: {zoneCount: 5\|7\|8, reference}}` (`zones` y `fromTemplate` excluyentes) | `{teamId, athleteId, discipline, effectiveFrom, reference, zones, zoneCount, fromTemplate}`; llama `zones.set` (y `zones.template` con `fromTemplate`): append-only, el mismo día reemplaza esa versión (D25) |
+| `get_athlete_history` | R (flag endurance) | `{teamId?, athleteId, weeks?=4 (1..8), endDate?}` | `{teamId, athleteId, today, weeks[{from, to, sessions{planned,completed,skipped,pending,overdue}, compliancePct, disciplines[{discipline, sessions, compliancePct, minutes?{planned,completed}, meters?, byZone?[{zone,plannedMinutes,completedMinutes}], rpe{count,mean}, srpe, estimated?}], comments[{date,name,discipline,rpe,comment}]}]}`; una `insights.athleteWeek` por semana lunes–domingo, de la más antigua a la más reciente |
+| `estimate_plan` | R (flags endurance + training_plans) | `{planId}` o `{draft: {weeks, routines?, workouts}, teamId?}` + `athleteId?`, `startDate?` | Carga estimada por semana y disciplina (ver `plans.estimate` en [api.md](api.md)) |
 | `cancel_assignment` | W, coach, destructiva | `{sessionId, athleteId?}` | `{sessionId, cancelled: "session" o "athlete"}` |
 | `search` | R | `{query}` | `{results[{id,title,url}]}` con ids `routine:<uuid>` / `exercise:<uuid>` |
 | `fetch` | R | `{id}` | `{id, title, text, url, metadata}` |
 
 Las herramientas de planes (`list_plans`, `get_plan`, `create_plan`, `update_plan`, `duplicate_plan`,
-`schedule_plan`, `cancel_plan_assignment`) se describen en "Planes de entrenamiento".
+`schedule_plan`, `cancel_plan_assignment`; con el flag `endurance` también `estimate_plan`) se describen en "Planes de entrenamiento".
 
 **Rutinas**
 - `get_routine` "outline" da elementos legibles (`position` desde 0, `id` del elemento, `exerciseId`, nombre y

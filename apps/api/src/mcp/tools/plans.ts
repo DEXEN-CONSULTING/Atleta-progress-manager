@@ -14,6 +14,7 @@ import {
   planCancelAssignmentShape,
   planCreateShapeWith,
   planDuplicateShape,
+  planEstimateInputSchema,
   planInlineStrengthRoutineSchema,
   planScheduleShape,
   planUpdateShapeWith,
@@ -52,6 +53,30 @@ function inlineRoutineInput(ctx: McpToolContext): z.ZodTypeAny {
     })
     .strict()
 }
+
+// Borrador publicado para estimate_plan: compacto (D45). Las rutinas nuevas llevan `endurance` compacto o `content`
+// sin tipar; plans.estimate valida todo con planEstimateInputSchema (mismos schemas que create_plan, D47).
+const estimateDraftPublished = z
+  .object({
+    weeks: z.number().int().min(1).max(MAX_PLAN_WEEKS),
+    routines: z
+      .array(
+        z
+          .object({
+            key: z.string().trim().min(1).max(MAX_ROUTINE_KEY_CHARS),
+            name: z.string().trim().min(1).max(120),
+            discipline: z.enum(ROUTINE_DISCIPLINES).optional(),
+            content: z.object({}).passthrough().optional().describe("Fuerza: formato de create_routine.content"),
+            endurance: z.object({}).passthrough().optional().describe("Formato de create_routine.endurance"),
+          })
+          .strict(),
+      )
+      .optional(),
+    workouts: z.array(z.object({ week: z.number().int(), weekday: z.number().int(), routineId: z.string().optional(), routineKey: z.string().optional() }).passthrough()),
+  })
+  .strict()
+  .optional()
+  .describe("Plan sin guardar: { weeks, routines?[{key,name,discipline?,endurance?|content?}], workouts[{week,weekday,routineId|routineKey}] } como en create_plan")
 
 export function registerPlanTools(server: McpServer, ctx: McpToolContext): void {
   const inlineRoutine = inlineRoutineInput(ctx)
@@ -121,6 +146,36 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     input: planUpdateShape,
     run: (args, c) => c.caller.plans.update(args as Parameters<typeof c.caller.plans.update>[0]),
   })
+
+  // Estimar un plan exige además el flag `endurance` (la herramienta no existe sin él)
+  if (ctx.features.has("endurance")) {
+    registerAtletaTool(server, ctx, {
+      name: "estimate_plan",
+      title: "Estimar carga de un plan",
+      description:
+        "Carga estimada de un plan, sin guardar nada: por semana y disciplina, sesiones, minutos, metros y minutos por zona (fuerza solo cuenta sesiones). " +
+        "Indica planId (plan guardado, cualquier miembro) o draft (weeks, routines[] y workouts[] con la misma forma que create_plan; solo coach, nada se guarda). " +
+        "Con athleteId usa las zonas de ese atleta vigentes en la fecha de cada sesión (si cambian a mitad del plan, se nota); sin él, ritmos por defecto (estimated: true). " +
+        "startDate (por defecto hoy UTC) fija las fechas: la semana 1 es la lunes–domingo que la contiene. Úsala para equilibrar volumen e intensidad antes de create_plan o schedule_plan.",
+      scope: "atleta:read",
+      feature: FEATURE,
+      input: {
+        teamId: z.string().uuid().optional().describe("Solo con draft; si se omite, el único donde eres coach"),
+        planId: z.string().uuid().optional(),
+        draft: estimateDraftPublished,
+        athleteId: z.string().min(1).optional().describe("Usa las zonas de este atleta (coach del equipo o el propio atleta)"),
+        startDate: z.string().date().optional().describe("YYYY-MM-DD; por defecto hoy UTC"),
+      },
+      run: async (args, c) => {
+        const xor = (args.planId === undefined) === (args.draft === undefined)
+        if (xor) throw new McpToolError("INVALID_INPUT", "Indica exactamente uno de planId o draft.")
+        const input = args.draft
+          ? { draft: args.draft, teamId: await resolveTeamId(c, args.teamId, "coach"), athleteId: args.athleteId, startDate: args.startDate }
+          : { planId: args.planId, athleteId: args.athleteId, startDate: args.startDate }
+        return c.caller.plans.estimate(planEstimateInputSchema.parse(input))
+      },
+    })
+  }
 
   registerAtletaTool(server, ctx, {
     name: "duplicate_plan",

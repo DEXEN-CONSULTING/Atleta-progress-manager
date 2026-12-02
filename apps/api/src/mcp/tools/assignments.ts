@@ -99,7 +99,8 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
     name: "list_assignments",
     title: "Listar asignados",
     description:
-      `Lista las sesiones asignadas de un equipo, de la más reciente a la más antigua: rutina, fecha programada, estado y (si eres coach) atletas con su avance. Filtros: athleteId, rango de fechas from/to (fecha programada o, sin fecha, el día en que se asignó), status y planAssignmentId. Un atleta solo ve las suyas. Por defecto ${DEFAULT_LIST_LIMIT} resultados.`,
+      `Lista las sesiones asignadas de un equipo, de la más reciente a la más antigua: rutina, fecha programada, estado y (si eres coach) atletas con su avance. Filtros: athleteId, rango de fechas from/to (fecha programada o, sin fecha, el día en que se asignó), status y planAssignmentId. Un atleta solo ve las suyas. Por defecto ${DEFAULT_LIST_LIMIT} resultados.` +
+      (ctx.features.has("endurance") ? " En resistencia (natación, ciclismo, carrera) añade discipline, estimate (minutos, metros, minutos por zona), lines (notación) y el RPE, comentario y completedAt de cada atleta (el atleta recibe lo suyo en mine); fuerza no cambia." : ""),
     scope: "atleta:read",
     input: {
       teamId: z.string().uuid().optional(),
@@ -125,7 +126,12 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
         planAssignmentId: args.planAssignmentId,
         limit: args.limit ?? DEFAULT_LIST_LIMIT,
       })
-      return { teamId, today: todayUtc(ctx.now()), assignments: rows.map((r) => toAssignmentView(r, { includeAthletes: isCoach })) }
+      // Resistencia: el atleta recibe su propio cierre (RPE, comentario, hora); sessions.list solo lo da al coach
+      const today = todayUtc(ctx.now())
+      const own = !isCoach && rows.some((r) => r.discipline !== "strength")
+        ? new Map((await ctx.caller.sessions.myList({ teamId, localDate: today })).map((r) => [r.id, r]))
+        : null
+      return { teamId, today, assignments: rows.map((r) => toAssignmentView(r, { includeAthletes: isCoach, own: own?.get(r.id) })) }
     },
   })
 
