@@ -192,6 +192,11 @@ describe("createMcpServer", () => {
       for (const n of ["create_routine", "update_routine", "list_routines", "get_routine"]) {
         assert.ok(!props(tools0, n).some((k) => ["discipline", "endurance", "athleteId"].includes(k)), `${n} sin flag`)
       }
+      // Las descripciones tampoco mencionan resistencia sin el flag
+      for (const n of ["create_routine", "update_routine", "list_routines", "get_routine"]) {
+        const d = tools0.find((t) => t.name === n)!.description!
+        assert.doesNotMatch(d, /athleteId|discipline|endurance|resistencia/i, `${n} sin flag`)
+      }
       const calls: Call[] = []
       const noFlag = await connect(makeCtx({ calls }))
       const r = await noFlag.callTool({ name: "create_routine", arguments: { name: "X", discipline: "swim", endurance: swimEndurance() } })
@@ -199,6 +204,7 @@ describe("createMcpServer", () => {
       assert.equal(calls.length, 0)
 
       const tools1 = (await (await connect(makeCtx({ features: ["mcp", "endurance"] }))).listTools()).tools
+      for (const n of ["update_routine", "list_routines", "get_routine"]) assert.match(tools1.find((t) => t.name === n)!.description!, /endurance|discipline|resistencia/i, `${n} con flag`)
       assert.deepEqual(props(tools1, "create_routine").filter((k) => ["discipline", "endurance"].includes(k)).sort(), ["discipline", "endurance"])
       assert.deepEqual(props(tools1, "update_routine").filter((k) => ["discipline", "endurance"].includes(k)), ["endurance"])
       assert.ok(props(tools1, "list_routines").includes("discipline"))
@@ -221,11 +227,16 @@ describe("createMcpServer", () => {
         { discipline: "strength", endurance: swimEndurance() },
         { discipline: "swim", endurance: { steps: [{ type: "step", phase: "main" }] } },
         { discipline: "run", endurance: { environment: "pool_25", steps: [] } },
+        { discipline: "run", endurance: { steps: [{ type: "step", phase: "main" }] } },
       ]) {
         const r = await create(bad)
         assert.equal(errorOf(r).code, "INVALID_INPUT", JSON.stringify(bad))
       }
       assert.equal(calls.some((c) => c.path === "routines.create"), false)
+      // El error trae la ruta completa y el campo real
+      const missing = errorOf(await create({ discipline: "run", endurance: { steps: [{ type: "step", phase: "main" }] } }))
+      assert.match(missing.message, /endurance\.steps\.0\.measure: es obligatorio/)
+      assert.doesNotMatch(missing.message, /debe ser/)
 
       const ok = await create({ discipline: "swim", endurance: swimEndurance() })
       assert.equal(ok.isError, undefined)

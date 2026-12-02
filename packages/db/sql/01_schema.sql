@@ -3,7 +3,7 @@
 -- Generado por packages/db/scripts/build-sql.ts — no editar a mano.
 -- Idempotente: seguro de re-ejecutar.
 -- ═══════════════════════════════════════════════════════════════════════════
--- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man
+-- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal
 -- La API también corre el migrador de Drizzle al arrancar; como aquí se registra el hash,
 -- no intentará volver a crear las tablas.
 
@@ -617,5 +617,60 @@ BEGIN
   SELECT 1 FROM "routine" r WHERE r."id" = ts."routine_id" AND r."category" = 'evaluation'
 )$stmt$;
   INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('15333968cf2a516603e7a38fb4e07e09697bfcbc76b01f8f789ad3ab2ed26ae6', 1793481683870);
+END
+$migration$;
+
+-- Migración 0008_high_paper_doll
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '1319ab67d3894ec15e90885172b730c9802f2463789ae80f8abb834d0a9262e8') THEN
+    RAISE NOTICE 'Migración 0008_high_paper_doll ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."discipline" AS ENUM('strength', 'swim', 'bike', 'run')$stmt$;
+  EXECUTE $stmt$ALTER TABLE "routine" ADD COLUMN "discipline" "discipline" DEFAULT 'strength' NOT NULL$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_session" ADD COLUMN "discipline" "discipline" DEFAULT 'strength' NOT NULL$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('1319ab67d3894ec15e90885172b730c9802f2463789ae80f8abb834d0a9262e8', 1796174906027);
+END
+$migration$;
+
+-- Migración 0009_living_norman_osborn
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '395ac7c24e3fa73b907f4a20901007a4d8e5392bd0231489678c9acd07fca4fa') THEN
+    RAISE NOTICE 'Migración 0009_living_norman_osborn ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TABLE "athlete_zone_set" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"athlete_id" text NOT NULL,
+	"discipline" "discipline" NOT NULL,
+	"zones" jsonb NOT NULL,
+	"reference" jsonb,
+	"effective_from" date NOT NULL,
+	"created_by" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "athlete_zone_set_version_unq" UNIQUE("team_id","athlete_id","discipline","effective_from"),
+	CONSTRAINT "athlete_zone_set_not_strength" CHECK ("athlete_zone_set"."discipline" <> 'strength')
+)$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_zone_set" ADD CONSTRAINT "athlete_zone_set_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_zone_set" ADD CONSTRAINT "athlete_zone_set_athlete_id_user_id_fk" FOREIGN KEY ("athlete_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_zone_set" ADD CONSTRAINT "athlete_zone_set_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$CREATE INDEX "athlete_zone_set_lookup_idx" ON "athlete_zone_set" USING btree ("team_id","athlete_id","discipline","effective_from" DESC NULLS LAST)$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('395ac7c24e3fa73b907f4a20901007a4d8e5392bd0231489678c9acd07fca4fa', 1796176133264);
+END
+$migration$;
+
+-- Migración 0010_romantic_crystal
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '2087e04fc80e2e2163144b4d60bb82f8ebaa46f21da70ca30de4d3932bcf1214') THEN
+    RAISE NOTICE 'Migración 0010_romantic_crystal ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$ALTER TABLE "athlete_session" ADD COLUMN "comment" text$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_session" ADD CONSTRAINT "athlete_session_rpe_range" CHECK ("athlete_session"."rpe" IS NULL OR "athlete_session"."rpe" BETWEEN 1 AND 10)$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('2087e04fc80e2e2163144b4d60bb82f8ebaa46f21da70ca30de4d3932bcf1214', 1796178434481);
 END
 $migration$;

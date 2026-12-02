@@ -53,17 +53,29 @@ describe("normalizeEnduranceContent", () => {
     assert.ok(enduranceContentSchema.safeParse(c).success)
   })
 
-  it("conserva los ids dados y regenera los repetidos", () => {
-    const c = normalizeEnduranceContent(
-      { steps: [
-        { type: "step", id: ID_1, phase: "main", measure: { kind: "time", seconds: 600 } },
-        { type: "step", id: ID_1, phase: "cooldown", measure: { kind: "open" } },
-      ] },
-      "run",
-      { newId: seqIds() },
-    )
+  it("conserva los ids dados y rechaza los repetidos diciendo cuál", () => {
+    const c = normalizeEnduranceContent({ steps: [{ type: "step", id: ID_1, phase: "main", measure: { kind: "time", seconds: 600 } }] }, "run")
     assert.equal(c.steps[0]!.id, ID_1)
-    assert.notEqual(c.steps[1]!.id, ID_1)
+    assert.throws(
+      () => normalizeEnduranceContent({ steps: [
+        { type: "step", id: ID_1, phase: "main", measure: { kind: "time", seconds: 600 } },
+        { type: "repeat", times: 2, steps: [{ type: "step", id: ID_1, phase: "cooldown", measure: { kind: "open" } }] },
+      ] }, "run"),
+      (e) => e instanceof ZodError && e.issues[0]!.message.includes(`El id ${ID_1} está repetido`) && e.issues[0]!.path.join(".") === "steps.1.steps.0.id",
+    )
+  })
+
+  it("los errores señalan el campo real, no 'debe ser step/repeat'", () => {
+    const issues = (input: unknown) => {
+      try { normalizeEnduranceContent(input, "run") } catch (e) { return (e as ZodError).issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
+      return []
+    }
+    assert.deepEqual(issues({ steps: [{ type: "step", phase: "main" }] }).map((m) => m.split(":")[0]), ["steps.0.measure"])
+    assert.deepEqual(issues({ steps: [{ type: "repeat", times: 3 }] }).map((m) => m.split(":")[0]), ["steps.0.steps"])
+    const deep = issues({ steps: [{ type: "repeat", times: 2, steps: [{ type: "repeat", times: 2, steps: [{ type: "repeat", times: 2, steps: [{ type: "step", phase: "main", measure: { kind: "open" } }] }] }] }] })
+    assert.equal(deep.length, 1)
+    assert.match(deep[0]!, /^steps\.0\.steps\.0\.steps\.0\.type: Máximo 2 niveles/)
+    assert.ok(!issues({ steps: [{ type: "otra" }] })[0]!.includes("debe ser"))
   })
 
   it("rechaza lo que el schema guardado no admite (ZodError)", () => {

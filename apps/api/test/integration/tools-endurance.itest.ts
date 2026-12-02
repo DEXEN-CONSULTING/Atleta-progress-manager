@@ -112,6 +112,27 @@ describe("MCP: rutinas de resistencia (P4a)", { skip: integrationSkip }, () => {
     }
   })
 
+  it("create_routine rechaza ids repetidos diciendo cuál y un paso sin measure con el campo real", async () => {
+    const id = crypto.randomUUID()
+    const dup = await mcp.fail("create_routine", {
+      name: "Ids repetidos", discipline: "run",
+      endurance: { steps: [
+        { type: "step", id, phase: "main", measure: { kind: "time", seconds: 600 } },
+        { type: "step", id, phase: "cooldown", measure: { kind: "open" } },
+      ] },
+    })
+    assert.equal(dup.code, "INVALID_INPUT")
+    assert.ok(dup.message.includes(`El id ${id} está repetido`), dup.message)
+    assert.match(dup.message, /endurance\.steps\.1\.id/)
+    const missing = await mcp.fail("create_routine", { name: "Sin measure", discipline: "run", endurance: { steps: [{ type: "step", phase: "main" }] } })
+    assert.match(missing.message, /endurance\.steps\.0\.measure: es obligatorio/)
+    const deep = await mcp.fail("create_routine", {
+      name: "Muy anidada", discipline: "run",
+      endurance: { steps: [{ type: "repeat", times: 2, steps: [{ type: "repeat", times: 2, steps: [{ type: "repeat", times: 2, steps: [{ type: "step", phase: "main", measure: { kind: "open" } }] }] }] }] },
+    })
+    assert.match(deep.message, /Máximo 2 niveles/)
+  })
+
   it("get_routine outline: lines y estimate sin athleteId (zonas por defecto, estimated) y con athleteId (zonas vigentes)", async () => {
     const plain = await mcp.ok<Outline>("get_routine", { routineId: created.run!.routineId })
     assert.equal(plain.discipline, "run")
@@ -129,6 +150,18 @@ describe("MCP: rutinas de resistencia (P4a)", { skip: integrationSkip }, () => {
     const swimNoZones = await mcp.ok<Outline>("get_routine", { routineId: created.swim!.routineId, athleteId })
     assert.equal(swimNoZones.estimate!.estimated, true)
     assert.ok(swimNoZones.lines!.length >= 2)
+  })
+
+  it("get_routine con athleteId: el atleta lee las suyas (OK) y no las de otro (FORBIDDEN)", async () => {
+    const athlete = await mcpClientFor(fx.users.athleteA)
+    try {
+      const own = await athlete.ok<Outline>("get_routine", { routineId: created.run!.routineId, athleteId })
+      assert.equal(own.estimate!.estimated, false)
+      const other = await athlete.fail("get_routine", { routineId: created.run!.routineId, athleteId: fx.users.coachA.id })
+      assert.equal(other.code, "FORBIDDEN")
+    } finally {
+      await athlete.close()
+    }
   })
 
   it("get_routine con athleteId: solo el coach del equipo; atleta de otro equipo es NOT_FOUND", async () => {

@@ -93,7 +93,7 @@ La entrada es `{ environment?, notes?, steps[] }` con los mismos campos del sche
 repiten y valida con `enduranceContentSchema` (topes de la sesión, ambiente según la disciplina, etc.);
 `toEnduranceInput(content)` es la inversa (formato `detail` de `get_routine`, conserva los ids). Peso de
 `tools/list`: el campo se publica compacto y se valida completo en `run()` (D45); con todos los flags pesa
-~63.800 caracteres (límite de prueba: 80.000).
+~64.300 caracteres (límite de prueba: 80.000).
 
 ### Reglas de seguridad corregidas en A
 

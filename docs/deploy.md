@@ -177,6 +177,8 @@ for f in packages/db/sql/0*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "
 | `atleta.natacion@gmail.com` | `12345678` | Atleta de Demo Resistencia (zonas de natación de ejemplo) |
 | `atleta.triatlon@gmail.com` | `12345678` | Atleta de Demo Resistencia (zonas de carrera de ejemplo) |
 
+**Aviso:** con `SEED_DEMO_DATA=true` (y al ejecutar `03_accounts.sql`) la contraseña de todas estas cuentas se restablece en cada arranque (se borra y vuelve a crear su credencial), y las contraseñas son públicas en el repo. No uses esos correos con datos reales ni dejes `SEED_DEMO_DATA` activo en producción.
+
 Las cuentas de Demo Resistencia solo muestran su contenido con el flag `endurance` activo (ver `docs/multideporte/HANDOFF.md`).
 
 > Si la base se sembró antes con otra cuenta como dueña de los ejercicios (el coach o `calixpert@gmail.com`), `04_exercises.sql` los transfiere a `coach@atleta.com` conservando sus IDs. Si existe la cuenta `calixpert@gmail.com`, `03_accounts.sql` la renombra a `coach@atleta.com`.
