@@ -164,7 +164,7 @@ function checkStepForDiscipline(step: EnduranceStep, discipline: EnduranceConten
 }
 
 const POOL_ENVIRONMENTS = ["pool_25", "pool_50", "open_water"]
-const ENVIRONMENTS: Record<EnduranceContent["discipline"], readonly string[]> = {
+export const ENDURANCE_ENVIRONMENTS: Record<EnduranceContent["discipline"], readonly string[]> = {
   swim: POOL_ENVIRONMENTS,
   bike: ["indoor", "outdoor"],
   run: ["indoor", "outdoor", "track", "trail"],
@@ -181,7 +181,7 @@ export const enduranceContentSchema = z
   })
   .strict()
   .superRefine((content, ctx) => {
-    if (content.environment && !ENVIRONMENTS[content.discipline].includes(content.environment)) {
+    if (content.environment && !ENDURANCE_ENVIRONMENTS[content.discipline].includes(content.environment)) {
       ctx.addIssue({ code: "custom", path: ["environment"], message: `El ambiente ${content.environment} no aplica a ${content.discipline}` })
     }
     const ids: string[] = []

@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3, P4a, P4b y P4c hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3 y P4 completos; P4a–P4d hechos).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 49 decisiones cerradas (D1–D49). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 52 decisiones cerradas (D1–D52). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -101,6 +101,23 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Pruebas: `test/services/plan-estimate.test.ts`, `test/mcp/server.test.ts`, `test/integration/tools-endurance-insights.itest.ts` (y listas de herramientas en `e2e-agent` y `plans.itest`). Sin migración.
 - Decisión nueva: D49 en [decisiones.md](decisiones.md).
 
+## Hecho: P4d — MCP, guías, prompts e instrucciones (2026-12-02)
+
+- `mcp/endurance-guides.ts`: resources `atleta://guia/resistencia` (≈ 14,8 mil caracteres: formato v2, un ejemplo válido por disciplina con su `lines`/`estimate` reales, `repeat`, ambientes y material, intensidad sin inventar ritmos, topes de D19 importados de las constantes, lectura de `lines`/`estimate`, edición con `edit_endurance_routine`) y `atleta://guia/periodizacion-resistencia` (≈ 4 mil, orientativa). Solo con el flag `endurance`: no salen en `resources/list` y leerlas sin él da `FORBIDDEN` (se intercepta en `server.ts`). Sin JSON Schema completo en la guía (D51).
+- Prompts (`prompts.ts`, `registerEndurancePrompts`): `planificar_mesociclo_resistencia`, `ajustar_siguiente_bloque` (exigen `endurance` + `training_plans` + lectura y escritura) y `revisar_semana` (`endurance` + lectura). `planificar_mesociclo` queda igual.
+- `server.ts`: `mcpInstructions(features)`; sin `endurance` el texto es byte-idéntico (prueba con sha256); con él se añade un párrafo breve.
+- `ENDURANCE_ENVIRONMENTS` (antes privada) se exporta desde `endurance-content-schema.ts` para la guía.
+- Peso de `tools/list` sin cambio: **75.379** con todos los flags y **60.713** sin `endurance` (límite 80.000). Las guías y prompts no entran en `tools/list`.
+- Pruebas: `test/mcp/endurance-guides.test.ts` (ejemplos con `normalizeEnduranceContent`, ops con `applyEnduranceEdits`, texto de las guías), `test/mcp/server.test.ts` (resources y prompts con y sin flag, instrucciones, nombres de herramientas mencionados) y `e2e-agent.itest.ts`.
+- Decisiones nuevas: D50–D52 en [decisiones.md](decisiones.md). Sin migración.
+- Con esto **P4 queda completo** en código. **Pendiente: la prueba real con Claude** (criterio de terminado de P4 en plan §7), ver abajo.
+
+### Prueba real con Claude contra el entorno multideporte (pendiente)
+
+1. Conector: `https://api-multideporte.up.railway.app/mcp` (`${API_PUBLIC_URL}/mcp`, ver [../mcp.md](../mcp.md) §Conexión). En Claude Code: `claude mcp add --transport http atleta https://api-multideporte.up.railway.app/mcp` y luego `/mcp` → atleta para iniciar sesión en el navegador; en Claude.ai/Desktop, "Añadir conector" con esa URL. Sin navegador: un token personal (`atl_pat_…`, Cuenta → Conectar IA) con `--header "Authorization: Bearer …"`.
+2. Cuenta coach: `coach.resistencia@gmail.com` / `12345678` (equipo "Demo Resistencia", con rutinas y atletas sembrados; atletas `atleta.natacion@gmail.com` y `atleta.triatlon@gmail.com`). El entorno debe tener `FEATURE_ENDURANCE_USERS`, `FEATURE_MCP_USERS`, `FEATURE_SCHEDULED_SESSIONS_USERS` y `FEATURE_TRAINING_PLANS_USERS` para esas cuentas; compruébalo con `whoami` (`features` y `limits.endurance`).
+3. Guion: `resources/list` trae las dos guías; correr el prompt `planificar_mesociclo_resistencia` (4 semanas, natación + carrera, atleta con zonas) y verificar que lee las guías, pide zonas, valida con `estimate_plan`, confirma antes de `create_plan` y programa con `dryRun`; luego `revisar_semana` y `ajustar_siguiente_bloque`. Anotar errores de formato de la IA y ajustar las guías (que son texto, sin migraciones).
+
 ## Cómo probar multideporte (cuentas demo)
 
 Con `SEED_DEMO_DATA=true` la API siembra (idempotente) el equipo **Demo Resistencia** (`packages/db/sql/03_accounts.sql`, generado por `build-sql.ts`). Contraseña de las tres cuentas: `12345678` (pública en el repo).
@@ -118,7 +135,7 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 
 ## Siguiente paso
 
-**P4d** (guías `atleta://guia/resistencia` y `periodizacion-resistencia` y prompts). Después: P5/P6 (app y web, con `design-preview` antes) → P7 (piloto).
+**P5** (app móvil) y **P6** (web), que pueden avanzar en paralelo sobre la API de P3. Ambos crean vistas, componentes y flujos nuevos, así que según las skills del repo (`.claude/skills/design-preview`) hay que ofrecer un **design-preview** (mínimo tres opciones) y que el usuario elija antes de escribir código de UI. Antes o en paralelo: la prueba real de P4 con Claude (sección anterior). Después: P7 (piloto).
 
 ## Reglas del proyecto que aplican
 
@@ -133,6 +150,6 @@ Para programar sesiones con fecha futura hace falta además `FEATURE_SCHEDULED_S
 ```
 Continúa el trabajo de multideporte de Atleta. Usa la rama claude/affectionate-wright-kjej7k y lee primero
 docs/multideporte/HANDOFF.md y los documentos que enlaza, en el orden indicado. Las decisiones de
-decisiones.md están cerradas. Empieza por P4d (guías y prompts MCP) del plan de la fase 1 (P1 a P3, P4a, P4b y P4c ya están hechos): muéstrame un plan
-corto de implementación antes de escribir código.
+decisiones.md están cerradas. Empieza por P5 (app móvil) o P6 (web) del plan de la fase 1 (P1 a P4 ya están hechos; falta la prueba real del MCP con
+Claude): como son interfaces nuevas, usa primero la skill design-preview y muéstrame un plan corto antes de escribir código.
 ```

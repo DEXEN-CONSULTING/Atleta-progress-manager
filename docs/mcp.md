@@ -330,7 +330,10 @@ Los errores de la capa HTTP son JSON-RPC `{ jsonrpc: "2.0", error: { code, messa
 Código en `apps/api/src/mcp/tools/*.ts`; vistas compactas en `mcp/format.ts`. Cada herramienta llama a los
 procedimientos tRPC con el caller del usuario (mismas reglas que la web). `createMcpServer` (`mcp/server.ts`)
 publica además `instructions` en español con el flujo recomendado y la regla "confirma con el usuario antes de
-guardar, asignar, cancelar o archivar".
+guardar, asignar, cancelar o archivar". `mcpInstructions(features)` devuelve ese texto sin cambios y, solo con el flag
+`endurance`, le añade un párrafo breve (`MCP_ENDURANCE_INSTRUCTIONS`: herramientas de resistencia, las dos guías, confirmar
+antes de guardar y no inventar ritmos, potencias ni FTP); para quien no tiene el flag el texto es byte-idéntico al anterior
+(prueba con sha256 en `test/mcp/server.test.ts`).
 
 **Convenciones**
 - `teamId?`: si se omite se usa el único equipo donde el usuario es coach (en lecturas de miembro, su único
@@ -441,7 +444,14 @@ Resources (`mcp/resources.ts`, solo con `atleta:read`):
 |---|---|
 | `atleta://guia/contenido-rutina` | Markdown: formato de `RoutineContentInput` con ejemplo y su JSON Schema (`zod-to-json-schema`) |
 | `atleta://guia/programacion` | Markdown: RPE / % RM / kg, tempo E-P-C-P, perSide, objetivos, circuitos, límites seguros de `difficulty.ts`, calendario (semana lunes–domingo) y "confirma antes de escribir" |
+| `atleta://guia/resistencia` | **Solo con `endurance`** (`mcp/endurance-guides.ts`, P4d). Markdown (~14 mil caracteres): formato v2 de entrada (ids opcionales), un ejemplo válido por disciplina con su `lines` y `estimate` reales (natación con `swim.stroke`, `rest` y `sendoff`; bici con `powerPctFtp`; carrera por zonas), `repeat` (máx. 2 niveles), ambientes y material, intensidad (zona, RPE o valores explícitos; no inventar ritmos ni FTP), topes de D19 importados de sus constantes, cómo leer `lines`/`estimate`/`estimated`, notación y ejemplo de `edit_endurance_routine`. No incluye el JSON Schema completo (pesa ~8 mil caracteres; el compacto de las herramientas y la tabla de campos bastan, D45) |
+| `atleta://guia/periodizacion-resistencia` | **Solo con `endurance`**. Markdown corto: reglas orientativas (distribución de intensidad ~80 % fácil, progresión ≈ 5–10 %, descarga cada 3–4 semanas, taper, no juntar sesiones duras, fuerza complementaria) y cómo ajustar con `get_athlete_history`, RPE/sRPE, comentarios y `estimate_plan` |
 | `atleta://rutinas/{routineId}` | JSON igual a `get_routine` (outline); errores como `"<CÓDIGO>: mensaje"` |
+
+Sin el flag `endurance` las dos guías de resistencia no se registran (no salen en `resources/list`) y leerlas responde
+`FORBIDDEN: Esta guía requiere la función de resistencia (endurance)…` (lo intercepta `server.ts`; sin eso el SDK diría
+"not found"). Los ejemplos de la guía son datos tipados (`ENDURANCE_GUIDE_EXAMPLES`) que el texto serializa y
+`test/mcp/endurance-guides.test.ts` valida con `normalizeEnduranceContent`, así que no se desactualizan.
 
 La plantilla `atleta://planes/{planId}` (JSON igual a `get_plan`, con `training_plans`) y el prompt
 `planificar_mesociclo` los registra el módulo de planes (`tools/plans.ts`).
@@ -455,6 +465,17 @@ Prompts (`mcp/prompts.ts`; argumentos de texto):
 | `revisar_adherencia` | `athlete_id?`, `desde?` | whoami / list_athletes → list_assignments → resumen por atleta, sin modificar nada |
 
 Los dos primeros solo se ofrecen con `atleta:write`.
+
+Prompts de resistencia (P4d, `registerEndurancePrompts` en `mcp/prompts.ts`; solo con `endurance`):
+
+| Prompt | Argumentos | Flujo | Requiere además |
+|---|---|---|---|
+| `planificar_mesociclo_resistencia` | `atleta`, `disciplinas`, `semanas`, `objetivo`, `dias_por_semana?`, `nivel?`, `fecha_inicio?` | whoami → guías → `get_athlete_zones` + `get_athlete_history` → borrador → `estimate_plan` (tabla de minutos por zona) → confirmación → `create_plan` → `schedule_plan` `dryRun` → confirmación → programar | `atleta:read` + `atleta:write` y `training_plans` |
+| `revisar_semana` | `atleta`, `semana?` | `get_athlete_history` + `list_assignments` → resumen (cumplimiento, volumen por zona, RPE/sRPE, comentarios, alertas) → ajustes sugeridos sin guardar | `atleta:read` |
+| `ajustar_siguiente_bloque` | `atleta`, `plan`, `indicaciones?` | `get_plan` → historial + `estimate_plan` → cambios propuestos solo en las semanas que faltan → confirmación → `edit_endurance_routine` / `update_plan` (y, si hace falta, `cancel_plan_assignment` + `schedule_plan` `dryRun`) | `atleta:read` + `atleta:write` y `training_plans` |
+
+`planificar_mesociclo` (fuerza) no cambia. Los argumentos son texto libre (el cliente los pasa como strings); los prompts
+no resuelven ids, piden a la IA que use `list_athletes` / `list_plans`.
 
 **Pruebas de este paquete.** Unitarias: `test/mcp/server.test.ts` (`createMcpServer` completo con un caller
 falso: scopes, flags, errores, edición atómica, resources y prompts), `test/mcp/format.test.ts` y

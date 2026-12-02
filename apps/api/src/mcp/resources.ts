@@ -1,6 +1,7 @@
 // Resources del servidor MCP:
 //   - atleta://guia/contenido-rutina: formato de contenido de rutina (markdown + JSON Schema de RoutineContentInput)
 //   - atleta://guia/programacion: convenciones de programación (cargas, tempo, circuitos, límites seguros)
+//   - atleta://guia/resistencia y atleta://guia/periodizacion-resistencia: solo con el flag `endurance` (endurance-guides.ts)
 //   - atleta://rutinas/{routineId}: una rutina, con el mismo JSON que get_routine (format "outline")
 // La plantilla atleta://planes/{planId} la registra el módulo de planes (tools/plans.ts).
 
@@ -28,6 +29,7 @@ import {
   routineContentInputSchema,
 } from "../services/routine-content-input"
 import { describeToolError } from "./errors"
+import { ENDURANCE_GUIDE_URI, ENDURANCE_PERIODIZATION_GUIDE_URI, enduranceGuide, periodizationGuide } from "./endurance-guides"
 import { toRoutineView } from "./format"
 import type { McpToolContext } from "./types"
 
@@ -123,6 +125,23 @@ export function registerResources(server: McpServer, ctx: McpToolContext): void 
     { title: "Convenciones de programación", description: "RPE / % RM / kg, tempo, perSide, objetivos, circuitos, límites seguros y calendario.", mimeType: "text/markdown" },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: programmingGuide() }] }),
   )
+
+  // Guías de resistencia: no existen (ni se listan) sin el flag `endurance`; leerlas sin él da FORBIDDEN (server.ts)
+  if (ctx.features.has("endurance")) {
+    server.registerResource(
+      "resistencia",
+      ENDURANCE_GUIDE_URI,
+      { title: "Sesiones de resistencia", description: "Formato v2 (natación, ciclismo, carrera) con un ejemplo válido por disciplina, repeticiones, intensidad, topes, notación y edición fina.", mimeType: "text/markdown" },
+      async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: enduranceGuide() }] }),
+    )
+
+    server.registerResource(
+      "periodizacion-resistencia",
+      ENDURANCE_PERIODIZATION_GUIDE_URI,
+      { title: "Periodización de resistencia", description: "Reglas orientativas para planificar y ajustar mesociclos: distribución de intensidad, progresión, descarga y cómo usar el historial, RPE y estimate_plan.", mimeType: "text/markdown" },
+      async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: periodizationGuide() }] }),
+    )
+  }
 
   server.registerResource(
     "rutina",

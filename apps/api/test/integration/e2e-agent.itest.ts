@@ -189,13 +189,15 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
       assert.ok(t.annotations, `${t.name}: sin anotaciones`)
     }
     const { resources } = await coach.listResources()
-    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/programacion"])
+    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/programacion", "atleta://guia/resistencia"])
     const guide = await coach.readResource({ uri: "atleta://guia/contenido-rutina" })
     assert.match((guide.contents[0] as { text: string }).text, /JSON Schema/)
+    const enduranceGuide = await coach.readResource({ uri: "atleta://guia/resistencia" })
+    assert.match((enduranceGuide.contents[0] as { text: string }).text, /edit_endurance_routine/)
     const { resourceTemplates } = await coach.listResourceTemplates()
     assert.deepEqual(resourceTemplates.map((r) => r.uriTemplate).sort(), ["atleta://planes/{planId}", "atleta://rutinas/{routineId}"])
     const { prompts } = await coach.listPrompts()
-    assert.deepEqual(prompts.map((p) => p.name).sort(), ["ajustar_entrenamiento", "crear_entrenamiento", "planificar_mesociclo", "revisar_adherencia"])
+    assert.deepEqual(prompts.map((p) => p.name).sort(), ["ajustar_entrenamiento", "ajustar_siguiente_bloque", "crear_entrenamiento", "planificar_mesociclo", "planificar_mesociclo_resistencia", "revisar_adherencia", "revisar_semana"])
   })
 
   it("3. whoami → list_athletes → search_exercises", async () => {

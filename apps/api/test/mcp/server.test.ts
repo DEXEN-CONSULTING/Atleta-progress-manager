@@ -2,6 +2,7 @@
 // flag, formato de errores y herramientas de edición sin base de datos.
 
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { describe, it } from "node:test"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
@@ -10,8 +11,10 @@ import { TRPCError } from "@trpc/server"
 import type { FastifyBaseLogger } from "fastify"
 import { FEATURES, type FeatureKey } from "../../src/lib/features"
 import { createRateLimiter } from "../../src/lib/rate-limit"
+import { ENDURANCE_EDIT_OP_NAMES } from "../../src/services/endurance-edits"
 import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../../src/mcp/errors"
-import { createMcpServer, MCP_INSTRUCTIONS } from "../../src/mcp/server"
+import { enduranceGuide, periodizationGuide } from "../../src/mcp/endurance-guides"
+import { createMcpServer, MCP_ENDURANCE_INSTRUCTIONS, MCP_INSTRUCTIONS, mcpInstructions } from "../../src/mcp/server"
 import type { AppCaller, McpScope, McpToolContext } from "../../src/mcp/types"
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
@@ -109,6 +112,8 @@ const ENDURANCE_PLAN_READ_TOOLS = ["estimate_plan"]
 const PLAN_READ_TOOLS = ["list_plans", "get_plan"]
 const PLAN_WRITE_TOOLS = ["create_plan", "update_plan", "duplicate_plan", "schedule_plan", "cancel_plan_assignment"]
 
+const ENDURANCE_PROMPTS_ALL = ["ajustar_entrenamiento", "ajustar_siguiente_bloque", "crear_entrenamiento", "planificar_mesociclo", "planificar_mesociclo_resistencia", "revisar_adherencia", "revisar_semana"]
+
 const planView = () => ({
   planId: PLAN, teamId: TEAM, name: "Mesociclo de fuerza", description: null, goal: "Fuerza máxima", weeks: 2, status: "draft",
   createdAt: UPDATED.toISOString(), updatedAt: UPDATED.toISOString(),
@@ -124,6 +129,29 @@ describe("createMcpServer", () => {
     const client = await connect(makeCtx())
     assert.equal(client.getInstructions(), MCP_INSTRUCTIONS)
     assert.match(MCP_INSTRUCTIONS, /Confirma con el usuario antes de guardar, asignar/)
+  })
+
+  it("sin el flag endurance las instrucciones son byte-idénticas a las de antes de P4d", async () => {
+    // sha256 del texto que publicaba el servidor en ece2462 (1977 caracteres)
+    const digest = (t: string) => createHash("sha256").update(t).digest("hex")
+    const before = "da2de9f40976e75490d0d9a4428addb02954dd6ffbe895608d4de5afb76b7005"
+    assert.equal(digest(MCP_INSTRUCTIONS), before)
+    for (const features of [["mcp"], ["mcp", "training_plans"], ["mcp", "evaluation", "scheduled_sessions", "training_plans"]] as FeatureKey[][]) {
+      const client = await connect(makeCtx({ features }))
+      assert.equal(digest(client.getInstructions()!), before, features.join(","))
+      assert.equal(mcpInstructions(new Set(features)), MCP_INSTRUCTIONS)
+    }
+  })
+
+  it("con endurance las instrucciones añaden el párrafo de resistencia (herramientas, guías, confirmar, sin inventar ritmos)", async () => {
+    const client = await connect(makeCtx({ features: ["mcp", "endurance"] }))
+    const text = client.getInstructions()!
+    assert.equal(text, `${MCP_INSTRUCTIONS}\n\n${MCP_ENDURANCE_INSTRUCTIONS}`)
+    assert.ok(text.startsWith(MCP_INSTRUCTIONS))
+    for (const needle of ["edit_endurance_routine", "atleta://guia/resistencia", "atleta://guia/periodizacion-resistencia", "get_athlete_zones", "estimate_plan", "No inventes ritmos", "Confirma antes de guardar"]) {
+      assert.ok(text.includes(needle), needle)
+    }
+    assert.ok(MCP_ENDURANCE_INSTRUCTIONS.length < 1_200)
   })
 
   it("con todos los scopes registra todas las herramientas, con nombres únicos", async () => {
@@ -498,9 +526,11 @@ describe("createMcpServer con todos los flags", () => {
     for (const name of ["update_plan", "cancel_plan_assignment"]) assert.equal(tools.find((t) => t.name === name)!.annotations?.destructiveHint, true, name)
 
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name).sort()
-    assert.deepEqual(prompts, ["ajustar_entrenamiento", "crear_entrenamiento", "planificar_mesociclo", "revisar_adherencia"])
+    assert.deepEqual(prompts, ENDURANCE_PROMPTS_ALL)
     const templates = (await client.listResourceTemplates()).resourceTemplates.map((t) => t.uriTemplate).sort()
     assert.deepEqual(templates, ["atleta://planes/{planId}", "atleta://rutinas/{routineId}"])
+    const resources = (await client.listResources()).resources.map((r) => r.uri).sort()
+    assert.deepEqual(resources, ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/programacion", "atleta://guia/resistencia"])
   })
 
   it("con solo atleta:read no aparece ninguna herramienta W y las de plan responden INSUFFICIENT_SCOPE", async () => {
@@ -514,7 +544,7 @@ describe("createMcpServer con todos los flags", () => {
       assert.equal(errorOf(r).code, "INSUFFICIENT_SCOPE", name)
     }
     assert.equal(calls.length, 0)
-    assert.deepEqual((await client.listPrompts()).prompts.map((p) => p.name), ["revisar_adherencia"])
+    assert.deepEqual((await client.listPrompts()).prompts.map((p) => p.name).sort(), ["revisar_adherencia", "revisar_semana"])
   })
 
   it("fetch acepta plan:<uuid> y el resource atleta://planes/{planId} devuelve el JSON de get_plan", async () => {
@@ -554,5 +584,111 @@ describe("tools/list del servidor completo", () => {
     // Las series (unión reutilizada) se publican completas en ejercicios sueltos y en circuitos
     const create = tools.find((t) => t.name === "create_routine")!
     assert.match(JSON.stringify(create.inputSchema), /"count"/)
+  })
+})
+
+describe("guías y prompts de resistencia (P4d)", () => {
+  const ENDURANCE_URIS = ["atleta://guia/periodizacion-resistencia", "atleta://guia/resistencia"]
+  const textOf = (r: Awaited<ReturnType<Client["readResource"]>>) => (r.contents[0] as { text: string }).text
+  const promptText = (r: Awaited<ReturnType<Client["getPrompt"]>>) => (r.messages[0]!.content as { text: string }).text
+
+  it("sin el flag no se listan las guías y leerlas da FORBIDDEN claro", async () => {
+    for (const features of [["mcp"], ["mcp", "training_plans", "evaluation"]] as FeatureKey[][]) {
+      const client = await connect(makeCtx({ features }))
+      const uris = (await client.listResources()).resources.map((r) => r.uri).sort()
+      assert.deepEqual(uris, ["atleta://guia/contenido-rutina", "atleta://guia/programacion"])
+      for (const uri of ENDURANCE_URIS) {
+        await assert.rejects(client.readResource({ uri }), (err: Error) => /FORBIDDEN/.test(err.message) && /endurance/.test(err.message))
+      }
+      // Las demás guías siguen leyéndose
+      assert.match(textOf(await client.readResource({ uri: "atleta://guia/programacion" })), /Convenciones/)
+    }
+  })
+
+  it("con el flag se listan y se leen las dos guías", async () => {
+    const client = await connect(makeCtx({ features: ["mcp", "endurance"] }))
+    const resources = (await client.listResources()).resources
+    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/programacion", "atleta://guia/resistencia"])
+    assert.ok(resources.every((r) => r.mimeType === "text/markdown"))
+    const g = textOf(await client.readResource({ uri: "atleta://guia/resistencia" }))
+    assert.equal(g, enduranceGuide())
+    assert.match(g, /sendoff/)
+    assert.match(g, /powerPctFtp/)
+    assert.match(g, /edit_endurance_routine/)
+    const p = textOf(await client.readResource({ uri: "atleta://guia/periodizacion-resistencia" }))
+    assert.equal(p, periodizationGuide())
+    assert.match(p, /orientativ/)
+  })
+
+  it("sin atleta:read no hay guías (ni resources)", async () => {
+    const client = await connect(makeCtx({ features: ["mcp", "endurance"], scopes: ["atleta:write"] }))
+    assert.equal(client.getServerCapabilities()?.resources, undefined)
+  })
+
+  it("prompts de resistencia según flags y scopes", async () => {
+    const names = async (features: FeatureKey[], scopes?: McpScope[]) =>
+      (await (await connect(makeCtx({ features, scopes }))).listPrompts()).prompts.map((p) => p.name).sort()
+    // Sin endurance: ninguno de resistencia (aunque haya planes)
+    assert.deepEqual(await names(["mcp", "training_plans"]), ["ajustar_entrenamiento", "crear_entrenamiento", "planificar_mesociclo", "revisar_adherencia"])
+    // Solo endurance (sin planes): solo el que no escribe planes
+    assert.deepEqual(await names(["mcp", "endurance"]), ["ajustar_entrenamiento", "crear_entrenamiento", "revisar_adherencia", "revisar_semana"])
+    // Endurance + planes
+    assert.deepEqual(await names(["mcp", "endurance", "training_plans"]), ENDURANCE_PROMPTS_ALL)
+    // Solo lectura: solo las revisiones
+    assert.deepEqual(await names(["mcp", "endurance", "training_plans"], ["atleta:read"]), ["revisar_adherencia", "revisar_semana"])
+    // Solo escritura: ningún flujo de resistencia (necesitan herramientas de lectura); queda el de planes de siempre
+    assert.deepEqual(await names(["mcp", "endurance", "training_plans"], ["atleta:write"]), ["planificar_mesociclo"])
+  })
+
+  it("los prompts devuelven mensajes con los argumentos y referencian herramientas y guías reales", async () => {
+    const client = await connect(makeCtx({ features: [...FEATURES] }))
+    const toolNames = new Set((await client.listTools()).tools.map((t) => t.name))
+    const resourceUris = new Set((await client.listResources()).resources.map((r) => r.uri))
+
+    const plan = promptText(await client.getPrompt({
+      name: "planificar_mesociclo_resistencia",
+      arguments: { atleta: "Ana Pérez", disciplinas: "natación y carrera", semanas: "6", objetivo: "10K en abril", dias_por_semana: "5", nivel: "intermedio", fecha_inicio: "2026-12-07" },
+    }))
+    for (const needle of ["Ana Pérez", "natación y carrera", "- Semanas: 6", "10K en abril", "Días por semana: 5", "intermedio", "2026-12-07", "No inventes ritmos"]) assert.ok(plan.includes(needle), needle)
+    const week = promptText(await client.getPrompt({ name: "revisar_semana", arguments: { atleta: "Ana Pérez", semana: "2026-11-30" } }))
+    for (const needle of ["Ana Pérez", "2026-11-30", "get_athlete_history", "No modifiques nada"]) assert.ok(week.includes(needle), needle)
+    const weekDefault = promptText(await client.getPrompt({ name: "revisar_semana", arguments: { atleta: "Ana Pérez" } }))
+    assert.match(weekDefault, /semana anterior/)
+    const next = promptText(await client.getPrompt({ name: "ajustar_siguiente_bloque", arguments: { atleta: "Ana Pérez", plan: "Mesociclo 10K", indicaciones: "cuidar la rodilla" } }))
+    for (const needle of ["Ana Pérez", "Mesociclo 10K", "cuidar la rodilla", "estimate_plan", "edit_endurance_routine", "update_plan", "confirmación"]) assert.ok(next.includes(needle), needle)
+
+    // Todo nombre de herramienta o guía que mencionan existe de verdad
+    for (const text of [plan, week, next]) {
+      const mentioned = [...text.matchAll(/\b((?:get|set|edit|create|update|estimate|schedule|cancel|list|assign|search|replace)_[a-z_]+|whoami)\b/g)].map((m) => m[1]!)
+      assert.ok(mentioned.length > 0)
+      for (const name of mentioned) assert.ok(toolNames.has(name), `herramienta inexistente en un prompt: ${name}`)
+      for (const uri of text.match(/atleta:\/\/guia\/[a-z-]+/g) ?? []) assert.ok(resourceUris.has(uri), `guía inexistente: ${uri}`)
+    }
+
+    // El prompt existente no cambia
+    const old = promptText(await client.getPrompt({ name: "planificar_mesociclo", arguments: { objetivo: "fuerza", semanas: "4", dias_por_semana: "3" } }))
+    assert.match(old, /create_plan con las rutinas nuevas en routines\[\] \(key, name, content\)/)
+  })
+
+  it("las guías solo mencionan herramientas que existen con todos los flags", async () => {
+    const client = await connect(makeCtx({ features: [...FEATURES] }))
+    const toolNames = new Set((await client.listTools()).tools.map((t) => t.name))
+    for (const text of [enduranceGuide(), periodizationGuide(), MCP_ENDURANCE_INSTRUCTIONS]) {
+      // Los nombres de las operaciones de edit_endurance_routine (add_step, update_step…) no son herramientas
+      const mentioned = [...text.matchAll(/\b((?:get|set|edit|create|update|estimate|schedule|cancel|list|assign)_[a-z_]+)\b/g)].map((m) => m[1]!).filter((n) => !(ENDURANCE_EDIT_OP_NAMES as readonly string[]).includes(n))
+      assert.ok(mentioned.length > 0)
+      for (const name of mentioned) assert.ok(toolNames.has(name), `herramienta inexistente en una guía: ${name}`)
+    }
+  })
+})
+
+describe("peso de tools/list con las guías (P4d)", () => {
+  it("no cambia ni con ni sin endurance: los resources y prompts no entran en tools/list", async () => {
+    const weight = async (features: FeatureKey[]) => JSON.stringify((await (await connect(makeCtx({ features }))).listTools()).tools).length
+    const all = await weight([...FEATURES])
+    const without = await weight(FEATURES.filter((f) => f !== "endurance"))
+    console.log(`tools/list: todos los flags ${all}, sin endurance ${without}`)
+    assert.ok(all < 80_000, `todos los flags: ${all}`)
+    assert.ok(without < all)
   })
 })

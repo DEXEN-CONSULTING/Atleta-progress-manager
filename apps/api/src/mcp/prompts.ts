@@ -1,6 +1,7 @@
 // Prompts del servidor MCP: plantillas de flujo que el cliente ofrece al usuario. Cada una describe
 // los pasos con las herramientas reales y recuerda confirmar antes de escribir. El prompt
-// planificar_mesociclo lo registra el módulo de planes (tools/plans.ts).
+// planificar_mesociclo lo registra el módulo de planes (tools/plans.ts). Los de resistencia (planificar_mesociclo_resistencia,
+// revisar_semana, ajustar_siguiente_bloque) solo existen con el flag `endurance` (y `training_plans` los que escriben planes).
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js"
@@ -11,7 +12,110 @@ const userText = (text: string): GetPromptResult => ({ messages: [{ role: "user"
 
 const line = (label: string, value: string | undefined) => (value?.trim() ? `- ${label}: ${value.trim()}\n` : "")
 
+const NO_INVENT = "No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE."
+
+/**
+ * Prompts de resistencia (P4d). `planificar_mesociclo_resistencia` y `ajustar_siguiente_bloque` terminan en
+ * create_plan/update_plan/schedule_plan, así que exigen escritura y `training_plans`; `revisar_semana` solo lee.
+ */
+function registerEndurancePrompts(server: McpServer, ctx: McpToolContext): void {
+  if (!ctx.features.has("endurance")) return
+  const canRead = ctx.principal.scopes.has("atleta:read")
+  const canWrite = ctx.principal.scopes.has("atleta:write")
+  const canPlan = canRead && canWrite && ctx.features.has("training_plans")
+
+  if (canPlan) {
+    server.registerPrompt(
+      "planificar_mesociclo_resistencia",
+      {
+        title: "Planificar mesociclo de resistencia",
+        description: "Arma un mesociclo de natación, ciclismo y/o carrera con las zonas y el historial del atleta, muestra el volumen por zona y lo programa tras tu confirmación.",
+        argsSchema: {
+          atleta: z.string().describe("Atleta (nombre o athleteId de list_athletes); de él se leen zonas e historial"),
+          disciplinas: z.string().describe("Disciplinas del plan: natación, ciclismo, carrera (y fuerza si se complementa)"),
+          semanas: z.string().describe(`Número de semanas (1..16)`),
+          objetivo: z.string().describe("Objetivo del bloque y, si hay, la competencia (modalidad, distancia, fecha)"),
+          dias_por_semana: z.string().optional().describe("Días de entrenamiento por semana, p. ej. 5"),
+          nivel: z.string().optional().describe("principiante, intermedio o avanzado"),
+          fecha_inicio: z.string().optional().describe("YYYY-MM-DD"),
+        },
+      },
+      (args) =>
+        userText(
+          `Quiero planificar un mesociclo de resistencia en Atleta.
+${line("Atleta", args.atleta)}${line("Disciplinas", args.disciplinas)}${line("Semanas", args.semanas)}${line("Objetivo", args.objetivo)}${line("Días por semana", args.dias_por_semana)}${line("Nivel", args.nivel)}${line("Fecha de inicio", args.fecha_inicio)}
+Sigue este flujo con las herramientas de Atleta:
+1. whoami: equipo, fecha de hoy (UTC) y límites (limits.endurance). list_athletes si necesitas el athleteId.
+2. Lee atleta://guia/resistencia (formato de las sesiones) y atleta://guia/periodizacion-resistencia (reglas por defecto).
+3. get_athlete_zones del atleta en cada disciplina y get_athlete_history (4 semanas o más). ${NO_INVENT} Si faltan zonas, dímelo y propón guardarlas con set_athlete_zones solo con mis datos y mi confirmación.
+4. Haz un borrador en texto: semanas (con su enfoque, incluida una de descarga si corresponde), días, disciplina, objetivo y duración de cada sesión. Pregúntame lo que falte en vez de suponerlo.
+5. Valídalo con estimate_plan (draft con la misma forma que create_plan, athleteId del atleta, startDate) y muéstrame una tabla de minutos por zona por semana y disciplina. Ajusta el borrador si la progresión o la distribución de intensidad no cumplen la guía y avísame si estimated es true.
+6. Espera mi confirmación. Solo entonces create_plan con las rutinas en routines[] (key, name, discipline, endurance) y los entrenamientos en workouts[]; usa weekMeta para nombrar las semanas.
+7. schedule_plan con dryRun: true para el atleta; muéstrame las fechas y lo omitido (skipped) y espera mi confirmación.
+8. Solo si confirmo, schedule_plan sin dryRun.
+
+Calendario: weekday ISO (1 = lunes … 7 = domingo); la semana 1 es la semana lunes–domingo que contiene la fecha de inicio. No guardes, asignes ni programes nada sin mi confirmación.`,
+        ),
+    )
+
+    server.registerPrompt(
+      "ajustar_siguiente_bloque",
+      {
+        title: "Ajustar el siguiente bloque",
+        description: "Compara un plan de resistencia con lo que el atleta hizo y propone cambios en las semanas que faltan, que se guardan solo tras tu confirmación.",
+        argsSchema: {
+          atleta: z.string().describe("Atleta (nombre o athleteId de list_athletes)"),
+          plan: z.string().describe("Plan (planId de list_plans o su nombre)"),
+          indicaciones: z.string().optional().describe("Qué quieres lograr o cuidar en el siguiente bloque"),
+        },
+      },
+      (args) =>
+        userText(
+          `Quiero ajustar el siguiente bloque de un plan de resistencia en Atleta.
+${line("Atleta", args.atleta)}${line("Plan", args.plan)}${line("Indicaciones", args.indicaciones)}
+Sigue este flujo con las herramientas de Atleta:
+1. whoami (equipo y fecha de hoy). Identifica el plan con list_plans o get_plan (anota su updatedAt y qué asignaciones tiene) y al atleta con list_athletes.
+2. Lee atleta://guia/periodizacion-resistencia y atleta://guia/resistencia.
+3. get_athlete_history (4 a 8 semanas) y list_assignments del atleta en el periodo del plan: cumplimiento, volumen por zona programado contra completado, RPE, sRPE y comentarios.
+4. estimate_plan con planId y athleteId para ver lo que falta del plan por semana, disciplina y zona.
+5. Compara lo hecho con lo previsto y propón cambios concretos solo en las semanas que faltan (volumen, intensidad, descarga), explicando el porqué con los datos. ${NO_INVENT} Espera mi confirmación.
+6. Con mi visto bueno: edit_endurance_routine para cambios puntuales de una sesión (ids de get_routine format "detail", expectedUpdatedAt), o update_plan (expectedUpdatedAt de get_plan; addWorkouts, removeWorkoutIds, replaceWorkouts, weekMeta). Si responde CONFLICT, vuelve a leer y reintenta.
+7. Lo ya programado no cambia al editar el plan ni las rutinas. Si hace falta que llegue al atleta, propón cancel_plan_assignment con fromDate y schedule_plan con dryRun: true, y espera mi confirmación antes de ejecutar cada paso.
+8. Resume lo que cambió según las respuestas (changes, lines).
+
+No guardes, cancelas ni programes nada sin mi confirmación.`,
+        ),
+    )
+  }
+
+  if (canRead) {
+    server.registerPrompt(
+      "revisar_semana",
+      {
+        title: "Revisar la semana de un atleta",
+        description: "Resume una semana de resistencia de un atleta (cumplimiento, volumen por zona, RPE y comentarios) y sugiere ajustes sin guardar nada.",
+        argsSchema: {
+          atleta: z.string().describe("Atleta (nombre o athleteId de list_athletes)"),
+          semana: z.string().optional().describe("Cualquier fecha YYYY-MM-DD de la semana (lunes–domingo); por defecto la semana anterior a hoy"),
+        },
+      },
+      (args) =>
+        userText(
+          `Revisa la semana ${args.semana ? `del ${args.semana}` : "anterior"} del atleta ${args.atleta} en Atleta.
+Sigue este flujo con las herramientas de Atleta:
+1. whoami (equipo y fecha de hoy, UTC); list_athletes si necesitas el athleteId.
+2. get_athlete_history con weeks: 4 y endDate${args.semana ? ` = ${args.semana}` : " = un día de la semana a revisar (la anterior a hoy)"}: la última semana es la revisada y las anteriores sirven de comparación.
+3. list_assignments del atleta con from y to de esa semana, para ver cada sesión (lines, estimate, estado, RPE y comentario).
+4. Resume en español, por disciplina y en total: cumplimiento y sesiones completadas, saltadas o vencidas; minutos y metros programados contra completados; volumen por zona (avisa si estimated es true); RPE y sRPE; y los comentarios del atleta. Compara con las semanas previas y marca alertas (cumplimiento bajo, RPE alto o creciente, dolor o fatiga en los comentarios).
+5. Termina con ajustes sugeridos para la semana siguiente según atleta://guia/periodizacion-resistencia. ${NO_INVENT}
+No modifiques nada: es solo una revisión. Si quiero aplicar los ajustes, hazlo después con mi confirmación.`,
+        ),
+    )
+  }
+}
+
 export function registerPrompts(server: McpServer, ctx: McpToolContext): void {
+  registerEndurancePrompts(server, ctx)
   const canWrite = ctx.principal.scopes.has("atleta:write")
   const canRead = ctx.principal.scopes.has("atleta:read")
 

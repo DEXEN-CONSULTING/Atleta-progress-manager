@@ -3,10 +3,11 @@
 // del token y los flags del usuario. Ver docs/mcp.md.
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
-import { CallToolRequestSchema, ListToolsRequestSchema, type ListToolsResult } from "@modelcontextprotocol/sdk/types.js"
+import { CallToolRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema, type ListToolsResult } from "@modelcontextprotocol/sdk/types.js"
+import { ENDURANCE_GUIDE_URIS } from "./endurance-guides"
 import { McpToolError, toToolError } from "./errors"
 import { registerPrompts } from "./prompts"
-import { registerResources } from "./resources"
+import { registerResources, toResourceError } from "./resources"
 import { registerAccountTools } from "./tools/account"
 import { registerAssignmentTools } from "./tools/assignments"
 import { registerCatalogTools } from "./tools/catalog"
@@ -16,6 +17,7 @@ import { registerSearchFetchTools } from "./tools/search-fetch"
 import { registerSkillTools } from "./tools/skills"
 import { registerZoneTools } from "./tools/zones"
 import { publishedInputSchema } from "./tool"
+import type { FeatureKey } from "../lib/features"
 import { MCP_SCOPES, type McpToolContext } from "./types"
 
 export const MCP_SERVER_NAME = "atleta"
@@ -37,6 +39,17 @@ Reglas:
 - No inventes pesos: usa RPE salvo que el usuario dé kilos o el atleta tenga RM.
 - Lo asignado es una copia: editar la rutina después no cambia las sesiones ya asignadas.
 - Los errores llegan como "CÓDIGO: mensaje" con la acción sugerida (FORBIDDEN, NOT_FOUND, BAD_REQUEST, CONFLICT, INVALID_INPUT, AMBIGUOUS_TEAM, RATE_LIMITED, INSUFFICIENT_SCOPE).`
+
+/** Párrafo que se añade a las instrucciones con el flag `endurance` (P4d). */
+export const MCP_ENDURANCE_INSTRUCTIONS = `Resistencia (natación, ciclismo y carrera), función activa en esta cuenta:
+- Rutinas de resistencia: create_routine con discipline (swim, bike, run) y endurance (no content); edición fina con edit_endurance_routine; get_routine devuelve lines (notación) y estimate. Formato y ejemplos en atleta://guia/resistencia; reglas para planificar en atleta://guia/periodizacion-resistencia.
+- Antes de planificar o ajustar: get_athlete_zones y get_athlete_history; con las herramientas de planes, estimate_plan para ver minutos por zona antes de create_plan.
+- No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE. Confirma antes de guardar rutinas, zonas o planes.`
+
+/** Instrucciones del servidor: las de siempre y, con el flag `endurance`, el párrafo de resistencia. */
+export function mcpInstructions(features: ReadonlySet<FeatureKey>): string {
+  return features.has("endurance") ? `${MCP_INSTRUCTIONS}\n\n${MCP_ENDURANCE_INSTRUCTIONS}` : MCP_INSTRUCTIONS
+}
 
 type Register = (server: McpServer, ctx: McpToolContext) => void
 
@@ -78,7 +91,7 @@ function scopeHiddenTools(ctx: McpToolContext, registered: Set<string>): Set<str
 export function createMcpServer(ctx: McpToolContext): McpServer {
   const server = new McpServer(
     { name: MCP_SERVER_NAME, title: "Atleta", version: MCP_SERVER_VERSION },
-    { instructions: MCP_INSTRUCTIONS },
+    { instructions: mcpInstructions(ctx.features) },
   )
 
   // Una herramienta oculta por falta de scope respondería "Tool X not found" (texto del SDK).
@@ -92,6 +105,15 @@ export function createMcpServer(ctx: McpToolContext): McpServer {
       return setHandler(ListToolsRequestSchema, async (req, extra) => {
         const res = (await (handler as (r: typeof req, e: typeof extra) => Promise<ListToolsResult>)(req, extra))
         return { ...res, tools: res.tools.map((t) => ({ ...t, inputSchema: (publishedInputSchema(server, t.name) as typeof t.inputSchema | undefined) ?? t.inputSchema })) }
+      })
+    }
+    // resources/read: las guías de resistencia no se registran sin el flag; en vez del "not found" genérico, FORBIDDEN claro
+    if (schema === ReadResourceRequestSchema) {
+      return setHandler(ReadResourceRequestSchema, (req, extra) => {
+        if (ENDURANCE_GUIDE_URIS.includes(req.params.uri) && !ctx.features.has("endurance")) {
+          throw toResourceError(new McpToolError("FORBIDDEN", "Esta guía requiere la función de resistencia (endurance), que no está activa en esta cuenta."), ctx)
+        }
+        return (handler as (r: typeof req, e: typeof extra) => ReturnType<typeof toToolError>)(req, extra)
       })
     }
     if (schema !== CallToolRequestSchema) return setHandler(schema as never, handler as never)
