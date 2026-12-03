@@ -7,6 +7,8 @@ import { Card, Pill, StatusMark } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import { CargaSection } from "./carga/carga-section"
+import { PublicadasSection, usePublished } from "./publicadas/publicadas-section"
+import { publishedStatus } from "./publicadas/logic"
 import { ZonasSection } from "./zonas/zonas-section"
 import { SECTIONS, type SectionKey, type StatusSummary, loadStatus, zonesStatus } from "./status"
 
@@ -14,9 +16,15 @@ export function AjustesView({ teamId }: { teamId: string }) {
   const [sel, setSel] = useState<SectionKey>("carga")
   const q = trpc.loadModel.get.useQuery({ teamId })
   const model = q.data?.model
+  const pub = usePublished(teamId)
 
   const status = (key: SectionKey): StatusSummary | null => {
     if (key === "miembros") return null
+    if (key === "publicadas") {
+      if (pub.isLoading) return { configured: false, text: "Cargando…" }
+      if (pub.isError) return { configured: false, text: "No se pudo leer el estado" }
+      return publishedStatus(pub.items.length)
+    }
     if (q.isLoading) return { configured: false, text: "Cargando…" }
     if (q.isError) return { configured: false, text: "No se pudo leer el estado" }
     return key === "carga" ? loadStatus(model) : zonesStatus(model)
@@ -52,6 +60,7 @@ export function AjustesView({ teamId }: { teamId: string }) {
       <Card className="cu-ajustes-detail" aria-label={SECTIONS.find((s) => s.key === sel)?.label}>
         {sel === "carga" && <CargaSection teamId={teamId} />}
         {sel === "zonas" && <ZonasSection teamId={teamId} />}
+        {sel === "publicadas" && <PublicadasSection teamId={teamId} />}
         {sel === "miembros" && (
           <>
             <h2 className="cu-ajustes-h">Miembros</h2>

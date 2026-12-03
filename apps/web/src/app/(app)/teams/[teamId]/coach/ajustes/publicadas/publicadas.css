@@ -1,0 +1,15 @@
+.coach-ui .cu-pub-group { display: grid; gap: 8px; }
+.coach-ui .cu-pub-h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.coach-ui .cu-pub-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.coach-ui .cu-pub-item { display: grid; gap: 8px; padding: 12px 14px; background: var(--cu-soft); border-radius: 16px; }
+.coach-ui .cu-pub-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.coach-ui .cu-pub-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.coach-ui .cu-pub-meta { font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .cu-pub-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-ui .cu-pub-usage { display: grid; gap: 4px; font-size: 13px; }
+.coach-ui .cu-pub-users { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; }
+.coach-ui .cu-pub-users li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.coach-ui .cu-pub-err { margin: 0; font-size: 13px; color: var(--cu-z7); }
+.coach-ui .cu-pub-hint { margin: 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .cu-pub-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.4); }
+.coach-ui .cu-pub-dialog { display: grid; gap: 12px; width: min(480px, 100%); max-height: 90vh; overflow: auto; padding: 22px; background: var(--cu-card); border-radius: 24px; }

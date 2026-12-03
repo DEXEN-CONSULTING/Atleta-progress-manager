@@ -21,6 +21,7 @@ import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../mcp/errors"
 import { createRateLimiter } from "../lib/rate-limit"
 import { protectedProcedure, router } from "../trpc"
+import { routineUsage } from "../services/template-usage"
 import { assertCoach, assertMember } from "./teams"
 
 // Límite por usuario para los ajustes (tweaks) con IA (en memoria, por proceso)
@@ -224,6 +225,11 @@ export const routinesRouter = router({
   unpublish: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))
     .mutation(({ ctx, input }) => setRoutinePublished(ctx.session.user.id, input.id, false)),
+
+  // Atletas con copia activa asignada desde la plantilla (solo lectura, solo coach)
+  usage: protectedProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .query(({ ctx, input }) => routineUsage(ctx.session.user.id, input)),
 
   get: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))

@@ -18,6 +18,7 @@ import {
   setPlanPublished,
   updatePlan,
 } from "../services/training-plans"
+import { planUsage } from "../services/template-usage"
 import { featureProcedure, router } from "../trpc"
 
 // Planes de entrenamiento multi-semana (flag `training_plans`, que requiere
@@ -60,6 +61,11 @@ export const plansRouter = router({
   unpublish: planProcedure
     .input(z.object({ planId: z.string().uuid() }))
     .mutation(({ ctx, input }) => setPlanPublished(ctx.session.user, input, false)),
+
+  // Atletas con copia activa derivada de la plantilla (solo lectura, solo coach)
+  usage: planProcedure
+    .input(z.object({ planId: z.string().uuid() }))
+    .query(({ ctx, input }) => planUsage(ctx.session.user.id, input)),
 
   get: planProcedure
     .input(z.object({ planId: z.string().uuid() }))
