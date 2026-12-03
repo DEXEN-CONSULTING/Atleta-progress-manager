@@ -68,3 +68,8 @@ Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, 
 ## T3.1 hecha (2026-12-03)
 - Migración **0012 tomada** (`0012_closed_tomas`): `training_plan` +`kind`(meso|week), `visibility`(personal|team), `published_at/by`, `level`, `phase` (enum `season_phase_kind`, reusable en F4); `routine` +`visibility`, `published_at/by`. Defaults dejan lo existente igual; siguiente migración: 0013.
 - `plans.list` y `routines.list` ganan filtros opcionales (`kind/visibility/level/phase/published`; routines solo `visibility/published`); sin filtros, igual que antes.
+
+## Aviso a multideporte — T4.1 migración de temporada (2026-12-03)
+- **La migración `0013_skinny_slipstream` está tomada** (la última pasa a ser 0013; quien mergee después regenera la suya).
+- Agrega tablas `season`, `season_phase`, `team_event`, `season_event`, `athlete_test`, `season_template` y las columnas `training_plan_assignment.season_id` (FK set null) y `.phase`. Enums nuevos: `season_status`, `event_modality`, `event_priority`, `athlete_test_kind`, `athlete_test_status` (reusa `season_phase_kind`). Solo aditiva; no cambia contratos. Flag nuevo `seasons` (exige `endurance` + `training_plans`).
+- En BD: una sola A por temporada (índice único parcial), CHECKs de fechas y de fuerza en tests. Sin traslape de fases queda para la API (T4.2): un EXCLUDE exige `btree_gist`.

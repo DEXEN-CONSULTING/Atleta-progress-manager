@@ -23,6 +23,8 @@ export const FEATURES = [
   "endurance",
   // Dashboard del coach (rediseño): ruta /teams/[teamId]/coach y su identidad visual
   "coach_dashboard",
+  // Temporada del coach (F4): router seasons/events/tests y plantillas de temporada
+  "seasons",
 ] as const
 export type FeatureKey = (typeof FEATURES)[number]
 
@@ -31,6 +33,8 @@ const REQUIRES: Partial<Record<FeatureKey, FeatureKey[]>> = {
   progress: ["evaluation"],
   // Programar un plan crea sesiones con fecha futura
   training_plans: ["scheduled_sessions"],
+  // La temporada periodiza resistencia y asigna planes
+  seasons: ["endurance", "training_plans"],
 }
 
 type FeatureUser = { id: string; email: string }

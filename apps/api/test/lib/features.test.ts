@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test"
 import { activeFeatures, hasFeature } from "../../src/lib/features"
 
 const user = { id: "u1", email: "coach@ejemplo.com" }
-const KEYS = ["FEATURE_ALL_USERS", "FEATURE_TRAINING_PLANS_USERS", "FEATURE_SCHEDULED_SESSIONS_USERS", "FEATURE_MCP_USERS", "FEATURE_ENDURANCE_USERS", "FEATURE_COACH_DASHBOARD_USERS"]
+const KEYS = ["FEATURE_ALL_USERS", "FEATURE_TRAINING_PLANS_USERS", "FEATURE_SCHEDULED_SESSIONS_USERS", "FEATURE_MCP_USERS", "FEATURE_ENDURANCE_USERS", "FEATURE_COACH_DASHBOARD_USERS", "FEATURE_SEASONS_USERS"]
 
 describe("features", () => {
   afterEach(() => {
@@ -47,5 +47,20 @@ describe("features", () => {
     delete process.env.FEATURE_COACH_DASHBOARD_USERS
     process.env.FEATURE_ALL_USERS = "*"
     assert.ok(activeFeatures(user).includes("coach_dashboard"))
+  })
+
+  it("seasons exige endurance y training_plans (y este scheduled_sessions)", () => {
+    process.env.FEATURE_SEASONS_USERS = "coach@ejemplo.com"
+    assert.equal(hasFeature(user, "seasons"), false)
+    process.env.FEATURE_ENDURANCE_USERS = "coach@ejemplo.com"
+    process.env.FEATURE_TRAINING_PLANS_USERS = "coach@ejemplo.com"
+    assert.equal(hasFeature(user, "seasons"), false)
+    process.env.FEATURE_SCHEDULED_SESSIONS_USERS = "coach@ejemplo.com"
+    assert.equal(hasFeature(user, "seasons"), true)
+    delete process.env.FEATURE_ENDURANCE_USERS
+    assert.equal(hasFeature(user, "seasons"), false)
+    delete process.env.FEATURE_SEASONS_USERS
+    delete process.env.FEATURE_TRAINING_PLANS_USERS
+    delete process.env.FEATURE_SCHEDULED_SESSIONS_USERS
   })
 })
