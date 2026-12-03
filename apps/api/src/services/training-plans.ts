@@ -28,7 +28,7 @@ import {
   type RoutineContent,
 } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm"
 import { ZodError } from "zod"
 import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails } from "../mcp/errors"
@@ -177,10 +177,30 @@ const metaValues = (m: PlanWeekMetaInput) => ({
 
 // ─── Lectura ──────────────────────────────────────────────────────────────────
 
-export async function listPlans(actor: PlanActor, input: { teamId: string; includeArchived?: boolean }) {
+// Filtros opcionales y aditivos (biblioteca de plantillas): sin ellos la lista es la de siempre.
+export type ListPlansFilters = {
+  kind?: "meso" | "week"
+  visibility?: "personal" | "team"
+  level?: string
+  phase?: "transition" | "base" | "build" | "specific" | "competition"
+  /** true = solo publicadas al equipo; false = solo no publicadas */
+  published?: boolean
+}
+
+export async function listPlans(
+  actor: PlanActor,
+  input: { teamId: string; includeArchived?: boolean } & ListPlansFilters,
+) {
   await assertMember(actor.id, input.teamId)
   const conditions = [eq(trainingPlan.teamId, input.teamId)]
   if (!input.includeArchived) conditions.push(ne(trainingPlan.status, "archived"))
+  if (input.kind) conditions.push(eq(trainingPlan.kind, input.kind))
+  if (input.visibility) conditions.push(eq(trainingPlan.visibility, input.visibility))
+  if (input.level) conditions.push(eq(trainingPlan.level, input.level))
+  if (input.phase) conditions.push(eq(trainingPlan.phase, input.phase))
+  if (input.published !== undefined) {
+    conditions.push(input.published ? isNotNull(trainingPlan.publishedAt) : isNull(trainingPlan.publishedAt))
+  }
 
   const workoutCount = db
     .select({ planId: trainingPlanWorkout.planId, workouts: sql<number>`count(*)::int`.as("workouts") })

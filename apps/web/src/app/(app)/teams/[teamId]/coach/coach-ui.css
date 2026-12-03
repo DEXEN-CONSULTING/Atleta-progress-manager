@@ -225,3 +225,24 @@
 @media (min-width: 768px) { .coach-ui .cu-sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .coach-ui .cu-sheet-h { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--cu-ink2); text-transform: uppercase; letter-spacing: 0.04em; }
 .coach-ui .cu-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* ---------- Ajustes del equipo (T2.1): maestro-detalle ---------- */
+.coach-ui .cu-ajustes { display: grid; gap: 16px; margin-top: 20px; align-items: start; }
+@media (min-width: 768px) { .coach-ui .cu-ajustes { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); } }
+.coach-ui .cu-ajustes-list { display: grid; gap: 8px; }
+.coach-ui .cu-ajustes-item {
+  display: grid; gap: 4px; width: 100%; padding: 14px 16px; text-align: left;
+  background: var(--cu-card); color: var(--cu-ink); border: 2px solid transparent;
+  border-radius: 20px; font: inherit; cursor: pointer;
+}
+.coach-ui .cu-ajustes-item:hover { background: var(--cu-soft); }
+.coach-ui .cu-ajustes-item[aria-current="true"] { border-color: var(--cu-ink); }
+.coach-ui .cu-ajustes-item-title { font-weight: 700; font-size: 15px; }
+.coach-ui .cu-ajustes-item-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .cu-ajustes-detail { display: grid; gap: 12px; align-content: start; min-height: 220px; }
+.coach-ui .cu-ajustes-h { margin: 0; font-family: var(--cu-f-num); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.coach-ui .cu-ajustes-p { margin: 0; font-size: 14px; color: var(--cu-ink2); }
+.coach-ui .cu-ajustes-soon {
+  margin: 0; width: fit-content; padding: 6px 14px; border: 1px dashed var(--cu-ink2);
+  border-radius: var(--cu-r-pill); font-size: 13px; font-weight: 600; color: var(--cu-ink2);
+}

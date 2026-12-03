@@ -1,7 +1,7 @@
 import { db } from "@atleta/db/client"
-import { athleteSession, disciplineEnum, exercise, isEnduranceContent, routine, trainingSession, type AnyRoutineContent, type Discipline, type RoutineContent } from "@atleta/db/schema"
+import { athleteSession, disciplineEnum, templateVisibilityEnum, exercise, isEnduranceContent, routine, trainingSession, type AnyRoutineContent, type Discipline, type RoutineContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, countDistinct, eq, inArray, isNull } from "drizzle-orm"
+import { and, countDistinct, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 import { z } from "zod"
 import { aiRoutineInputSchema, generateRoutineWithAI } from "../services/ai-routines"
 import { createTweakDeps } from "../services/ai-routine-editor/deps-real"
@@ -168,10 +168,18 @@ export const routinesRouter = router({
       includeArchived: z.boolean().optional(),
       // Solo rutinas de esa disciplina
       discipline: z.enum(disciplineEnum.enumValues).optional(),
+      // Biblioteca de plantillas: personal / publicada al equipo
+      visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
+      // true = solo publicadas; false = solo no publicadas
+      published: z.boolean().optional(),
     }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
       const conditions = [eq(routine.teamId, input.teamId)]
+      if (input.visibility) conditions.push(eq(routine.visibility, input.visibility))
+      if (input.published !== undefined) {
+        conditions.push(input.published ? isNotNull(routine.publishedAt) : isNull(routine.publishedAt))
+      }
       if (!input.includeArchived) conditions.push(isNull(routine.archivedAt))
       // Sin el flag las rutinas de evaluación quedan ocultas (no se borran)
       if (!hasFeature(ctx.session.user, "evaluation")) {

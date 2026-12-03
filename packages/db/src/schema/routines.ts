@@ -124,6 +124,9 @@ export function isEnduranceContent(c: unknown): c is EnduranceContent {
 
 // ─── Schema ────────────────────────────────────────────────────────────────────
 
+// Plantillas: personal del coach o publicada al equipo (modelo-datos §3, V32)
+export const templateVisibilityEnum = pgEnum("template_visibility", ["personal", "team"])
+
 export const routineCategoryEnum = pgEnum("routine_category", ["evaluation", "training"])
 
 /** Tipo fijo de un entrenamiento (no aplica a evaluaciones): calentamiento, principal o recuperación. */
@@ -151,4 +154,7 @@ export const routine = pgTable("routine", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   // Archivada: sale de las listas por defecto y no se puede asignar; se puede restaurar
   archivedAt: timestamp("archived_at"),
+  visibility: templateVisibilityEnum("visibility").notNull().default("personal"),
+  publishedAt: timestamp("published_at"),
+  publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
 })

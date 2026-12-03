@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { seasonPhaseKindEnum, templateVisibilityEnum, trainingPlanKindEnum } from "@atleta/db/schema"
 import { todayUtc } from "../services/session-assign"
 import {
   cancelPlanAssignment,
@@ -26,7 +27,16 @@ const planProcedure = featureProcedure("training_plans")
 
 export const plansRouter = router({
   list: planProcedure
-    .input(z.object({ teamId: z.string().uuid(), includeArchived: z.boolean().default(false) }))
+    .input(z.object({
+      teamId: z.string().uuid(),
+      includeArchived: z.boolean().default(false),
+      // Filtros opcionales de la biblioteca de plantillas
+      kind: z.enum(trainingPlanKindEnum.enumValues).optional(),
+      visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
+      level: z.string().trim().min(1).max(60).optional(),
+      phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
+      published: z.boolean().optional(),
+    }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input)),
 
   get: planProcedure

@@ -1,4 +1,5 @@
 import { createCallerFactory, router } from "../trpc"
+import { dashboardRouter } from "./dashboard"
 import { exercisesRouter } from "./exercises"
 import { featuresRouter } from "./features"
 import { groupsRouter } from "./groups"
@@ -33,6 +34,7 @@ export const appRouter = router({
   zones: zonesRouter,
   loadModel: loadModelRouter,
   insights: insightsRouter,
+  dashboard: dashboardRouter,
 })
 
 export type AppRouter = typeof appRouter

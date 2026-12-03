@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 import { user } from "./auth"
-import { routine } from "./routines"
+import { routine, templateVisibilityEnum } from "./routines"
 import { team } from "./teams"
 
 // ─── Planes de entrenamiento multi-semana (flag `training_plans`) ──────────────
@@ -27,6 +27,10 @@ import { team } from "./teams"
 // asignación se derivan de `athlete_session`; no se guardan aparte. Ver docs/mcp.md.
 
 export const trainingPlanStatusEnum = pgEnum("training_plan_status", ["draft", "active", "archived"])
+// Plantillas del coach (docs/dashboard-coach/modelo-datos.md §3). `week` = plantilla de una semana.
+export const trainingPlanKindEnum = pgEnum("training_plan_kind", ["meso", "week"])
+// Fase de periodización (misma lista que usará `season_phase.kind` en F4)
+export const seasonPhaseKindEnum = pgEnum("season_phase_kind", ["transition", "base", "build", "specific", "competition"])
 export const trainingPlanAssignmentStatusEnum = pgEnum("training_plan_assignment_status", ["active", "cancelled"])
 
 export const trainingPlan = pgTable(
@@ -44,6 +48,12 @@ export const trainingPlan = pgTable(
     goal: text("goal"),
     weeksCount: integer("weeks_count").notNull(),
     status: trainingPlanStatusEnum("status").notNull().default("draft"),
+    kind: trainingPlanKindEnum("kind").notNull().default("meso"),
+    visibility: templateVisibilityEnum("visibility").notNull().default("personal"),
+    publishedAt: timestamp("published_at"),
+    publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
+    level: text("level"),
+    phase: seasonPhaseKindEnum("phase"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

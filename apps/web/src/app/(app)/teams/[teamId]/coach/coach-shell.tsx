@@ -8,9 +8,9 @@ import { AtletaMark } from "@/components/atleta-mark"
 import { useFeature } from "@/lib/features"
 import { useFullscreenWhileMounted } from "@/lib/fullscreen-mode"
 import { trpc } from "@/lib/trpc/client"
-import { ActivityIcon, CalendarRangeIcon, HouseIcon, LibraryIcon, UsersIcon } from "lucide-react"
+import { ActivityIcon, CalendarRangeIcon, HouseIcon, LibraryIcon, SettingsIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
-import type { ElementType } from "react"
+import type { ElementType, ReactNode } from "react"
 import "./coach-ui.css"
 
 type Item = { key: string; label: string; icon: ElementType; href: string | null }
@@ -25,6 +25,7 @@ function useItems(teamId: string): Item[] {
     { key: "planificacion", label: "Planificación", icon: CalendarRangeIcon, href: null },
     { key: "biblioteca", label: "Biblioteca", icon: LibraryIcon, href: `/teams/${teamId}/plantillas` },
     { key: "equipo", label: "Equipo", icon: UsersIcon, href: `/teams/${teamId}/equipo` },
+    { key: "ajustes", label: "Ajustes", icon: SettingsIcon, href: `/teams/${teamId}/coach/ajustes` },
   ]
 }
 
@@ -50,7 +51,17 @@ function NavLink({ item, active }: { item: Item; active: boolean }) {
   )
 }
 
-export function CoachShell({ teamId }: { teamId: string }) {
+export function CoachShell({
+  teamId,
+  active = "inicio",
+  title = "Inicio",
+  children,
+}: {
+  teamId: string
+  active?: string
+  title?: string
+  children?: ReactNode
+}) {
   // El dashboard trae su propia navegación: se oculta el menú de la app mientras esté montado
   useFullscreenWhileMounted(true)
   const items = useItems(teamId)
@@ -69,20 +80,20 @@ export function CoachShell({ teamId }: { teamId: string }) {
         </div>
         <nav className="flex flex-col gap-1">
           {items.map((item) => (
-            <NavLink key={item.key} item={item} active={item.key === "inicio"} />
+            <NavLink key={item.key} item={item} active={item.key === active} />
           ))}
         </nav>
       </aside>
 
       <main className="cu-main">
         <p className="cu-eyebrow">{teamName ?? "Tu equipo"}</p>
-        <h1 className="cu-title">Inicio</h1>
-        <div className="cu-card">Aquí irá el resumen de tu equipo. Esta pantalla aún está en construcción.</div>
+        <h1 className="cu-title">{title}</h1>
+        {children ?? <div className="cu-card">Aquí irá el resumen de tu equipo. Esta pantalla aún está en construcción.</div>}
       </main>
 
       <nav className="cu-bottom" aria-label="Navegación del coach">
         {items.map((item) => (
-          <NavLink key={item.key} item={item} active={item.key === "inicio"} />
+          <NavLink key={item.key} item={item} active={item.key === active} />
         ))}
       </nav>
     </div>
