@@ -8,7 +8,7 @@ import { AtletaMark } from "@/components/atleta-mark"
 import { useFeature } from "@/lib/features"
 import { useFullscreenWhileMounted } from "@/lib/fullscreen-mode"
 import { trpc } from "@/lib/trpc/client"
-import { ActivityIcon, CalendarRangeIcon, HouseIcon, LibraryIcon, SettingsIcon, UsersIcon } from "lucide-react"
+import { ActivityIcon, CalendarRangeIcon, GaugeIcon, HouseIcon, LibraryIcon, SettingsIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import type { ElementType, ReactNode } from "react"
 import "./coach-ui.css"
@@ -21,7 +21,7 @@ function useItems(teamId: string): Item[] {
     { key: "inicio", label: "Inicio", icon: HouseIcon, href: `/teams/${teamId}/coach` },
     // El expediente del atleta existe solo con multideporte
     { key: "atletas", label: "Atletas", icon: ActivityIcon, href: endurance ? `/teams/${teamId}/atletas` : null },
-    // Aún no hay pantalla de planificación en la web
+    { key: "zonas", label: "Zonas", icon: GaugeIcon, href: endurance ? `/teams/${teamId}/coach/zonas` : null },
     { key: "planificacion", label: "Planificación", icon: CalendarRangeIcon, href: `/teams/${teamId}/coach/temporada` },
     { key: "biblioteca", label: "Biblioteca", icon: LibraryIcon, href: `/teams/${teamId}/coach/biblioteca` },
     { key: "equipo", label: "Equipo", icon: UsersIcon, href: `/teams/${teamId}/equipo` },
