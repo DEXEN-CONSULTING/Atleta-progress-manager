@@ -1,0 +1,27 @@
+/* Expediente · Plan (T1.4). Tokens de coach-ui.css; todo bajo .coach-ui. */
+.coach-ui .pl-stack { display: grid; gap: 16px; }
+.coach-ui .pl-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.coach-ui .pl-title { margin: 0; font-family: var(--cu-f-num); font-size: 30px; font-weight: 600; line-height: 1.1; }
+.coach-ui .pl-muted { margin: 4px 0 0; color: var(--cu-ink2); font-size: 13px; }
+.coach-ui .pl-grow { flex: 1; }
+.coach-ui .pl-h { margin: 0 0 12px; font-family: var(--cu-f-num); font-size: 22px; font-weight: 700; }
+.coach-ui .pl-state { display: grid; gap: 12px; }
+.coach-ui .pl-strip { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; align-items: flex-end; overflow-x: auto; }
+.coach-ui .pl-wk { flex: 1 0 56px; max-width: 120px; display: grid; gap: 6px; justify-items: center; padding: 8px 4px; border-radius: 12px; border: 1px solid transparent; }
+.coach-ui .pl-wk-cur { border-color: var(--cu-ink); background: var(--cu-soft); }
+.coach-ui .pl-bars { position: relative; width: 100%; height: 96px; display: flex; align-items: flex-end; gap: 3px; justify-content: center; }
+.coach-ui .pl-bar { width: 40%; border-radius: 4px 4px 0 0; min-height: 2px; }
+.coach-ui .pl-bar-plan { background: var(--cu-phase-1); }
+.coach-ui .pl-bar-done { background: var(--cu-ink); }
+.coach-ui .pl-wk-cur .pl-bar-done { background: var(--cu-accent); }
+.coach-ui .pl-wk-n { font-weight: 700; font-size: 13px; }
+.coach-ui .pl-wk-v { font-size: 11px; color: var(--cu-ink2); text-align: center; }
+.coach-ui .pl-legend { display: flex; gap: 16px; font-size: 12px; color: var(--cu-ink2); margin-top: 8px; }
+.coach-ui .pl-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.coach-ui .pl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.coach-ui .pl-ses { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--cu-line); border-left-width: 4px; }
+.coach-ui .pl-ses-date { font-weight: 700; min-width: 64px; }
+.coach-ui .pl-ses-name { flex: 1; min-width: 0; }
+.coach-ui .pl-skel { height: 120px; border-radius: 12px; background: var(--cu-soft); }
+@media (prefers-reduced-motion: no-preference) { .coach-ui .pl-skel { animation: pl-pulse 1.4s ease-in-out infinite; } }
+@keyframes pl-pulse { 50% { opacity: 0.55; } }
