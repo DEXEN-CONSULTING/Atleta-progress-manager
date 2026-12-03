@@ -1,0 +1,45 @@
+/* Inicio del coach (T1.2). Usa los tokens de coach-ui.css; todo bajo .coach-ui. */
+.coach-ui .ci-stack { display: grid; gap: 16px; margin-top: 16px; }
+.coach-ui .ci-muted { color: var(--cu-ink2); font-size: 13px; margin: 0; }
+.coach-ui .ci-date { margin-top: -4px; }
+.coach-ui .ci-block { display: block; }
+.coach-ui .ci-h { margin: 0 0 12px; font-family: var(--cu-f-num); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.coach-ui .ci-sub { margin: 4px 0 0; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .ci-heroes { display: grid; gap: 20px; }
+@media (min-width: 640px) { .coach-ui .ci-heroes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.coach-ui .ci-state { display: grid; gap: 12px; margin-top: 16px; }
+.coach-ui .ci-state .ci-h { margin: 0; }
+
+.coach-ui .ci-pendings { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.coach-ui .ci-pending { display: flex; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--cu-line); }
+.coach-ui .ci-pending:first-child { border-top: 0; }
+.coach-ui .ci-pending-body { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.coach-ui .ci-pending-body .ci-muted { font-size: 13px; overflow-wrap: anywhere; }
+.coach-ui .ci-tag {
+  flex: none; min-width: 84px; padding: 2px 10px; border-radius: var(--cu-r-pill); text-align: center;
+  background: var(--cu-soft); border: 1px solid var(--cu-line); font-size: 12px; font-weight: 600;
+}
+.coach-ui .ci-more { margin-top: 8px; }
+.coach-ui .ci-ok { display: inline-flex; align-items: center; gap: 6px; }
+
+.coach-ui .ci-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.coach-ui .ci-bar .ci-h { margin: 0; }
+.coach-ui .ci-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-ui .ci-seg { display: inline-flex; gap: 4px; }
+.coach-ui .ci-scroll { overflow-x: auto; }
+.coach-ui .ci-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.coach-ui .ci-table th, .coach-ui .ci-table td { padding: 12px 10px; text-align: left; border-top: 1px solid var(--cu-line); vertical-align: middle; }
+.coach-ui .ci-table thead th { border-top: 0; font-size: 12px; font-weight: 600; color: var(--cu-ink2); white-space: nowrap; }
+.coach-ui .ci-name { font-weight: 600; }
+.coach-ui .ci-pct { font-size: 22px; font-weight: 700; }
+.coach-ui .ci-marks { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.coach-ui .ci-flag { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.coach-ui .ci-foot { margin-top: 12px; }
+.coach-ui .ci-foot a { color: var(--cu-ink); text-decoration: underline; }
+
+.coach-ui .ci-skel { background: var(--cu-card); border-radius: var(--cu-r-card); animation: ci-pulse 1.4s ease-in-out infinite; }
+.coach-ui .ci-skel-hero { height: 110px; }
+.coach-ui .ci-skel-block { height: 160px; }
+.coach-ui .ci-skel-tall { height: 280px; }
+@keyframes ci-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .coach-ui .ci-skel { animation: none; } }
