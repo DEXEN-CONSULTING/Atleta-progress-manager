@@ -23,7 +23,7 @@
 .coach-ui .at-flag { font-size: 12px; font-weight: 700; display: inline-flex; gap: 4px; }
 
 .coach-ui .at-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.coach-ui .at-tab { padding: 8px 18px; border-radius: var(--cu-r-pill); font-weight: 500; color: var(--cu-ink2); border: 1px solid transparent; }
+.coach-ui .at-tab { background: none; font: inherit; cursor: pointer; padding: 8px 18px; border-radius: var(--cu-r-pill); font-weight: 500; color: var(--cu-ink2); border: 1px solid transparent; }
 .coach-ui .at-tab-on { background: var(--cu-ink); color: #fff; }
 .coach-ui .at-tab[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 

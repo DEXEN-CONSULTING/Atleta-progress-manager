@@ -13,13 +13,18 @@ import {
   type AthleteWeek, DISC_LABEL, STATUS_TEXT, activeDisciplines, distanceText, durationText, heroes, initials, isEmptyWeek,
   markOf, minutesText, rangeLabel, sortSelector, voiceEntries, weekDays, weekRange, zoneBlocks,
 } from "./atleta-logic"
+import { HistorialTab } from "./tabs/historial-tab"
+import { PlanTab } from "./tabs/plan-tab"
+import { ZonasTab } from "./tabs/zonas-tab"
 import "./atleta.css"
 
-const TABS = ["Plan", "Zonas", "Historial"] as const
+const TABS = ["Semana", "Plan", "Zonas", "Historial"] as const
+type Tab = (typeof TABS)[number]
 
 export function AtletaView({ teamId, athleteId }: { teamId: string; athleteId: string }) {
   const homeQ = trpc.dashboard.home.useQuery({ teamId })
   const [offset, setOffset] = useState(0)
+  const [tab, setTab] = useState<Tab>("Semana")
   const home = homeQ.data as DashboardHome | undefined
   const base = home?.week.from
   const range = base ? weekRange(base, offset) : null
@@ -44,8 +49,14 @@ export function AtletaView({ teamId, athleteId }: { teamId: string; athleteId: s
 
   return (
     <div className="at-stack">
-      <Header teamId={teamId} home={home} athleteId={athleteId} name={me.name} meso={me.mesocycle} />
-      {weekQ.isLoading || !range ? (
+      <Header teamId={teamId} home={home} athleteId={athleteId} name={me.name} meso={me.mesocycle} tab={tab} setTab={setTab} />
+      {tab === "Plan" ? (
+        <PlanTab teamId={teamId} athleteId={athleteId} />
+      ) : tab === "Zonas" ? (
+        <ZonasTab teamId={teamId} athleteId={athleteId} />
+      ) : tab === "Historial" ? (
+        <HistorialTab teamId={teamId} athleteId={athleteId} />
+      ) : weekQ.isLoading || !range ? (
         <Skeleton inner />
       ) : weekQ.isError || !weekQ.data ? (
         <ErrorCard what="la semana" onRetry={() => weekQ.refetch()} />
@@ -56,7 +67,9 @@ export function AtletaView({ teamId, athleteId }: { teamId: string; athleteId: s
   )
 }
 
-function Header({ teamId, home, athleteId, name, meso }: {
+function Header({ teamId, home, athleteId, name, meso, tab, setTab }: {
+  tab: Tab
+  setTab: (t: Tab) => void
   teamId: string
   home: DashboardHome
   athleteId: string
@@ -96,9 +109,16 @@ function Header({ teamId, home, athleteId, name, meso }: {
         </ul>
       )}
       <nav className="at-tabs" aria-label="Expediente">
-        <span className="at-tab at-tab-on" aria-current="page">Semana</span>
         {TABS.map((t) => (
-          <span key={t} className="at-tab" aria-disabled="true" title="Próximamente">{t}</span>
+          <button
+            key={t}
+            type="button"
+            className={t === tab ? "at-tab at-tab-on" : "at-tab"}
+            aria-current={t === tab ? "page" : undefined}
+            onClick={() => setTab(t)}
+          >
+            {t}
+          </button>
         ))}
       </nav>
     </Card>
