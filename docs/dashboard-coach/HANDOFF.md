@@ -85,3 +85,6 @@ Lanzadas en paralelo. T4.3 solo AGREGA a `tests.*` (`proposeZones`, `confirmZone
 ## Aviso a multideporte — T4.3/T4.4 hechas; T4.5 (2026-12-03)
 - T4.3: `tests.proposeZones` y `tests.confirmZones` (solo agregados; `zones.*` igual; `saveZoneSet` gana un parámetro opcional de transacción). T4.4: UI `/coach/temporada` y `/coach/temporada/atleta/[athleteId]`.
 - T4.5 (en curso): router nuevo `seasonTemplates.*` y botones en la vista de temporada; sin migración (la tabla `season_template` ya está en 0013).
+
+## T4.5 y T5.1 hechas (2026-12-03)
+- T5.1: herramientas MCP `list_seasons`, `create_season`, `create_event`, `schedule_test`, `record_test_result` (flag `seasons`), guía `atleta://guia/periodizacion-temporada` y prompt `periodizar_hacia_atras_desde_a`. Solo agregan; contratos y migraciones sin cambio. `tools/list` queda a 21 caracteres del tope de 80.000 de la prueba: cualquier herramienta nueva exige recortar descripciones o subir el tope.
