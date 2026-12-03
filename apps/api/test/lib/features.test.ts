@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test"
 import { activeFeatures, hasFeature } from "../../src/lib/features"
 
 const user = { id: "u1", email: "coach@ejemplo.com" }
-const KEYS = ["FEATURE_ALL_USERS", "FEATURE_TRAINING_PLANS_USERS", "FEATURE_SCHEDULED_SESSIONS_USERS", "FEATURE_MCP_USERS", "FEATURE_ENDURANCE_USERS"]
+const KEYS = ["FEATURE_ALL_USERS", "FEATURE_TRAINING_PLANS_USERS", "FEATURE_SCHEDULED_SESSIONS_USERS", "FEATURE_MCP_USERS", "FEATURE_ENDURANCE_USERS", "FEATURE_COACH_DASHBOARD_USERS"]
 
 describe("features", () => {
   afterEach(() => {
@@ -35,5 +35,17 @@ describe("features", () => {
     delete process.env.FEATURE_ENDURANCE_USERS
     process.env.FEATURE_ALL_USERS = "*"
     assert.ok(activeFeatures(user).includes("endurance"))
+  })
+
+  it("coach_dashboard está apagado por defecto y se activa con su variable o FEATURE_ALL_USERS", () => {
+    assert.equal(hasFeature(user, "coach_dashboard"), false)
+    assert.ok(!activeFeatures(user).includes("coach_dashboard"))
+    process.env.FEATURE_COACH_DASHBOARD_USERS = "coach@ejemplo.com"
+    assert.equal(hasFeature(user, "coach_dashboard"), true)
+    assert.equal(hasFeature(user, "endurance"), false)
+    assert.equal(hasFeature({ id: "u2", email: "otro@ejemplo.com" }, "coach_dashboard"), false)
+    delete process.env.FEATURE_COACH_DASHBOARD_USERS
+    process.env.FEATURE_ALL_USERS = "*"
+    assert.ok(activeFeatures(user).includes("coach_dashboard"))
   })
 })

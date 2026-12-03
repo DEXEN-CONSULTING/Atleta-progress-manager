@@ -5,7 +5,7 @@ import { AtletaMark } from "@/components/atleta-mark"
 import { useFeatures } from "@/lib/features"
 import { useTourSignal } from "@/lib/tour-signals"
 import { trpc } from "@/lib/trpc/client"
-import { ActivityIcon, CalendarIcon, ChartBarIcon, ClipboardListIcon, CompassIcon, DumbbellIcon, ListIcon, MenuIcon, UsersIcon, XIcon } from "lucide-react"
+import { ActivityIcon, CalendarIcon, ChartBarIcon, ClipboardListIcon, CompassIcon, DumbbellIcon, LayoutDashboardIcon, ListIcon, MenuIcon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -34,6 +34,9 @@ function withSelfTraining(nav: NavItem[]): NavItem[] {
 
 // Solo coach con el flag `endurance`: expediente de cada atleta (Semana · Zonas); va antes de "Progreso"
 const ATLETAS_ITEM: NavItem = { key: "atletas", label: "Atletas", icon: ActivityIcon, hrefSuffix: "atletas" }
+
+// Solo coach con el flag `coach_dashboard`: acceso al cascarón del dashboard rediseñado; va primero
+const COACH_DASHBOARD_ITEM: NavItem = { key: "coach", label: "Dashboard", icon: LayoutDashboardIcon, hrefSuffix: "coach" }
 
 const ATHLETE_NAV: NavItem[] = [
   { key: "hoy",        label: "Hoy",        icon: CalendarIcon, hrefSuffix: "mis-rutinas" },
@@ -95,7 +98,9 @@ export function Sidebar() {
     ? baseNav.flatMap((item) => (item.key === "progreso" ? [ATLETAS_ITEM, item] : [item]))
     : baseNav
   // Sin el flag `progress` la vista no existe en el menú (mientras carga tampoco)
-  const navItems = showProgress ? withAtletas : withAtletas.filter((item) => item.key !== "progreso")
+  const showCoachDashboard = !isAthlete && features.has("coach_dashboard")
+  const withDashboard = showCoachDashboard ? [COACH_DASHBOARD_ITEM, ...withAtletas] : withAtletas
+  const navItems = showProgress ? withDashboard : withDashboard.filter((item) => item.key !== "progreso")
 
   useEffect(() => { setMobileOpen(false) }, [pathname])
 

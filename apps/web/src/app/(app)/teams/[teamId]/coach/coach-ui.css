@@ -1,0 +1,177 @@
+/* Sistema visual del dashboard del coach (docs/dashboard-coach/vision.md §4).
+   Todo vive bajo `.coach-ui`: ninguna variable es global, así que sin el flag
+   `coach_dashboard` (o fuera de este contenedor) la app no cambia. Solo tema claro (V10). */
+.coach-ui {
+  color-scheme: light;
+  --cu-canvas: #eeeeec;
+  --cu-card: #ffffff;
+  --cu-ink: #111111;
+  --cu-ink2: #56564f;
+  --cu-line: #e2e2dd;
+  --cu-soft: #f5f5f3;
+  --cu-accent: #2d62ee;
+  --cu-on-accent: #ffffff;
+
+  /* Disciplinas (categórico) */
+  --cu-strength: #7b3fc4;
+  --cu-swim: #0b8ea0;
+  --cu-bike: #d02f6b;
+  --cu-run: #e0601e;
+
+  /* Zonas Z1–Z8 (rampa frío → caliente, solo en gráficas de intensidad) */
+  --cu-z1: #c6ddf0;
+  --cu-z2: #8ebfe3;
+  --cu-z3: #e5d77e;
+  --cu-z4: #f3b95f;
+  --cu-z5: #ee8a48;
+  --cu-z6: #dd5f37;
+  --cu-z7: #bf3a2f;
+  --cu-z8: #8a1c2b;
+
+  /* Fases del mesociclo: rampa de grises, Transición (clara) → Competición (negra) (V29) */
+  --cu-phase-1: #dcdcd8;
+  --cu-phase-2: #b4b4ae;
+  --cu-phase-3: #86867f;
+  --cu-phase-4: #56564f;
+  --cu-phase-5: #111111;
+
+  --cu-r-card: 24px;
+  --cu-r-pill: 999px;
+
+  /* Inter para UI y datos; Barlow Condensed solo para números héroe y títulos.
+     Las variables vienen de next/font en el layout raíz. */
+  --cu-f-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --cu-f-num: var(--font-barlow-condensed), "Arial Narrow", ui-sans-serif, sans-serif;
+
+  background: var(--cu-canvas);
+  color: var(--cu-ink);
+  font-family: var(--cu-f-ui);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.coach-ui :focus-visible {
+  outline: 2px solid var(--cu-ink);
+  outline-offset: 2px;
+}
+
+.coach-ui .cu-num {
+  font-family: var(--cu-f-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Cascarón ---------- */
+.coach-ui .cu-shell {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.coach-ui .cu-side {
+  display: none;
+  width: 208px;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 14px;
+  background: var(--cu-card);
+  border-right: 1px solid var(--cu-line);
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+
+@media (min-width: 1024px) {
+  .coach-ui .cu-side { display: flex; }
+  .coach-ui .cu-bottom { display: none !important; }
+}
+
+.coach-ui .cu-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 18px;
+  font-weight: 700;
+}
+
+.coach-ui .cu-brand small {
+  display: block;
+  font-weight: 500;
+  color: var(--cu-ink2);
+  font-size: 12px;
+}
+
+.coach-ui .cu-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--cu-r-pill);
+  color: var(--cu-ink2);
+  font-weight: 500;
+  font-size: 14px;
+  background: none;
+  border: 0;
+  text-align: left;
+  text-decoration: none;
+}
+
+.coach-ui .cu-nav svg { width: 18px; height: 18px; flex: none; }
+.coach-ui a.cu-nav:hover { background: var(--cu-soft); color: var(--cu-ink); }
+.coach-ui .cu-nav[aria-current="page"] { background: var(--cu-ink); color: #fff; }
+.coach-ui .cu-nav[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+
+.coach-ui .cu-main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 16px 96px;
+}
+
+@media (min-width: 1024px) {
+  .coach-ui .cu-main { padding: 32px 32px 48px; }
+}
+
+.coach-ui .cu-eyebrow { margin: 0; font-size: 13px; color: var(--cu-ink2); }
+
+.coach-ui .cu-title {
+  margin: 2px 0 0;
+  font-family: var(--cu-f-num);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1.05;
+}
+
+.coach-ui .cu-card {
+  margin-top: 20px;
+  padding: 28px;
+  background: var(--cu-card);
+  border-radius: var(--cu-r-card);
+  color: var(--cu-ink2);
+  font-size: 14px;
+}
+
+/* Barra inferior (móvil) */
+.coach-ui .cu-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: space-around;
+  padding: 8px 8px max(8px, env(safe-area-inset-bottom, 0px));
+  background: var(--cu-card);
+  border-top: 1px solid var(--cu-line);
+}
+
+.coach-ui .cu-bottom .cu-nav {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: 16px;
+  font-size: 11px;
+  text-align: center;
+  justify-content: center;
+}

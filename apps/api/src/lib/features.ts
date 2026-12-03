@@ -21,6 +21,8 @@ export const FEATURES = [
   "training_plans",
   // Multideporte: rutinas y sesiones de natación, ciclismo y carrera (contenido v2)
   "endurance",
+  // Dashboard del coach (rediseño): ruta /teams/[teamId]/coach y su identidad visual
+  "coach_dashboard",
 ] as const
 export type FeatureKey = (typeof FEATURES)[number]
 
