@@ -1,0 +1,130 @@
+"use client"
+
+// Hoja de componentes del dashboard del coach (T0.2). Ruta interna, no enlazada desde el menú.
+// Datos de ejemplo solo para ver cada componente y sus variantes.
+
+import { FeatureGate } from "@/lib/features"
+import { useCoachGuard } from "@/lib/use-coach-guard"
+import { use, type ReactNode } from "react"
+import { Card, HeroNumber, LineChart, Lollipops, Pill, PlannedDoneBars, StatusMark, ZoneBar } from "@/components/coach-ui"
+import type { BarDatum, LollipopDatum } from "@/components/coach-ui/logic"
+import "../coach-ui.css"
+
+export default function ComponentesPage({ params }: { params: Promise<{ teamId: string }> }) {
+  const { teamId } = use(params)
+  return (
+    <FeatureGate feature="coach_dashboard" teamId={teamId}>
+      <CoachOnly teamId={teamId} />
+    </FeatureGate>
+  )
+}
+
+function CoachOnly({ teamId }: { teamId: string }) {
+  const isCoach = useCoachGuard(teamId)
+  return isCoach ? <Sheet /> : null
+}
+
+const WEEKS: BarDatum[] = [
+  { label: "S1", planned: 320, done: 300 },
+  { label: "S2", planned: 400, done: 380 },
+  { label: "S3", planned: 460, done: 410 },
+  { label: "S4", planned: 240, done: 230 },
+  { label: "S5", planned: 480, done: 250, current: true },
+  { label: "S6", planned: 520, done: 0 },
+]
+
+const DAYS: LollipopDatum[] = [
+  { label: "L", value: 80, done: true, discipline: "strength" },
+  { label: "M", value: 140, done: true, discipline: "run" },
+  { label: "X", value: 60, done: true, discipline: "swim" },
+  { label: "J", value: 180, done: false, discipline: "bike" },
+  { label: "V", value: 0, done: false, discipline: "run" },
+  { label: "S", value: 220, done: false, discipline: "bike" },
+  { label: "D", value: 100, done: false, discipline: "run" },
+]
+
+const LIMITS_8 = [
+  { min: 0, max: 120 }, { min: 120, max: 160 }, { min: 160, max: 190 }, { min: 190, max: 220 },
+  { min: 220, max: 250 }, { min: 250, max: 300 }, { min: 300, max: 420 }, { min: 420, max: 700 },
+]
+
+function Block({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <h2 className="cu-sheet-h">{title}</h2>
+      {children}
+    </Card>
+  )
+}
+
+function Sheet() {
+  return (
+    <div className="coach-ui" style={{ minHeight: "100dvh", padding: "24px 16px 48px" }}>
+      <p className="cu-eyebrow">Interno · coach_dashboard</p>
+      <h1 className="cu-title">Hoja de componentes</h1>
+
+      <div className="cu-sheet-grid">
+        <Block title="Pill">
+          <div className="cu-row">
+            <Pill>Neutra</Pill>
+            <Pill variant="active">Activa</Pill>
+            <Pill variant="cta">Ver atleta</Pill>
+            <Pill disabled>Deshabilitada</Pill>
+            <Pill href="#">Enlace</Pill>
+          </div>
+        </Block>
+
+        <Block title="StatusMark">
+          <div className="cu-row" style={{ gap: 20 }}>
+            {(["done", "pending", "skipped", "missed"] as const).map((s) => (
+              <span key={s} className="cu-row" style={{ gap: 6, fontSize: 13 }}>
+                <StatusMark status={s} />
+                {{ done: "Hecho", pending: "Pendiente", skipped: "Saltado", missed: "No hecho" }[s]}
+              </span>
+            ))}
+          </div>
+        </Block>
+
+        <Block title="HeroNumber">
+          <div className="cu-row" style={{ gap: 32, alignItems: "flex-start" }}>
+            <HeroNumber label="Cumplimiento" value={87.6} unit="%" delta={4} deltaUnit="pp" />
+            <HeroNumber label="RPE medio" value={6.5} decimals={1} delta={-0.5} goodWhen="down" />
+            <HeroNumber label="Carga hecha" value={412} delta={0} />
+            <HeroNumber label="Sin datos" value={null} />
+          </div>
+        </Block>
+
+        <Block title="ZoneBar · 8 zonas, parejo">
+          <ZoneBar count={8} label="Zonas de ciclismo" />
+        </Block>
+        <Block title="ZoneBar · 7 zonas">
+          <ZoneBar count={7} label="Zonas de carrera" />
+        </Block>
+        <Block title="ZoneBar · 5 zonas">
+          <ZoneBar count={5} label="Zonas de natación" />
+        </Block>
+        <Block title="ZoneBar · 8 zonas a escala (W)">
+          <ZoneBar count={8} limits={LIMITS_8} unit="W" label="Zonas de ciclismo" />
+        </Block>
+
+        <Block title="PlannedDoneBars">
+          <PlannedDoneBars data={WEEKS} title="Carga por semana del mesociclo, programado contra hecho" unit="ECO" />
+        </Block>
+        <Block title="LineChart">
+          <LineChart values={[230, 235, 235, null, 245, 250, 258]} labels={["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul"]} unit="W" title="FTP durante la temporada" />
+        </Block>
+        <Block title="Lollipops L–D">
+          <Lollipops data={DAYS} unit="ECO" title="Carga diaria de la semana: relleno hecho, hueco pendiente" />
+          <div className="cu-row" style={{ gap: 14, marginTop: 8, fontSize: 12 }}>
+            {[["Fuerza", "--cu-strength"], ["Natación", "--cu-swim"], ["Ciclismo", "--cu-bike"], ["Carrera", "--cu-run"]].map(([n, v]) => (
+              <span key={n} className="cu-row" style={{ gap: 6 }}>
+                <svg width="10" height="10" aria-hidden><circle cx="5" cy="5" r="5" style={{ fill: `var(${v})` }} /></svg>
+                {n}
+              </span>
+            ))}
+          </div>
+        </Block>
+      </div>
+    </div>
+  )
+}

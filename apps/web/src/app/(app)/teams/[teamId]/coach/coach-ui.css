@@ -175,3 +175,53 @@
   text-align: center;
   justify-content: center;
 }
+
+/* ---------- Componentes base (T0.2) ---------- */
+.coach-ui .cu-sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.coach-ui .cu-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 8px 16px;
+  border-radius: var(--cu-r-pill);
+  border: 1px solid var(--cu-line);
+  background: var(--cu-card); color: var(--cu-ink);
+  font: 600 14px/1.2 var(--cu-f-ui);
+  text-decoration: none; cursor: pointer;
+}
+.coach-ui .cu-pill svg { width: 16px; height: 16px; flex: none; }
+.coach-ui .cu-pill-neutral:hover { background: var(--cu-soft); }
+.coach-ui .cu-pill-active { background: var(--cu-accent); border-color: var(--cu-accent); color: var(--cu-on-accent); }
+.coach-ui .cu-pill-cta { background: var(--cu-ink); border-color: var(--cu-ink); color: #fff; padding: 10px 20px; }
+.coach-ui .cu-pill:disabled { opacity: 0.45; cursor: default; }
+
+.coach-ui .cu-card-base {
+  padding: 24px; background: var(--cu-card); border-radius: var(--cu-r-card); color: var(--cu-ink);
+}
+
+.coach-ui .cu-hero { min-width: 0; }
+.coach-ui .cu-hero-label { margin: 0; font-size: 13px; font-weight: 500; color: var(--cu-ink2); }
+.coach-ui .cu-hero-value { margin: 2px 0 0; font-size: 56px; line-height: 1; font-weight: 700; }
+.coach-ui .cu-hero-unit { margin-left: 4px; font-size: 24px; font-weight: 600; color: var(--cu-ink2); }
+.coach-ui .cu-delta { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 13px; font-weight: 600; }
+.coach-ui .cu-delta-good { color: #0a6b3a; }
+.coach-ui .cu-delta-bad { color: #b3261e; }
+.coach-ui .cu-delta-flat { color: var(--cu-ink2); }
+.coach-ui .cu-delta-ctx { font-weight: 400; color: var(--cu-ink2); }
+
+.coach-ui .cu-zonebar { display: flex; gap: 2px; border-radius: 12px; overflow: hidden; }
+.coach-ui .cu-zonebar-seg {
+  display: flex; align-items: center; justify-content: center; min-width: 0;
+  font-size: 11px; font-weight: 700; overflow: hidden;
+}
+
+.coach-ui .cu-chart { display: block; overflow: visible; }
+.coach-ui .cu-chart-tick { font: 500 11px var(--cu-f-ui); fill: var(--cu-ink2); }
+.coach-ui .cu-chart-tick-strong { font-weight: 700; fill: var(--cu-ink); }
+
+.coach-ui .cu-sheet-grid { display: grid; gap: 16px; margin-top: 16px; }
+@media (min-width: 768px) { .coach-ui .cu-sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.coach-ui .cu-sheet-h { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--cu-ink2); text-transform: uppercase; letter-spacing: 0.04em; }
+.coach-ui .cu-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
