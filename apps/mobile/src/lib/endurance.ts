@@ -60,15 +60,16 @@ export function summaryText(e: Pick<EnduranceEstimate, "durationSeconds" | "dist
   return `${e.estimated ? "≈" : ""}${parts.join(" · ")}`
 }
 
+/** Español de México, igual que la web (docs/terminologia-ui.md); ambientes reales: ENDURANCE_ENVIRONMENTS de la API. */
 export function environmentLabel(env: EnduranceContent["environment"], discipline: EnduranceDisciplineKey): string | null {
   switch (env) {
     case "pool_25": return "Alberca 25 m"
     case "pool_50": return "Alberca 50 m"
     case "open_water": return "Aguas abiertas"
     case "indoor": return discipline === "bike" ? "Rodillo" : discipline === "run" ? "Caminadora" : "Interior"
-    case "outdoor": return discipline === "bike" ? "Ruta" : "Exterior"
+    case "outdoor": return "Exterior"
     case "track": return "Pista"
-    case "trail": return "Trail"
+    case "trail": return "Sendero"
     default: return null
   }
 }
@@ -137,6 +138,9 @@ export function zoneSpan(node: EnduranceNode): ZoneSpan | null {
  * `drills`) por su `phase`, en el orden en que vienen. `lines` trae un texto por cada nodo de primer nivel
  * (`render` de @atleta/endurance), así que `lines[i]` es el de `steps[i]`; si no coinciden (no debería pasar),
  * se muestran todas las líneas en una sola lista sin secciones.
+ *
+ * Limitación: un `repeat` con fases mixtas (p. ej. un bloque cuyos pasos son de calentamiento y principal) cae
+ * entero en la sección de la fase de su primer paso (`stepsOf(node)[0]`); no se parte en dos secciones.
  */
 export function sectionsFor(endurance: Pick<EnduranceContent, "steps">, lines: string[]): Section[] {
   const steps = endurance.steps

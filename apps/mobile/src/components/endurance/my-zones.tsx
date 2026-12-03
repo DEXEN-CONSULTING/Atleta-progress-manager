@@ -38,7 +38,21 @@ function ZonesSection() {
   const loading = teams.isLoading || results.some((r) => r.isLoading)
   const failed = (teams.isError && !teams.data) || (results.length > 0 && results.every((r) => r.isError))
   if (loading) return <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
-  if (failed) return <Text color={colors.mutedForeground}>No pudimos cargar tus zonas. Desliza hacia abajo para reintentar.</Text>
+  // Reintentar vuelve a pedir los equipos y las zonas de cada equipo (el pull-to-refresh de la pantalla no las recarga)
+  const retry = () => {
+    void teams.refetch()
+    results.forEach((r) => void r.refetch())
+  }
+  if (failed) {
+    return (
+      <View style={{ gap: 8, alignItems: "flex-start" }}>
+        <Text color={colors.mutedForeground}>No pudimos cargar tus zonas.</Text>
+        <RetryButton onPress={retry} />
+      </View>
+    )
+  }
+  // Un equipo que falla mientras otros cargan no se debe tomar por "sin zonas": se avisa por nombre
+  const failedTeams = results.flatMap((r, i) => (r.isError && !r.data ? [teams.data?.[i]?.team.name ?? "un equipo"] : []))
 
   const entries: Entry[] = results.flatMap((r, i) =>
     (r.data?.current ?? []).flatMap((set) =>
@@ -50,9 +64,12 @@ function ZonesSection() {
   const tabs = ZONE_TAB_ORDER.filter((d) => entries.some((e) => e.discipline === d))
   if (tabs.length === 0) {
     return (
+      <View style={{ gap: 12 }}>
+      {failedTeams.length > 0 && <FailedTeams names={failedTeams} onRetry={retry} />}
       <View style={styles.empty}>
         <Text weight="medium">Tu coach aún no carga tus zonas</Text>
         <Text size={14} color={colors.mutedForeground}>Cuando las cargue, las verás aquí y en el detalle de tus sesiones.</Text>
+      </View>
       </View>
     )
   }
@@ -78,7 +95,27 @@ function ZonesSection() {
           )
         })}
       </View>
+      {failedTeams.length > 0 && <FailedTeams names={failedTeams} onRetry={retry} />}
       {shown.map((e) => <ZoneTable key={e.set.id} entry={e} showTeam={multiTeam} />)}
+    </View>
+  )
+}
+
+function RetryButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Reintentar" style={styles.retry}>
+      <Text size={14} weight="semibold" color={colors.primary}>Reintentar</Text>
+    </Pressable>
+  )
+}
+
+function FailedTeams({ names, onRetry }: { names: string[]; onRetry: () => void }) {
+  return (
+    <View style={{ gap: 8, alignItems: "flex-start" }}>
+      <Text size={13} color={colors.mutedForeground}>
+        {names.length === 1 ? `No pudimos cargar las zonas de ${names[0]}.` : `No pudimos cargar las zonas de ${names.join(", ")}.`} Puede que falten zonas en esta lista.
+      </Text>
+      <RetryButton onPress={onRetry} />
     </View>
   )
 }
@@ -122,6 +159,7 @@ function ZoneTable({ entry, showTeam }: { entry: Entry; showTeam: boolean }) {
 const styles = StyleSheet.create({
   eyebrow: { textTransform: "uppercase", letterSpacing: 0.6, marginTop: 8 },
   empty: { gap: 4, padding: 16, borderRadius: radiusLg, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
+  retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   tabs: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   tab: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   card: { gap: 12, padding: 14, borderRadius: radiusLg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },

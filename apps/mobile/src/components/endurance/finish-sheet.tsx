@@ -33,7 +33,7 @@ export function FinishSheet({ visible, loading, error, onConfirm, onCancel }: Pr
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
-      <Pressable style={styles.scrim} onPress={loading ? undefined : onCancel} accessibilityLabel="Cerrar" />
+      <Pressable style={styles.scrim} onPress={loading ? undefined : onCancel} accessibilityRole="button" accessibilityLabel="Cerrar" />
       <KeyboardAvoidingView behavior="padding" style={styles.kav} pointerEvents="box-none">
         <View style={styles.sheet} accessibilityViewIsModal>
           <View style={styles.grab} />

@@ -86,7 +86,8 @@ export function EnduranceSessionView({ id }: { id: string }) {
   const hasBar = estimate ? intensitySegments(estimate).length > 0 : false
 
   // Se puede marcar si está pendiente, es de hoy o anterior y no hay otro bloque del día antes (reglas del día)
-  const canFinish = !done && !skipped && !coachCancelled
+  // Sin `mine` (todavía no se sabe quién es el usuario o no es atleta de la sesión) no se ofrece terminarla
+  const canFinish = !!mine && !done && !skipped && !coachCancelled
   const blocked = canFinish && data.locked
   const blockedText = blocked
     ? lockMessage(data.lockReason, data.scheduledDate ? inlineDateLabel(data.scheduledDate) : undefined) || "Todavía no puedes marcarla."
