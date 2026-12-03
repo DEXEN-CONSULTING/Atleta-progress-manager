@@ -55,3 +55,8 @@ se lanza F0.
 - **Para multideporte:** se agregó la migración 0011 (la última pasa a ser 0011), el router `loadModel` y el campo `discipline` en `EnduranceEstimate` (aditivo). No cambió `insights.athleteWeek`, `zones.*` ni `plans.*`. Próximas fases tocarán: F1 `dashboard.*` e `insights.athleteHistory`; F2 solo UI de Ajustes; F3 columnas de plantillas (migración 0012).
 - **Deuda menor:** `loadModel` valida con zod propio; sustituir por `validateLoadModel` de `@atleta/endurance` y reusar `pickLoadModel`.
 - **No verificado:** el cascarón y la hoja de componentes no se han visto en navegador.
+
+## Aviso a multideporte — F1/F2/F3 (2026-12-03)
+Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, `zones.*`, `plans.*` mantienen contrato.
+- T1.1: router nuevo `dashboard.home` (lee `athleteWeek`). T2.1: UI `/coach/ajustes` (usa `loadModel.*`). T3.1: migración **0012** (columnas `kind/visibility/level/phase/published_*` en `training_plan` y `routine`) + filtros opcionales en `plans.list`/`routines.list`.
+- Migración 0012 reservada por T3.1; quien migre después usa 0013+.
