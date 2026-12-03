@@ -27,7 +27,7 @@ export const loadModelRouter = router({
     .input(
       loadModelBaseSchema
         .extend({ teamId: z.string().uuid() })
-        .superRefine((v, ctx) => validateLoadModelInput(v, ctx)),
+        .superRefine(validateLoadModelInput),
     )
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)

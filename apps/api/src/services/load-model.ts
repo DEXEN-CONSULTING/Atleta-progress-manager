@@ -2,6 +2,7 @@
 // mismo día reemplaza esa versión (misma regla que las zonas).
 import { db } from "@atleta/db/client"
 import { athleteZoneSet, teamLoadModel, teamMember, user, type TeamLoadModel } from "@atleta/db/schema"
+import { pickLoadModel } from "@atleta/endurance"
 import { and, desc, eq, inArray, lte, or } from "drizzle-orm"
 import type { LoadModelInput } from "./load-model-schema"
 
@@ -70,16 +71,18 @@ export async function zoneChangeImpact(teamId: string, newCount: number, date: s
       ),
     )
   // Vigente por (atleta, disciplina)
-  const best = new Map<string, (typeof rows)[number]>()
+  const groups = new Map<string, (typeof rows)[number][]>()
   for (const r of rows) {
     const k = `${r.athleteId}|${r.discipline}`
-    const cur = best.get(k)
-    if (!cur || r.effectiveFrom > cur.effectiveFrom) best.set(k, r)
+    const g = groups.get(k)
+    if (g) g.push(r)
+    else groups.set(k, [r])
   }
+  const best = [...groups.values()].map((g) => pickLoadModel(g, date)!)
   const out: ZoneChangeImpactAthlete[] = []
   for (const m of members) {
     const versions: ZoneChangeImpactVersion[] = []
-    for (const r of best.values()) {
+    for (const r of best) {
       if (r.athleteId === m.id && r.zones.length !== newCount) {
         versions.push({ discipline: r.discipline as ZoneChangeImpactVersion["discipline"], effectiveFrom: r.effectiveFrom, zoneCount: r.zones.length })
       }

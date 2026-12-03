@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { loadModelInputSchema, pickEffectiveLoadModel, reinterpolateScores } from "../../src/services/load-model-schema"
+import { pickLoadModel } from "@atleta/endurance"
+import { loadModelInputSchema, reinterpolateScores } from "../../src/services/load-model-schema"
 
 const base = { method: "eco", zoneCount: 5, zoneScores: [1, 2, 4, 8, 16], disciplineFactors: { swim: 1, bike: 0.8, run: 1.1 } }
 const ok = (v: unknown) => loadModelInputSchema.safeParse(v).success
@@ -27,14 +28,14 @@ describe("reinterpolateScores", () => {
   })
 })
 
-describe("pickEffectiveLoadModel", () => {
+describe("pickLoadModel", () => {
   const v = [{ effectiveFrom: "2026-03-01" }, { effectiveFrom: "2026-01-01" }, { effectiveFrom: "2026-06-01" }]
   it("elige la más reciente que no supera la fecha, sin importar el orden", () => {
-    assert.equal(pickEffectiveLoadModel(v, "2026-03-01")?.effectiveFrom, "2026-03-01")
-    assert.equal(pickEffectiveLoadModel(v, "2026-05-31")?.effectiveFrom, "2026-03-01")
-    assert.equal(pickEffectiveLoadModel(v, "2027-01-01")?.effectiveFrom, "2026-06-01")
+    assert.equal(pickLoadModel(v, "2026-03-01")?.effectiveFrom, "2026-03-01")
+    assert.equal(pickLoadModel(v, "2026-05-31")?.effectiveFrom, "2026-03-01")
+    assert.equal(pickLoadModel(v, "2027-01-01")?.effectiveFrom, "2026-06-01")
   })
-  it("null si todas son futuras", () => assert.equal(pickEffectiveLoadModel(v, "2025-12-31"), null))
+  it("null si todas son futuras", () => assert.equal(pickLoadModel(v, "2025-12-31"), null))
 })
 
 describe("loadModelInputSchema", () => {
