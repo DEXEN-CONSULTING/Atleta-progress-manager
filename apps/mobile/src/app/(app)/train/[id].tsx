@@ -328,7 +328,7 @@ export default function TrainScreen() {
       })
       // La serie aparece hecha al instante; luego se confirma con el servidor
       const next = progress!.exercises.map((ex) => (ex.id === exercise.id ? { ...ex, sets: [...ex.sets, set] } : ex))
-      utils.sessions.myProgress.setData({ sessionId: id }, (old) => (old ? { ...old, exercises: next } : old))
+      utils.sessions.myProgress.setData({ sessionId: id }, (old) => (old && old.discipline === "strength" ? { ...old, exercises: next } : old))
       utils.sessions.myProgress.invalidate({ sessionId: id })
       feedback.setDone()
       countdown.reset()

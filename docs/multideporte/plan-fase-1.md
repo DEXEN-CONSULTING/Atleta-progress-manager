@@ -238,6 +238,8 @@ después, reusando las mismas herramientas.
 - Pantalla "Mis zonas" en el perfil (solo lectura).
 
 ### 6.2 Web (coach)
+> D54 (2026-12-03): del rediseño del dashboard del coach, la fase 1 solo incluye el Expediente del atleta (Semana y Zonas). Constructor de mesociclos, temporada, biblioteca de plantillas, ECOs, macrociclo/competencias/tests, nº de zonas por equipo y edición manual de resistencia pasan a la fase 1b.
+
 - La misma ficha de solo lectura en Asignados y en el detalle de plan o rutina.
 - **Zonas del atleta:** tabla por disciplina, editable, con historial.
 - **Semana del atleta:** sesiones por día y tabla de minutos y km por zona y disciplina (programado contra
@@ -259,7 +261,7 @@ Antes de implementar la app y la web se hace la vista previa de diseño con al m
 | P3 | **API de sesiones**: rutinas v2, asignar o programar, `estimate` en lecturas, `completeMySession` con RPE y comentario, `insights.athleteWeek`, flag `endurance` | P1, P2 | Pruebas de integración |
 | P4 | **MCP**: herramientas, guías y prompts de la §5 | P3 | Pruebas de integración y prueba real con Claude |
 | P5 | **App**: tarjeta, vista de resistencia, terminar con RPE, mis zonas | P3 | APK de testing |
-| P6 | **Web**: ficha de solo lectura, zonas del atleta, semana del atleta | P3 | Testing |
+| P6 | **Web**: ficha de solo lectura, zonas del atleta, semana del atleta (solo el Expediente del rediseño; el resto en 1b, D54) | P3 | Testing |
 | P7 | **Piloto con el cliente**: un coach y 3–5 atletas, un mesociclo real | P4–P6 | Retroalimentación → fase 1b |
 
 P4 y P5/P6 pueden avanzar en paralelo una vez que P3 está listo. El valor que más le interesa al cliente (la

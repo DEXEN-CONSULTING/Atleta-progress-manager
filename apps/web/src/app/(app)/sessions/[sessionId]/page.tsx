@@ -14,5 +14,5 @@ export default function SessionPage({ params }: { params: Promise<{ sessionId: s
     if (data) router.replace(`/teams/${data.teamId}/sesiones/${sessionId}`)
     else if (isError) router.replace("/dashboard")
   }, [data, isError, router, sessionId])
-  return null
+  return <div className="p-6 text-sm text-muted-foreground" role="status">Cargando…</div>
 }

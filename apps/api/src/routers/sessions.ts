@@ -400,11 +400,18 @@ export const sessionsRouter = router({
 
       // Resistencia (v2): no hay ejercicios ni series que ejecutar; mismo shape que una sesión sin ejercicios (D5/D33)
       // Incluye discipline/lines/estimate (zonas vigentes del atleta en la fecha de la sesión); fuerza: null
-      if (session.discipline !== "strength" || isEnduranceContent(session.content)) {
+      // Estado efectivo: si el coach canceló la sesión entera, tiene precedencia sobre el del atleta
+      const effectiveStatus = session.status === "cancelled" ? "cancelled" as const : as.status
+      // Discriminante estricto de la unión: fuerza = "strength" literal; resistencia = swim|bike|run
+      const content: unknown = session.content
+      const enduranceDiscipline = isEnduranceContent(content)
+        ? content.discipline
+        : session.discipline !== "strength" ? session.discipline : null
+      if (enduranceDiscipline) {
         const [view] = await enduranceViewsFor([session], () => athleteId)
         return {
-          id: session.id, status: session.status, startedAt: session.startedAt,
-          routineName: r?.name ?? null, discipline: session.discipline, lines: view?.lines ?? null, estimate: view?.estimate ?? null,
+          id: session.id, status: effectiveStatus, startedAt: session.startedAt,
+          routineName: r?.name ?? null, discipline: enduranceDiscipline, lines: view?.lines ?? null, estimate: view?.estimate ?? null,
           exercises: [] as never[],
         }
       }
@@ -426,7 +433,7 @@ export const sessionsRouter = router({
         .orderBy(asc(sessionExercise.order))
 
       if (exercises.length === 0) {
-        return { id: session.id, status: session.status, startedAt: session.startedAt, routineName: r?.name ?? null, discipline: session.discipline, lines: null, estimate: null, exercises: [] as never[] }
+        return { id: session.id, status: effectiveStatus, startedAt: session.startedAt, routineName: r?.name ?? null, discipline: "strength" as const, lines: null, estimate: null, exercises: [] as never[] }
       }
 
       // Metadata desde el snapshot JSON (tempo, descanso, notas, circuito) por posición
@@ -446,15 +453,12 @@ export const sessionsRouter = router({
           .orderBy(asc(setRecord.setNumber)),
       ])
 
-      // Si la sesión entera fue cancelada por el coach, tiene precedencia
-      const effectiveStatus = session.status === "cancelled" ? "cancelled" as const : as.status
-
       return {
         id: session.id,
         status: effectiveStatus,
         startedAt: session.startedAt,
         routineName: r?.name ?? null,
-        discipline: session.discipline,
+        discipline: "strength" as const,
         lines: null,
         estimate: null,
         exercises: exercises.map((ex) => {
