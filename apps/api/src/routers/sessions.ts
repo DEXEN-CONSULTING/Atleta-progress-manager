@@ -5,6 +5,7 @@ import {
   athleteSession,
   athleteSessionExerciseCancelled,
   exercise,
+  isEnduranceContent,
   routine,
   sessionExercise,
   sessionSetTarget,
@@ -396,6 +397,11 @@ export const sessionsRouter = router({
       const [r] = session.routineId
         ? await db.select({ name: routine.name }).from(routine).where(eq(routine.id, session.routineId)).limit(1)
         : [null]
+
+      // Resistencia (v2): no hay ejercicios ni series que ejecutar; mismo shape que una sesión sin ejercicios (D5/D33)
+      if (session.discipline !== "strength" || isEnduranceContent(session.content)) {
+        return { id: session.id, status: session.status, startedAt: session.startedAt, routineName: r?.name ?? null, exercises: [] as never[] }
+      }
 
       const exercises = await db
         .select({

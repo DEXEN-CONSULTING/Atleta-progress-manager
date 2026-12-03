@@ -30,8 +30,10 @@ export type FlatExercise = RoutineExerciseContent & {
  * rondas" del bloque si está definido; para el resto, el descanso propio
  * del ejercicio.
  */
-export function flattenContent(content: RoutineContent | null | undefined): FlatExercise[] {
-  return [...(content?.items ?? [])]
+export function flattenContent(content: RoutineContent | AnyRoutineContent | null | undefined): FlatExercise[] {
+  // Resistencia (v2) no tiene ejercicios del catálogo ni `items`: nada que aplanar (D27/D33)
+  if (!content || isEnduranceContent(content)) return []
+  return [...(content.items ?? [])]
     .sort((a, b) => a.order - b.order)
     .flatMap<FlatExercise>((item) => {
       if (item.type === "exercise") {

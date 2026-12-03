@@ -1,4 +1,4 @@
-import { disciplineLabel, formatEstimateInline } from "@/lib/discipline"
+import { disciplineLabel, formatEstimateInline } from "@/lib/endurance-format"
 
 type Estimate = { durationSeconds?: number | null; distanceMeters?: number | null; estimated?: boolean | null }
 

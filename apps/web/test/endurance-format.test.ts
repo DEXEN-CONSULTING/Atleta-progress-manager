@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
-  approx, disciplineLabel, DISCIPLINE_COLORS, formatHeartRate, formatKm, formatMinutes, formatPacePer100m, formatPacePerKm,
+  approx, disciplineLabel, formatEstimateInline, DISCIPLINE_COLORS, formatHeartRate, formatKm, formatMinutes, formatPacePer100m, formatPacePerKm,
   formatPower, formatZoneRange, zoneBreakdown, zoneColor, ZONE_COLORS, zoneLabel,
 } from "../src/lib/endurance-format"
 
@@ -66,5 +66,20 @@ describe("endurance-format", () => {
     assert.equal(formatMinutes(2700), "45 min")
     assert.equal(formatKm(800), "800 m")
     assert.equal(formatKm(12500), "12,5 km")
+  })
+})
+
+describe("formatEstimateInline y disciplineLabel tolerante", () => {
+  it("duración y distancia, con ≈ si es estimada", () => {
+    assert.equal(formatEstimateInline({ durationSeconds: 2700, distanceMeters: 8500, estimated: true }), "≈45 min · 8,5 km")
+    assert.equal(formatEstimateInline({ durationSeconds: 5400, distanceMeters: 400, estimated: false }), "90 min · 400 m")
+  })
+  it("vacío sin datos", () => {
+    assert.equal(formatEstimateInline(null), "")
+    assert.equal(formatEstimateInline({ durationSeconds: 0, distanceMeters: 0 }), "")
+  })
+  it("disciplina nula es fuerza y la desconocida, resistencia", () => {
+    assert.equal(disciplineLabel(null), "Fuerza")
+    assert.equal(disciplineLabel("triathlon"), "Resistencia")
   })
 })

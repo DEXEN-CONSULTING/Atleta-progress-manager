@@ -146,7 +146,7 @@ function TemplatePreviewSheet({
           ))}
 
           {showContent && endurance && data && (
-            <EnduranceReadOnly discipline={data.discipline} note="Se puede asignar. El contenido aún no se muestra en la web." />
+            <EnduranceReadOnly discipline={data.discipline} lines={data.lines} estimate={data.estimate} note="Se puede asignar. Los pasos y la duración se estiman con ritmos por defecto." />
           )}
 
           {showContent && !endurance && exercises.length === 0 && (

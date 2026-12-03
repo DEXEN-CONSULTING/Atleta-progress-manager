@@ -34,8 +34,9 @@ export const DISCIPLINE_LABELS: Record<Discipline, string> = {
   run: "Carrera",
 }
 
-export function disciplineLabel(discipline: Discipline): string {
-  return DISCIPLINE_LABELS[discipline]
+/** Etiqueta de la disciplina; sin valor es fuerza y una desconocida cae en "Resistencia". */
+export function disciplineLabel(discipline: string | null | undefined): string {
+  return DISCIPLINE_LABELS[(discipline ?? "strength") as Discipline] ?? "Resistencia"
 }
 
 // ─── Valores ──────────────────────────────────────────────────────────────────
@@ -130,4 +131,15 @@ export function formatMinutes(seconds: number): string {
 /** `12,5 km`/`800 m` con coma decimal: usa la distancia de @atleta/endurance (punto) y la pasa a coma. */
 export function formatKm(meters: number): string {
   return formatDistance(meters).replace(".", ",")
+}
+
+/** Duración y distancia en una línea ("≈45 min · 8,5 km"); vacío si la estimación no trae datos. */
+export function formatEstimateInline(
+  e: { durationSeconds?: number | null; distanceMeters?: number | null; estimated?: boolean | null } | null | undefined,
+): string {
+  if (!e) return ""
+  const parts: string[] = []
+  if ((e.durationSeconds ?? 0) > 0) parts.push(formatDuration(e.durationSeconds!))
+  if ((e.distanceMeters ?? 0) > 0) parts.push(formatKm(e.distanceMeters!))
+  return parts.length === 0 ? "" : approx(parts.join(" · "), e.estimated ?? undefined)
 }

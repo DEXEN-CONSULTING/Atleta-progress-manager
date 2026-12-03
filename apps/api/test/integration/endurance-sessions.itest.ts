@@ -225,6 +225,17 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     assert.deepEqual(filtered.find((r) => r.id === sessions.multi!)?.lines, ["1 km Z3 (160–170 lpm)"])
   })
 
+  it("myProgress de una sesión de resistencia devuelve el shape vacío sin tocar el contenido v2; fuerza intacta", async () => {
+    const { athleteA } = fx.callers
+    const e = await athleteA.sessions.myProgress({ sessionId: sessions.v2! })
+    assert.equal(e.id, sessions.v2)
+    assert.equal(e.routineName, "Carrera Z3")
+    assert.deepEqual(e.exercises, [])
+    const f = await athleteA.sessions.myProgress({ sessionId: sessions.strength! })
+    assert.equal(f.routineName, "Fuerza")
+    assert.equal(f.exercises.length, 1)
+  })
+
   it("getZonesForDates resuelve igual que getEffectiveZones", async () => {
     const { getEffectiveZones, getZonesForDates } = await import("../../src/services/athlete-zones")
     const dates = [dPre, addDays(T, -61), addDays(T, -60), addDays(T, -11), addDays(T, -10), dV2, T, dFuture, addDays(T, 400)]

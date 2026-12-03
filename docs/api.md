@@ -151,7 +151,7 @@ Ver `docs/rutinas-compartidas.md`.
 | Procedimiento | Tipo | Descripción | Autorización |
 |---|---|---|---|
 | `share.forRoutine` | query | Enlace activo de la rutina y su resumen de uso. | Coach del equipo |
-| `share.createLink` | mutation | Generar el enlace (o devolver el vigente). Solo rutinas de entrenamiento. | Coach del equipo |
+| `share.createLink` | mutation | Generar el enlace (o devolver el vigente). Solo rutinas de entrenamiento de fuerza: las de resistencia dan `BAD_REQUEST` ("Compartir rutinas de resistencia por enlace aún no está disponible"). | Coach del equipo |
 | `share.revokeLink` | mutation | Desactivar el enlace. | Coach del equipo |
 | `share.listForTeam` | query | Enlaces activos del equipo, para mostrarlos junto a las sesiones. | Coach del equipo |
 | `share.attendance` | query | Asistencia del enlace: cada entrenamiento, quién lo hizo y su avance. | Coach del equipo |
