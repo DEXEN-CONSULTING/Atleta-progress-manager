@@ -1,0 +1,74 @@
+/* Expediente del atleta · Semana (T1.3). Usa los tokens de coach-ui.css; todo bajo .coach-ui. */
+.coach-ui .at-stack { display: grid; gap: 16px; margin-top: 16px; }
+.coach-ui .at-muted { color: var(--cu-ink2); font-size: 13px; margin: 0; }
+.coach-ui .at-h { margin: 0 0 12px; font-family: var(--cu-f-num); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.coach-ui .at-sub { margin: 4px 0 0; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .at-grow { flex: 1; }
+.coach-ui .at-state { display: grid; gap: 12px; }
+.coach-ui .at-state .at-h { margin: 0; }
+
+.coach-ui .at-head { display: grid; gap: 14px; }
+.coach-ui .at-who { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.coach-ui .at-avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: var(--cu-soft); border: 1px solid var(--cu-line); font-weight: 700; font-size: 18px;
+}
+.coach-ui .at-name { margin: 0; font-family: var(--cu-f-num); font-weight: 600; font-size: 38px; line-height: 1; }
+.coach-ui .at-selector { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; border-top: 1px solid var(--cu-line); padding-top: 8px; }
+.coach-ui .at-opt { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 12px; color: var(--cu-ink); text-decoration: none; }
+.coach-ui .at-opt:hover { background: var(--cu-soft); }
+.coach-ui .at-opt[aria-current="page"] { background: var(--cu-soft); font-weight: 700; }
+.coach-ui .at-opt-name { flex: 1; min-width: 0; }
+.coach-ui .at-opt-pct { font-size: 20px; font-weight: 700; }
+.coach-ui .at-flag { font-size: 12px; font-weight: 700; display: inline-flex; gap: 4px; }
+
+.coach-ui .at-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.coach-ui .at-tab { padding: 8px 18px; border-radius: var(--cu-r-pill); font-weight: 500; color: var(--cu-ink2); border: 1px solid transparent; }
+.coach-ui .at-tab-on { background: var(--cu-ink); color: #fff; }
+.coach-ui .at-tab[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+
+.coach-ui .at-weeknav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.coach-ui .at-range { font-weight: 600; padding: 0 6px; }
+
+.coach-ui .at-heroes { display: grid; gap: 20px; }
+@media (min-width: 640px) { .coach-ui .at-heroes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.coach-ui .at-days { display: grid; gap: 10px; grid-template-columns: repeat(1, minmax(0, 1fr)); }
+@media (min-width: 640px) { .coach-ui .at-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .coach-ui .at-days { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.coach-ui .at-day { display: grid; gap: 8px; align-content: start; padding: 10px; border-radius: 16px; background: var(--cu-soft); min-width: 0; }
+.coach-ui .at-day-today { outline: 2px solid var(--cu-ink); }
+.coach-ui .at-day-head { margin: 0; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .at-day-head b { font-size: 20px; color: var(--cu-ink); }
+.coach-ui .at-rest { padding: 6px 0; }
+.coach-ui .at-ses { background: var(--cu-card); border-radius: 12px; border-left: 4px solid var(--cu-ink); padding: 8px 10px; display: grid; gap: 2px; }
+.coach-ui .at-ses-top { display: flex; align-items: center; gap: 6px; }
+.coach-ui .at-ses-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+.coach-ui .at-cols { display: grid; gap: 16px; }
+@media (min-width: 900px) { .coach-ui .at-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.coach-ui .at-zblock + .at-zblock { margin-top: 16px; }
+.coach-ui .at-zname { margin: 0 0 6px; font-weight: 600; }
+.coach-ui .at-zlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.coach-ui .at-zrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px; align-items: center; gap: 8px; font-size: 13px; }
+.coach-ui .at-zlabel { font-weight: 700; }
+.coach-ui .at-ztrack { height: 14px; background: var(--cu-soft); border-radius: 7px; overflow: hidden; }
+.coach-ui .at-zfill { display: block; height: 100%; min-width: 0; }
+.coach-ui .at-zval { text-align: right; color: var(--cu-ink2); white-space: nowrap; }
+
+.coach-ui .at-total-line { margin: 0 0 4px; font-size: 28px; }
+.coach-ui .at-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+.coach-ui .at-table th, .coach-ui .at-table td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--cu-line); }
+.coach-ui .at-table thead th { border-top: 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .at-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+
+.coach-ui .at-voice { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.coach-ui .at-quote { padding: 12px 14px; border-radius: 16px; background: var(--cu-soft); }
+.coach-ui .at-quote-meta { margin: 0 0 4px; font-size: 12px; color: var(--cu-ink2); font-weight: 600; }
+.coach-ui .at-quote-text { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+
+.coach-ui .at-skel { background: var(--cu-card); border-radius: var(--cu-r-card); animation: at-pulse 1.4s ease-in-out infinite; }
+.coach-ui .at-skel-head { height: 110px; }
+.coach-ui .at-skel-block { height: 260px; }
+@keyframes at-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .coach-ui .at-skel { animation: none; } }

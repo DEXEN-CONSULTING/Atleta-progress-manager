@@ -132,7 +132,7 @@ function AthletesTable({ teamId, athletes }: { teamId: string; athletes: HomeAth
             <tbody>
               {rows.map((a) => (
                 <tr key={a.athleteId}>
-                  <th scope="row" className="ci-name">{a.name}</th>
+                  <th scope="row" className="ci-name"><a href={`/teams/${teamId}/coach/atletas/${a.athleteId}`}>{a.name}</a></th>
                   <td className="cu-num ci-pct">{a.compliance === null ? "—" : `${Math.round(a.compliance)}%`}</td>
                   {mode === "week" && (
                     <td>
