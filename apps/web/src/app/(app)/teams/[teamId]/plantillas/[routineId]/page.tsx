@@ -1,5 +1,6 @@
 "use client"
 
+import { FichaSesion } from "@/components/coach-ui/ficha-sesion/ficha-sesion"
 import { EnduranceReadOnly } from "@/components/endurance-readonly"
 import { isEndurance } from "@/lib/discipline"
 import Link from "next/link"
@@ -8,6 +9,7 @@ import { AiRoutineEditor } from "@/components/ai-routine-editor"
 import { ExercisePicker, type PickerExercise } from "@/components/exercise-picker"
 import { setsSummary, type ItemPreview } from "@/lib/ai-routine-diff"
 import { useFeature } from "@/lib/features"
+import type { EnduranceContent } from "@atleta/db/schema"
 import { KindSelector, type RoutineKind } from "@/lib/routine-kinds"
 import { usePublishTourSignal } from "@/lib/tour-signals"
 import { PageTransition, useRevealAfterEnter } from "@/components/page-transition"
@@ -255,6 +257,7 @@ export default function RoutinePage({ params }: { params: Promise<{ teamId: stri
   const { teamId, routineId } = use(params)
   const router = useRouter()
   const { data, isError } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
+  const fichaOn = useFeature("coach_dashboard")
   // Una plantilla de evaluación sin el flag no existe para este usuario
   useEffect(() => { if (isError) router.replace(`/teams/${teamId}/plantillas`) }, [isError, router, teamId])
   if (!data) return <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8"><RoutineEditorSkeleton /></div>
@@ -262,7 +265,9 @@ export default function RoutinePage({ params }: { params: Promise<{ teamId: stri
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
         <Link href={`/teams/${teamId}/plantillas`} className="text-sm text-muted-foreground hover:text-foreground">← Entrenamientos</Link>
-        <EnduranceReadOnly name={data.name} discipline={data.discipline} lines={data.lines} estimate={data.estimate} environment={data.endurance?.environment} />
+        {fichaOn
+          ? <FichaSesion name={data.name} discipline={data.discipline} endurance={data.endurance as EnduranceContent | null} estimate={data.estimate} />
+          : <EnduranceReadOnly name={data.name} discipline={data.discipline} lines={data.lines} estimate={data.estimate} environment={data.endurance?.environment} />}
       </div>
     )
   }

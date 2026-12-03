@@ -1,0 +1,17 @@
+/* Ficha de sesión (T1.6). Tokens de coach-ui.css; todo bajo .coach-ui. */
+.coach-ui.fs-root { background: var(--cu-card); color: var(--cu-ink); border: 1px solid var(--cu-line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.fs-title { font-size: 16px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.fs-meta { font-size: 12px; color: var(--cu-ink2); margin: 2px 0 0; }
+.fs-msg { font-size: 13px; color: var(--cu-ink2); margin: 0; }
+.fs-error { color: var(--cu-z7); }
+.fs-zonebar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--cu-soft); }
+.fs-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 11px; color: var(--cu-ink2); }
+.fs-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fs-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-top: 6px; padding-bottom: 6px; border-top: 1px solid var(--cu-line); font-size: 14px; }
+.fs-row:first-child { border-top: 0; }
+.fs-repeat .fs-text { font-weight: 600; }
+.fs-phase { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--cu-ink2); min-width: 96px; }
+.fs-zone { font-size: 12px; font-weight: 600; background: var(--cu-soft); border-radius: 999px; padding: 1px 8px; }
+.fs-note { flex-basis: 100%; font-size: 12px; color: var(--cu-ink2); }
+.fs-general-note { font-size: 12px; color: var(--cu-ink2); margin: 0; }
+.fs-foot { font-size: 11px; color: var(--cu-ink2); margin: 0; }

@@ -1,10 +1,12 @@
 "use client"
 
+import { FichaSesion } from "@/components/coach-ui/ficha-sesion/ficha-sesion"
 import { EnduranceReadOnly } from "@/components/endurance-readonly"
 import { isEndurance } from "@/lib/discipline"
 import { YouTubePlayer, YouTubeThumb } from "@/components/youtube-player"
 import { ZoneBar, ZoneLegend } from "@/components/zone-profile"
 import { useFeature } from "@/lib/features"
+import type { EnduranceContent } from "@atleta/db/schema"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
 import {
@@ -41,6 +43,7 @@ export function SessionView({ sessionId }: Props) {
   const router = useRouter()
   const { teamId } = useParams<{ teamId: string }>()
   const hasEvaluation = useFeature("evaluation")
+  const fichaOn = useFeature("coach_dashboard")
 
   const { data: session, refetch: refetchSession, isError } = trpc.sessions.get.useQuery({ id: sessionId }, { refetchInterval: 4000, retry: false })
   // Una sesión de evaluación sin el flag no existe para este usuario
@@ -58,13 +61,15 @@ export function SessionView({ sessionId }: Props) {
     return (
       <div className="max-w-2xl mx-auto w-full px-4 py-6 space-y-4">
         <Link href={`/teams/${session.teamId}/rutinas`} className="text-sm text-muted-foreground hover:text-foreground">← Entrenamientos</Link>
-        <EnduranceReadOnly
+        {fichaOn ? (
+          <FichaSesion name={session.routineName ?? "Entrenamiento"} discipline={session.discipline} endurance={session.endurance as EnduranceContent | null} estimate={session.estimate} />
+        ) : <EnduranceReadOnly
           name={session.routineName ?? "Entrenamiento"}
           discipline={session.discipline}
           lines={session.lines}
           estimate={session.estimate}
           environment={session.endurance?.environment}
-        />
+        />}
       </div>
     )
   }
