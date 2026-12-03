@@ -1,5 +1,6 @@
 import { createCallerFactory, router } from "../trpc"
 import { dashboardRouter } from "./dashboard"
+import { eventsRouter } from "./events"
 import { exercisesRouter } from "./exercises"
 import { featuresRouter } from "./features"
 import { groupsRouter } from "./groups"
@@ -12,9 +13,11 @@ import { plansRouter } from "./plans"
 import { preferencesRouter } from "./preferences"
 import { rmsRouter } from "./rms"
 import { routinesRouter } from "./routines"
+import { seasonsRouter } from "./seasons"
 import { sessionsRouter } from "./sessions"
 import { shareRouter } from "./share"
 import { teamsRouter } from "./teams"
+import { testsRouter } from "./tests"
 import { zonesRouter } from "./zones"
 
 export const appRouter = router({
@@ -35,6 +38,9 @@ export const appRouter = router({
   loadModel: loadModelRouter,
   insights: insightsRouter,
   dashboard: dashboardRouter,
+  seasons: seasonsRouter,
+  events: eventsRouter,
+  tests: testsRouter,
 })
 
 export type AppRouter = typeof appRouter

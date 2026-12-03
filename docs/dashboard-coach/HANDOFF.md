@@ -73,3 +73,8 @@ Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, 
 - **La migración `0013_skinny_slipstream` está tomada** (la última pasa a ser 0013; quien mergee después regenera la suya).
 - Agrega tablas `season`, `season_phase`, `team_event`, `season_event`, `athlete_test`, `season_template` y las columnas `training_plan_assignment.season_id` (FK set null) y `.phase`. Enums nuevos: `season_status`, `event_modality`, `event_priority`, `athlete_test_kind`, `athlete_test_status` (reusa `season_phase_kind`). Solo aditiva; no cambia contratos. Flag nuevo `seasons` (exige `endurance` + `training_plans`).
 - En BD: una sola A por temporada (índice único parcial), CHECKs de fechas y de fuerza en tests. Sin traslape de fases queda para la API (T4.2): un EXCLUDE exige `btree_gist`.
+
+## T4.2 hecha — API de temporada (2026-12-03)
+- Flag `seasons`; coach escribe, atleta lee lo suyo. `seasons.{list,get,create,update,archive,setPhases,upsertPhase,removePhase}` (fases sin traslape y dentro de la temporada; `get` trae fases, eventos y tests), `events.{list,create,update,delete,assign,unassign}` (una sola A por temporada: `CONFLICT`).
+- `tests.{list,get,schedule,update,recordResult,cancel,delete}`: fuerza prohibida; el resultado debe traer el dato del tipo (ftp, ritmo de umbral, css, FC máx.). Proponer zonas desde el test queda para T4.3.
+- Reglas puras en `services/season-rules.ts`, acceso en `services/seasons.ts`; pruebas `test/services/season-rules.test.ts` y `test/integration/seasons.itest.ts`.
