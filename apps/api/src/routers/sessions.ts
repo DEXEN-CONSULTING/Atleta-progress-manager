@@ -313,6 +313,7 @@ export const sessionsRouter = router({
           sessionStatus: trainingSession.status,
           athleteStatus: athleteSession.status,
           completedAt: athleteSession.completedAt,
+          rpe: athleteSession.rpe,
           startedAt: trainingSession.startedAt,
           scheduledDate: trainingSession.scheduledDate,
           kind: trainingSession.kind,
@@ -370,6 +371,7 @@ export const sessionsRouter = router({
           // Una evaluación futura ya nace "active" para el atleta; mientras el coach no la active, está programada
           status: r.category === "evaluation" && r.sessionStatus === "scheduled" && r.athleteStatus === "active" ? "scheduled" : r.athleteStatus,
           completedAt: r.completedAt ? r.completedAt.toISOString() : null,
+          rpe: r.rpe,
           exerciseCount: flattenContent(r.content).length,
           discipline: r.discipline,
           estimate: viewOf.get(r.sessionId)?.estimate ?? null,

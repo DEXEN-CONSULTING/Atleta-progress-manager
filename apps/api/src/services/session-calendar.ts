@@ -24,6 +24,8 @@ export type MyCalendarItem = {
   /** Estado del atleta (no el agregado de la sesión). */
   status: "scheduled" | "active" | "completed" | "cancelled"
   completedAt: string | null
+  /** RPE (1–10) que el atleta registró al terminar; null si no lo puso o no está terminada. */
+  rpe: number | null
   exerciseCount: number
   /** `strength` o la disciplina de resistencia de la sesión. */
   discipline: Discipline

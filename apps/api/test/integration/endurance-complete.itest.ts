@@ -106,6 +106,10 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     const mine = (await athleteA.sessions.myList({ teamId })).find((x) => x.id === id)
     assert.equal(mine?.rpe, 7)
     assert.equal(mine?.comment, "Buen ritmo, piernas pesadas")
+    // myCalendar (tarjeta de la app) trae el rpe; una pendiente lo trae null
+    const inCalendar = (await athleteA.sessions.myCalendar({ from: T, to: T, localDate: T })).find((x) => x.sessionId === id)
+    assert.equal(inCalendar?.status, "completed")
+    assert.equal(inCalendar?.rpe, 7)
     // sessions.list del coach (withAssignedAthletes)
     const listed = (await coachA.sessions.list({ teamId })).find((x) => x.id === id)
     assert.equal(listed?.athletes[0]?.rpe, 7)
