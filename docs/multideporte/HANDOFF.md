@@ -118,7 +118,7 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Semana: números héroe (cumplimiento, RPE medio, sRPE con deltas contra la semana previa), fila L–D con estado por forma, tabla programado/terminado por disciplina, barras por zona y comentarios. Lógica pura en `lib/athlete-week-view.ts`.
 - Zonas: tres disciplinas, referencia grande, barra a escala, tabla editable con recálculo (`zones.template`) y celdas manuales marcadas, guardado con vigencia y confirmación, historial en solo lectura. Lógica pura en `lib/zones-table.ts`.
 - Ficha de resistencia mejorada (`components/endurance-readonly.tsx`): color de disciplina, ambiente, barra de intensidad y pasos.
-- Pruebas: `test/athlete-week-view.test.ts`, `test/zones-table.test.ts`, `test/endurance-format.test.ts`. Huecos de API (no tocados): ver el reporte de P6b (`athleteWeek` sin sesiones por día; historial de zonas sin referencia; sin cumplimiento por lote para la lista).
+- Pruebas: `test/athlete-week-view.test.ts`, `test/zones-table.test.ts`, `test/endurance-format.test.ts`.
 
 ### Prueba real con Claude contra el entorno multideporte (pendiente)
 
@@ -158,9 +158,7 @@ Aún no hay vista previa de diseño hecha: se empezó y se detuvo para que otra 
 
 ## Siguiente paso
 
-**Estado (2026-12-03):** P5 (app móvil) hecho en código con el diseño "lista compacta" (D55): tarjeta en el día, vista de resistencia de solo lectura, hoja de RPE y comentario, y "Mis zonas" en el Perfil; verificado con typecheck y bundle de Android, **pendiente el APK de testing** (push a `testing` con el flag `endurance`) y la prueba en un teléfono. P6 parte A hecha (P6a, P6c, P6d, P6e y arreglos de la revisión); P6 parte B espera diseño. D54: del rediseño del dashboard del coach, la fase 1 solo incluye el Expediente (Semana y Zonas); el resto pasa a la fase 1b.
-
-**P6** (web) queda por hacer; P5 ya está. P6 crea vistas, componentes y flujos nuevos, así que según las skills del repo (`.claude/skills/design-preview`) hay que ofrecer un **design-preview** (mínimo tres opciones) y que el usuario elija antes de escribir código de UI. Antes o en paralelo: la prueba real de P4 con Claude (sección anterior). Después: P7 (piloto).
+**Estado (2026-12-03):** P5 (app móvil, D55) y P6 (web del coach: Expediente con Semana y Zonas, D56, y los huecos de API de D57) están hechos en código; el diseño de la web se resolvió con D54/D56. Pendientes antes del piloto: (1) el **APK de testing** (push a `testing` con el flag `endurance`) y la **prueba en un teléfono**; (2) la **prueba real del MCP con Claude** (sección anterior). Después: **P7** (piloto). Plan e Historial del expediente quedan para la fase 1b (D54).
 
 ## Reglas del proyecto que aplican
 

@@ -13,6 +13,20 @@ Lo que ve la persona usa estos nombres. Los nombres internos no cambian.
 
 "Rutina" ya no se usa como sinónimo en textos visibles: se dice "entrenamiento".
 
+## Resistencia: ambientes
+
+Español de México, igual en la web (`apps/web/src/lib/endurance-format.ts`) y en la app (`apps/mobile/src/lib/endurance.ts`). Ambientes reales: `ENDURANCE_ENVIRONMENTS` en la API.
+
+| Valor interno | Se muestra |
+|---|---|
+| `pool_25` / `pool_50` (natación) | **Alberca 25 m** / **Alberca 50 m** (no "piscina") |
+| `open_water` | **Aguas abiertas** |
+| `indoor` en ciclismo | **Rodillo** |
+| `indoor` en carrera | **Caminadora** (no "bajo techo") |
+| `outdoor` | **Exterior** |
+| `track` | **Pista** |
+| `trail` | **Sendero** |
+
 ## Navegación
 
 - Coach: Equipo · Entrenamientos · Ejercicios · Explorar · Atletas (solo con el flag `endurance`: expediente con Semana y Zonas) · Progreso (solo con el flag `progress`).
