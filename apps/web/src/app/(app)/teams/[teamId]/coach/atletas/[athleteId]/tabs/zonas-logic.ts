@@ -33,6 +33,29 @@ export type ZoneRowData = {
   version: number | null
   /** Nº de zonas del atleta ≠ el del modelo del equipo. */
   stale: boolean
+  /** Semanas enteras desde `effectiveFrom`; null si no se pasó `today` o la fecha no es válida. */
+  ageWeeks: number | null
+  /** Más de 8 semanas desde la última versión (V39): conviene retestear. */
+  old: boolean
+}
+
+/** Umbral de "zonas viejas" por antigüedad (V39). */
+export const OLD_ZONES_WEEKS = 8
+const WEEK_MS = 7 * 86_400_000
+
+/** Semanas enteras entre `effectiveFrom` y `today` (YYYY-MM-DD, UTC); null si alguna fecha es inválida. */
+export function zoneAgeWeeks(effectiveFrom: string, today: string): number | null {
+  const a = Date.parse(`${effectiveFrom.slice(0, 10)}T00:00:00Z`)
+  const b = Date.parse(`${today.slice(0, 10)}T00:00:00Z`)
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null
+  return Math.max(0, Math.floor((b - a) / WEEK_MS))
+}
+
+/** Estrictamente más de 8 semanas (8 semanas justas aún no es vieja). */
+export function isOldZones(effectiveFrom: string, today: string): boolean {
+  const a = Date.parse(`${effectiveFrom.slice(0, 10)}T00:00:00Z`)
+  const b = Date.parse(`${today.slice(0, 10)}T00:00:00Z`)
+  return Number.isFinite(a) && Number.isFinite(b) && b - a > OLD_ZONES_WEEKS * WEEK_MS
 }
 
 const range = (min: number | undefined, max: number | undefined, f: (n: number) => string, unit: string): string | null => {
@@ -87,7 +110,7 @@ export function versionNumber(history: ZoneVersion[], d: ZoneDisc, effectiveFrom
 }
 
 /** Una fila por disciplina con zonas (en el orden natación, ciclismo, carrera). Sin zonas guardadas no hay fila. */
-export function buildZoneRows(list: ZonesList, modelCount: number | null): ZoneRowData[] {
+export function buildZoneRows(list: ZonesList, modelCount: number | null, today?: string): ZoneRowData[] {
   const rows: ZoneRowData[] = []
   for (const d of ZONE_DISCS) {
     const set = list.current.find((c) => c.discipline === d)
@@ -103,6 +126,8 @@ export function buildZoneRows(list: ZonesList, modelCount: number | null): ZoneR
       effectiveFrom: set.effectiveFrom,
       version: versionNumber(list.history, d, set.effectiveFrom),
       stale: isStaleZoneCount(set.zones.length, modelCount),
+      ageWeeks: today ? zoneAgeWeeks(set.effectiveFrom, today) : null,
+      old: today ? isOldZones(set.effectiveFrom, today) : false,
     })
   }
   return rows
@@ -119,6 +144,17 @@ export function staleMessage(rows: ZoneRowData[], modelCount: number | null): st
   return `Zonas viejas: el equipo usa ${modelCount} zonas y estas tienen otro número: ${names}. Recalcúlalas para que la carga sea comparable.`
 }
 
+/** Aviso por antigüedad (V39): disciplinas con zonas de hace más de 8 semanas; null si ninguna. */
+export function oldZonesMessage(rows: ZoneRowData[]): string | null {
+  const old = rows.filter((r) => r.old)
+  if (old.length === 0) return null
+  const names = old.map((r) => `${r.label} (${r.ageWeeks ?? "8+"} sem)`).join(", ")
+  return `Zonas viejas: llevan más de ${OLD_ZONES_WEEKS} semanas sin actualizarse: ${names}. Conviene testear antes de que la carga estimada pierda sentido.`
+}
+
+/** Fecha de hoy en UTC (YYYY-MM-DD) para el aviso cuando la vista no trae `today` del API. */
+export const todayIso = (now: Date = new Date()): string => now.toISOString().slice(0, 10)
+
 // ── Vista de equipo ──────────────────────────────────────────────────────────
 
 export type TeamZoneAthlete = { athleteId: string; name: string }
@@ -128,10 +164,13 @@ export function sortTeamZones(athletes: TeamZoneAthlete[], staleIds: ReadonlySet
   return [...athletes].sort((a, b) => Number(staleIds.has(b.athleteId)) - Number(staleIds.has(a.athleteId)) || a.name.localeCompare(b.name, "es"))
 }
 
-export function teamZonesSummary(total: number, stale: number): string {
+export function teamZonesSummary(total: number, stale: number, old = 0): string {
   if (total === 0) return "Aún no hay atletas en el equipo."
-  if (stale === 0) return "Todas las zonas están al día con el modelo del equipo."
-  return `${stale} de ${total} ${total === 1 ? "atleta" : "atletas"} por actualizar.`
+  const parts: string[] = []
+  if (stale > 0) parts.push(`${stale} de ${total} ${total === 1 ? "atleta" : "atletas"} por actualizar`)
+  if (old > 0) parts.push(`${old} con zonas viejas (más de ${OLD_ZONES_WEEKS} semanas)`)
+  if (parts.length === 0) return "Todas las zonas están al día con el modelo del equipo."
+  return `${parts.join("; ")}.`
 }
 
 // ── Tests → zonas (T4.3, V27/V51/V61) ────────────────────────────────────────

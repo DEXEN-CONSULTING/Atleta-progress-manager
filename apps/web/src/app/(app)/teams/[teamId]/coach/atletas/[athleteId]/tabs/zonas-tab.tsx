@@ -11,7 +11,7 @@ import { trpc } from "@/lib/trpc/client"
 import { useEffect, useState } from "react"
 import { formatEffectiveFrom } from "../../../ajustes/status"
 import {
-  asZoneCount, buildProposalRows, buildTestRows, buildZoneRows, describeZonesError, editZone, formatEditValue, primaryKeys, staleMessage,
+  asZoneCount, buildProposalRows, buildTestRows, buildZoneRows, describeZonesError, editZone, formatEditValue, oldZonesMessage, primaryKeys, staleMessage, todayIso,
   zonesChanged, zonesEditError, type ProposalLike, type ProposalZone, type TestLike, type TestRowData, type ZoneRowData, type ZonesList,
 } from "./zonas-logic"
 import "./zonas.css"
@@ -38,7 +38,7 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
   }
 
   const modelCount = modelQ.data?.model?.zoneCount ?? null
-  const rows = buildZoneRows(listQ.data as unknown as ZonesList, modelCount)
+  const rows = buildZoneRows(listQ.data as unknown as ZonesList, modelCount, todayIso())
   if (rows.length === 0) {
     return (
       <div className="zn-stack">
@@ -51,9 +51,11 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
     )
   }
   const warn = staleMessage(rows, modelCount)
+  const oldWarn = oldZonesMessage(rows)
   return (
     <div className="zn-stack">
       {warn && <p className="zn-warn" role="status">{warn}</p>}
+      {oldWarn && <p className="zn-warn" role="status">{oldWarn}</p>}
       <Card>
         <div className="zn-table">
           {rows.map((r) => <ZoneRow key={r.discipline} row={r} />)}
@@ -78,6 +80,7 @@ export function ZoneRow({ row, compact = false }: { row: ZoneRowData; compact?: 
           <span className="zn-muted">Sin referencia guardada</span>
         )}
         {row.stale && <span className="zn-tag">Zonas viejas · {row.count} zonas</span>}
+        {row.old && <span className="zn-tag">Zonas viejas · {row.ageWeeks ?? "8+"} sem</span>}
         <span className="zn-meta">
           Desde {formatEffectiveFrom(row.effectiveFrom)}{row.version ? ` · versión ${row.version}` : ""}
         </span>

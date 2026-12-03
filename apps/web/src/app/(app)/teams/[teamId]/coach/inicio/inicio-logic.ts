@@ -196,3 +196,25 @@ export function sessionMarks(s: HomeSessions): MarkStatus[] {
 export function sessionsText(s: HomeSessions): string {
   return `${s.completed} de ${s.planned} hechas`
 }
+
+// ── Acciones rápidas móviles (V9, T1.8) ──────────────────────────────────────
+
+export type QuickAction = { key: string; label: string; href: string }
+
+/**
+ * Acciones rápidas de un pendiente, solo con rutas que ya existen: ver la sesión (y sus comentarios),
+ * asignar una sesión cuando falta plan y abrir el expediente. La primera es la principal.
+ */
+export function quickActions(p: HomePending, teamId: string): QuickAction[] {
+  const expediente: QuickAction = { key: "expediente", label: "Expediente", href: `/teams/${teamId}/coach/atletas/${p.athleteId}` }
+  const session: QuickAction | null = p.sessionId
+    ? { key: "sesion", label: p.kind === "new_comment" ? "Ver comentario" : "Ver sesión", href: `/teams/${teamId}/sesiones/${p.sessionId}` }
+    : null
+  if (p.kind === "no_plan_next_week") {
+    return [{ key: "asignar", label: "Asignar sesión", href: `/teams/${teamId}/sesiones/new?category=training` }, expediente]
+  }
+  return session ? [session, expediente] : [expediente]
+}
+
+/** Aria-label de una acción rápida: incluye el atleta para lectores de pantalla. */
+export const quickActionLabel = (a: QuickAction, athleteName: string): string => `${a.label}: ${athleteName}`

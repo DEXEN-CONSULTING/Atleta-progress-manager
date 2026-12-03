@@ -63,3 +63,12 @@
   .coach-ui .ci-table td[data-label] { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .coach-ui .ci-table td[data-label]::before { content: attr(data-label); font-size: 12px; font-weight: 600; color: var(--cu-ink2); }
 }
+
+/* Acciones rápidas móviles (V9): en pantallas angostas el pendiente muestra sus acciones; en escritorio queda "Ver". */
+.coach-ui .ci-actions { display: none; }
+@media (max-width: 639px) {
+  .coach-ui .ci-quick-desktop { display: none; }
+  .coach-ui .ci-actions { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+  .coach-ui .ci-quick-main, .coach-ui .ci-quick-alt { flex: 1 1 120px; }
+  .coach-ui .ci-quick-alt { background: var(--cu-soft); color: var(--cu-ink); border: 1px solid var(--cu-line); }
+}

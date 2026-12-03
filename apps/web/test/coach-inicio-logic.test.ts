@@ -71,3 +71,19 @@ describe("inicio logic", () => {
     assert.deepEqual(sessionMarks({ planned: 5, completed: 2, skipped: 1, pending: 2, overdue: 1 }), ["done", "done", "skipped", "missed", "pending"])
   })
 })
+
+import { quickActions } from "../src/app/(app)/teams/[teamId]/coach/inicio/inicio-logic"
+
+describe("acciones rápidas móviles (V9)", () => {
+  const base = { athleteId: "a1", athleteName: "Ana" }
+  it("comentario o sesión no hecha: ver sesión primero, expediente después", () => {
+    const a = quickActions({ ...base, kind: "new_comment", sessionId: "s1" }, "t1")
+    assert.deepEqual(a.map((x) => x.href), ["/teams/t1/sesiones/s1", "/teams/t1/coach/atletas/a1"])
+    assert.equal(a[0].label, "Ver comentario")
+    assert.equal(quickActions({ ...base, kind: "missed_session", sessionId: "s1" }, "t1")[0].label, "Ver sesión")
+  })
+  it("sin plan: asignar sesión; sin sesión: solo expediente", () => {
+    assert.equal(quickActions({ ...base, kind: "no_plan_next_week" }, "t1")[0].href, "/teams/t1/sesiones/new?category=training")
+    assert.deepEqual(quickActions({ ...base, kind: "no_zones" }, "t1").map((x) => x.key), ["expediente"])
+  })
+})

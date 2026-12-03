@@ -7,7 +7,7 @@ import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import {
   type DashboardHome, type HomeAthlete, PENDING_LABEL, filterAthletes, loadText, longDate, mesoText, minutesText,
-  pendingText, sessionMarks, sessionsText, sortAthletes, sortPendings, teamSummary,
+  pendingText, quickActionLabel, quickActions, sessionMarks, sessionsText, sortAthletes, sortPendings, teamSummary,
 } from "./inicio-logic"
 import "./inicio.css"
 
@@ -85,7 +85,12 @@ function InicioContent({ teamId, home }: { teamId: string; home: DashboardHome }
                   <b>{p.athleteName}</b>
                   <span className="ci-muted">{pendingText(p)}</span>
                 </span>
-                <a className="ci-quick" href={`/teams/${teamId}/coach/atletas/${p.athleteId}`} aria-label={`Abrir expediente de ${p.athleteName}`}>Ver</a>
+                <span className="ci-actions" aria-label={`Acciones rápidas para ${p.athleteName}`}>
+                  {quickActions(p, teamId).map((a, j) => (
+                    <a key={a.key} className={j === 0 ? "ci-quick ci-quick-main" : "ci-quick ci-quick-alt"} href={a.href} aria-label={quickActionLabel(a, p.athleteName)}>{a.label}</a>
+                  ))}
+                </span>
+                <a className="ci-quick ci-quick-desktop" href={`/teams/${teamId}/coach/atletas/${p.athleteId}`} aria-label={`Abrir expediente de ${p.athleteName}`}>Ver</a>
               </li>
             ))}
           </ul>

@@ -7,7 +7,7 @@ import { Card, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import type { DashboardHome } from "../inicio/inicio-logic"
 import { ZoneRow } from "../atletas/[athleteId]/tabs/zonas-tab"
-import { buildZoneRows, sortTeamZones, teamZonesSummary, type ZonesList } from "../atletas/[athleteId]/tabs/zonas-logic"
+import { OLD_ZONES_WEEKS, buildZoneRows, sortTeamZones, teamZonesSummary, type ZonesList } from "../atletas/[athleteId]/tabs/zonas-logic"
 import "../atletas/[athleteId]/tabs/zonas.css"
 
 export function ZonasEquipoView({ teamId }: { teamId: string }) {
@@ -44,7 +44,7 @@ export function ZonasEquipoView({ teamId }: { teamId: string }) {
       <Card>
         <div className="zn-team">
           {sorted.map((a) => (
-            <TeamRow key={a.athleteId} teamId={teamId} athleteId={a.athleteId} name={a.name} stale={staleIds.has(a.athleteId)} modelCount={modelCount} />
+            <TeamRow key={a.athleteId} teamId={teamId} athleteId={a.athleteId} name={a.name} stale={staleIds.has(a.athleteId)} modelCount={modelCount} today={(homeQ.data as DashboardHome).today} />
           ))}
         </div>
       </Card>
@@ -52,14 +52,15 @@ export function ZonasEquipoView({ teamId }: { teamId: string }) {
   )
 }
 
-function TeamRow({ teamId, athleteId, name, stale, modelCount }: { teamId: string; athleteId: string; name: string; stale: boolean; modelCount: number | null }) {
+function TeamRow({ teamId, athleteId, name, stale, modelCount, today }: { teamId: string; athleteId: string; name: string; stale: boolean; modelCount: number | null; today: string }) {
   const q = trpc.zones.list.useQuery({ teamId, athleteId })
-  const rows = q.data ? buildZoneRows(q.data as unknown as ZonesList, modelCount) : []
+  const rows = q.data ? buildZoneRows(q.data as unknown as ZonesList, modelCount, today) : []
   return (
     <div className="zn-team-row" data-stale={stale}>
       <a className="zn-team-name" href={`/teams/${teamId}/coach/atletas/${athleteId}`}>
         {name}
         {stale && <span className="zn-tag">Por actualizar</span>}
+        {rows.some((r) => r.old) && <span className="zn-tag">Zonas viejas · más de {OLD_ZONES_WEEKS} sem</span>}
       </a>
       <div className="zn-mini">
         {q.isLoading ? (
@@ -71,7 +72,7 @@ function TeamRow({ teamId, athleteId, name, stale, modelCount }: { teamId: strin
         ) : (
           rows.map((r) => (
             <div className="zn-mini-line" key={r.discipline}>
-              <span>{r.label}{r.stale ? ` · ${r.count}z` : ""}</span>
+              <span>{r.label}{r.stale ? ` · ${r.count}z` : ""}{r.old ? ` · ${r.ageWeeks ?? "8+"} sem` : ""}</span>
               <ZoneRow row={r} compact />
             </div>
           ))

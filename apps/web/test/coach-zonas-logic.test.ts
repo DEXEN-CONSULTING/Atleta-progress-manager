@@ -110,3 +110,31 @@ describe("tests → zonas (T4.3)", () => {
     assert.equal(describeZonesError(new Error("x")), "x")
   })
 })
+
+import { OLD_ZONES_WEEKS, isOldZones, oldZonesMessage, zoneAgeWeeks } from "../src/app/(app)/teams/[teamId]/coach/atletas/[athleteId]/tabs/zonas-logic"
+
+describe("zonas viejas por antigüedad (V39)", () => {
+  it("edad en semanas enteras y umbral estricto de 8", () => {
+    assert.equal(OLD_ZONES_WEEKS, 8)
+    assert.equal(zoneAgeWeeks("2026-01-01", "2026-01-15"), 2)
+    assert.equal(zoneAgeWeeks("2026-01-01T10:00:00Z", "2026-01-08"), 1)
+    assert.equal(zoneAgeWeeks("basura", "2026-01-08"), null)
+    assert.equal(isOldZones("2026-01-01", "2026-02-26"), false) // 56 días = 8 semanas justas
+    assert.equal(isOldZones("2026-01-01", "2026-02-27"), true)
+    assert.equal(isOldZones("x", "2026-02-27"), false)
+  })
+  it("buildZoneRows marca old solo con today y el mensaje lista disciplinas", () => {
+    assert.equal(buildZoneRows(list, null)[0].old, false)
+    const rows = buildZoneRows(list, null, "2026-04-01")
+    const s = rows.find((r) => r.discipline === "swim")!
+    const b = rows.find((r) => r.discipline === "bike")!
+    assert.equal(s.old, true)
+    assert.equal(b.old, false)
+    assert.match(oldZonesMessage(rows) ?? "", /Natación/)
+    assert.equal(oldZonesMessage([b]), null)
+  })
+  it("resumen de equipo incluye zonas viejas", () => {
+    assert.match(teamZonesSummary(5, 0, 2), /2 con zonas viejas/)
+    assert.equal(teamZonesSummary(5, 0, 0), "Todas las zonas están al día con el modelo del equipo.")
+  })
+})
