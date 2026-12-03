@@ -88,6 +88,8 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
         {applying && <AplicarDialog teamId={teamId} planId={planId} onClose={() => setApplying(false)} />}
       </div>
 
+      <p className="cons-desktop-note" role="note">Edita desde escritorio: en el móvil el constructor es solo de consulta.</p>
+
       {error && (
         <div className="cons-err cons-banner" role="alert">
           {error}{" "}

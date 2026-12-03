@@ -130,3 +130,7 @@
 .coach-ui .cons-btn:disabled { opacity: .5; cursor: default; }
 .coach-ui .cons-btn svg { width: 14px; height: 14px; }
 .coach-ui .cons-issues { margin: 0; padding: 8px 12px 8px 28px; background: #fdeceb; border-radius: 12px; color: #8a1c2b; font-size: 12.5px; }
+
+/* Móvil (T1.8, V9): el constructor es solo de consulta */
+.coach-ui .cons-desktop-note { display: block; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: #fff3e6; border: 1px solid var(--cu-z5); font-size: 14px; font-weight: 600; }
+@media (min-width: 1024px) { .coach-ui .cons-desktop-note { display: none; } }

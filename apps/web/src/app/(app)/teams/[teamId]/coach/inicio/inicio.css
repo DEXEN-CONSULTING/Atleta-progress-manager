@@ -43,3 +43,23 @@
 .coach-ui .ci-skel-tall { height: 280px; }
 @keyframes ci-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .coach-ui .ci-skel { animation: none; } }
+
+/* Móvil (T1.8): acción rápida por pendiente y tabla que colapsa a tarjetas */
+.coach-ui .ci-quick {
+  flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: var(--cu-r-pill);
+  background: var(--cu-ink); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none;
+}
+@media (max-width: 639px) {
+  .coach-ui .ci-pending { flex-wrap: wrap; }
+  .coach-ui .ci-pending-body { flex: 1 1 140px; }
+  .coach-ui .ci-name a { display: inline-flex; align-items: center; min-height: 44px; }
+  .coach-ui .ci-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .coach-ui .ci-table, .coach-ui .ci-table tbody, .coach-ui .ci-table tr, .coach-ui .ci-table th, .coach-ui .ci-table td { display: block; }
+  .coach-ui .ci-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .coach-ui .ci-table tr { padding: 12px 0; border-top: 1px solid var(--cu-line); }
+  .coach-ui .ci-table tr:first-child { border-top: 0; }
+  .coach-ui .ci-table th, .coach-ui .ci-table td { border-top: 0; padding: 4px 0; }
+  .coach-ui .ci-table td[data-label] { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .coach-ui .ci-table td[data-label]::before { content: attr(data-label); font-size: 12px; font-weight: 600; color: var(--cu-ink2); }
+}

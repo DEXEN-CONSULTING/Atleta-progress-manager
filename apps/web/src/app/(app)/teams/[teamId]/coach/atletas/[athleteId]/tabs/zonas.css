@@ -24,3 +24,5 @@
 .coach-ui .zn-mini { display: grid; gap: 6px; }
 .coach-ui .zn-mini-line { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--cu-ink2); }
 @media (max-width: 640px) { .coach-ui .zn-team-row { grid-template-columns: 1fr; } }
+
+@media (max-width: 640px) { .coach-ui .zn-team-name { min-height: 44px; } .coach-ui .zn-meta { margin-left: 0; } .coach-ui .zn-mini-line { grid-template-columns: 72px minmax(0, 1fr); } }

@@ -246,3 +246,15 @@
   margin: 0; width: fit-content; padding: 6px 14px; border: 1px dashed var(--cu-ink2);
   border-radius: var(--cu-r-pill); font-size: 13px; font-weight: 600; color: var(--cu-ink2);
 }
+
+/* ---------- Móvil (T1.8, V9): consulta y acciones rápidas, objetivos táctiles ≥44 px ---------- */
+.coach-ui .cu-main { overflow-x: clip; }
+@media (max-width: 1023px) {
+  .coach-ui .cu-pill { min-height: 44px; }
+  .coach-ui .cu-bottom .cu-nav { min-height: 48px; }
+  .coach-ui .cu-ajustes-item { min-height: 56px; }
+  .coach-ui .cu-title { font-size: 30px; }
+  .coach-ui .cu-hero-value { font-size: 48px; }
+  .coach-ui .cu-card-base { padding: 18px; }
+  .coach-ui .cu-row { gap: 8px; }
+}

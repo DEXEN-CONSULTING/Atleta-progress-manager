@@ -72,3 +72,15 @@
 .coach-ui .at-skel-block { height: 260px; }
 @keyframes at-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .coach-ui .at-skel { animation: none; } }
+
+/* Móvil (T1.8): pestañas con scroll horizontal, objetivos táctiles ≥44 px */
+.coach-ui .at-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.coach-ui .at-tabs::-webkit-scrollbar { display: none; }
+.coach-ui .at-tab { flex: none; min-height: 44px; white-space: nowrap; }
+.coach-ui .at-opt { min-height: 44px; }
+.coach-ui .at-ses, .coach-ui .at-quote { min-width: 0; }
+@media (max-width: 639px) {
+  .coach-ui .at-name { font-size: 30px; overflow-wrap: anywhere; }
+  .coach-ui .at-who-text { min-width: 0; flex: 1 1 160px; }
+  .coach-ui .at-table th, .coach-ui .at-table td { padding: 10px 6px; }
+}

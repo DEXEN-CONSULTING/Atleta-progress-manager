@@ -85,6 +85,7 @@ function InicioContent({ teamId, home }: { teamId: string; home: DashboardHome }
                   <b>{p.athleteName}</b>
                   <span className="ci-muted">{pendingText(p)}</span>
                 </span>
+                <a className="ci-quick" href={`/teams/${teamId}/coach/atletas/${p.athleteId}`} aria-label={`Abrir expediente de ${p.athleteName}`}>Ver</a>
               </li>
             ))}
           </ul>
@@ -133,21 +134,21 @@ function AthletesTable({ teamId, athletes }: { teamId: string; athletes: HomeAth
               {rows.map((a) => (
                 <tr key={a.athleteId}>
                   <th scope="row" className="ci-name"><a href={`/teams/${teamId}/coach/atletas/${a.athleteId}`}>{a.name}</a></th>
-                  <td className="cu-num ci-pct">{a.compliance === null ? "—" : `${Math.round(a.compliance)}%`}</td>
+                  <td className="cu-num ci-pct" data-label="Cumplimiento">{a.compliance === null ? "—" : `${Math.round(a.compliance)}%`}</td>
                   {mode === "week" && (
-                    <td>
+                    <td data-label="Sesiones">
                       <span className="ci-marks" role="img" aria-label={sessionsText(a.sessions)} title={sessionsText(a.sessions)}>
                         {sessionMarks(a.sessions).map((s, i) => <StatusMark key={i} status={s} size={16} />)}
                         {a.sessions.planned === 0 && <span className="ci-muted">Sin sesiones</span>}
                       </span>
                     </td>
                   )}
-                  <td>
+                  <td data-label="Carga">
                     <span>{loadText(a.load)}</span>
                     <span className="ci-muted ci-block">{minutesText(a.load)}</span>
                   </td>
-                  {mode === "list" && <td className="ci-muted">{mesoText(a.mesocycle)}</td>}
-                  <td>
+                  {mode === "list" && <td className="ci-muted" data-label="Meso">{mesoText(a.mesocycle)}</td>}
+                  <td data-label="Atención">
                     {a.attention ? (
                       <span className="ci-flag"><span aria-hidden>▲</span> Atención</span>
                     ) : (
