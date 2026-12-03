@@ -61,11 +61,12 @@ async function loadWeekRows(p: { user: Parameters<typeof hasFeature>[0]; teamId:
       // Entran también las que canceló el coach (se listan como `cancelled`, sin contar en el agregado). Saltar cierra el
       // padre como cancelado, así que "sesión cancelada + atleta cancelado" se lee como saltada y no se distingue
       // de una cancelación posterior del coach ni de `cancelAthlete` (D38, D57)
-      // Misma fecha que myCalendar (calendarDate): una sin fecha y pendiente cae en hoy, así que entra si hoy está en el rango
+      // Misma fecha que myCalendar (calendarDate): una sin fecha y pendiente cae en hoy, así que entra si hoy está en el rango.
+      // Excepción: la que canceló el coach (padre cancelado) nunca es "pendiente": se ubica en su día de creación (UTC)
       sql`(
         (${trainingSession.scheduledDate} between ${from}::date and ${to}::date)
         or (${trainingSession.scheduledDate} is null and (
-          ${athleteSession.status} in ('scheduled', 'active')
+          (${athleteSession.status} in ('scheduled', 'active') and ${trainingSession.status} <> 'cancelled')
           or ${createdDay} between ${from}::date and ${to}::date
         ))
       )`,
@@ -74,7 +75,11 @@ async function loadWeekRows(p: { user: Parameters<typeof hasFeature>[0]; teamId:
   const canSeeEvaluation = hasFeature(p.user, "evaluation")
   const visible = rows
     .filter((r) => canSeeEvaluation || r.category !== "evaluation")
-    .map((r) => ({ ...r, day: calendarDate({ scheduledDate: r.scheduledDate, startedAt: r.startedAt, athleteStatus: r.athleteStatus, today }) }))
+    .map((r) => ({
+      ...r,
+      // Padre cancelado sin fecha: día de creación, no "hoy" (se trata como no pendiente)
+      day: calendarDate({ scheduledDate: r.scheduledDate, startedAt: r.startedAt, athleteStatus: r.sessionStatus === "cancelled" ? "cancelled" : r.athleteStatus, today }),
+    }))
     .filter((r) => r.day >= from && r.day <= to)
 
   const views = await enduranceViewsFor(visible, (r) => r.athleteId)
@@ -86,7 +91,8 @@ async function loadWeekRows(p: { user: Parameters<typeof hasFeature>[0]; teamId:
     date: r.day,
     position: r.position,
     athleteStatus: r.athleteStatus,
-    cancelledByCoach: r.sessionStatus === "cancelled" && r.athleteStatus !== "cancelled",
+    // Una fila del atleta ya `completed` sigue completada aunque el coach cancele el padre después
+    cancelledByCoach: r.sessionStatus === "cancelled" && r.athleteStatus !== "cancelled" && r.athleteStatus !== "completed",
     rpe: r.rpe,
     comment: r.comment,
     estimate: views[i]?.estimate ?? null,

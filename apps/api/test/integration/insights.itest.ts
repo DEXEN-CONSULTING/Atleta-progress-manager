@@ -355,6 +355,58 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     assert.deepEqual(other.comments, [])
   })
 
+  it("atleta completada y padre cancelado después por el coach: sigue completada, con su RPE, en athleteWeek y teamWeek", async () => {
+    const { coachA, athleteA } = fx.callers
+    const [{ db }, { trainingSession }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    const d = addDays(T, -20)
+    const id = await assign(routines.Carrera!, d)
+    await athleteA.sessions.completeMySession({ sessionId: id, rpe: 7 })
+    // El coach cancela el padre después (si la API lo rechaza, se fuerza en BD: lo que importa es la fila del atleta)
+    await coachA.sessions.cancel({ id }).catch(() => undefined)
+    await db.update(trainingSession).set({ status: "cancelled" }).where(eq(trainingSession.id, id))
+    const w = await week(coachA, d, d)
+    assert.deepEqual(w.sessions.map((x) => [x.id, x.status, x.rpe]), [[id, "completed", 7]])
+    assert.deepEqual(w.totals.sessions, { planned: 1, completed: 1, skipped: 0, pending: 0, overdue: 0 })
+    const row = (await coachA.insights.teamWeek({ teamId, from: d, to: d })).find((r) => r.athleteId === athleteId)!
+    assert.deepEqual([row.sessionsPlanned, row.sessionsCompleted, row.rpeAvg], [1, 1, 7])
+  })
+
+  it("cancelada por el coach sin scheduledDate: no cae en hoy, queda en su día de creación y no cuenta", async () => {
+    const { coachA } = fx.callers
+    const [{ db }, { trainingSession }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    const created = addDays(T, -25)
+    const s = await coachA.sessions.create({ routineId: routines.Carrera!, teamId, athleteIds: [athleteId] })
+    const id = (Array.isArray(s) ? s[0] : s)!.id
+    await db.update(trainingSession).set({ scheduledDate: null, startedAt: new Date(`${created}T12:00:00Z`) }).where(eq(trainingSession.id, id))
+    await coachA.sessions.cancel({ id })
+    // Hoy: no aparece (antes caía aquí por "sin fecha y pendiente")
+    const today = await week(coachA, T, T)
+    assert.equal(today.sessions.find((x) => x.id === id), undefined)
+    assert.equal(today.totals.sessions.planned, 0)
+    // Su día de creación: listada como cancelled, sin contar
+    const onCreated = await week(coachA, created, created)
+    assert.deepEqual(onCreated.sessions.map((x) => [x.id, x.date, x.status]), [[id, created, "cancelled"]])
+    assert.equal(onCreated.totals.sessions.planned, 0)
+  })
+
+  it("sesión compartida (uno salta, otro completa): estados independientes en athleteWeek y cifras coherentes en teamWeek", async () => {
+    const { coachA, athleteA } = fx.callers
+    const d = addDays(T, -22)
+    const id = await assign(routines.Carrera!, d, [athleteId, athlete2Id])
+    await athleteA.sessions.skipMyStep({ sessionId: id })
+    await athlete2.sessions.completeMySession({ sessionId: id, rpe: 6 })
+    const a = await week(coachA, d, d)
+    const b = await week(coachA, d, d, athlete2Id)
+    assert.deepEqual(a.sessions.map((x) => [x.id, x.status, x.rpe]), [[id, "skipped", null]])
+    assert.deepEqual(b.sessions.map((x) => [x.id, x.status, x.rpe]), [[id, "completed", 6]])
+    const team = await coachA.insights.teamWeek({ teamId, from: d, to: d })
+    const ra = team.find((r) => r.athleteId === athleteId)!
+    const rb = team.find((r) => r.athleteId === athlete2Id)!
+    assert.deepEqual([ra.sessionsPlanned, ra.sessionsCompleted, ra.compliance, ra.rpeAvg], [1, 0, 0, null])
+    assert.deepEqual([rb.sessionsPlanned, rb.sessionsCompleted, rb.compliance, rb.rpeAvg], [1, 1, 100, 6])
+    assert.equal(rb.sRPE, b.totals.srpe.total)
+  })
+
   it("coach selfAthlete pidiéndose a sí mismo; ex-miembro FORBIDDEN; 63 días exactos BAD_REQUEST", async () => {
     const { coachA } = fx.callers
     const me = fx.users.coachA.id
