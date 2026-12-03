@@ -207,3 +207,4 @@ Detalle por tarea en [plan-implementacion.md](plan-implementacion.md).
 | V57 | Los fallos de `sessions` en las itests (`activate: ANOTHER_ACTIVE`, `skipMyStep…`) ya existían antes de F0 | Comprobado sobre la base sin T0.4; no se mezclan con este plan |
 | V58 | `loadModel.get` lo lee cualquier miembro (también el atleta); `set`, `previewZoneChange` y `remap` solo coach; todo exige el flag `endurance` | Mismo patrón que `zones.*` |
 | V59 | El cascarón usa Inter y Barlow ya cargadas en `app/layout.tsx` y tokens `--cu-*` bajo `.coach-ui` | Sin fuentes nuevas; sin flag la app no cambia |
+| V60 | Umbrales de pendientes del día en `dashboard.home`: RPE ≥ 9 = alto; comentario nuevo = de hoy o ayer | V14 no los fijaba; ajustables tras el piloto |
