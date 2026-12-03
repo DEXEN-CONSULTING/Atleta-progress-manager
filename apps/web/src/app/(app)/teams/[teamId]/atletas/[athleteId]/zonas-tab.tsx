@@ -183,6 +183,12 @@ function DisciplineZones({
   // Recálculo en curso (deshabilita Guardar) y confirmación antes de pisar ajustes a mano de una versión guardada
   const [calculating, setCalculating] = useState(false)
   const [pendingReplace, setPendingReplace] = useState<{ template: AthleteZone[]; count: number; kept: Set<ManualKey>; replaced: number } | null>(null)
+  // El efecto de montaje que calcula manualFromSaved sigue en curso: hasta que termine no se recalcula ni se guarda
+  // (un recálculo antes pisaría ajustes a mano que todavía no se marcaron)
+  const [loadingManual, setLoadingManual] = useState(() => {
+    const ref = current?.reference
+    return !!current && !!ref && Object.keys(ref).length > 0 && isTemplateCount(initialZoneCount(current.zones))
+  })
   // Contador de petición: una respuesta vieja (otro blur o otro número de zonas llegó después) se descarta
   const requestId = useRef(0)
   // Última referencia + número de zonas con que se calculó/abrió la tabla: un blur sin cambios no recalcula
@@ -227,6 +233,7 @@ function DisciplineZones({
         if (found.size > 0) setManual((prev) => new Set([...prev, ...found]))
       })
       .catch(() => {})
+      .finally(() => { if (!cancelled) setLoadingManual(false) })
     return () => { cancelled = true }
     // Solo al montar: el padre remonta la disciplina al guardar (key con createdAt)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,6 +244,9 @@ function DisciplineZones({
    * inválida se avisa y se conserva lo que hay. `force` ignora la comprobación de "sin cambios".
    */
   async function recalc(nextRef: ReferenceDraft, count: number, manualKeys: ReadonlySet<ManualKey>, force = false) {
+    if (loadingManual) return
+    // Cualquier confirmación pendiente es de un cálculo anterior: ya no vale
+    setPendingReplace(null)
     const { reference, errors } = parseReference(discipline, nextRef)
     setRefErrors(errors)
     if (Object.keys(errors).length > 0) {
@@ -294,6 +304,7 @@ function DisciplineZones({
   }
 
   function onCell(zone: number, field: ZoneField, value: string) {
+    setPendingReplace(null)
     setRows((prev) => prev.map((r) => (r.zone === zone ? { ...r, fields: { ...r.fields, [field]: value } } : r)))
     setManual((prev) => new Set(prev).add(manualKey(zone, field)))
     setDirty(true)
@@ -350,7 +361,7 @@ function DisciplineZones({
               <span className={cn("block text-muted-foreground", inp.main ? "text-xs" : "text-[11px]")}>{inp.label} ({inp.unit})</span>
               <input
                 value={refDraft[inp.key] ?? ""}
-                onChange={(e) => { setRefDraft((p) => ({ ...p, [inp.key]: e.target.value })); setDirty(true) }}
+                onChange={(e) => { setPendingReplace(null); setRefDraft((p) => ({ ...p, [inp.key]: e.target.value })); setDirty(true) }}
                 onBlur={() => void recalc(refDraft, zoneCount, manual)}
                 onKeyDown={(e) => { if (e.key === "Enter") void recalc(refDraft, zoneCount, manual) }}
                 inputMode={inp.kind === "pace" ? "text" : "numeric"}
@@ -405,11 +416,12 @@ function DisciplineZones({
                   onChange={(e) => setEffectiveFrom(e.target.value)}
                   className="mt-0.5 rounded-md border border-border bg-background px-2 py-1 text-sm"
                 />
+                <span className="block text-[11px] text-muted-foreground mt-0.5">Vigente desde el día que elijas (tu fecha local)</span>
               </label>
               <button
                 type="button"
                 onClick={onSaveClick}
-                disabled={!dirty || !effectiveFrom || save.isPending || calculating || !!pendingReplace}
+                disabled={!dirty || !effectiveFrom || save.isPending || calculating || loadingManual || !!pendingReplace}
                 className="rounded-full bg-primary text-primary-foreground px-4 py-1.5 text-sm font-medium disabled:opacity-40 cursor-pointer disabled:cursor-default"
               >
                 Guardar zonas
