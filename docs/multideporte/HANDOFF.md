@@ -1,6 +1,6 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P5 hecho en código, pendiente el APK de testing; P6 parte A y B hechas).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P5 y P6 hechos y revisados; APK de prueba android-preview-23 contra el entorno multideporte).
 
 ## Dónde está todo
 
@@ -158,7 +158,7 @@ Aún no hay vista previa de diseño hecha: se empezó y se detuvo para que otra 
 
 ## Siguiente paso
 
-**Estado (2026-12-03):** P5 (app móvil, D55) y P6 (web del coach: Expediente con Semana y Zonas, D56, y los huecos de API de D57) están hechos en código; el diseño de la web se resolvió con D54/D56. Pendientes antes del piloto: (1) el **APK de testing** (push a `testing` con el flag `endurance`) y la **prueba en un teléfono**; (2) la **prueba real del MCP con Claude** (sección anterior). Después: **P7** (piloto). Plan e Historial del expediente quedan para la fase 1b (D54).
+**Estado (2026-12-03):** P5 (app móvil, D55) y P6 (web del coach: Expediente con Semana y Zonas, D56, y los huecos de API de D57) están hechos en código; el diseño de la web se resolvió con D54/D56. Pendientes antes del piloto: (1) la **prueba en un teléfono** con el APK [android-preview-23](https://github.com/DEXEN-CONSULTING/Atleta-progress-manager/releases/tag/android-preview-23), compilado desde esta rama contra `https://api-multideporte.up.railway.app` (workflow `android-apk.yml` lanzado a mano con `api_url`; no toca `testing`), con las cuentas demo de arriba; (2) la **prueba real del MCP con Claude** (sección anterior). Después: **P7** (piloto). Plan e Historial del expediente quedan para la fase 1b (D54).
 
 ## Reglas del proyecto que aplican
 
