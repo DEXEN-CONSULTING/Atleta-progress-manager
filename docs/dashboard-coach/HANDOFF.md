@@ -64,3 +64,7 @@ Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, 
 ## T1.1 hecha (2026-12-03)
 - `dashboard.home({teamId})` (solo coach, flag `endurance`; `routers/dashboard.ts` + `services/dashboard-home.ts`): `{today, week, loadMethod, pendings[], athletes[]}`; cada atleta trae `sessions`, `compliance`, `load` (ECO con `eco()`/`pickLoadModel`, o sRPE sin modelo), `mesocycle` y `attention`. Usa `insights.athleteWeek` por atleta sin cambiar su contrato.
 - Pendientes: `missed_session`, `high_rpe` (RPE ≥ 9), `new_comment` (hoy/ayer), `no_plan_next_week`, `no_zones`. Pruebas: `test/services/dashboard-home.test.ts` y `test/integration/dashboard-home.itest.ts`.
+
+## T3.1 hecha (2026-12-03)
+- Migración **0012 tomada** (`0012_closed_tomas`): `training_plan` +`kind`(meso|week), `visibility`(personal|team), `published_at/by`, `level`, `phase` (enum `season_phase_kind`, reusable en F4); `routine` +`visibility`, `published_at/by`. Defaults dejan lo existente igual; siguiente migración: 0013.
+- `plans.list` y `routines.list` ganan filtros opcionales (`kind/visibility/level/phase/published`; routines solo `visibility/published`); sin filtros, igual que antes.
