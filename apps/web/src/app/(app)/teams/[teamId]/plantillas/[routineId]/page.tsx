@@ -1,5 +1,8 @@
 "use client"
 
+import { EnduranceReadOnly } from "@/components/endurance-readonly"
+import { isEndurance } from "@/lib/discipline"
+import Link from "next/link"
 import { AiRoutineGenerator, type AiRoutineResult } from "@/components/ai-routine-generator"
 import { AiRoutineEditor } from "@/components/ai-routine-editor"
 import { ExercisePicker, type PickerExercise } from "@/components/exercise-picker"
@@ -247,8 +250,22 @@ function applyAutoRestOnLastItem(items: Array<RoutineItemExercise | RoutineItemB
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+// Las rutinas de resistencia no se editan en la web (no hay editor ni IA para ellas): vista de solo lectura.
 export default function RoutinePage({ params }: { params: Promise<{ teamId: string; routineId: string }> }) {
   const { teamId, routineId } = use(params)
+  const { data } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
+  if (data && isEndurance(data)) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
+        <Link href={`/teams/${teamId}/plantillas`} className="text-sm text-muted-foreground hover:text-foreground">← Plantillas</Link>
+        <EnduranceReadOnly name={data.name} discipline={data.discipline} />
+      </div>
+    )
+  }
+  return <StrengthRoutinePage teamId={teamId} routineId={routineId} />
+}
+
+function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId: string }) {
 
   const router = useRouter()
   // Modo enfocado, igual que cuando el atleta entrena: sin sidebar ni hamburguesa, la
