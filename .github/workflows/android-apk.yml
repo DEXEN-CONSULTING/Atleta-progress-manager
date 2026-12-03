@@ -17,6 +17,11 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: "API a la que apunta el APK (por defecto, la de testing; p. ej. la del entorno multideporte)"
+        required: false
+        default: "https://api-testing-94f1.up.railway.app"
 
 permissions:
   contents: write
@@ -26,7 +31,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  EXPO_PUBLIC_API_URL: https://api-testing-94f1.up.railway.app
+  EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://api-testing-94f1.up.railway.app' }}
   APP_VARIANT: testing
 
 jobs:
@@ -82,7 +87,7 @@ jobs:
             --prerelease \
             --target "${{ github.sha }}" \
             --title "Atleta Android (prueba) #${{ github.run_number }}" \
-            --notes "APK de prueba desde \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}). Usa la API de testing: ${EXPO_PUBLIC_API_URL}"
+            --notes "APK de prueba desde \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}). Usa la API: ${EXPO_PUBLIC_API_URL}"
 
       - name: Notify Telegram
         if: always()
