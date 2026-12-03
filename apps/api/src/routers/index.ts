@@ -3,6 +3,7 @@ import { exercisesRouter } from "./exercises"
 import { featuresRouter } from "./features"
 import { groupsRouter } from "./groups"
 import { insightsRouter } from "./insights"
+import { loadModelRouter } from "./loadModel"
 import { mcpRouter } from "./mcp"
 import { notificationsRouter } from "./notifications"
 import { onboardingRouter } from "./onboarding"
@@ -30,6 +31,7 @@ export const appRouter = router({
   notifications: notificationsRouter,
   plans: plansRouter,
   zones: zonesRouter,
+  loadModel: loadModelRouter,
   insights: insightsRouter,
 })
 
