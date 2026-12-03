@@ -253,11 +253,15 @@ function applyAutoRestOnLastItem(items: Array<RoutineItemExercise | RoutineItemB
 // Las rutinas de resistencia no se editan en la web (no hay editor ni IA para ellas): vista de solo lectura.
 export default function RoutinePage({ params }: { params: Promise<{ teamId: string; routineId: string }> }) {
   const { teamId, routineId } = use(params)
-  const { data } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
-  if (data && isEndurance(data)) {
+  const router = useRouter()
+  const { data, isError } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
+  // Una plantilla de evaluación sin el flag no existe para este usuario
+  useEffect(() => { if (isError) router.replace(`/teams/${teamId}/plantillas`) }, [isError, router, teamId])
+  if (!data) return <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8"><RoutineEditorSkeleton /></div>
+  if (isEndurance(data)) {
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
-        <Link href={`/teams/${teamId}/plantillas`} className="text-sm text-muted-foreground hover:text-foreground">← Plantillas</Link>
+        <Link href={`/teams/${teamId}/plantillas`} className="text-sm text-muted-foreground hover:text-foreground">← Entrenamientos</Link>
         <EnduranceReadOnly name={data.name} discipline={data.discipline} lines={data.lines} estimate={data.estimate} />
       </div>
     )
@@ -272,9 +276,7 @@ function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId:
   // única salida es el botón "Salir" de la cabecera.
   useFullscreenWhileMounted(true)
 
-  const { data: routineData, refetch, isError: routineError } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
-  // Una plantilla de evaluación sin el flag no existe para este usuario
-  useEffect(() => { if (routineError) router.replace(`/teams/${teamId}/plantillas`) }, [routineError, router, teamId])
+  const { data: routineData, refetch } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
   const { onEntered, showContent, showSkeleton } = useRevealAfterEnter(routineData !== undefined)
   const { data: catalog }              = trpc.exercises.list.useQuery({ teamId })
   const updateContent                  = trpc.routines.updateContent.useMutation({ onSuccess: () => refetch() })

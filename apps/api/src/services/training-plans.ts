@@ -236,6 +236,15 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
       .orderBy(asc(trainingPlanWorkout.weekNumber), asc(trainingPlanWorkout.weekday), asc(trainingPlanWorkout.position)),
   ])
 
+  // La misma rutina suele repetirse varias veces en el plan: una estimación por routineId
+  const estimateByRoutine = new Map<string, EnduranceEstimate | null>()
+  const estimateOf = (routineId: string | null, content: unknown): EnduranceEstimate | null => {
+    if (!isEnduranceContent(content)) return null
+    if (!routineId) return genericEnduranceFields(content).estimate
+    if (!estimateByRoutine.has(routineId)) estimateByRoutine.set(routineId, genericEnduranceFields(content).estimate)
+    return estimateByRoutine.get(routineId)!
+  }
+
   const schedule = weeks.map((w) => {
     const days = new Map<number, { workoutId: string; position: number; routineId: string | null; routineName: string | null; notes: string | null; discipline: Discipline | null; estimate: EnduranceEstimate | null }[]>()
     for (const { workout, routineName, discipline, routineContent } of workouts) {
@@ -250,7 +259,7 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
         notes: workout.notes,
         // Aditivos (D53): disciplina y, en resistencia, estimación con rangos genéricos (sin zonas de atleta)
         discipline: hidden ? null : discipline ?? null,
-        estimate: !hidden && isEnduranceContent(routineContent) ? genericEnduranceFields(routineContent).estimate : null,
+        estimate: hidden ? null : estimateOf(workout.routineId, routineContent),
       })
       days.set(workout.weekday, list)
     }

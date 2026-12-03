@@ -399,8 +399,14 @@ export const sessionsRouter = router({
         : [null]
 
       // Resistencia (v2): no hay ejercicios ni series que ejecutar; mismo shape que una sesión sin ejercicios (D5/D33)
+      // Incluye discipline/lines/estimate (zonas vigentes del atleta en la fecha de la sesión); fuerza: null
       if (session.discipline !== "strength" || isEnduranceContent(session.content)) {
-        return { id: session.id, status: session.status, startedAt: session.startedAt, routineName: r?.name ?? null, exercises: [] as never[] }
+        const [view] = await enduranceViewsFor([session], () => athleteId)
+        return {
+          id: session.id, status: session.status, startedAt: session.startedAt,
+          routineName: r?.name ?? null, discipline: session.discipline, lines: view?.lines ?? null, estimate: view?.estimate ?? null,
+          exercises: [] as never[],
+        }
       }
 
       const exercises = await db
@@ -420,7 +426,7 @@ export const sessionsRouter = router({
         .orderBy(asc(sessionExercise.order))
 
       if (exercises.length === 0) {
-        return { id: session.id, status: session.status, startedAt: session.startedAt, routineName: r?.name ?? null, exercises: [] as never[] }
+        return { id: session.id, status: session.status, startedAt: session.startedAt, routineName: r?.name ?? null, discipline: session.discipline, lines: null, estimate: null, exercises: [] as never[] }
       }
 
       // Metadata desde el snapshot JSON (tempo, descanso, notas, circuito) por posición
@@ -448,6 +454,9 @@ export const sessionsRouter = router({
         status: effectiveStatus,
         startedAt: session.startedAt,
         routineName: r?.name ?? null,
+        discipline: session.discipline,
+        lines: null,
+        estimate: null,
         exercises: exercises.map((ex) => {
           const meta = metaFor(ex.order, ex.exerciseId)
           return {

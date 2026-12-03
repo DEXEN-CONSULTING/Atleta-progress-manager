@@ -231,9 +231,20 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     assert.equal(e.id, sessions.v2)
     assert.equal(e.routineName, "Carrera Z3")
     assert.deepEqual(e.exercises, [])
+    // Nuevo shape: discipline, lines y estimate con las zonas vigentes del atleta en la fecha de la sesión
+    assert.equal(e.discipline, "run")
+    assert.deepEqual(e.lines, ["1 km Z3 (160–170 lpm)"])
+    assert.equal(e.estimate?.estimated, false)
+    const old = await athleteA.sessions.myProgress({ sessionId: sessions.pre! })
+    assert.equal(old.discipline, "run")
+    assert.equal(old.estimate?.estimated, true)
+    assert.ok(!("content" in e) && !("endurance" in e))
     const f = await athleteA.sessions.myProgress({ sessionId: sessions.strength! })
     assert.equal(f.routineName, "Fuerza")
     assert.equal(f.exercises.length, 1)
+    assert.equal(f.discipline, "strength")
+    assert.equal(f.lines, null)
+    assert.equal(f.estimate, null)
   })
 
   it("getZonesForDates resuelve igual que getEffectiveZones", async () => {

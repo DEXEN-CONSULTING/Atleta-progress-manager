@@ -8,6 +8,7 @@
 //   - se omiten (y se reportan en `skipped`) los huecos antes de startDate, los que caen
 //     antes de hoy y los que no tienen rutina, en ese orden de prioridad.
 // Todas las fechas son YYYY-MM-DD y se calculan en UTC (sin zona horaria).
+// `addDays`/`mondayOf` están replicados en apps/web/src/lib/week.ts; apps/web/test/week.test.ts los compara.
 
 export type PlanCalendarWorkout = {
   id: string

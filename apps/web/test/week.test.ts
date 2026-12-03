@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
+import { addDays as apiAddDays, mondayOf as apiMondayOf } from "../../api/src/services/plan-calendar"
 import { addDays, isoWeekday, lastWeeks, mondayOf, todayUtc, weekDays, weekOf } from "../src/lib/week"
 
 describe("semana lunes–domingo", () => {
@@ -35,5 +36,17 @@ describe("semana lunes–domingo", () => {
   it("rechaza fechas inválidas", () => {
     assert.throws(() => mondayOf("2026-02-30"), RangeError)
     assert.throws(() => mondayOf("12/03/2026"), RangeError)
+  })
+})
+
+// Referencia cruzada: src/lib/week.ts replica mondayOf/addDays de api/src/services/plan-calendar.ts
+// (módulo puro, sin dependencias, por eso se puede importar aquí). Si divergen, falla este test.
+describe("coherencia con plan-calendar de la API", () => {
+  const dates = ["2024-02-28", "2024-02-29", "2024-03-03", "2026-01-01", "2026-11-30", "2026-12-03", "2026-12-06", "2026-12-31", "2027-01-03", "2028-02-29"]
+  it("mondayOf coincide", () => {
+    for (const d of dates) assert.equal(mondayOf(d), apiMondayOf(d), d)
+  })
+  it("addDays coincide (positivos, negativos y cruce de mes/año/bisiesto)", () => {
+    for (const d of dates) for (const n of [-400, -7, -1, 0, 1, 6, 7, 45, 366]) assert.equal(addDays(d, n), apiAddDays(d, n), `${d} ${n}`)
   })
 })
