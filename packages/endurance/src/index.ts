@@ -1,4 +1,14 @@
 export { estimate, type EnduranceEstimate, type ZoneVolume } from "./estimate"
+export {
+  eco,
+  pickLoadModel,
+  validateLoadModel,
+  ECO_MAX_ZONE_SCORE,
+  ECO_MAX_DISCIPLINE_FACTOR,
+  type EcoResult,
+  type LoadModel,
+  type LoadModelIssue,
+} from "./eco"
 export { render, renderStep, formatClock, formatDistance, formatDuration } from "./render"
 export {
   DEFAULT_BIKE_PACE_SECONDS_PER_KM,

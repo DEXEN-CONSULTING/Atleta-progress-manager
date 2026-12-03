@@ -5,6 +5,8 @@ import type { AthleteZones, RenderOptions } from "./types"
 export type ZoneVolume = { seconds: number; meters: number }
 
 export type EnduranceEstimate = {
+  /** Disciplina del contenido (la usa `eco` para elegir el factor). */
+  discipline: EnduranceContent["discipline"]
   /** Duración total (trabajo + descansos y salidas). */
   durationSeconds: number
   /** Distancia total (pasos por distancia + pasos por tiempo convertidos con un ritmo). */
@@ -41,6 +43,7 @@ function secondsPerMeter(content: EnduranceContent, step: EnduranceStep, zones?:
 /** Calcula duración, distancia y volumen por zona. Función pura, sin base de datos. */
 export function estimate(content: EnduranceContent, zones?: AthleteZones, _opts?: RenderOptions): EnduranceEstimate {
   const out: EnduranceEstimate = {
+    discipline: content.discipline,
     durationSeconds: 0,
     distanceMeters: 0,
     estimated: false,
