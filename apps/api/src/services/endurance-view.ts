@@ -14,3 +14,13 @@ export function buildEnduranceView(content: EnduranceContent, zones?: AthleteZon
   const opts = ftp ? { ftp } : undefined
   return { estimate: estimate(content, z, opts), lines: render(content, z, opts) }
 }
+
+/**
+ * Campos aditivos `lines` y `estimate` para las lecturas genéricas de rutinas y planes (P6d, D53): rangos
+ * genéricos (sin zonas de atleta, `estimate.estimated` según corresponda). `null` en fuerza.
+ */
+export function genericEnduranceFields(endurance: EnduranceContent | null): { lines: string[] | null; estimate: EnduranceEstimate | null } {
+  if (!endurance) return { lines: null, estimate: null }
+  const v = buildEnduranceView(endurance)
+  return { lines: v.lines, estimate: v.estimate }
+}
