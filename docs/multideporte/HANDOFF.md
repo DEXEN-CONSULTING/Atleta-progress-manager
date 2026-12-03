@@ -1,6 +1,6 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P6 parte A hecha: P6a, P6c, P6d, P6e y arreglos; parte B espera diseño; P5 en diseño).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P5 hecho en código, pendiente el APK de testing; P6 parte A hecha: P6a, P6c, P6d, P6e y arreglos; parte B espera diseño).
 
 ## Dónde está todo
 
@@ -150,9 +150,9 @@ Aún no hay vista previa de diseño hecha: se empezó y se detuvo para que otra 
 
 ## Siguiente paso
 
-**Estado (2026-12-03):** P6 parte A hecha (P6a, P6c, P6d, P6e y arreglos de la revisión); P6 parte B espera diseño; P5 en diseño. D54: del rediseño del dashboard del coach, la fase 1 solo incluye el Expediente (Semana y Zonas); el resto pasa a la fase 1b.
+**Estado (2026-12-03):** P5 (app móvil) hecho en código con el diseño "lista compacta" (D55): tarjeta en el día, vista de resistencia de solo lectura, hoja de RPE y comentario, y "Mis zonas" en el Perfil; verificado con typecheck y bundle de Android, **pendiente el APK de testing** (push a `testing` con el flag `endurance`) y la prueba en un teléfono. P6 parte A hecha (P6a, P6c, P6d, P6e y arreglos de la revisión); P6 parte B espera diseño. D54: del rediseño del dashboard del coach, la fase 1 solo incluye el Expediente (Semana y Zonas); el resto pasa a la fase 1b.
 
-**P5** (app móvil) y **P6** (web), que pueden avanzar en paralelo sobre la API de P3. Ambos crean vistas, componentes y flujos nuevos, así que según las skills del repo (`.claude/skills/design-preview`) hay que ofrecer un **design-preview** (mínimo tres opciones) y que el usuario elija antes de escribir código de UI. Antes o en paralelo: la prueba real de P4 con Claude (sección anterior). Después: P7 (piloto).
+**P6** (web) queda por hacer; P5 ya está. P6 crea vistas, componentes y flujos nuevos, así que según las skills del repo (`.claude/skills/design-preview`) hay que ofrecer un **design-preview** (mínimo tres opciones) y que el usuario elija antes de escribir código de UI. Antes o en paralelo: la prueba real de P4 con Claude (sección anterior). Después: P7 (piloto).
 
 ## Reglas del proyecto que aplican
 

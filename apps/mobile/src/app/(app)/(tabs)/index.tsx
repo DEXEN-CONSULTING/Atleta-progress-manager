@@ -2,8 +2,10 @@
 // seleccionado con los bloques encadenados (calentamiento, principal, recuperación).
 import { Button } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
+import { EnduranceTile } from "@/components/endurance/tile"
 import { Text } from "@/components/text"
 import { CollapsibleCalendar, Dot, type DotKind } from "@/components/workout/collapsible-calendar"
+import { isEnduranceDiscipline } from "@/lib/endurance"
 import { inlineDateLabel, localDateISO, localTimeLabel, longDateLabel, monthGrid, startOfMonthISO } from "@/lib/dates"
 import { kindLabel, kindNoun, lockMessage } from "@/lib/session-kind"
 import { colors, radius, radiusLg } from "@/lib/theme"
@@ -277,6 +279,10 @@ function DayDetail({ date, today, items, onOpen, onToast, onSkip }: DetailProps)
             <View style={[styles.jointLine, list[idx - 1]!.status === "completed" && { backgroundColor: colors.success }]} />
           </View>
         )}
+        {isEnduranceDiscipline(i.discipline) ? (
+          // Natación, ciclismo y carrera: tarjeta propia que abre la vista de solo lectura (no el ejecutor)
+          <EnduranceTile item={{ ...i, discipline: i.discipline }} future={future} onPress={() => onOpen(i.sessionId)} />
+        ) : (
         <Tile
           item={i}
           index={idx}
@@ -291,6 +297,7 @@ function DayDetail({ date, today, items, onOpen, onToast, onSkip }: DetailProps)
             onOpen(i.sessionId)
           }}
         />
+        )}
       </View>
     )
   }

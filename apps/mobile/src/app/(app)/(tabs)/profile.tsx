@@ -1,4 +1,5 @@
 import { Button } from "@/components/button"
+import { MyZones } from "@/components/endurance/my-zones"
 import { MomentumTracker } from "@/components/momentum/momentum-tracker"
 import { Text } from "@/components/text"
 import { signOut, useSession } from "@/lib/auth"
@@ -41,6 +42,8 @@ export default function ProfileScreen() {
       ) : (
         <MomentumTracker completedAt={data} />
       )}
+
+      <MyZones />
 
       <Button label="Cerrar sesión" variant="outline" icon={LogOut} onPress={handleSignOut} style={{ marginTop: 8 }} />
     </ScrollView>

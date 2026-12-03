@@ -1,9 +1,11 @@
 // Vista previa de la sesión: qué incluye la rutina y el botón para empezarla o
 // continuarla. Si ya se terminó, muestra el resumen de lo que se hizo.
 import { Button } from "@/components/button"
+import { EnduranceSessionView } from "@/components/endurance/session-view"
 import { Text } from "@/components/text"
 import { RoutineCards } from "@/components/workout/cards"
 import { VideoModal } from "@/components/workout/video"
+import { isEnduranceDiscipline } from "@/lib/endurance"
 import { inlineDateLabel, localDateISO } from "@/lib/dates"
 import { ensureNotificationPermission } from "@/lib/notifications"
 import { kindLabel, lockMessage } from "@/lib/session-kind"
@@ -42,6 +44,10 @@ export default function SessionScreen() {
       </View>
     )
   }
+
+  // Natación, ciclismo y carrera: vista de solo lectura (sin ejecutor ni series). Se decide por la disciplina,
+  // nunca por si la lista de ejercicios viene vacía (el contenido de resistencia no trae ejercicios).
+  if (isEnduranceDiscipline(data.discipline)) return <EnduranceSessionView id={id} />
 
   const total = totalSets(data.exercises)
   const done = doneSets(data.exercises)

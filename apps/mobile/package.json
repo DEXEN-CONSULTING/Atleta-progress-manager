@@ -5,6 +5,7 @@
   "dependencies": {
     "@atleta/api": "workspace:*",
     "@atleta/db": "workspace:*",
+    "@atleta/endurance": "workspace:*",
     "@better-auth/expo": "1.6.9",
     "@expo-google-fonts/barlow-condensed": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.2",
