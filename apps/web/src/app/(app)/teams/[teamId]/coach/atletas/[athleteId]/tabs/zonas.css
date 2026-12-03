@@ -26,3 +26,21 @@
 @media (max-width: 640px) { .coach-ui .zn-team-row { grid-template-columns: 1fr; } }
 
 @media (max-width: 640px) { .coach-ui .zn-team-name { min-height: 44px; } .coach-ui .zn-meta { margin-left: 0; } .coach-ui .zn-mini-line { grid-template-columns: 72px minmax(0, 1fr); } }
+
+/* Tests → zonas (T4.3) */
+.coach-ui .zn-h { margin: 0 0 8px; font-size: 16px; }
+.coach-ui .zn-tests { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+.coach-ui .zn-test { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--cu-line); font-size: 14px; }
+.coach-ui .zn-test:first-child { border-top: 0; }
+.coach-ui .zn-ref-sm { font-family: var(--cu-f-num); font-weight: 700; }
+.coach-ui .zn-tag-ok { background: var(--cu-z2); color: var(--cu-ink); }
+.coach-ui .zn-back { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 33, .45); display: grid; place-items: center; padding: 16px; }
+.coach-ui .zn-dlg { background: var(--cu-card); color: var(--cu-ink); border-radius: var(--cu-r-card); width: min(680px, 100%); max-height: min(90vh, 760px); overflow: auto; padding: 20px; display: grid; gap: 14px; }
+.coach-ui .zn-dlg-h { margin: 0; font-size: 18px; }
+.coach-ui .zn-cmp { width: 100%; border-collapse: collapse; font-size: 13px; }
+.coach-ui .zn-cmp th, .coach-ui .zn-cmp td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--cu-line); }
+.coach-ui .zn-cmp thead th { border-top: 0; color: var(--cu-ink2); font-weight: 600; }
+.coach-ui .zn-cmp small { color: var(--cu-ink2); font-weight: 400; }
+.coach-ui .zn-in { width: 76px; border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--cu-ink); }
+.coach-ui .zn-err { margin: 0; font-size: 13px; color: #b3261e; }
+.coach-ui .zn-foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

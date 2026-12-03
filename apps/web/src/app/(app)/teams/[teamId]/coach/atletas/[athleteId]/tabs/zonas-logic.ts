@@ -133,3 +133,130 @@ export function teamZonesSummary(total: number, stale: number): string {
   if (stale === 0) return "Todas las zonas están al día con el modelo del equipo."
   return `${stale} de ${total} ${total === 1 ? "atleta" : "atletas"} por actualizar.`
 }
+
+// ── Tests → zonas (T4.3, V27/V51/V61) ────────────────────────────────────────
+
+export type TestKind = "ftp" | "threshold_pace" | "css" | "hr_max" | "other"
+export const TEST_KIND_LABEL: Record<TestKind, string> = { ftp: "FTP", threshold_pace: "Ritmo de umbral", css: "CSS", hr_max: "FC máxima", other: "Otro" }
+export type TestLike = {
+  id: string
+  discipline: string
+  kind: TestKind
+  testDate: string
+  status: "planned" | "done" | "cancelled"
+  result: ZoneRef | null
+  zoneSetId: string | null
+}
+export type TestRowData = {
+  id: string
+  discipline: ZoneDisc
+  disciplineLabel: string
+  kindLabel: string
+  testDate: string
+  /** Dato del test legible ("260 W"); null si no trae. */
+  value: string | null
+  confirmed: boolean
+  canPropose: boolean
+}
+
+const isZoneDisc = (d: string): d is ZoneDisc => d === "swim" || d === "bike" || d === "run"
+
+function testValue(t: TestLike): string | null {
+  const r = t.result
+  if (!r) return null
+  if (t.kind === "ftp" && r.ftp !== undefined) return `${int(r.ftp)} W`
+  if (t.kind === "threshold_pace" && r.thresholdPaceSecondsPerKm !== undefined) return `${formatClock(r.thresholdPaceSecondsPerKm)}/km`
+  if (t.kind === "css" && r.cssSecondsPer100m !== undefined) return `${formatClock(r.cssSecondsPer100m)}/100 m`
+  if (t.kind === "hr_max" && r.hrMax !== undefined) return `${int(r.hrMax)} lpm`
+  return null
+}
+
+/** Tests hechos de disciplinas con zonas, del más reciente al más antiguo. Solo los de tipo con dato proponen zonas. */
+export function buildTestRows(tests: TestLike[]): TestRowData[] {
+  return tests
+    .filter((t) => t.status === "done" && isZoneDisc(t.discipline))
+    .sort((a, b) => (a.testDate < b.testDate ? 1 : a.testDate > b.testDate ? -1 : 0))
+    .map((t) => {
+      const discipline = t.discipline as ZoneDisc
+      const value = testValue(t)
+      return {
+        id: t.id,
+        discipline,
+        disciplineLabel: ZONE_DISC_LABEL[discipline],
+        kindLabel: TEST_KIND_LABEL[t.kind],
+        testDate: t.testDate,
+        value,
+        confirmed: t.zoneSetId !== null,
+        canPropose: t.kind !== "other" && value !== null && t.zoneSetId === null,
+      }
+    })
+}
+
+export type ProposalZone = ZoneItem & { label?: string }
+export type ProposalLike = { discipline: ZoneDisc; current: { zones: ZoneItem[] } | null; proposed: ProposalZone[] }
+export type ProposalRow = { zone: number; label: string; current: string | null; next: string | null }
+
+/** Una fila por zona nueva: rango actual (misma zona, si hay) contra el nuevo. */
+export function buildProposalRows(p: ProposalLike): ProposalRow[] {
+  return p.proposed.map((z) => {
+    const cur = p.current?.zones.find((c) => c.zone === z.zone)
+    return { zone: z.zone, label: z.label ?? `Z${z.zone}`, current: cur ? metric(p.discipline, cur).text : null, next: metric(p.discipline, z).text }
+  })
+}
+
+type Key = "hrMin" | "hrMax" | "paceMin" | "paceMax" | "powerMin" | "powerMax"
+/** Par de claves editable de la zona: el mismo eje que muestra `metric`. */
+export function primaryKeys(d: ZoneDisc, z: ZoneItem): { min: Key; max: Key; pace: boolean } {
+  const hasPace = z.paceMin !== undefined || z.paceMax !== undefined
+  const hasPower = z.powerMin !== undefined || z.powerMax !== undefined
+  const hasHr = z.hrMin !== undefined || z.hrMax !== undefined
+  if (d === "swim" && hasPace) return { min: "paceMin", max: "paceMax", pace: true }
+  if (d === "bike" && hasPower) return { min: "powerMin", max: "powerMax", pace: false }
+  if (d === "run" && hasHr) return { min: "hrMin", max: "hrMax", pace: false }
+  if (hasPace) return { min: "paceMin", max: "paceMax", pace: true }
+  if (hasPower) return { min: "powerMin", max: "powerMax", pace: false }
+  return { min: "hrMin", max: "hrMax", pace: false }
+}
+
+/** "4:30" → 270; "270" → 270; vacío o inválido → null. */
+export function parseEditValue(raw: string, pace: boolean): number | null {
+  const s = raw.trim()
+  if (!s) return null
+  const m = /^(\d+):([0-5]\d)$/.exec(s)
+  if (m && pace) return Number(m[1]) * 60 + Number(m[2])
+  return /^\d+$/.test(s) ? Number(s) : null
+}
+
+export const formatEditValue = (v: number | undefined, pace: boolean): string => (v === undefined ? "" : pace ? formatClock(v) : String(Math.round(v)))
+
+/** Cambia el mínimo o el máximo del eje principal de una zona; no muta la entrada. Valor inválido deja la zona igual. */
+export function editZone(d: ZoneDisc, zones: ProposalZone[], zone: number, side: "min" | "max", raw: string): ProposalZone[] {
+  return zones.map((z) => {
+    if (z.zone !== zone) return z
+    const k = primaryKeys(d, z)
+    const v = parseEditValue(raw, k.pace)
+    return v === null ? z : { ...z, [side === "min" ? k.min : k.max]: v }
+  })
+}
+
+/** Mensaje si alguna zona tiene el mínimo por encima del máximo en su eje principal; null si todo cuadra. */
+export function zonesEditError(d: ZoneDisc, zones: ProposalZone[]): string | null {
+  for (const z of zones) {
+    const k = primaryKeys(d, z)
+    const lo = z[k.min]
+    const hi = z[k.max]
+    if (lo !== undefined && hi !== undefined && lo > hi) return `Zona ${z.zone}: el mínimo no puede superar al máximo`
+  }
+  return null
+}
+
+/** ¿El coach cambió algo respecto a la propuesta? Solo entonces se envían las zonas ajustadas. */
+export const zonesChanged = (a: ProposalZone[], b: ProposalZone[]): boolean => JSON.stringify(a) !== JSON.stringify(b)
+
+export function describeZonesError(e: unknown): string {
+  const code = (e as { data?: { code?: string } } | null)?.data?.code
+  const msg = e instanceof Error ? e.message : ""
+  if (code === "CONFLICT") return "Las zonas de este test ya se confirmaron."
+  if (code === "FORBIDDEN") return "Solo los coaches del equipo pueden confirmar zonas."
+  return msg || "No se pudo completar la acción. Intenta de nuevo."
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { conflictingA, phaseInputSchema, seasonDatesError, sortPhases, testBaseSchema, testResultError, validatePhases } from "../../src/services/season-rules"
+import { conflictingA, phaseInputSchema, seasonDatesError, sortPhases, testBaseSchema, testResultError, validatePhases, zoneProposalError } from "../../src/services/season-rules"
 
 const season = { startDate: "2027-01-01", endDate: "2027-12-31" }
 const ph = (kind: "base" | "build" | "specific", startDate: string, endDate: string) => ({ kind, startDate, endDate })
@@ -58,5 +58,21 @@ describe("tests", () => {
     assert.equal(testResultError("css", { cssSecondsPer100m: 95 }), null)
     assert.ok(testResultError("other", {}))
     assert.equal(testResultError("other", { hrMax: 190 }), null)
+  })
+})
+
+describe("zoneProposalError (T4.3)", () => {
+  const ok = { status: "done" as const, kind: "ftp" as const, discipline: "bike", result: { ftp: 260 } }
+  it("acepta un test hecho con su dato", () => assert.equal(zoneProposalError(ok), null))
+  it("rechaza planeado, sin resultado, otro, fuerza y disciplina incompatible", () => {
+    assert.ok(zoneProposalError({ ...ok, status: "planned" }))
+    assert.ok(zoneProposalError({ ...ok, result: null }))
+    assert.ok(zoneProposalError({ ...ok, kind: "other" }))
+    assert.ok(zoneProposalError({ ...ok, discipline: "strength" }))
+    assert.ok(zoneProposalError({ ...ok, discipline: "run" }))
+    assert.ok(zoneProposalError({ ...ok, result: { hrMax: 190 } }))
+  })
+  it("hr_max sirve para cualquier disciplina", () => {
+    assert.equal(zoneProposalError({ status: "done", kind: "hr_max", discipline: "swim", result: { hrMax: 190 } }), null)
   })
 })

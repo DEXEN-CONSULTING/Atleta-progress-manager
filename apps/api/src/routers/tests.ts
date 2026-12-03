@@ -1,15 +1,20 @@
 import { db } from "@atleta/db/client"
 import { athleteTest } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
+import { DEFAULT_ZONE_COUNT, defaultZoneTemplate, ZoneTemplateError, type ZoneCount } from "@atleta/endurance"
 import { and, asc, eq, gte, lte } from "drizzle-orm"
 import { z } from "zod"
 import { assertCoachOrSelf, isCoachOf } from "./season-access"
 import { badRequest, loadSeason } from "../services/seasons"
-import { isoDate, testBaseSchema, testResultError, testResultSchema } from "../services/season-rules"
+import { athleteZoneListSchema, validateZonesForDiscipline, type ZoneDiscipline } from "../services/athlete-zones-schema"
+import { getEffectiveZones, saveZoneSet } from "../services/athlete-zones"
+import { getEffectiveLoadModel } from "../services/load-model"
+import { isoDate, testBaseSchema, testResultError, testResultSchema, zoneProposalError } from "../services/season-rules"
 import { featureProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCoach, assertMember } from "./teams"
 
-// Tests del atleta (flag `seasons`): programar y registrar resultado. La propuesta de zonas desde el test es T4.3.
+// Tests del atleta (flag `seasons`): programar, registrar resultado y proponer/confirmar zonas (T4.3).
+// El enlace test → versión de zonas vive en `athlete_test.zone_set_id` (no necesita migración).
 const teamScope = z.object({ teamId: z.string().uuid() })
 const testScope = teamScope.extend({ testId: z.string().uuid() })
 
@@ -23,6 +28,25 @@ async function loadTest(teamId: string, testId: string) {
 async function assertSeasonOfAthlete(teamId: string, seasonId: string, athleteId: string) {
   const s = await loadSeason(teamId, seasonId)
   if (s.athleteId !== athleteId) throw badRequest("La temporada es de otro atleta")
+}
+
+type TestRow = typeof athleteTest.$inferSelect
+
+/** Calcula la propuesta (pura salvo por leer el modelo de carga del equipo y las zonas vigentes). */
+async function buildProposal(t: TestRow) {
+  const msg = zoneProposalError(t)
+  if (msg) throw badRequest(msg)
+  const discipline = t.discipline as ZoneDiscipline
+  const zoneCount = ((await getEffectiveLoadModel(t.teamId, t.testDate))?.zoneCount ?? DEFAULT_ZONE_COUNT) as ZoneCount
+  let proposed
+  try {
+    proposed = defaultZoneTemplate(discipline, t.result!, zoneCount)
+  } catch (e) {
+    if (e instanceof ZoneTemplateError) throw badRequest(e.message)
+    throw e
+  }
+  const current = await getEffectiveZones(t.athleteId, t.teamId, discipline, t.testDate)
+  return { discipline, zoneCount, reference: t.result!, current, proposed }
 }
 
 export const testsRouter = router({
@@ -140,5 +164,56 @@ export const testsRouter = router({
       await loadTest(input.teamId, input.testId)
       await db.delete(athleteTest).where(eq(athleteTest.id, input.testId))
       return { ok: true as const }
+    }),
+
+  // Propuesta de zonas desde un test hecho: rangos vigentes a la fecha del test contra los nuevos. Solo lectura.
+  proposeZones: featureProcedure("seasons")
+    .input(testScope)
+    .query(async ({ ctx, input }) => {
+      await assertCoach(ctx.session.user.id, input.teamId)
+      const t = await loadTest(input.teamId, input.testId)
+      return {
+        testId: t.id,
+        athleteId: t.athleteId,
+        kind: t.kind,
+        testDate: t.testDate,
+        alreadyConfirmed: t.zoneSetId !== null,
+        ...(await buildProposal(t)),
+      }
+    }),
+
+  // Crea la versión de zonas (effective_from = fecha del test) y la enlaza al test. Una sola vez por test.
+  confirmZones: featureProcedure("seasons")
+    .input(testScope.extend({ zones: athleteZoneListSchema.optional() }))
+    .mutation(async ({ ctx, input }) => {
+      await assertCoach(ctx.session.user.id, input.teamId)
+      const first = await loadTest(input.teamId, input.testId)
+      if (first.zoneSetId) throw new TRPCError({ code: "CONFLICT", message: "Las zonas de este test ya se confirmaron" })
+      const proposal = await buildProposal(first)
+      const zones = input.zones ?? proposal.proposed
+      if (input.zones) {
+        const check = z.array(z.unknown()).superRefine((_z, c) => validateZonesForDiscipline(proposal.discipline, input.zones!, c)).safeParse(input.zones)
+        const issues = check.success ? [] : check.error.issues.map((i) => i.message)
+        if (issues.length) throw badRequest(issues.join(". "))
+      }
+      return db.transaction(async (tx) => {
+        // Bloquea la fila: dos confirmaciones simultáneas no crean dos versiones
+        const [t] = await tx.select().from(athleteTest).where(eq(athleteTest.id, first.id)).for("update")
+        if (!t || t.zoneSetId) throw new TRPCError({ code: "CONFLICT", message: "Las zonas de este test ya se confirmaron" })
+        const saved = await saveZoneSet(
+          {
+            teamId: t.teamId,
+            athleteId: t.athleteId,
+            discipline: proposal.discipline,
+            zones,
+            reference: t.result,
+            effectiveFrom: t.testDate,
+            createdBy: ctx.session.user.id,
+          },
+          tx,
+        )
+        const [row] = await tx.update(athleteTest).set({ zoneSetId: saved.id }).where(eq(athleteTest.id, t.id)).returning()
+        return { test: row!, zoneSet: saved }
+      })
     }),
 })

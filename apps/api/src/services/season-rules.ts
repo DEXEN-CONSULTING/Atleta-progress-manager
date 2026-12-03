@@ -104,3 +104,26 @@ export function testResultError(kind: (typeof TEST_KINDS)[number], result: z.inf
   if (!field && Object.keys(result).length === 0) return "El resultado no puede estar vacío"
   return null
 }
+
+const ZONE_KIND_DISCIPLINE: Partial<Record<(typeof TEST_KINDS)[number], string[]>> = {
+  ftp: ["bike"],
+  threshold_pace: ["run"],
+  css: ["swim"],
+  hr_max: ["swim", "bike", "run"],
+}
+
+/** ¿Puede un test proponer zonas? Mensaje de error o null (T4.3). Solo mira estado, tipo, disciplina y dato. */
+export function zoneProposalError(t: {
+  status: "planned" | "done" | "cancelled"
+  kind: (typeof TEST_KINDS)[number]
+  discipline: string
+  result: z.infer<typeof testResultSchema> | null
+}): string | null {
+  if (t.status !== "done") return "Solo un test hecho puede proponer zonas"
+  if (t.discipline === "strength") return "La fuerza no tiene zonas"
+  const allowed = ZONE_KIND_DISCIPLINE[t.kind]
+  if (!allowed) return "Un test de tipo 'otro' no propone zonas"
+  if (!allowed.includes(t.discipline)) return `Un test ${t.kind} no propone zonas de ${t.discipline}`
+  if (!t.result) return "El test no tiene resultado"
+  return testResultError(t.kind, t.result)
+}

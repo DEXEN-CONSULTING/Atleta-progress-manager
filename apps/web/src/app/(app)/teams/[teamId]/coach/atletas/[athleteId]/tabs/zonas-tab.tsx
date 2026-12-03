@@ -6,9 +6,14 @@
 
 import { Card, Pill, ZoneBar } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
+import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
+import { useEffect, useState } from "react"
 import { formatEffectiveFrom } from "../../../ajustes/status"
-import { asZoneCount, buildZoneRows, staleMessage, type ZoneRowData, type ZonesList } from "./zonas-logic"
+import {
+  asZoneCount, buildProposalRows, buildTestRows, buildZoneRows, describeZonesError, editZone, formatEditValue, primaryKeys, staleMessage,
+  zonesChanged, zonesEditError, type ProposalLike, type ProposalZone, type TestLike, type TestRowData, type ZoneRowData, type ZonesList,
+} from "./zonas-logic"
 import "./zonas.css"
 
 export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: string }) {
@@ -36,10 +41,13 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
   const rows = buildZoneRows(listQ.data as unknown as ZonesList, modelCount)
   if (rows.length === 0) {
     return (
+      <div className="zn-stack">
       <Card className="zn-state">
         <b>Este atleta aún no tiene zonas</b>
         <p className="zn-muted">Se guardan desde la API al configurar sus referencias; aquí aparecerán por disciplina.</p>
       </Card>
+      <TestsSection teamId={teamId} athleteId={athleteId} />
+      </div>
     )
   }
   const warn = staleMessage(rows, modelCount)
@@ -51,6 +59,7 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
           {rows.map((r) => <ZoneRow key={r.discipline} row={r} />)}
         </div>
       </Card>
+      <TestsSection teamId={teamId} athleteId={athleteId} />
     </div>
   )
 }
@@ -78,5 +87,111 @@ export function ZoneRow({ row, compact = false }: { row: ZoneRowData; compact?: 
         {row.thresholds.map((t) => <li key={t.zone}><b>Z{t.zone}</b> {t.text ?? "—"}</li>)}
       </ul>
     </section>
+  )
+}
+
+// Tests hechos del atleta (flag `seasons`): proponen zonas nuevas desde su dato (T4.3, V27)
+function TestsSection({ teamId, athleteId }: { teamId: string; athleteId: string }) {
+  const enabled = useFeature("seasons")
+  const testsQ = trpc.tests.list.useQuery({ teamId, athleteId, status: "done" }, { enabled, retry: false })
+  const [openId, setOpenId] = useState<string | null>(null)
+  if (!enabled || testsQ.isLoading || testsQ.isError) return null
+  const rows = buildTestRows(testsQ.data as unknown as TestLike[])
+  if (rows.length === 0) return null
+  return (
+    <Card aria-label="Tests">
+      <h3 className="zn-h">Tests</h3>
+      <ul className="zn-tests">
+        {rows.map((r) => (
+          <li key={r.id} className="zn-test">
+            <span className="zn-test-main">
+              <b>{r.kindLabel}</b> · {r.disciplineLabel} · {formatEffectiveFrom(r.testDate)}
+              {r.value && <> · <span className="zn-ref-sm">{r.value}</span></>}
+            </span>
+            {r.confirmed ? <span className="zn-tag zn-tag-ok">Zonas confirmadas</span> : r.canPropose ? (
+              <Pill onClick={() => setOpenId(r.id)}>Proponer zonas</Pill>
+            ) : <span className="zn-muted">Sin propuesta para este test</span>}
+          </li>
+        ))}
+      </ul>
+      {openId && <ProposeDialog teamId={teamId} athleteId={athleteId} test={rows.find((r) => r.id === openId)!} onClose={() => setOpenId(null)} />}
+    </Card>
+  )
+}
+
+function ProposeDialog({ teamId, athleteId, test, onClose }: { teamId: string; athleteId: string; test: TestRowData; onClose: () => void }) {
+  const utils = trpc.useUtils()
+  const proposalQ = trpc.tests.proposeZones.useQuery({ teamId, testId: test.id }, { retry: false, refetchOnWindowFocus: false })
+  const confirm = trpc.tests.confirmZones.useMutation()
+  const [edited, setEdited] = useState<ProposalZone[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose])
+
+  const data = proposalQ.data as unknown as (ProposalLike & { zoneCount: number; testDate: string }) | undefined
+  const zones = edited ?? data?.proposed ?? []
+  const rows = data ? buildProposalRows({ ...data, proposed: zones }) : []
+  const invalid = data ? zonesEditError(data.discipline, zones) : null
+
+  const submit = async () => {
+    if (!data || invalid) return
+    setError(null)
+    try {
+      await confirm.mutateAsync({ teamId, testId: test.id, ...(zonesChanged(data.proposed, zones) ? { zones: zones as never } : {}) })
+      void utils.zones.list.invalidate({ teamId, athleteId })
+      void utils.tests.list.invalidate()
+      onClose()
+    } catch (e) {
+      setError(describeZonesError(e))
+    }
+  }
+
+  return (
+    <div className="zn-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="zn-dlg" role="dialog" aria-modal="true" aria-label="Proponer zonas">
+        <h2 className="zn-dlg-h">Zonas desde el test · {test.kindLabel} {test.value ?? ""}</h2>
+        {proposalQ.isLoading && <p className="zn-muted" role="status">Calculando propuesta…</p>}
+        {proposalQ.isError && <p className="zn-err" role="alert">{describeZonesError(proposalQ.error)}</p>}
+        {data && (
+          <>
+            <p className="zn-muted">Se guardan como versión nueva desde {formatEffectiveFrom(data.testDate)} ({data.zoneCount} zonas). Puedes ajustar los nuevos rangos.</p>
+            <table className="zn-cmp">
+              <thead><tr><th>Zona</th><th>Actual</th><th>Nuevo (mín)</th><th>Nuevo (máx)</th></tr></thead>
+              <tbody>
+                {rows.map((r) => {
+                  const z = zones.find((x) => x.zone === r.zone)!
+                  const k = primaryKeys(data.discipline, z)
+                  return (
+                    <tr key={r.zone}>
+                      <th scope="row">Z{r.zone} <small>{r.label}</small></th>
+                      <td>{r.current ?? "—"}</td>
+                      {(["min", "max"] as const).map((side) => (
+                        <td key={side}>
+                          <input
+                            className="zn-in"
+                            aria-label={`Zona ${r.zone} ${side === "min" ? "mínimo" : "máximo"}`}
+                            defaultValue={formatEditValue(z[side === "min" ? k.min : k.max], k.pace)}
+                            onBlur={(e) => setEdited(editZone(data.discipline, zones, r.zone, side, e.target.value))}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
+        {(invalid || error) && <p className="zn-err" role="alert">{invalid ?? error}</p>}
+        <div className="zn-foot">
+          <Pill onClick={onClose}>Cancelar</Pill>
+          <Pill variant="cta" disabled={!data || !!invalid || confirm.isPending} onClick={() => void submit()}>{confirm.isPending ? "Guardando…" : "Confirmar"}</Pill>
+        </div>
+      </div>
+    </div>
   )
 }

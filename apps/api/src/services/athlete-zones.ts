@@ -119,6 +119,9 @@ export async function getZonesForAthletes(
   }
 }
 
+type ZoneDb = Pick<typeof db, "insert">
+
+/** `client` permite guardar dentro de una transacción (por defecto, la conexión global). */
 export async function saveZoneSet(input: {
   teamId: string
   athleteId: string
@@ -127,8 +130,8 @@ export async function saveZoneSet(input: {
   reference?: AthleteZoneReference | null
   effectiveFrom: string
   createdBy: string
-}): Promise<EffectiveZones> {
-  const [row] = await db
+}, client: ZoneDb = db): Promise<EffectiveZones> {
+  const [row] = await client
     .insert(athleteZoneSet)
     .values({
       teamId: input.teamId,
