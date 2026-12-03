@@ -4,7 +4,8 @@
   "private": true,
   "exports": {
     "./types": "./src/routers/index.ts",
-    "./features": "./src/lib/features.ts"
+    "./features": "./src/lib/features.ts",
+    "./endurance-schema": "./src/services/endurance-content-schema.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file=.env src/index.ts",

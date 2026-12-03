@@ -261,7 +261,7 @@ function Detail({ teamId, item }: { teamId: string; item: TemplateItem | null })
         <Pill variant={item.published ? "neutral" : "cta"} onClick={toggleMut} disabled={mutation.isPending}>
           {mutation.isPending ? "Guardando…" : item.published ? "Despublicar" : "Publicar al equipo"}
         </Pill>
-        {isSession && <Pill href={`/teams/${teamId}/plantillas/${item.id}`}>Abrir</Pill>}
+        {isSession ? <Pill href={`/teams/${teamId}/plantillas/${item.id}`}>Abrir</Pill> : <Pill href={`/teams/${teamId}/coach/constructor/${item.id}`}>Editar</Pill>}
       </div>
       {mutation.isError && <p className="bib-err" role="alert">No se pudo cambiar la publicación. Intenta de nuevo.</p>}
       <p className="bib-note">Editar una plantilla no cambia lo que ya asignaste: cada asignación es una copia.</p>

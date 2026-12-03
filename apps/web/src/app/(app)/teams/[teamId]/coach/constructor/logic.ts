@@ -1,0 +1,234 @@
+// Lógica pura del Constructor de plantillas (T3.3, V19–V24). Sin React: probada con node:test.
+// Semana/día/sesión salen de `plans.get`; la carga es informativa (V21): ECOs si hay modelo vigente, si no minutos.
+
+import { eco, type EnduranceEstimate, type LoadModel } from "@atleta/endurance"
+
+export type Discipline = "strength" | "swim" | "bike" | "run"
+
+export type PlanWorkout = {
+  workoutId: string
+  position: number
+  routineId: string | null
+  routineName: string | null
+  notes: string | null
+  discipline: Discipline | null
+  estimate: EnduranceEstimate | null
+}
+export type PlanDay = { weekday: number; workouts: PlanWorkout[] }
+export type PlanWeek = { week: number; name: string | null; focus: string | null; notes: string | null; days: PlanDay[] }
+
+export const MAX_WEEKS = 16
+export const WEEKDAYS = [
+  { n: 1, short: "L", long: "Lunes" },
+  { n: 2, short: "M", long: "Martes" },
+  { n: 3, short: "X", long: "Miércoles" },
+  { n: 4, short: "J", long: "Jueves" },
+  { n: 5, short: "V", long: "Viernes" },
+  { n: 6, short: "S", long: "Sábado" },
+  { n: 7, short: "D", long: "Domingo" },
+] as const
+export const weekdayLong = (n: number) => WEEKDAYS.find((d) => d.n === n)?.long ?? `Día ${n}`
+export const weekdayShort = (n: number) => WEEKDAYS.find((d) => d.n === n)?.short ?? "?"
+
+export const DISCIPLINE_NAMES: Record<Discipline, string> = { strength: "Fuerza", swim: "Natación", bike: "Ciclismo", run: "Carrera" }
+export const DISCIPLINE_ORDER: Discipline[] = ["swim", "bike", "run", "strength"]
+
+// ---------- Carga informativa ----------
+
+export type Load =
+  | { kind: "eco"; value: number; estimated: boolean }
+  | { kind: "minutes"; value: number; estimated: boolean }
+  | { kind: "none" }
+
+/** ECO solo con modelo vigente de método `eco`; sin él, minutos estimados. Fuerza no tiene estimación: sin carga (no se inventa). */
+export function sessionLoad(w: PlanWorkout, model: LoadModel | null | undefined): Load {
+  const est = w.estimate
+  if (!est) return { kind: "none" }
+  const e = eco(est, model)
+  if (e) return { kind: "eco", value: e.total, estimated: e.estimated }
+  return { kind: "minutes", value: est.durationSeconds / 60, estimated: est.estimated }
+}
+
+export type LoadUnit = "eco" | "min"
+export const loadUnit = (model: LoadModel | null | undefined): LoadUnit => (model && model.method === "eco" && model.zoneScores.length > 0 ? "eco" : "min")
+export const unitLabel = (u: LoadUnit) => (u === "eco" ? "ECO" : "min")
+
+/** Valor numérico de una carga en la unidad dada (0 si no hay). */
+export const loadValue = (l: Load) => (l.kind === "none" ? 0 : l.value)
+
+export function formatLoad(value: number, unit: LoadUnit): string {
+  return `${Math.round(value).toLocaleString("es-MX")} ${unitLabel(unit)}`
+}
+
+export function formatMinutes(minutes: number): string {
+  const m = Math.round(minutes)
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  return r === 0 ? `${h} h` : `${h} h ${r} min`
+}
+
+export const allWorkouts = (week: PlanWeek): (PlanWorkout & { weekday: number })[] =>
+  week.days.flatMap((d) => d.workouts.map((w) => ({ ...w, weekday: d.weekday })))
+
+export const workoutsOfDay = (week: PlanWeek | undefined, weekday: number): PlanWorkout[] =>
+  [...(week?.days.find((d) => d.weekday === weekday)?.workouts ?? [])].sort((a, b) => a.position - b.position)
+
+export function findWorkout(schedule: PlanWeek[], workoutId: string): { week: number; weekday: number; workout: PlanWorkout } | null {
+  for (const w of schedule) for (const d of w.days) for (const s of d.workouts) if (s.workoutId === workoutId) return { week: w.week, weekday: d.weekday, workout: s }
+  return null
+}
+
+/** Cuántas veces aparece la misma rutina en el plan (editarla cambia todas). */
+export function routineUses(schedule: PlanWeek[], routineId: string): number {
+  return schedule.reduce((n, w) => n + allWorkouts(w).filter((s) => s.routineId === routineId).length, 0)
+}
+
+// ---------- Curva diaria y resumen semanal ----------
+
+export type DayPoint = { index: number; week: number; weekday: number; value: number; minutes: number; sessions: number }
+
+/** Un punto por día de todo el plan (semanas × 7), en orden. */
+export function dayPoints(schedule: PlanWeek[], weeks: number, model: LoadModel | null | undefined): DayPoint[] {
+  const unit = loadUnit(model)
+  const out: DayPoint[] = []
+  for (let wk = 1; wk <= weeks; wk++) {
+    const week = schedule.find((s) => s.week === wk)
+    for (const d of WEEKDAYS) {
+      const list = workoutsOfDay(week, d.n)
+      let value = 0
+      let minutes = 0
+      for (const s of list) {
+        const l = sessionLoad(s, model)
+        if (l.kind === "none") continue
+        value += unit === "eco" ? (l.kind === "eco" ? l.value : 0) : s.estimate ? s.estimate.durationSeconds / 60 : 0
+        minutes += s.estimate ? s.estimate.durationSeconds / 60 : 0
+      }
+      out.push({ index: out.length, week: wk, weekday: d.n, value, minutes, sessions: list.length })
+    }
+  }
+  return out
+}
+
+/** Media móvil (ventana hacia atrás; al inicio usa los días disponibles). */
+export function movingAverage(values: number[], window = 7): number[] {
+  return values.map((_, i) => {
+    const from = Math.max(0, i - window + 1)
+    const slice = values.slice(from, i + 1)
+    return slice.reduce((a, b) => a + b, 0) / slice.length
+  })
+}
+
+export type WeekStats = {
+  week: number
+  sessions: number
+  minutes: number
+  value: number
+  byDiscipline: { discipline: Discipline; sessions: number; minutes: number }[]
+  /** Minutos por zona de la semana (solo trabajo con zona). */
+  zoneMinutes: { zone: number; minutes: number }[]
+  /** Sesiones sin estimación (fuerza o sin pasos): cuentan como sesión pero no suman carga. */
+  withoutLoad: number
+}
+
+export function weekStats(week: PlanWeek | undefined, weekNumber: number, model: LoadModel | null | undefined): WeekStats {
+  const unit = loadUnit(model)
+  const disc = new Map<Discipline, { sessions: number; minutes: number }>()
+  const zones = new Map<number, number>()
+  let sessions = 0
+  let minutes = 0
+  let value = 0
+  let withoutLoad = 0
+  for (const s of week ? allWorkouts(week) : []) {
+    sessions++
+    const d: Discipline = s.discipline ?? "strength"
+    const acc = disc.get(d) ?? { sessions: 0, minutes: 0 }
+    acc.sessions++
+    const l = sessionLoad(s, model)
+    if (l.kind === "none" || !s.estimate) {
+      withoutLoad++
+    } else {
+      const m = s.estimate.durationSeconds / 60
+      acc.minutes += m
+      minutes += m
+      value += unit === "eco" ? (l.kind === "eco" ? l.value : 0) : m
+      for (const [z, v] of Object.entries(s.estimate.byZone)) zones.set(Number(z), (zones.get(Number(z)) ?? 0) + v.seconds / 60)
+    }
+    disc.set(d, acc)
+  }
+  return {
+    week: weekNumber,
+    sessions,
+    minutes,
+    value,
+    byDiscipline: DISCIPLINE_ORDER.filter((d) => disc.has(d)).map((d) => ({ discipline: d, ...disc.get(d)! })),
+    zoneMinutes: [...zones.entries()].sort(([a], [b]) => a - b).map(([zone, m]) => ({ zone, minutes: m })),
+    withoutLoad,
+  }
+}
+
+export type ChartGeometry = {
+  bars: { x: number; y: number; w: number; h: number; index: number }[]
+  avgPath: string
+  max: number
+  /** Ancho (en unidades del viewBox) de cada semana, para el área de clic. */
+  weekWidth: number
+}
+
+/** Geometría del SVG de la curva diaria: barras por día y línea de la media de 7 días. */
+export function chartGeometry(points: DayPoint[], width: number, height: number, pad = 4): ChartGeometry {
+  const n = points.length
+  const values = points.map((p) => p.value)
+  const avg = movingAverage(values, 7)
+  const max = Math.max(1, ...values, ...avg)
+  const slot = n > 0 ? width / n : width
+  const barW = Math.max(1, slot * 0.7)
+  const y = (v: number) => height - pad - (v / max) * (height - pad * 2)
+  const bars = points.map((p, i) => {
+    const top = y(p.value)
+    return { x: i * slot + (slot - barW) / 2, y: p.value > 0 ? top : height - pad, w: barW, h: p.value > 0 ? height - pad - top : 0, index: i }
+  })
+  const avgPath = avg.map((v, i) => `${i === 0 ? "M" : "L"}${(i * slot + slot / 2).toFixed(1)} ${y(v).toFixed(1)}`).join(" ")
+  return { bars, avgPath, max, weekWidth: slot * 7 }
+}
+
+// ---------- Edición del plan (entradas de plans.update) ----------
+
+export type WorkoutInput = { week: number; weekday: number; routineId: string; notes?: string }
+
+export function addWorkoutInput(week: number, weekday: number, routineId: string): { addWorkouts: WorkoutInput[] } {
+  return { addWorkouts: [{ week, weekday, routineId }] }
+}
+
+/** Mover = quitar el hueco y agregarlo en el destino (el contrato de plans no tiene "mover"). Null si no se puede (rutina borrada) o no cambia. */
+export function moveWorkoutInput(
+  found: { week: number; weekday: number; workout: PlanWorkout },
+  to: { week: number; weekday: number },
+): { removeWorkoutIds: string[]; addWorkouts: WorkoutInput[] } | null {
+  if (!found.workout.routineId) return null
+  if (found.week === to.week && found.weekday === to.weekday) return null
+  const notes = found.workout.notes?.trim()
+  return {
+    removeWorkoutIds: [found.workout.workoutId],
+    addWorkouts: [{ week: to.week, weekday: to.weekday, routineId: found.workout.routineId, ...(notes ? { notes: notes.slice(0, 300) } : {}) }],
+  }
+}
+
+export const removeWorkoutInput = (workoutId: string) => ({ removeWorkoutIds: [workoutId] })
+
+export const weekFocusInput = (week: number, focus: string) => ({ weekMeta: [{ week, focus: focus.trim() === "" ? null : focus.trim().slice(0, 120) }] })
+
+export const canAddWeek = (weeks: number) => weeks < MAX_WEEKS
+
+/** Código y mensaje legible de un error de tRPC (o de cualquier otro). */
+export function describeError(e: unknown): { code: string; message: string } {
+  const data = (e as { data?: { code?: string } } | null)?.data
+  const code = data?.code ?? "UNKNOWN"
+  if (code === "CONFLICT") return { code, message: "El plan cambió desde que lo abriste (otra pestaña o el conector). Recarga para ver la versión actual." }
+  if (code === "NOT_FOUND") return { code, message: "Este plan no existe o no tienes acceso." }
+  if (code === "FORBIDDEN") return { code, message: "Solo los coaches del equipo pueden editar plantillas." }
+  const msg = e instanceof Error ? e.message : ""
+  return { code, message: msg || "No se pudo completar la acción. Intenta de nuevo." }
+}
+
+export const isEmptyPlan = (schedule: PlanWeek[]) => schedule.every((w) => w.days.every((d) => d.workouts.length === 0))
