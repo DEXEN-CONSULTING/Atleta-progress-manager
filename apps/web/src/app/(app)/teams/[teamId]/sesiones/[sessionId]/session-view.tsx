@@ -1,5 +1,7 @@
 "use client"
 
+import { EnduranceReadOnly } from "@/components/endurance-readonly"
+import { isEndurance } from "@/lib/discipline"
 import { YouTubePlayer, YouTubeThumb } from "@/components/youtube-player"
 import { ZoneBar, ZoneLegend } from "@/components/zone-profile"
 import { useFeature } from "@/lib/features"
@@ -50,6 +52,21 @@ export function SessionView({ sessionId }: Props) {
   const reactivateAthlete = trpc.sessions.reactivateAthlete.useMutation({ onSuccess: () => refetchSession() })
 
   if (!session) return <div className="p-8 text-muted-foreground">Cargando...</div>
+
+  // Resistencia: sin registro de series ni ejecución en la web; solo lectura (el atleta cierra desde la app)
+  if (isEndurance(session)) {
+    return (
+      <div className="max-w-2xl mx-auto w-full px-4 py-6 space-y-4">
+        <Link href={`/teams/${session.teamId}/rutinas`} className="text-sm text-muted-foreground hover:text-foreground">← Entrenamientos</Link>
+        <EnduranceReadOnly
+          name={session.routineName ?? "Entrenamiento"}
+          discipline={session.discipline}
+          lines={session.lines}
+          estimate={session.estimate}
+        />
+      </div>
+    )
+  }
 
   const statusCfg    = STATUS_CONFIG[session.status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.active
   const isActive     = session.status === "active"

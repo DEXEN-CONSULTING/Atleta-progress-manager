@@ -4,6 +4,8 @@ import { useOnboardingHint } from "@/components/onboarding"
 import { ZoneBar, ZoneLegend } from "@/components/zone-profile"
 import type { ZoneProfile } from "@/lib/body-zones"
 import { ConfirmDialog } from "@/components/routine-row-actions"
+import { isEndurance } from "@/lib/discipline"
+import { disciplineLabel, formatEstimateInline } from "@/lib/endurance-format"
 import { compareByPosition, KindBadge } from "@/lib/routine-kinds"
 import { localDateStr, lockMessage } from "@/lib/session-lock"
 import { trpc } from "@/lib/trpc/client"
@@ -22,6 +24,8 @@ type Session = {
   routineCategory: string | null
   zoneProfile?: ZoneProfile
   kind?: string | null
+  discipline?: string | null
+  estimate?: { durationSeconds?: number | null; distanceMeters?: number | null; estimated?: boolean | null } | null
   position?: number | null
   scheduledTime?: string | null
   locked?: boolean
@@ -50,6 +54,9 @@ function SessionCard({ teamId, session, tourTarget, onSkip }: { teamId: string; 
     session.status === "completed" ? { label: "Ver resumen", icon: CheckCircleIcon, tone: "bg-muted text-foreground" } :
                                      { label: "Cancelada",  icon: XIcon,           tone: "" }
   const Icon = action.icon
+  // Resistencia: solo lectura en la web, así que no se ofrece "Empezar"/"Continuar"
+  const endurance = isEndurance(session)
+  if (endurance && (session.status === "scheduled" || session.status === "active")) action.label = "Ver"
   // Futura o bloqueada: no se ofrece "Empezar", se explica por qué
   const lockText = session.status === "scheduled" ? lockMessage(session.lockReason, session.scheduledDate) : null
   const canSkip = !!onSkip && (session.status === "scheduled" || session.status === "active") &&
@@ -69,6 +76,11 @@ function SessionCard({ teamId, session, tourTarget, onSkip }: { teamId: string; 
             {dateLabel(session)}{session.scheduledTime ? ` · ${session.scheduledTime} h` : ""}
           </p>
           <ZoneLegend profile={session.zoneProfile} className="text-xs pt-1" />
+          {endurance && (
+            <p className="text-sm text-muted-foreground">
+              {disciplineLabel(session.discipline)}{formatEstimateInline(session.estimate) ? ` · ${formatEstimateInline(session.estimate)}` : ""}
+            </p>
+          )}
         </div>
         <div className="flex justify-end mt-3 pt-3 border-t border-border">
           {lockText ? (

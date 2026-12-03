@@ -10,6 +10,7 @@ import { tweakRoutineWithAI } from "../services/ai-routine-editor/tweak"
 import { routineContentSchema } from "../services/routine-content-schema"
 import { assertDisciplineMatchesContent, routineAnyContentSchema } from "../services/endurance-content-schema"
 import { toRoutineOutput } from "../services/routine-output"
+import { genericEnduranceFields } from "../services/endurance-view"
 import { resolveRoutineKind, routineKindSchema } from "../services/routine-kind"
 import { exerciseZones, zoneProfiles } from "../services/body-zones"
 import { assertExercisesVisible } from "../services/exercise-visibility"
@@ -187,7 +188,10 @@ export const routinesRouter = router({
       if (input.kind) conditions.push(eq(routine.kind, input.kind))
       const rows = await db.select().from(routine).where(and(...conditions))
       const profiles = await zoneProfiles(rows.map((r) => r.content))
-      return rows.map((r, i) => ({ ...toRoutineOutput(r), zoneProfile: profiles[i] }))
+      return rows.map((r, i) => {
+        const out = toRoutineOutput(r)
+        return { ...out, ...genericEnduranceFields(out.endurance), zoneProfile: profiles[i] }
+      })
     }),
 
   get: protectedProcedure
@@ -215,7 +219,8 @@ export const routinesRouter = router({
       const zones = await exerciseZones(exerciseIds)
       const nameById = Object.fromEntries(exercises.map((e) => [e.id, e.name ?? "Ejercicio eliminado"]))
       const exerciseInfo = Object.fromEntries(exercises.map((e) => [e.id, { ...e, zone: zones.get(e.id) ?? null }]))
-      return { ...toRoutineOutput(r), exerciseNames: nameById, exerciseInfo }
+      const out = toRoutineOutput(r)
+      return { ...out, ...genericEnduranceFields(out.endurance), exerciseNames: nameById, exerciseInfo }
     }),
 
   // `expectedUpdatedAt` (opcional): concurrencia optimista, CONFLICT si la rutina cambió desde esa

@@ -15,6 +15,8 @@ import {
   type WorkoutProgress,
 } from "@/components/workout-runner"
 import { ConfirmDialog } from "@/components/routine-row-actions"
+import { EnduranceReadOnly } from "@/components/endurance-readonly"
+import { isEndurance } from "@/lib/discipline"
 import { useSession } from "@/lib/auth"
 import { localDateStr, lockMessage } from "@/lib/session-lock"
 import { setSignal, usePublishTourSignal } from "@/lib/tour-signals"
@@ -35,6 +37,13 @@ export function AthleteSessionView({ sessionId }: { sessionId: string }) {
     { refetchInterval: (q) => q.state.data?.status === "active" ? 8000 : false },
   )
 
+  const [localDate] = useState(() => localDateStr())
+  const { data: myList, refetch: refetchList, isLoading: listLoading } = trpc.sessions.myList.useQuery({ teamId, localDate })
+  const listed = myList?.find((s) => s.id === sessionId)
+  // Resistencia: solo lectura, sin ejecutor ni pantalla completa (el atleta la cierra desde la app).
+  // Se decide con la disciplina que trae myProgress, sin esperar a myList.
+  const endurance = progress ? isEndurance(progress) : false
+
   // Una rutina en curso se entrena sin sidebar/topbar. Antes eso lo pedía solo
   // WorkoutRunner, que se monta al terminar de cargar: se veía el esqueleto con el
   // menú puesto y, al llegar los datos, todo se corría a la izquierda. Si venimos de
@@ -45,7 +54,8 @@ export function AthleteSessionView({ sessionId }: { sessionId: string }) {
     () => utils.sessions.myList.getData({ teamId })?.find((s) => s.id === sessionId)?.status,
   )
   const status = progress?.status ?? listedStatus
-  useFullscreenWhileMounted(status === "active")
+  // Mientras carga no se sabe la disciplina: no se activa, y nunca en resistencia
+  useFullscreenWhileMounted(progress != null && !endurance && status === "active")
   // Le avisa al tutorial en qué estado está este entrenamiento
   usePublishTourSignal("run.status", progress?.status)
 
@@ -54,9 +64,6 @@ export function AthleteSessionView({ sessionId }: { sessionId: string }) {
     { enabled: !!userId && (progress?.status === "active" || progress?.status === "completed") },
   )
 
-  const [localDate] = useState(() => localDateStr())
-  const { data: myList, refetch: refetchList } = trpc.sessions.myList.useQuery({ teamId, localDate })
-  const listed = myList?.find((s) => s.id === sessionId)
   const lockedReason = lockMessage(listed?.lockReason, listed?.scheduledDate) ?? undefined
   const [confirmSkip, setConfirmSkip] = useState(false)
   const router = useRouter()
@@ -73,8 +80,23 @@ export function AthleteSessionView({ sessionId }: { sessionId: string }) {
 
   const back = { href: `/teams/${teamId}/mis-rutinas`, label: "Hoy" }
 
-  if (isLoading || !progress) {
+  if (isLoading || !progress || (!endurance && listLoading)) {
     return status === "active" ? <WorkoutRunnerSkeleton withSidebar={false} /> : <RoutinePreviewSkeleton />
+  }
+
+  if (endurance) {
+    return (
+      <div className="max-w-2xl mx-auto w-full px-4 py-6 space-y-4">
+        <Link href={back.href} className="text-sm text-muted-foreground hover:text-foreground">← {back.label}</Link>
+        <EnduranceReadOnly
+          name={progress.routineName ?? listed?.routineName ?? undefined}
+          discipline={progress.discipline}
+          lines={progress.lines}
+          estimate={progress.estimate}
+          note="Las sesiones de resistencia se ven y se marcan como terminadas desde la app móvil."
+        />
+      </div>
+    )
   }
 
   const typed = progress as unknown as WorkoutProgress

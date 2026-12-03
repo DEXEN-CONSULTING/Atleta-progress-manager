@@ -5,6 +5,8 @@ import { OnboardingReopen, useOnboardingHint } from "@/components/onboarding"
 import { ConfirmDeleteDialog, RoutineActionsSheet, RowMenuButton, SwipeRow } from "@/components/routine-row-actions"
 import { PageTransition, useRevealAfterEnter, type SlideDirection } from "@/components/page-transition"
 import { ZoneLegend, ZoneStripe } from "@/components/zone-profile"
+import { disciplineLabel, formatEstimateInline } from "@/lib/endurance-format"
+import { isEndurance } from "@/lib/discipline"
 import { consumeBackNavigation } from "@/lib/page-transition"
 import { useFeature } from "@/lib/features"
 import { KIND_LABEL, KindBadge, ROUTINE_KINDS, type RoutineKind } from "@/lib/routine-kinds"
@@ -128,11 +130,13 @@ export default function PlantillasPage({ params }: { params: Promise<{ teamId: s
 
           const assign = () => router.push(`/teams/${teamId}/sesiones/new?routineId=${r.id}`)
           const askDelete = () => setDeleting({ id: r.id, name: r.name })
+          const endurance = isEndurance(r)
+          const estimateText = endurance ? formatEstimateInline(r.estimate) : ""
 
           return (
             <SwipeRow key={r.id} onAssign={assign} onDelete={askDelete}>
               <div className="flex items-center border border-border rounded-xl">
-                <ZoneStripe profile={r.zoneProfile} className="ml-2 my-2.5" />
+                {!endurance && <ZoneStripe profile={r.zoneProfile} className="ml-2 my-2.5" />}
                 <Link href={`/teams/${teamId}/plantillas/${r.id}`} className="flex-1 flex items-center gap-3 pl-3 pr-2 py-3.5 min-w-0">
                   <Icon className={cn("w-4 h-4 shrink-0", cfg.text)} />
                   <span className="flex-1 min-w-0">
@@ -140,7 +144,13 @@ export default function PlantillasPage({ params }: { params: Promise<{ teamId: s
                       <span className="flex-1 min-w-0 font-medium text-sm line-clamp-2 break-words">{sc(r.name)}</span>
                       <KindBadge kind={r.kind} category={r.category} className="mt-0.5" />
                     </span>
-                    <ZoneLegend profile={r.zoneProfile} className="mt-0.5" />
+                    {endurance
+                      ? (
+                        <span className="block mt-0.5 text-xs text-muted-foreground">
+                          {disciplineLabel(r.discipline)}{estimateText ? ` · ${estimateText}` : ""}
+                        </span>
+                      )
+                      : <ZoneLegend profile={r.zoneProfile} className="mt-0.5" />}
                   </span>
                   <span className="text-xs text-muted-foreground shrink-0 hidden sm:block">
                     {new Date(r.createdAt).toLocaleDateString("es", { day: "numeric", month: "short" })}

@@ -172,6 +172,18 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     assert.equal(await parentStatus(run), "completed")
   })
 
+  it("myProgress de resistencia devuelve el estado efectivo del atleta (completed tras completar)", async () => {
+    const { athleteA } = fx.callers
+    const id = await assign(runRoutine, T)
+    const before = await athleteA.sessions.myProgress({ sessionId: id })
+    assert.equal(before.discipline, "run")
+    assert.equal(before.status, "scheduled")
+    await athleteA.sessions.completeMySession({ sessionId: id })
+    const after = await athleteA.sessions.myProgress({ sessionId: id })
+    assert.equal(after.status, "completed")
+    assert.equal(after.discipline, "run")
+  })
+
   it("re-completar actualiza rpe/comment sin cambiar completedAt; sin ellos es idempotente", async () => {
     const { athleteA } = fx.callers
     const id = await assign(runRoutine, day())

@@ -1,6 +1,8 @@
 "use client"
 
 import { useRevealAfterEnter } from "@/components/page-transition"
+import { EnduranceReadOnly } from "@/components/endurance-readonly"
+import { isEndurance } from "@/lib/discipline"
 import { afterNextPaint } from "@/lib/after-paint"
 import { useFeature } from "@/lib/features"
 import { usePublishTourSignal } from "@/lib/tour-signals"
@@ -67,7 +69,8 @@ function TemplatePreviewSheet({
   const cfg = data ? getRoutineTypeConfig(data.category) : null
   const Icon = cfg?.icon
 
-  const exercises = data
+  const endurance = !!data && isEndurance(data)
+  const exercises = data && !endurance
     ? (data.content as RoutineContent).items.flatMap((item) =>
         item.type === "exercise"
           ? [{ id: item.id, exerciseId: item.exerciseId, sets: item.sets, perSide: item.perSide }]
@@ -142,7 +145,11 @@ function TemplatePreviewSheet({
             </div>
           ))}
 
-          {showContent && exercises.length === 0 && (
+          {showContent && endurance && data && (
+            <EnduranceReadOnly discipline={data.discipline} lines={data.lines} estimate={data.estimate} note="Se puede asignar. Los pasos y la duración se estiman con ritmos por defecto." />
+          )}
+
+          {showContent && !endurance && exercises.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-6">Este entrenamiento no tiene ejercicios aún.</p>
           )}
 
@@ -318,6 +325,8 @@ function NewSessionForm({ teamId }: { teamId: string }) {
     ? "Elige primero un entrenamiento."
     : selectedRoutine.category !== "training"
       ? "Solo puedes compartir entrenamientos, no evaluaciones: las evaluaciones las registras tú en persona."
+      : isEndurance(selectedRoutine)
+        ? "Los entrenamientos de resistencia no se pueden compartir por enlace."
       : (selectedRoutine.content as RoutineContent).items.length === 0
         ? "Este entrenamiento todavía no tiene ejercicios."
         : null

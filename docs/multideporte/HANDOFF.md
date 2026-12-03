@@ -1,12 +1,12 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-02 (P1, P2, P3 y P4 completos; P4a–P4d hechos).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P6 parte A hecha: P6a, P6c, P6d, P6e y arreglos; parte B espera diseño; P5 en diseño).
 
 ## Dónde está todo
 
 - **Rama:** `claude/affectionate-wright-kjej7k` (sale de `master`). Documentación y, desde 2026-12-02, el paquete P1 (modelo) implementado.
 - **Documentos** (léelos en este orden):
-  1. [decisiones.md](decisiones.md): 52 decisiones cerradas (D1–D52). No se vuelven a discutir salvo que el dueño lo pida.
+  1. [decisiones.md](decisiones.md): 54 decisiones cerradas (D1–D54). No se vuelven a discutir salvo que el dueño lo pida.
   2. [plan-fase-1.md](plan-fase-1.md): el plan que se implementa (modelo, API, MCP, interfaz, paquetes P1–P7).
   3. [notacion.md](notacion.md): cómo se muestran las sesiones de natación, ciclismo y carrera.
   4. [aiym.md](aiym.md): análisis del sistema de referencia del cliente (contexto; ECOs, zonas, pantallas).
@@ -149,6 +149,8 @@ Aún no hay vista previa de diseño hecha: se empezó y se detuvo para que otra 
 - **Pendientes abiertos con el usuario:** confirmar si se queda el `CONFLICT` al completar una sesión de **fuerza** ya saltada (cambio de P3c; antes pasaba a completada); porcentajes de zonas propios de AIYM (hoy se usa la plantilla genérica de `packages/endurance/src/zones.ts`).
 
 ## Siguiente paso
+
+**Estado (2026-12-03):** P6 parte A hecha (P6a, P6c, P6d, P6e y arreglos de la revisión); P6 parte B espera diseño; P5 en diseño. D54: del rediseño del dashboard del coach, la fase 1 solo incluye el Expediente (Semana y Zonas); el resto pasa a la fase 1b.
 
 **P5** (app móvil) y **P6** (web), que pueden avanzar en paralelo sobre la API de P3. Ambos crean vistas, componentes y flujos nuevos, así que según las skills del repo (`.claude/skills/design-preview`) hay que ofrecer un **design-preview** (mínimo tres opciones) y que el usuario elija antes de escribir código de UI. Antes o en paralelo: la prueba real de P4 con Claude (sección anterior). Después: P7 (piloto).
 

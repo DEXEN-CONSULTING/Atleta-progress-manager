@@ -34,6 +34,8 @@ import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails } from "../mcp/errors"
 import { assertCanReadAthlete, assertCoach, assertMember } from "../routers/teams"
 import { getZonesForDates } from "./athlete-zones"
+import { genericEnduranceFields } from "./endurance-view"
+import type { EnduranceEstimate } from "@atleta/endurance"
 import { estimatePlanLoad, type PlanEstimate, type PlanEstimateWorkout } from "./plan-estimate"
 import { workoutDate } from "./plan-calendar"
 import { assertExercisesVisible } from "./exercise-visibility"
@@ -227,16 +229,25 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
   const [weeks, workouts] = await Promise.all([
     db.select().from(trainingPlanWeek).where(eq(trainingPlanWeek.planId, plan.id)).orderBy(asc(trainingPlanWeek.weekNumber)),
     db
-      .select({ workout: trainingPlanWorkout, routineName: routine.name, discipline: routine.discipline })
+      .select({ workout: trainingPlanWorkout, routineName: routine.name, discipline: routine.discipline, routineContent: routine.content })
       .from(trainingPlanWorkout)
       .leftJoin(routine, eq(trainingPlanWorkout.routineId, routine.id))
       .where(eq(trainingPlanWorkout.planId, plan.id))
       .orderBy(asc(trainingPlanWorkout.weekNumber), asc(trainingPlanWorkout.weekday), asc(trainingPlanWorkout.position)),
   ])
 
+  // La misma rutina suele repetirse varias veces en el plan: una estimación por routineId
+  const estimateByRoutine = new Map<string, EnduranceEstimate | null>()
+  const estimateOf = (routineId: string | null, content: unknown): EnduranceEstimate | null => {
+    if (!isEnduranceContent(content)) return null
+    if (!routineId) return genericEnduranceFields(content).estimate
+    if (!estimateByRoutine.has(routineId)) estimateByRoutine.set(routineId, genericEnduranceFields(content).estimate)
+    return estimateByRoutine.get(routineId)!
+  }
+
   const schedule = weeks.map((w) => {
-    const days = new Map<number, { workoutId: string; position: number; routineId: string | null; routineName: string | null; notes: string | null }[]>()
-    for (const { workout, routineName, discipline } of workouts) {
+    const days = new Map<number, { workoutId: string; position: number; routineId: string | null; routineName: string | null; notes: string | null; discipline: Discipline | null; estimate: EnduranceEstimate | null }[]>()
+    for (const { workout, routineName, discipline, routineContent } of workouts) {
       if (workout.weekNumber !== w.weekNumber) continue
       const list = days.get(workout.weekday) ?? []
       // Sin el flag `endurance` no se exponen las rutinas de resistencia (marcador neutro, D28)
@@ -246,6 +257,9 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
         routineId: hidden ? null : workout.routineId,
         routineName: hidden ? "Rutina de resistencia (sin acceso)" : routineName ?? null,
         notes: workout.notes,
+        // Aditivos (D53): disciplina y, en resistencia, estimación con rangos genéricos (sin zonas de atleta)
+        discipline: hidden ? null : discipline ?? null,
+        estimate: hidden ? null : estimateOf(workout.routineId, routineContent),
       })
       days.set(workout.weekday, list)
     }
