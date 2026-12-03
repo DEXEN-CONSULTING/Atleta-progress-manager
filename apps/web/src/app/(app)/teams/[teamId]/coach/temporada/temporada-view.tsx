@@ -6,6 +6,7 @@
 import { Card, HeroNumber, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useMemo, useState, type CSSProperties } from "react"
+import { AplicarPlantillaButton } from "./plantilla-dialogs"
 import { Legend, PriorityMark, SeasonSkeleton, StateCard, ErrorState } from "./temporada-parts"
 import {
   PHASE_LABEL, PHASE_VAR, dayFraction, dayLabel, monthTicks, phaseInkIsLight, rangeLabel, teamAxis, teamEventMarks, teamSummary, buildLanes, weeksUntil,
@@ -25,9 +26,12 @@ export function TemporadaView({ teamId }: { teamId: string }) {
   if (listQ.isError) return <ErrorState onRetry={() => listQ.refetch()} />
   if (seasons.length === 0) {
     return (
-      <StateCard title="Aún no hay temporadas activas">
-        Cuando un atleta tenga una temporada activa verás aquí sus fases y las competencias del equipo en una sola línea de tiempo.
-      </StateCard>
+      <div className="te-stack">
+        <div><AplicarPlantillaButton teamId={teamId} /></div>
+        <StateCard title="Aún no hay temporadas activas">
+          Cuando un atleta tenga una temporada activa verás aquí sus fases y las competencias del equipo en una sola línea de tiempo.
+        </StateCard>
+      </div>
     )
   }
   if (detailQs.some((q) => q.isLoading) || membersQ.isLoading || eventsQ.isLoading) return <SeasonSkeleton />
@@ -56,7 +60,10 @@ function Board({ teamId, today, details, names, events }: {
 
   return (
     <div className="te-stack">
-      <p className="te-muted">{rangeLabel(axis.from, axis.to)} · {lanes.length} {lanes.length === 1 ? "temporada activa" : "temporadas activas"}</p>
+      <div className="tpl-actions">
+        <p className="te-muted">{rangeLabel(axis.from, axis.to)} · {lanes.length} {lanes.length === 1 ? "temporada activa" : "temporadas activas"}</p>
+        <AplicarPlantillaButton teamId={teamId} />
+      </div>
 
       <Card className="te-heroes" aria-label="Resumen del equipo">
         <HeroNumber label="Atletas con temporada" value={sum.athletes} />

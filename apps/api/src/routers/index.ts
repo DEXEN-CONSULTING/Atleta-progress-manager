@@ -14,6 +14,7 @@ import { preferencesRouter } from "./preferences"
 import { rmsRouter } from "./rms"
 import { routinesRouter } from "./routines"
 import { seasonsRouter } from "./seasons"
+import { seasonTemplatesRouter } from "./seasonTemplates"
 import { sessionsRouter } from "./sessions"
 import { shareRouter } from "./share"
 import { teamsRouter } from "./teams"
@@ -39,6 +40,7 @@ export const appRouter = router({
   insights: insightsRouter,
   dashboard: dashboardRouter,
   seasons: seasonsRouter,
+  seasonTemplates: seasonTemplatesRouter,
   events: eventsRouter,
   tests: testsRouter,
 })

@@ -8,6 +8,7 @@ import { formatHero, linearScale, niceMax } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { useMemo, useState } from "react"
+import { GuardarPlantillaButton } from "./plantilla-dialogs"
 import { ErrorState, Legend, PriorityMark, SeasonSkeleton, StateCard } from "./temporada-parts"
 import {
   PHASE_LABEL, PHASE_VAR, PRIORITY_LABEL, MODALITY_LABEL, TEST_STATUS_LABEL, anchorEvent, barSpan, barText, dayFraction, dayLabel, eventMarks, fullDayLabel, hasLoad,
@@ -80,6 +81,7 @@ function SeasonBody({ teamId, athleteId, name, today, season, back }: {
           <p className="te-muted">{season.name} · {rangeLabel(season.startDate, season.endDate)}</p>
         </div>
         {season.status === "draft" && <span className="te-chip te-chip-soft">Borrador</span>}
+        <GuardarPlantillaButton teamId={teamId} seasonId={season.id} seasonName={season.name} />
       </Card>
 
       <Card className="te-heroes te-heroes-4" aria-label="Resumen de la temporada">

@@ -637,7 +637,18 @@ function duplicateConflict(assignmentId: string) {
  * y una sesión por hueco programable. Una asignación activa del mismo plan, con la misma fecha de
  * inicio y los mismos atletas → CONFLICT con su assignmentId (idempotencia ante reintentos).
  */
-export async function schedulePlan(actor: PlanActor, input: PlanScheduleInput, opts: { today: string }) {
+export async function schedulePlan(
+  actor: PlanActor,
+  input: PlanScheduleInput,
+  opts: {
+    today: string
+    /** Uso interno (plantilla de temporada): corre dentro de la transacción del llamador (savepoint) y etiqueta la asignación. */
+    tx?: Tx
+    seasonLink?: { seasonId: string; phase: (typeof trainingPlanAssignment.$inferInsert)["phase"] }
+    /** Si se da, el aviso al atleta no se envía aquí: se entrega para enviarlo tras confirmar la transacción externa. */
+    deferNotify?: (send: () => void) => void
+  },
+) {
   const plan = await loadPlan(input.planId)
   await assertCoach(actor.id, plan.teamId)
   if (plan.status === "archived") throw badRequest("El plan está archivado; cambia su estado con update_plan para poder programarlo")
@@ -685,7 +696,7 @@ export async function schedulePlan(actor: PlanActor, input: PlanScheduleInput, o
   // Ya lo exige training_plans (REQUIRES), pero las fechas futuras son justo lo que protege el flag
   if (entries.some((e) => e.date > opts.today)) assertFeature(actor, "scheduled_sessions")
 
-  const scheduled = await db.transaction(async (tx) => {
+  const scheduled = await (opts.tx ?? db).transaction(async (tx) => {
     // Bloquea el plan: dos schedule_plan idénticos simultáneos se serializan y el segundo ve el duplicado
     await tx.select({ id: trainingPlan.id }).from(trainingPlan).where(eq(trainingPlan.id, plan.id)).for("update")
     const duplicate = await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
@@ -693,7 +704,13 @@ export async function schedulePlan(actor: PlanActor, input: PlanScheduleInput, o
 
     const [assignment] = await tx
       .insert(trainingPlanAssignment)
-      .values({ planId: plan.id, teamId: plan.teamId, assignedBy: actor.id, startDate: input.startDate })
+      .values({
+        planId: plan.id,
+        teamId: plan.teamId,
+        assignedBy: actor.id,
+        startDate: input.startDate,
+        ...(opts.seasonLink ? { seasonId: opts.seasonLink.seasonId, phase: opts.seasonLink.phase } : {}),
+      })
       .returning()
 
     // Una llamada a createAssignedSessions por rutina (mismo snapshot que sessions.create)
@@ -721,10 +738,12 @@ export async function schedulePlan(actor: PlanActor, input: PlanScheduleInput, o
     return result(assignment!.id, out, skipped)
   })
   // Un solo aviso del plan (no uno por sesión), una vez confirmada la transacción
-  void notifyWorkoutAssigned({
+  const send = () => void notifyWorkoutAssigned({
     coachId: actor.id, athleteIds, routineId: entries[0]!.routineId, planName: plan.name,
     sessionIds: entries.map((e) => e.workoutId), dates: entries.map((e) => e.date), today: opts.today,
   })
+  if (opts.deferNotify) opts.deferNotify(send)
+  else send()
   return scheduled
 }
 

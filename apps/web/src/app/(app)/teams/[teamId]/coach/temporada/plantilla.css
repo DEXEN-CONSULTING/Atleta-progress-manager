@@ -1,0 +1,15 @@
+/* Plantilla de temporada (T4.5). Vive bajo `.coach-ui`; solo variables --cu-*. Reusa el cascarón de ../aplicar/aplicar.css. */
+.coach-ui .tpl-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.coach-ui .tpl-field { display: grid; gap: 6px; }
+.coach-ui .tpl-input { border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; color: var(--cu-ink); width: 100%; box-sizing: border-box; }
+.coach-ui .tpl-seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.coach-ui .tpl-pick { list-style: none; margin: 0; padding: 0; border: 1px solid var(--cu-line); border-radius: 12px; max-height: 180px; overflow: auto; }
+.coach-ui .tpl-pick li + li { border-top: 1px solid var(--cu-line); }
+.coach-ui .tpl-pick label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13.5px; cursor: pointer; }
+.coach-ui .tpl-pick small { margin-left: auto; color: var(--cu-ink2); font-size: 12px; text-align: right; }
+.coach-ui .tpl-sum { border: 1px solid var(--cu-line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 3px; font-size: 13px; }
+.coach-ui .tpl-sum span { color: var(--cu-ink2); font-size: 12.5px; }
+.coach-ui .tpl-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.coach-ui .tpl-res li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
+.coach-ui .tpl-res small { color: var(--cu-ink2); font-size: 12.5px; }
+.coach-ui .tpl-res .tpl-bad { color: #b3261e; }
