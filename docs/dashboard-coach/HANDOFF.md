@@ -1,7 +1,7 @@
 # Traspaso — Dashboard del coach
 
 > **Fecha:** 2026-12-03. **Rama:** `claude/affectionate-wright-kjej7k`.
-> **Estado:** visión de diseño cerrada (V1–V41 en [vision.md](vision.md)). **No hay código de la app escrito.**
+> **Estado:** visión, modelo de datos y plan cerrados (V1–V55 en [vision.md](vision.md)). **No hay código de la app escrito** y no se toca hasta que el dueño lo indique.
 
 ## Cómo se trabaja
 
@@ -31,14 +31,17 @@ acento `#2D62EE`; disciplinas Fuerza `#7B3FC4`, Natación `#0B8EA0`, Ciclismo `#
 zonas Z1–Z8 `#C6DDF0 #8EBFE3 #E5D77E #F3B95F #EE8A48 #DD5F37 #BF3A2F #8A1C2B`; fases en rampa de grises;
 estados por forma (lleno ✓, anillo, anillo punteado, ✕); Inter + Barlow Condensed; radio 24 px; píldoras.
 
-## Lo que falta para cerrar la visión
+## Cerrado el 2026-12-03
 
-1. **Pestaña Historial del Expediente** (sin diseñar): semanas pasadas, cumplimiento, carga y RPE, comentarios.
-2. **Ajustes del equipo** (sin diseñar): tabla de puntajes ECOs por zona (V12), nº de zonas (V40), plantillas
-   publicadas, miembros.
-3. **Modelo de datos** de macrociclo, competencias (prioridad A/B/C) y tests, y de las plantillas de semana,
-   meso y temporada (V7, V31). Hoy el nivel más alto es el plan de 1–16 semanas.
-4. **Plan de implementación por fases** (tareas acotadas para agentes Sonnet), coordinado con multideporte P5/P6.
+| Pieza | Elección | Decisiones | Documento |
+|---|---|---|---|
+| Historial del expediente | A (línea de semanas) con detalle de B | V42 | [previews/historial-expediente.html](previews/historial-expediente.html) |
+| Ajustes del equipo | C (maestro-detalle); ECOs editables y versionadas; nº de zonas 5/7/8 con confirmación | V43–V46 | [previews/ajustes-equipo.html](previews/ajustes-equipo.html) |
+| Modelo de datos | Temporada por atleta, eventos del equipo, tests, plantillas sobre lo existente | V47–V53 | [modelo-datos.md](modelo-datos.md) |
+| Plan por fases | F0–F5, tareas para agentes Sonnet, coordinado con P5/P6 | V54–V55 | [plan-implementacion.md](plan-implementacion.md) |
+
+**Siguiente paso:** el dueño autoriza empezar el código; se avisa al agente de multideporte (P6 queda absorbido) y
+se lanza F0.
 
 ## Dependencias externas
 
