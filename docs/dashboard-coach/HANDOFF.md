@@ -60,3 +60,7 @@ se lanza F0.
 Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, `zones.*`, `plans.*` mantienen contrato.
 - T1.1: router nuevo `dashboard.home` (lee `athleteWeek`). T2.1: UI `/coach/ajustes` (usa `loadModel.*`). T3.1: migración **0012** (columnas `kind/visibility/level/phase/published_*` en `training_plan` y `routine`) + filtros opcionales en `plans.list`/`routines.list`.
 - Migración 0012 reservada por T3.1; quien migre después usa 0013+.
+
+## T1.1 hecha (2026-12-03)
+- `dashboard.home({teamId})` (solo coach, flag `endurance`; `routers/dashboard.ts` + `services/dashboard-home.ts`): `{today, week, loadMethod, pendings[], athletes[]}`; cada atleta trae `sessions`, `compliance`, `load` (ECO con `eco()`/`pickLoadModel`, o sRPE sin modelo), `mesocycle` y `attention`. Usa `insights.athleteWeek` por atleta sin cambiar su contrato.
+- Pendientes: `missed_session`, `high_rpe` (RPE ≥ 9), `new_comment` (hoy/ayer), `no_plan_next_week`, `no_zones`. Pruebas: `test/services/dashboard-home.test.ts` y `test/integration/dashboard-home.itest.ts`.
