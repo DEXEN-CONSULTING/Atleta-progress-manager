@@ -81,3 +81,7 @@ Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, 
 
 ## Aviso a multideporte — T4.3/T4.4 (2026-12-03)
 Lanzadas en paralelo. T4.3 solo AGREGA a `tests.*` (`proposeZones`, `confirmZones`) y usa `zones.set`/versiones sin cambiar `zones.*`; T4.4 es solo UI (`/coach/temporada`). Sin migración nueva (siguiente: 0014). `insights.athleteWeek`, `zones.*` y `plans.*` mantienen contrato.
+
+## Aviso a multideporte — T4.3/T4.4 hechas; T4.5 (2026-12-03)
+- T4.3: `tests.proposeZones` y `tests.confirmZones` (solo agregados; `zones.*` igual; `saveZoneSet` gana un parámetro opcional de transacción). T4.4: UI `/coach/temporada` y `/coach/temporada/atleta/[athleteId]`.
+- T4.5 (en curso): router nuevo `seasonTemplates.*` y botones en la vista de temporada; sin migración (la tabla `season_template` ya está en 0013).
