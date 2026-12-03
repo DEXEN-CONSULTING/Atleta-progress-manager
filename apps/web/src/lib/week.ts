@@ -52,3 +52,9 @@ export function weekDays(date: string): string[] {
 export function todayUtc(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10)
 }
+
+/** Fecha de hoy en la zona horaria local de quien usa la pantalla (YYYY-MM-DD). */
+export function todayLocal(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0")
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+}

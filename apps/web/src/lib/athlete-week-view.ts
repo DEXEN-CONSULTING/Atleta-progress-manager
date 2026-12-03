@@ -60,26 +60,36 @@ export function formatDecimal(value: number | null | undefined): string {
 
 // ─── Sesiones por día ────────────────────────────────────────────────────────
 
-export type SessionState = "done" | "pending" | "skipped" | "missed"
+export type SessionState = "done" | "pending" | "skipped" | "missed" | "cancelled"
 
 export const SESSION_STATE_LABELS: Record<SessionState, string> = {
   done: "Hecha",
   pending: "Pendiente",
   skipped: "Saltada",
   missed: "No hecha",
+  cancelled: "Cancelada",
 }
 
-/** Fila de `sessions.list` (coach) con los campos que usa el expediente. */
-export type ListedSession = {
+/** Estado efectivo que calcula la API en `insights.athleteWeek.sessions[].status` (D57). */
+export type ApiSessionStatus = "completed" | "skipped" | "pending" | "missed" | "cancelled"
+
+const STATE_OF: Record<ApiSessionStatus, SessionState> = {
+  completed: "done",
+  skipped: "skipped",
+  pending: "pending",
+  missed: "missed",
+  cancelled: "cancelled",
+}
+
+/** Elemento de `insights.athleteWeek.sessions` con los campos que usa el expediente (ya vienen en orden del día). */
+export type WeekSessionLike = {
   id: string
-  status: "scheduled" | "active" | "completed" | "cancelled"
-  startedAt: Date | string
-  scheduledDate: string | null
-  position: number
-  routineName: string | null
+  date: string
   discipline: string
-  estimate?: { durationSeconds?: number | null; distanceMeters?: number | null; estimated?: boolean | null } | null
-  athletes: { userId: string; status: "scheduled" | "active" | "completed"; rpe: number | null }[]
+  name: string | null
+  status: ApiSessionStatus
+  rpe: number | null
+  estimate: { durationSeconds?: number | null; distanceMeters?: number | null; estimated?: boolean | null } | null
 }
 
 export type DaySession = {
@@ -88,55 +98,28 @@ export type DaySession = {
   discipline: Discipline
   state: SessionState
   rpe: number | null
-  estimate: ListedSession["estimate"]
-}
-
-/** Día (YYYY-MM-DD) de una sesión: la programada o, sin ella, el día UTC de inicio (D32). */
-export function sessionDay(s: Pick<ListedSession, "scheduledDate" | "startedAt">): string {
-  if (s.scheduledDate) return s.scheduledDate
-  return new Date(s.startedAt).toISOString().slice(0, 10)
-}
-
-/**
- * Estado de una sesión para un atleta: hecha si él la terminó; saltada si la sesión quedó cancelada (el atleta la
- * saltó; la API no distingue una cancelación posterior del coach, D38); no hecha si sigue pendiente en un día
- * anterior a hoy; pendiente en otro caso.
- */
-export function sessionState(s: ListedSession, athleteId: string, date: string, today: string): SessionState {
-  const mine = s.athletes.find((a) => a.userId === athleteId)
-  if (mine?.status === "completed") return "done"
-  if (s.status === "cancelled") return "skipped"
-  return date < today ? "missed" : "pending"
+  estimate: WeekSessionLike["estimate"]
 }
 
 function asDiscipline(d: string): Discipline {
   return d === "swim" || d === "bike" || d === "run" ? d : "strength"
 }
 
-/** Las 7 fechas de la semana con sus sesiones (en orden del día); las de fuera de la semana se descartan. */
-export function groupSessionsByDay(
-  sessions: ListedSession[],
-  from: string,
-  athleteId: string,
-  today: string,
-): { date: string; sessions: DaySession[] }[] {
+/** Las 7 fechas de la semana con sus sesiones (en el orden recibido); las de fuera de la semana se descartan. */
+export function groupSessionsByDay(sessions: WeekSessionLike[], from: string): { date: string; sessions: DaySession[] }[] {
   const days = weekDays(from)
-  const byDay = new Map<string, ListedSession[]>(days.map((d) => [d, []]))
-  for (const s of sessions) byDay.get(sessionDay(s))?.push(s)
-  return days.map((date) => ({
-    date,
-    sessions: byDay
-      .get(date)!
-      .sort((a, b) => a.position - b.position)
-      .map((s) => ({
-        id: s.id,
-        name: s.routineName ?? "Entrenamiento",
-        discipline: asDiscipline(s.discipline),
-        state: sessionState(s, athleteId, date, today),
-        rpe: s.athletes.find((a) => a.userId === athleteId)?.rpe ?? null,
-        estimate: s.estimate ?? null,
-      })),
-  }))
+  const byDay = new Map<string, DaySession[]>(days.map((d) => [d, []]))
+  for (const s of sessions) {
+    byDay.get(s.date)?.push({
+      id: s.id,
+      name: s.name ?? "Entrenamiento",
+      discipline: asDiscipline(s.discipline),
+      state: STATE_OF[s.status],
+      rpe: s.rpe,
+      estimate: s.estimate,
+    })
+  }
+  return days.map((date) => ({ date, sessions: byDay.get(date)! }))
 }
 
 // ─── Programado contra terminado ─────────────────────────────────────────────

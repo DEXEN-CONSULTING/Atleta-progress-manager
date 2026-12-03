@@ -93,6 +93,17 @@ export function referenceInputs(discipline: EnduranceDiscipline): ReferenceInput
   ]
 }
 
+/** "FTP 250 W · FC máx. 190 lpm" con lo que guarda la versión (vacío si no hay referencia). */
+export function referenceSummary(discipline: EnduranceDiscipline, ref: ZoneReference | null | undefined): string {
+  return referenceInputs(discipline)
+    .flatMap((i) => {
+      const v = ref?.[i.key]
+      if (v === undefined) return []
+      return [`${i.label} ${i.kind === "pace" ? clockText(v) : String(Math.round(v))} ${i.unit}`]
+    })
+    .join(" · ")
+}
+
 export type ReferenceDraft = Partial<Record<ReferenceKey, string>>
 
 export function referenceToDraft(discipline: EnduranceDiscipline, ref: ZoneReference | null | undefined): ReferenceDraft {
@@ -206,10 +217,54 @@ export function draftsToZones(
 
 export const hasErrors = (errors: ZoneErrors[]): boolean => errors.some((e) => Object.keys(e).length > 0)
 
-/** Número de zonas con el que se abre la tabla: el de la versión vigente (si es 5, 7 u 8) o 8 por defecto (V40). */
-export function initialZoneCount(current: { length: number } | null | undefined): 5 | 7 | 8 {
+/**
+ * Número de zonas con el que se abre la tabla: el N real de la versión vigente (la API admite 1–10; la plantilla solo
+ * 5, 7 u 8) o 8 por defecto si no hay zonas (V40).
+ */
+export function initialZoneCount(current: { length: number } | null | undefined): number {
   const n = current?.length
-  return (ZONE_COUNTS as readonly number[]).includes(n as number) ? (n as 5 | 7 | 8) : DEFAULT_ZONE_COUNT
+  return n !== undefined && n >= 1 && n <= 10 ? n : DEFAULT_ZONE_COUNT
+}
+
+/** La plantilla por defecto solo se calcula para 5, 7 u 8 zonas. */
+export const isTemplateCount = (n: number): n is 5 | 7 | 8 => (ZONE_COUNTS as readonly number[]).includes(n)
+
+/** Valores posibles del selector: 5, 7 y 8, más el N real si la versión guardada trae otro (9–10). */
+export function zoneCountOptions(current: number): number[] {
+  return [...new Set([5, 7, 8, current])].sort((a, b) => a - b)
+}
+
+/**
+ * Celdas de una versión guardada que difieren de la plantilla de su referencia: son los ajustes a mano. Así un
+ * recálculo posterior no los pisa aunque la marca no se guarde en la API.
+ */
+export function manualFromSaved(saved: ZoneDraft[], template: AthleteZone[]): Set<ManualKey> {
+  const byZone = new Map(template.map((t) => [t.zone, zoneToDraft(t)]))
+  const out = new Set<ManualKey>()
+  for (const d of saved) {
+    const t = byZone.get(d.zone)
+    if (!t) continue
+    for (const f of ZONE_FIELDS) if (d.fields[f] !== t.fields[f]) out.add(manualKey(d.zone, f))
+  }
+  return out
+}
+
+/**
+ * Cuántos límites ajustados a mano (con un valor distinto al de la plantilla) reemplazaría aplicar `template` si
+ * solo se conservan las marcas `kept`. Sirve para pedir confirmación antes de pisarlos.
+ */
+export function replacedManualCount(current: ZoneDraft[], template: AthleteZone[], manual: ReadonlySet<ManualKey>, kept: ReadonlySet<ManualKey>): number {
+  const byZone = new Map(template.map((t) => [t.zone, zoneToDraft(t)]))
+  let n = 0
+  for (const d of current) {
+    const t = byZone.get(d.zone)
+    for (const f of ZONE_FIELDS) {
+      const k = manualKey(d.zone, f)
+      if (!manual.has(k) || kept.has(k)) continue
+      if (!t || d.fields[f] !== t.fields[f]) n++
+    }
+  }
+  return n
 }
 
 // ─── Barra a escala (solo lectura) ───────────────────────────────────────────

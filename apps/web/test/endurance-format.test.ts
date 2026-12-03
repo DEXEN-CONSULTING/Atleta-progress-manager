@@ -7,7 +7,12 @@ import {
 
 describe("endurance-format: ficha", () => {
   it("etiqueta del ambiente", () => {
-    assert.equal(environmentLabel("pool_25"), "Piscina 25 m")
+    assert.equal(environmentLabel("pool_25"), "Alberca 25 m")
+    assert.equal(environmentLabel("pool_50"), "Alberca 50 m")
+    assert.equal(environmentLabel("indoor", "bike"), "Rodillo")
+    assert.equal(environmentLabel("indoor", "run"), "Caminadora")
+    assert.equal(environmentLabel("outdoor", "bike"), "Exterior")
+    assert.equal(environmentLabel("track"), "Pista")
     assert.equal(environmentLabel("open_water"), "Aguas abiertas")
     assert.equal(environmentLabel(undefined), null)
     assert.equal(environmentLabel("otro"), "otro")

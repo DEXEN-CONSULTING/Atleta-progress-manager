@@ -49,7 +49,7 @@ export function EnduranceReadOnly({
   className?: string
 }) {
   const summary = formatEstimateInline(estimate)
-  const env = environmentLabel(environment)
+  const env = environmentLabel(environment, discipline)
   const color = DISCIPLINE_COLORS[(discipline ?? "strength") as Discipline] ?? DISCIPLINE_COLORS.strength
   return (
     <div className={`rounded-xl border border-border bg-card/60 overflow-hidden ${className ?? ""}`}>

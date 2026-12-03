@@ -3,10 +3,17 @@ import { describe, it } from "node:test"
 import { defaultZoneTemplate } from "@atleta/endurance"
 import {
   applyTemplate, clockText, draftsToZones, hasErrors, initialZoneCount, manualKey, parseClock, parseReference, pruneManual,
-  referenceToDraft, scaleSegments, zonesToDrafts, type ManualKey,
+  isTemplateCount, manualFromSaved, referenceSummary, referenceToDraft, replacedManualCount, zoneCountOptions, scaleSegments, zonesToDrafts, type ManualKey,
 } from "../src/lib/zones-table"
 
 describe("zones-table", () => {
+  it("resume la referencia de una versión del historial", () => {
+    assert.equal(referenceSummary("bike", { ftp: 250, hrMax: 190 }), "FTP 250 W · FC máx. 190 lpm")
+    assert.equal(referenceSummary("run", { thresholdPaceSecondsPerKm: 270, hrThreshold: 168 }), "Ritmo umbral 4:30 /km · FC umbral 168 lpm")
+    assert.equal(referenceSummary("swim", { cssSecondsPer100m: 100 }), "CSS 1:40 /100 m")
+    assert.equal(referenceSummary("swim", null), "")
+  })
+
   it("parsea y formatea mm:ss", () => {
     assert.equal(parseClock("4:30"), 270)
     assert.equal(parseClock("1:05"), 65)
@@ -85,8 +92,26 @@ describe("zones-table", () => {
   it("número de zonas inicial", () => {
     assert.equal(initialZoneCount(null), 8)
     assert.equal(initialZoneCount({ length: 5 }), 5)
-    assert.equal(initialZoneCount({ length: 6 }), 8)
+    assert.equal(initialZoneCount({ length: 6 }), 6)
+    assert.equal(initialZoneCount({ length: 9 }), 9)
+    assert.equal(initialZoneCount({ length: 10 }), 10)
+    assert.equal(initialZoneCount({ length: 0 }), 8)
+    assert.equal(initialZoneCount({ length: 11 }), 8)
   })
+
+  it("selector con el N real y marcas manuales de una versión guardada", () => {
+    assert.deepEqual(zoneCountOptions(8), [5, 7, 8])
+    assert.deepEqual(zoneCountOptions(9), [5, 7, 8, 9])
+    assert.equal(isTemplateCount(9), false)
+    const tpl = defaultZoneTemplate("bike", { ftp: 250 }, 7)
+    const saved = zonesToDrafts(tpl)
+    assert.equal(manualFromSaved(saved, tpl).size, 0)
+    saved[2]!.fields.powerMax = "999"
+    assert.deepEqual([...manualFromSaved(saved, tpl)], [manualKey(3, "powerMax")])
+    // Reemplazar: la marca que no se conserva y difiere de la plantilla cuenta; la que coincide no
+    const manual = new Set<ManualKey>([manualKey(3, "powerMax"), manualKey(1, "powerMin")])
+    assert.equal(replacedManualCount(saved, tpl, manual, new Set()), 1)
+    assert.equal(replacedManualCount(saved, tpl, manual, manual), 0)  })
 
   it("barra a escala: fracciones suman 1 y respetan el ancho", () => {
     const power = scaleSegments("bike", defaultZoneTemplate("bike", { ftp: 250 }, 7))!

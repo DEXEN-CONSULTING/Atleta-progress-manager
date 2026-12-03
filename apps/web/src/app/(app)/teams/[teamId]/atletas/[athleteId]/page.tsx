@@ -2,6 +2,7 @@
 
 import { FeatureGate } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
+import { useCoachGuard } from "@/lib/use-coach-guard"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, ChevronLeftIcon } from "lucide-react"
 import Link from "next/link"
@@ -28,10 +29,12 @@ export default function AtletaExpedientePage({ params }: { params: Promise<{ tea
 function Expediente({ teamId, athleteId }: { teamId: string; athleteId: string }) {
   const [tab, setTab] = useState<TabKey>("semana")
   const [pickerOpen, setPickerOpen] = useState(false)
-  const { data: members } = trpc.teams.members.useQuery({ teamId })
+  const isCoach = useCoachGuard(teamId)
+  const { data: members } = trpc.teams.members.useQuery({ teamId }, { enabled: isCoach })
   const athletes = (members ?? []).filter((m) => m.role === "athlete" || m.selfAthlete)
   const current = athletes.find((a) => a.userId === athleteId)
 
+  if (!isCoach) return null
   return (
     <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 space-y-5">
       <div className="space-y-2">

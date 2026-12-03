@@ -26,10 +26,14 @@ function StateMark({ state, color }: { state: SessionState; color: string }) {
       )}
       {state === "pending" && <circle cx="8" cy="8" r="6.2" fill="none" stroke={color} strokeWidth="1.8" />}
       {state === "skipped" && <circle cx="8" cy="8" r="6.2" fill="none" stroke={color} strokeWidth="1.8" strokeDasharray="2.6 2.2" />}
-      {state === "missed" && (
+      {(state === "missed" || state === "cancelled") && (
         <>
           <circle cx="8" cy="8" r="6.2" fill="none" stroke={color} strokeWidth="1.8" />
-          <path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+          {state === "missed" ? (
+            <path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+          ) : (
+            <path d="M4.6 8h6.8" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+          )}
         </>
       )}
     </svg>
@@ -56,10 +60,9 @@ export function SemanaTab({ teamId, athleteId }: { teamId: string; athleteId: st
 
   const current = trpc.insights.athleteWeek.useQuery({ teamId, athleteId, from: week.from, to: week.to })
   const previous = trpc.insights.athleteWeek.useQuery({ teamId, athleteId, from: prev.from, to: prev.to })
-  const listed = trpc.sessions.list.useQuery({ teamId, athleteId, from: week.from, to: week.to })
 
   const data = current.data
-  const days = listed.data ? groupSessionsByDay(listed.data, week.from, athleteId, today) : null
+  const days = data ? groupSessionsByDay(data.sessions, week.from) : null
   const rows = data ? disciplineRows(data.disciplines) : []
   const zoneDisciplines = (data?.disciplines ?? []).filter((d) => d.byZone && d.byZone.length > 0)
   const isCurrentWeek = week.from === shiftWeek(today, 0).from
@@ -96,7 +99,17 @@ export function SemanaTab({ teamId, athleteId }: { teamId: string; athleteId: st
         )}
       </div>
 
-      {current.isError && <p className="text-sm text-destructive">No se pudo cargar la semana. Intenta de nuevo.</p>}
+      {current.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          No se pudo cargar la semana. <button type="button" onClick={() => void current.refetch()} className="underline cursor-pointer">Reintentar</button>
+        </p>
+      )}
+      {previous.isError && !current.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          No se pudo cargar la semana anterior: no se muestran las comparaciones.{" "}
+          <button type="button" onClick={() => void previous.refetch()} className="underline cursor-pointer">Reintentar</button>
+        </p>
+      )}
 
       {/* Números héroe */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -118,7 +131,7 @@ export function SemanaTab({ teamId, athleteId }: { teamId: string; athleteId: st
       {/* Semana L–D */}
       <section aria-label="Sesiones de la semana" className="space-y-2">
         <h2 className="text-sm font-semibold">Semana</h2>
-        {listed.isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
+        {current.isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
         {days && (
           <ol className="grid grid-cols-1 md:grid-cols-7 gap-2">
             {days.map((day, i) => (
@@ -160,7 +173,7 @@ export function SemanaTab({ teamId, athleteId }: { teamId: string; athleteId: st
           </ol>
         )}
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground pt-1">
-          {(["done", "pending", "skipped", "missed"] as SessionState[]).map((st) => (
+          {(["done", "pending", "skipped", "missed", "cancelled"] as SessionState[]).map((st) => (
             <li key={st} className="flex items-center gap-1.5">
               <StateMark state={st} color="#56564F" /> {SESSION_STATE_LABELS[st]}
             </li>

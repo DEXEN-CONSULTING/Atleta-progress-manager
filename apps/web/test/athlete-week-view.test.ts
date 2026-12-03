@@ -1,13 +1,12 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
-  deltaOf, disciplineRows, formatDelta, formatPct, formatWeekRange, groupSessionsByDay, sessionState, shiftWeek, zoneStack,
-  type ListedSession,
+  deltaOf, disciplineRows, formatDelta, formatPct, formatWeekRange, groupSessionsByDay, shiftWeek, zoneStack,
+  type WeekSessionLike,
 } from "../src/lib/athlete-week-view"
 
-const mk = (over: Partial<ListedSession>): ListedSession => ({
-  id: "s1", status: "scheduled", startedAt: "2026-12-01T10:00:00Z", scheduledDate: "2026-12-02", position: 0,
-  routineName: "Rodaje", discipline: "run", estimate: null, athletes: [{ userId: "a", status: "scheduled", rpe: null }], ...over,
+const mk = (over: Partial<WeekSessionLike>): WeekSessionLike => ({
+  id: "s1", date: "2026-12-02", discipline: "run", name: "Rodaje", status: "pending", rpe: null, estimate: null, ...over,
 })
 
 describe("athlete-week-view", () => {
@@ -36,30 +35,28 @@ describe("athlete-week-view", () => {
     assert.equal(formatPct(null), "—")
   })
 
-  it("estado de la sesión por forma", () => {
-    assert.equal(sessionState(mk({ athletes: [{ userId: "a", status: "completed", rpe: 6 }] }), "a", "2026-12-02", "2026-12-03"), "done")
-    assert.equal(sessionState(mk({ status: "cancelled", athletes: [] }), "a", "2026-12-02", "2026-12-03"), "skipped")
-    assert.equal(sessionState(mk({}), "a", "2026-12-02", "2026-12-03"), "missed")
-    assert.equal(sessionState(mk({}), "a", "2026-12-03", "2026-12-03"), "pending")
-    assert.equal(sessionState(mk({}), "a", "2026-12-05", "2026-12-03"), "pending")
-  })
-
-  it("agrupa por día, ordena por posición y usa startedAt sin fecha programada", () => {
+  it("estados de la API a formas, agrupa por día respetando el orden recibido y descarta lo de fuera de la semana", () => {
     const days = groupSessionsByDay(
       [
-        mk({ id: "b", position: 1, scheduledDate: "2026-12-02", routineName: "B" }),
-        mk({ id: "a", position: 0, scheduledDate: "2026-12-02", routineName: "A", discipline: "swim", athletes: [{ userId: "a", status: "completed", rpe: 7 }] }),
-        mk({ id: "c", scheduledDate: null, startedAt: "2026-12-04T09:00:00Z" }),
-        mk({ id: "x", scheduledDate: "2026-12-20" }),
+        mk({ id: "a", date: "2026-12-02", name: "A", discipline: "swim", status: "completed", rpe: 7, estimate: { durationSeconds: 3000, distanceMeters: 1500 } }),
+        mk({ id: "b", date: "2026-12-02", name: null, status: "skipped" }),
+        mk({ id: "c", date: "2026-12-04", status: "missed" }),
+        mk({ id: "d", date: "2026-12-05", discipline: "strength", status: "cancelled" }),
+        mk({ id: "e", date: "2026-12-06", status: "pending" }),
+        mk({ id: "x", date: "2026-12-20" }),
       ],
-      "2026-11-30", "a", "2026-12-03",
+      "2026-11-30",
     )
     assert.equal(days.length, 7)
-    assert.deepEqual(days[2]!.sessions.map((s) => s.id), ["a", "b"])
+    assert.deepEqual(days[2]!.sessions.map((s) => [s.id, s.state]), [["a", "done"], ["b", "skipped"]])
     assert.equal(days[2]!.sessions[0]!.rpe, 7)
     assert.equal(days[2]!.sessions[0]!.discipline, "swim")
-    assert.equal(days[4]!.sessions[0]!.id, "c")
-    assert.equal(days.flatMap((d) => d.sessions).length, 3)
+    assert.equal(days[2]!.sessions[0]!.estimate?.durationSeconds, 3000)
+    assert.equal(days[2]!.sessions[1]!.name, "Entrenamiento")
+    assert.equal(days[4]!.sessions[0]!.state, "missed")
+    assert.deepEqual([days[5]!.sessions[0]!.discipline, days[5]!.sessions[0]!.state], ["strength", "cancelled"])
+    assert.equal(days[6]!.sessions[0]!.state, "pending")
+    assert.equal(days.flatMap((d) => d.sessions).length, 5)
   })
 
   it("filas por disciplina: solo con sesiones, fuerza sin minutos", () => {

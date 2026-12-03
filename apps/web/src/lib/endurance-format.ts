@@ -135,19 +135,20 @@ export function formatKm(meters: number): string {
 
 // ─── Ambiente e intensidad ────────────────────────────────────────────────────
 
+// Español de México, igual que la app (docs/terminologia-ui.md). Ambientes reales: ENDURANCE_ENVIRONMENTS de la API.
 const ENVIRONMENT_LABELS: Record<string, string> = {
-  pool_25: "Piscina 25 m",
-  pool_50: "Piscina 50 m",
+  pool_25: "Alberca 25 m",
+  pool_50: "Alberca 50 m",
   open_water: "Aguas abiertas",
-  indoor: "Bajo techo",
   outdoor: "Exterior",
   track: "Pista",
   trail: "Sendero",
 }
 
-/** Etiqueta del ambiente del entrenamiento; null si no hay ambiente. Uno desconocido se muestra tal cual. */
-export function environmentLabel(environment: string | null | undefined): string | null {
+/** Etiqueta del ambiente del entrenamiento; null si no hay ambiente. "Bajo techo" depende de la disciplina (rodillo o caminadora). Uno desconocido se muestra tal cual. */
+export function environmentLabel(environment: string | null | undefined, discipline?: string | null): string | null {
   if (!environment) return null
+  if (environment === "indoor") return discipline === "bike" ? "Rodillo" : discipline === "run" ? "Caminadora" : "Interior"
   return ENVIRONMENT_LABELS[environment] ?? environment
 }
 

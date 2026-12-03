@@ -5,18 +5,17 @@ import { DISCIPLINE_COLORS, disciplineLabel, zoneColor, type EnduranceDiscipline
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
 import {
-  applyTemplate, draftsToZones, hasErrors, initialZoneCount, manualKey, parseReference, pruneManual, referenceInputs, referenceToDraft, scaleSegments,
-  zoneColumns, zonesToDrafts, type ManualKey, type ReferenceDraft, type ReferenceKey, type ZoneDraft, type ZoneErrors, type ZoneField,
+  applyTemplate, draftsToZones, hasErrors, initialZoneCount, isTemplateCount, manualFromSaved, manualKey, parseReference, pruneManual, referenceInputs,
+  referenceSummary, referenceToDraft, replacedManualCount, scaleSegments, zoneColumns, zoneCountOptions, zonesToDrafts, type ManualKey, type ReferenceDraft, type ReferenceKey, type ZoneDraft, type ZoneErrors, type ZoneField,
 } from "@/lib/zones-table"
-import { todayUtc } from "@/lib/week"
+import { todayLocal } from "@/lib/week"
 import type { AthleteZone, ZoneReference } from "@atleta/endurance"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const DISCIPLINES: EnduranceDiscipline[] = ["swim", "bike", "run"]
-const ZONE_COUNT_OPTIONS = [5, 7, 8] as const
 
 type CurrentZones = { id: string; discipline: EnduranceDiscipline; zones: AthleteZone[]; reference: ZoneReference | null; effectiveFrom: string; createdAt: unknown }
-type VersionSummary = { id: string; discipline: EnduranceDiscipline; effectiveFrom: string; zoneCount: number }
+type VersionSummary = { id: string; discipline: EnduranceDiscipline; effectiveFrom: string; zoneCount: number; reference: ZoneReference | null }
 
 export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: string }) {
   const { data, isLoading, isError } = trpc.zones.list.useQuery({ teamId, athleteId })
@@ -168,23 +167,40 @@ function DisciplineZones({
   const utils = trpc.useUtils()
   const color = DISCIPLINE_COLORS[discipline]
   const [refDraft, setRefDraft] = useState<ReferenceDraft>(() => referenceToDraft(discipline, current?.reference))
-  const [zoneCount, setZoneCount] = useState<5 | 7 | 8>(() => initialZoneCount(current?.zones))
+  // N real de lo guardado (puede ser 9–10: la plantilla solo calcula 5, 7 u 8); solo cambia cuando llega la plantilla
+  const [zoneCount, setZoneCount] = useState<number>(() => initialZoneCount(current?.zones))
   const [rows, setRows] = useState<ZoneDraft[]>(() => zonesToDrafts(current?.zones ?? []))
   const [manual, setManual] = useState<Set<ManualKey>>(() => new Set())
-  const [effectiveFrom, setEffectiveFrom] = useState(todayUtc())
+  // Hoy en la zona horaria del coach: es el día que ve en su calendario
+  const today = todayLocal()
+  const [effectiveFrom, setEffectiveFrom] = useState(today)
   const [refErrors, setRefErrors] = useState<Partial<Record<ReferenceKey, string>>>({})
   const [rowErrors, setRowErrors] = useState<ZoneErrors[]>([])
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  // Recálculo en curso (deshabilita Guardar) y confirmación antes de pisar ajustes a mano de una versión guardada
+  const [calculating, setCalculating] = useState(false)
+  const [pendingReplace, setPendingReplace] = useState<{ template: AthleteZone[]; count: number; kept: Set<ManualKey>; replaced: number } | null>(null)
+  // Contador de petición: una respuesta vieja (otro blur o otro número de zonas llegó después) se descarta
+  const requestId = useRef(0)
+  // Última referencia + número de zonas con que se calculó/abrió la tabla: un blur sin cambios no recalcula
+  const lastCalc = useRef<string>("")
 
   const save = trpc.zones.set.useMutation({
     onSuccess: async () => {
       setConfirming(false)
       setDirty(false)
       setMessage({ kind: "ok", text: `Zonas guardadas, vigentes desde ${formatDayShort(effectiveFrom)}.` })
-      await utils.zones.list.invalidate({ teamId, athleteId })
+      // Las zonas cambian la lectura de sesiones ya hechas: estimaciones, minutos por zona y cumplimiento
+      await Promise.all([
+        utils.zones.list.invalidate({ teamId, athleteId }),
+        utils.insights.athleteWeek.invalidate(),
+        utils.insights.teamWeek.invalidate(),
+        utils.sessions.list.invalidate(),
+        utils.sessions.get.invalidate(),
+      ])
     },
     onError: (e) => {
       setConfirming(false)
@@ -192,21 +208,89 @@ function DisciplineZones({
     },
   })
 
-  async function recalc(nextRef: ReferenceDraft, count: 5 | 7 | 8, manualKeys: ReadonlySet<ManualKey>) {
+  const calcKey = (reference: unknown, count: number) => JSON.stringify([reference, count])
+
+  // Al abrir una versión guardada con referencia, las celdas que difieren de su plantilla son ajustes a mano: se marcan
+  // para que un recálculo posterior no las pise. Si la plantilla no está disponible, no se marca nada.
+  useEffect(() => {
+    const ref = current?.reference
+    const count = initialZoneCount(current?.zones)
+    if (!current || !ref || Object.keys(ref).length === 0) return
+    lastCalc.current = calcKey(ref, count)
+    if (!isTemplateCount(count)) return
+    let cancelled = false
+    utils.zones.template
+      .fetch({ discipline, reference: ref, zoneCount: count })
+      .then((template) => {
+        if (cancelled) return
+        const found = manualFromSaved(zonesToDrafts(current.zones), template as AthleteZone[])
+        if (found.size > 0) setManual((prev) => new Set([...prev, ...found]))
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+    // Solo al montar: el padre remonta la disciplina al guardar (key con createdAt)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /**
+   * Recalcula con la plantilla. `count` solo se aplica (setZoneCount) cuando llega la plantilla; si la referencia es
+   * inválida se avisa y se conserva lo que hay. `force` ignora la comprobación de "sin cambios".
+   */
+  async function recalc(nextRef: ReferenceDraft, count: number, manualKeys: ReadonlySet<ManualKey>, force = false) {
     const { reference, errors } = parseReference(discipline, nextRef)
     setRefErrors(errors)
-    if (Object.keys(errors).length > 0 || Object.keys(reference).length === 0) return
-    try {
-      const template = await utils.zones.template.fetch({ discipline, reference, zoneCount: count })
-      const kept = pruneManual(manualKeys, count)
-      setManual(kept)
-      setRows((prev) => applyTemplate(prev, template, kept))
-      setRowErrors([])
-      setDirty(true)
-      setMessage(null)
-    } catch (e) {
-      setMessage({ kind: "error", text: e instanceof Error ? e.message : "No se pudieron calcular las zonas" })
+    if (Object.keys(errors).length > 0) {
+      setMessage({ kind: "error", text: "Revisa la referencia marcada: se conservan las zonas actuales." })
+      return
     }
+    if (Object.keys(reference).length === 0) {
+      // Sin referencia no hay plantilla; sin zonas en pantalla solo cambia el número elegido
+      if (rows.length === 0) setZoneCount(count)
+      else if (count !== zoneCount) setMessage({ kind: "error", text: "Escribe la referencia para recalcular con otro número de zonas; se conservan las actuales." })
+      return
+    }
+    const key = calcKey(reference, count)
+    if (!force && key === lastCalc.current) return
+    if (!isTemplateCount(count)) {
+      setMessage({ kind: "error", text: `Esta versión tiene ${count} zonas. Elige 5, 7 u 8 para calcular desde la plantilla; se conservan las actuales.` })
+      return
+    }
+    const id = ++requestId.current
+    setCalculating(true)
+    try {
+      const template = (await utils.zones.template.fetch({ discipline, reference, zoneCount: count })) as AthleteZone[]
+      if (id !== requestId.current) return
+      const kept = pruneManual(manualKeys, count)
+      // Con zonas guardadas, pisar límites ajustados a mano pide confirmación
+      const replaced = current ? replacedManualCount(rows, template, manualKeys, kept) : 0
+      if (replaced > 0) {
+        setPendingReplace({ template, count, kept, replaced })
+        return
+      }
+      applyResult(template, count, kept, key)
+    } catch (e) {
+      if (id !== requestId.current) return
+      setMessage({ kind: "error", text: `${e instanceof Error ? e.message : "No se pudieron calcular las zonas"}. Se conservan las zonas actuales.` })
+    } finally {
+      if (id === requestId.current) setCalculating(false)
+    }
+  }
+
+  function applyResult(template: AthleteZone[], count: number, kept: Set<ManualKey>, key: string) {
+    lastCalc.current = key
+    setZoneCount(count)
+    setManual(kept)
+    setRows((prev) => applyTemplate(prev, template, kept))
+    setRowErrors([])
+    setPendingReplace(null)
+    setDirty(true)
+    setMessage(null)
+  }
+
+  function confirmReplace() {
+    if (!pendingReplace) return
+    const { reference } = parseReference(discipline, refDraft)
+    applyResult(pendingReplace.template, pendingReplace.count, pendingReplace.kept, calcKey(reference, pendingReplace.count))
   }
 
   function onCell(zone: number, field: ZoneField, value: string) {
@@ -286,10 +370,10 @@ function DisciplineZones({
             <span className="block text-[11px] text-muted-foreground">Número de zonas</span>
             <select
               value={zoneCount}
-              onChange={(e) => { const n = Number(e.target.value) as 5 | 7 | 8; setZoneCount(n); void recalc(refDraft, n, manual) }}
+              onChange={(e) => void recalc(refDraft, Number(e.target.value), manual)}
               className="mt-0.5 rounded-md border border-border bg-background px-2 py-1 text-sm"
             >
-              {ZONE_COUNT_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+              {zoneCountOptions(zoneCount).map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
         </div>
@@ -306,7 +390,7 @@ function DisciplineZones({
               <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
                 <span className="inline-block h-3 w-3 rounded-sm border border-amber-500 bg-amber-500/10" />
                 Ajustado a mano ({manual.size}). Al cambiar la referencia se conserva.
-                <button type="button" className="text-primary hover:underline cursor-pointer" onClick={() => { const none = new Set<ManualKey>(); setManual(none); void recalc(refDraft, zoneCount, none) }}>
+                <button type="button" className="text-primary hover:underline cursor-pointer" onClick={() => { const none = new Set<ManualKey>(); void recalc(refDraft, zoneCount, none, true) }}>
                   Volver a la fórmula
                 </button>
               </p>
@@ -325,14 +409,28 @@ function DisciplineZones({
               <button
                 type="button"
                 onClick={onSaveClick}
-                disabled={!dirty || !effectiveFrom || save.isPending}
+                disabled={!dirty || !effectiveFrom || save.isPending || calculating || !!pendingReplace}
                 className="rounded-full bg-primary text-primary-foreground px-4 py-1.5 text-sm font-medium disabled:opacity-40 cursor-pointer disabled:cursor-default"
               >
                 Guardar zonas
               </button>
             </div>
             {savedHere && <p className="text-[11px] text-muted-foreground">Ya hay una versión con esa fecha: se reemplaza.</p>}
+            {effectiveFrom && effectiveFrom < today && (
+              <p className="text-[11px] text-amber-600">Esta fecha es anterior a hoy: cambiará la lectura de las sesiones anteriores (estimaciones y minutos por zona).</p>
+            )}
+            {calculating && <p className="text-[11px] text-muted-foreground">Calculando zonas…</p>}
           </>
+        )}
+
+        {pendingReplace && (
+          <div role="alertdialog" aria-label="Confirmar recálculo" className="rounded-lg border border-amber-500 bg-background p-3 space-y-2 text-sm">
+            <p>Esto reemplaza {pendingReplace.replaced} {pendingReplace.replaced === 1 ? "límite ajustado" : "límites ajustados"} a mano por los de la plantilla.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={confirmReplace} className="rounded-full bg-primary text-primary-foreground px-4 py-1 text-sm font-medium cursor-pointer">Reemplazar</button>
+              <button type="button" onClick={() => setPendingReplace(null)} className="rounded-full border border-border px-4 py-1 text-sm cursor-pointer">Cancelar</button>
+            </div>
+          </div>
         )}
 
         {confirming && (
@@ -365,7 +463,12 @@ function DisciplineZones({
                     aria-expanded={viewing === h.effectiveFrom}
                     className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-muted/50 cursor-pointer text-left"
                   >
-                    <span>Desde {formatDayShort(h.effectiveFrom)} {h.effectiveFrom.slice(0, 4)} · {h.zoneCount} zonas</span>
+                    <span className="min-w-0">
+                      <span className="block">Desde {formatDayShort(h.effectiveFrom)} {h.effectiveFrom.slice(0, 4)} · {h.zoneCount} zonas</span>
+                      {referenceSummary(discipline, h.reference) && (
+                        <span className="block text-xs text-muted-foreground">{referenceSummary(discipline, h.reference)}</span>
+                      )}
+                    </span>
                     <span className="text-xs text-primary">{viewing === h.effectiveFrom ? "Ocultar" : "Ver"}</span>
                   </button>
                   {viewing === h.effectiveFrom && <PastVersion teamId={teamId} athleteId={athleteId} discipline={discipline} date={h.effectiveFrom} />}
@@ -383,16 +486,7 @@ function PastVersion({ teamId, athleteId, discipline, date }: { teamId: string; 
   const { data, isLoading } = trpc.zones.get.useQuery({ teamId, athleteId, discipline, date })
   if (isLoading) return <p className="px-2 py-2 text-xs text-muted-foreground">Cargando…</p>
   if (!data) return <p className="px-2 py-2 text-xs text-muted-foreground">No se encontró esa versión.</p>
-  const ref = data.reference as ZoneReference | null
-  const refText = referenceInputs(discipline)
-    .map((i) => {
-      const v = ref?.[i.key]
-      if (v === undefined) return null
-      const shown = i.kind === "pace" ? `${Math.floor(Math.round(v) / 60)}:${String(Math.round(v) % 60).padStart(2, "0")}` : String(Math.round(v))
-      return `${i.label} ${shown} ${i.unit}`
-    })
-    .filter(Boolean)
-    .join(" · ")
+  const refText = referenceSummary(discipline, data.reference as ZoneReference | null)
   return (
     <div className="mt-1 mb-2 ml-2 rounded-lg border border-border bg-background/60 p-3 space-y-2">
       <p className="text-xs text-muted-foreground">Solo lectura{refText ? ` · ${refText}` : ""}</p>
