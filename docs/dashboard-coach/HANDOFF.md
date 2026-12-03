@@ -78,3 +78,6 @@ Lanzadas en paralelo. Solo se AGREGAN endpoints/tablas; `insights.athleteWeek`, 
 - Flag `seasons`; coach escribe, atleta lee lo suyo. `seasons.{list,get,create,update,archive,setPhases,upsertPhase,removePhase}` (fases sin traslape y dentro de la temporada; `get` trae fases, eventos y tests), `events.{list,create,update,delete,assign,unassign}` (una sola A por temporada: `CONFLICT`).
 - `tests.{list,get,schedule,update,recordResult,cancel,delete}`: fuerza prohibida; el resultado debe traer el dato del tipo (ftp, ritmo de umbral, css, FC máx.). Proponer zonas desde el test queda para T4.3.
 - Reglas puras en `services/season-rules.ts`, acceso en `services/seasons.ts`; pruebas `test/services/season-rules.test.ts` y `test/integration/seasons.itest.ts`.
+
+## Aviso a multideporte — T4.3/T4.4 (2026-12-03)
+Lanzadas en paralelo. T4.3 solo AGREGA a `tests.*` (`proposeZones`, `confirmZones`) y usa `zones.set`/versiones sin cambiar `zones.*`; T4.4 es solo UI (`/coach/temporada`). Sin migración nueva (siguiente: 0014). `insights.athleteWeek`, `zones.*` y `plans.*` mantienen contrato.

@@ -208,3 +208,4 @@ Detalle por tarea en [plan-implementacion.md](plan-implementacion.md).
 | V58 | `loadModel.get` lo lee cualquier miembro (también el atleta); `set`, `previewZoneChange` y `remap` solo coach; todo exige el flag `endurance` | Mismo patrón que `zones.*` |
 | V59 | El cascarón usa Inter y Barlow ya cargadas en `app/layout.tsx` y tokens `--cu-*` bajo `.coach-ui` | Sin fuentes nuevas; sin flag la app no cambia |
 | V60 | Umbrales de pendientes del día en `dashboard.home`: RPE ≥ 9 = alto; comentario nuevo = de hoy o ayer | V14 no los fijaba; ajustables tras el piloto |
+| V61 | **Test → zonas (T4.3):** `tests.proposeZones` devuelve rangos actuales contra nuevos (`defaultZoneTemplate` con el dato del test, solo lectura); `tests.confirmZones` crea la versión de zonas con `effective_from` = fecha del test y la enlaza al test; el coach puede ajustar antes de confirmar | Cierra V27/V51 sin tocar el contrato de `zones.*` |
