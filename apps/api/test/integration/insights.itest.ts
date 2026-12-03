@@ -123,6 +123,67 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     assert.equal(w.totals.compliancePct, round1((5 / 7) * 100))
   })
 
+  it("sessions: todas las del rango con fecha del agregado, estado efectivo del atleta y estimate (D57)", async () => {
+    const w = await week(fx.callers.coachA)
+    const d = (n: number) => addDays(T, n)
+    // Mismas sesiones que el agregado más la cancelada por el coach (d-4), por fecha
+    assert.deepEqual(w.sessions.map((x) => [x.id, x.date, x.status]), [
+      [sessionIds.swim, d(-10), "completed"],
+      [sessionIds.bike, d(-9), "completed"],
+      [sessionIds.run1, d(-8), "completed"],
+      [sessionIds.strength, d(-7), "completed"],
+      [sessionIds.runSkipped, d(-6), "skipped"],
+      [sessionIds.runOverdue, d(-5), "missed"],
+      [sessionIds.runCoachCancelled, d(-4), "cancelled"],
+      [sessionIds.run2, d(-3), "completed"],
+      [sessionIds.runFuture, d(3), "pending"],
+    ])
+    const counted = w.sessions.filter((x) => x.status !== "cancelled").length
+    assert.equal(counted, w.totals.sessions.planned)
+    const swim = w.sessions[0]!
+    assert.deepEqual({ discipline: swim.discipline, name: swim.name, rpe: swim.rpe, comment: swim.comment }, { discipline: "swim", name: "Nado", rpe: 6, comment: "Brazada fluida" })
+    const e = estimate(swimContent)
+    assert.deepEqual(swim.estimate, { durationSeconds: e.durationSeconds, distanceMeters: e.distanceMeters, estimated: true })
+    // Fuerza: sin estimate
+    assert.equal(w.sessions.find((x) => x.id === sessionIds.strength)!.estimate, null)
+    // La pendiente de hoy o futura no es "missed"; sin RPE ni comentario salen null
+    const future = w.sessions.find((x) => x.id === sessionIds.runFuture)!
+    assert.deepEqual({ rpe: future.rpe, comment: future.comment }, { rpe: null, comment: null })
+    // El atleta lee lo mismo que el coach
+    assert.deepEqual((await week(fx.callers.athleteA)).sessions, w.sessions)
+  })
+
+  it("teamWeek: una fila por atleta con cumplimiento, RPE y sRPE iguales a athleteWeek; solo el coach del equipo", async () => {
+    const { coachA, coachB, athleteA } = fx.callers
+    const team = await coachA.insights.teamWeek({ teamId, from: FROM, to: TO })
+    const mine = team.find((r) => r.athleteId === athleteId)!
+    const w = await week(coachA)
+    assert.deepEqual(mine, {
+      athleteId,
+      name: mine.name,
+      sessionsPlanned: 8,
+      sessionsCompleted: 5,
+      compliance: w.totals.compliancePct,
+      rpeAvg: w.totals.rpe.mean,
+      sRPE: w.totals.srpe.total,
+    })
+    assert.ok(mine.name.length > 0)
+    assert.equal(mine.rpeAvg, 6)
+    const other = team.find((r) => r.athleteId === athlete2Id)!
+    const w2 = await week(coachA, FROM, TO, athlete2Id)
+    assert.deepEqual([other.sessionsPlanned, other.sessionsCompleted, other.compliance, other.rpeAvg, other.sRPE], [1, 0, 0, null, null])
+    assert.equal(other.sessionsPlanned, w2.totals.sessions.planned)
+    // Los coaches no son atletas; un rango vacío da planeadas 0 y cumplimiento null
+    assert.ok(!team.some((r) => r.athleteId === fx.users.coachA.id))
+    const empty = await coachA.insights.teamWeek({ teamId, from: addDays(T, -60), to: addDays(T, -40) })
+    assert.ok(empty.every((r) => r.sessionsPlanned === 0 && r.compliance === null && r.rpeAvg === null && r.sRPE === null))
+    await assert.rejects(athleteA.insights.teamWeek({ teamId, from: FROM, to: TO }), isTrpc("FORBIDDEN"))
+    await assert.rejects(coachB.insights.teamWeek({ teamId, from: FROM, to: TO }), isTrpc("FORBIDDEN"))
+    await assert.rejects(coachA.insights.teamWeek({ teamId, from: TO, to: FROM }), isTrpc("BAD_REQUEST"))
+    await assert.rejects(coachA.insights.teamWeek({ teamId, from: addDays(T, -63), to: T }), isTrpc("BAD_REQUEST"))
+    await assert.doesNotReject(coachA.insights.teamWeek({ teamId, from: addDays(T, -62), to: T }))
+  })
+
   it("minutos, metros y zonas coinciden con estimate y las zonas vigentes de cada fecha (cambian a mitad de semana)", async () => {
     const w = await week(fx.callers.coachA)
     const e1 = estimate(runContent, zonesV1)

@@ -15,6 +15,8 @@ export type WeekSessionInput = {
   date: string
   position: number
   athleteStatus: "scheduled" | "active" | "completed" | "cancelled"
+  /** La sesión la canceló el coach (sesión cancelada y el atleta no la había saltado): sale en `sessions`, no cuenta (D57). */
+  cancelledByCoach?: boolean
   rpe: number | null
   comment: string | null
   /** Resistencia: estimación con las zonas vigentes en `date`; fuerza: null. */
@@ -81,6 +83,24 @@ export type WeekComment = {
   comment: string
 }
 
+/** Estado efectivo de una sesión para el atleta (D57). */
+export type WeekSessionStatus = "completed" | "skipped" | "pending" | "missed" | "cancelled"
+
+/** Una sesión del rango, para la fila L–D del expediente (D57). */
+export type WeekSession = {
+  id: string
+  /** Misma fecha que usa el agregado (`calendarDate`). */
+  date: string
+  discipline: Discipline
+  name: string | null
+  /** `completed` hecha; `skipped` la saltó el atleta (o el coach lo quitó de la sesión); `missed` pendiente de un día anterior a hoy; `pending` hoy o futura; `cancelled` la canceló el coach. */
+  status: WeekSessionStatus
+  rpe: number | null
+  comment: string | null
+  /** Resistencia: duración y distancia estimadas; fuerza: null. */
+  estimate: { durationSeconds: number; distanceMeters: number; estimated: boolean } | null
+}
+
 export type AthleteWeek = {
   from: string
   to: string
@@ -91,6 +111,8 @@ export type AthleteWeek = {
   totals: WeekTotals
   /** Comentarios de sesiones completadas, por fecha y orden del día. */
   comments: WeekComment[]
+  /** Todas las sesiones del rango (también las canceladas por el coach), por fecha y orden del día. */
+  sessions: WeekSession[]
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -126,6 +148,14 @@ const newAcc = (): Acc => ({
   estimated: false,
 })
 
+/** Estado efectivo para el atleta: ver `WeekSession.status`. */
+export function weekSessionStatus(r: Pick<WeekSessionInput, "athleteStatus" | "cancelledByCoach" | "date">, today: string): WeekSessionStatus {
+  if (r.cancelledByCoach) return "cancelled"
+  if (r.athleteStatus === "completed") return "completed"
+  if (r.athleteStatus === "cancelled") return "skipped"
+  return r.date < today ? "missed" : "pending"
+}
+
 function compliance(c: WeekSessionCounts): number | null {
   const due = c.completed + c.skipped + c.overdue
   return due > 0 ? round1((c.completed / due) * 100) : null
@@ -151,9 +181,24 @@ export function buildAthleteWeek(rows: WeekSessionInput[], range: { from: string
   const byDiscipline = new Map<Discipline, Acc>(WEEK_DISCIPLINES.map((d) => [d, newAcc()]))
   const comments: (WeekComment & { position: number })[] = []
 
+  const listed: (WeekSession & { position: number })[] = []
+
   for (const r of rows) {
     const a = byDiscipline.get(r.discipline)
     if (!a) continue
+    listed.push({
+      id: r.sessionId,
+      date: r.date,
+      discipline: r.discipline,
+      name: r.name,
+      status: weekSessionStatus(r, range.today),
+      rpe: r.rpe,
+      comment: r.comment,
+      estimate: r.estimate ? { durationSeconds: r.estimate.durationSeconds, distanceMeters: r.estimate.distanceMeters, estimated: r.estimate.estimated } : null,
+      position: r.position,
+    })
+    // La cancelada por el coach no cuenta en nada (solo se lista)
+    if (r.cancelledByCoach) continue
     a.counts.planned++
     if (r.athleteStatus === "completed") a.counts.completed++
     else if (r.athleteStatus === "cancelled") a.counts.skipped++
@@ -247,5 +292,8 @@ export function buildAthleteWeek(rows: WeekSessionInput[], range: { from: string
       meters: { planned: Math.round(all.plannedMeters), completed: Math.round(all.completedMeters) },
     },
     comments: comments.map(({ position: _p, ...c }) => c),
+    sessions: listed
+      .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? -1 : 1) : x.position - y.position || x.id.localeCompare(y.id)))
+      .map(({ position: _p, ...x }) => x),
   }
 }

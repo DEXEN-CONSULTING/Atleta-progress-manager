@@ -21,6 +21,8 @@ export type ZoneVersionSummary = {
   discipline: ZoneDiscipline
   effectiveFrom: string
   zoneCount: number
+  /** Referencia de la versión (FTP, ritmo umbral, CSS, FC); null si no se guardó (D57). */
+  reference: AthleteZoneReference | null
   createdBy: string
   createdAt: Date
 }
@@ -158,6 +160,7 @@ export async function listZoneVersions(athleteId: string, teamId: string): Promi
     discipline: r.discipline as ZoneDiscipline,
     effectiveFrom: r.effectiveFrom,
     zoneCount: r.zones.length,
+    reference: r.reference,
     createdBy: r.createdBy,
     createdAt: r.createdAt,
   }))

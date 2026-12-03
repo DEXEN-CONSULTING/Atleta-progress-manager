@@ -46,6 +46,9 @@ describe("zonas por atleta (zones.*)", { skip: integrationSkip }, () => {
     assert.equal(got?.id, saved.id)
     assert.deepEqual(got?.reference, { thresholdPaceSecondsPerKm: 300, hrThreshold: 165 })
     assert.equal(await coachA.zones.get({ teamId, athleteId, discipline: "bike" }), null)
+    // El historial trae la referencia de cada versión (D57)
+    const run = (await coachA.zones.list({ teamId, athleteId })).history.find((h) => h.id === saved.id)
+    assert.deepEqual(run?.reference, { thresholdPaceSecondsPerKm: 300, hrThreshold: 165 })
   })
 
   it("el atleta lee las suyas pero no escribe ni lee las de otro", async () => {
@@ -112,6 +115,7 @@ describe("zonas por atleta (zones.*)", { skip: integrationSkip }, () => {
     const bike = list.history.filter((h) => h.discipline === "bike")
     assert.deepEqual(bike.map((h) => h.effectiveFrom), [future, t, past])
     assert.equal(bike[1]!.zoneCount, 2)
+    assert.deepEqual(bike.map((h) => h.reference), [null, null, null]) // versiones sin referencia
     assert.equal(list.current.find((c) => c.discipline === "bike")?.id, todaySet.id)
     // Nada de lo anterior se borró
     assert.equal((await coachA.zones.get({ teamId, athleteId, discipline: "bike", date: past }))?.id, old.id)
