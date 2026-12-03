@@ -15,6 +15,7 @@ import {
   planScheduleInputSchema,
   planUpdateInputSchema,
   schedulePlan,
+  setPlanPublished,
   updatePlan,
 } from "../services/training-plans"
 import { featureProcedure, router } from "../trpc"
@@ -38,6 +39,27 @@ export const plansRouter = router({
       published: z.boolean().optional(),
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input)),
+
+  // Biblioteca de plantillas: igual que list, con kind/visibility/level/phase/publishedAt/disciplines (aditivo; list no cambia)
+  library: planProcedure
+    .input(z.object({
+      teamId: z.string().uuid(),
+      includeArchived: z.boolean().default(false),
+      kind: z.enum(trainingPlanKindEnum.enumValues).optional(),
+      visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
+      level: z.string().trim().min(1).max(60).optional(),
+      phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
+      published: z.boolean().optional(),
+    }))
+    .query(({ ctx, input }) => listPlans(ctx.session.user, input, { templateMeta: true })),
+
+  publish: planProcedure
+    .input(z.object({ planId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => setPlanPublished(ctx.session.user, input, true)),
+
+  unpublish: planProcedure
+    .input(z.object({ planId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => setPlanPublished(ctx.session.user, input, false)),
 
   get: planProcedure
     .input(z.object({ planId: z.string().uuid() }))

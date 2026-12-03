@@ -23,7 +23,7 @@ function useItems(teamId: string): Item[] {
     { key: "atletas", label: "Atletas", icon: ActivityIcon, href: endurance ? `/teams/${teamId}/atletas` : null },
     // Aún no hay pantalla de planificación en la web
     { key: "planificacion", label: "Planificación", icon: CalendarRangeIcon, href: null },
-    { key: "biblioteca", label: "Biblioteca", icon: LibraryIcon, href: `/teams/${teamId}/plantillas` },
+    { key: "biblioteca", label: "Biblioteca", icon: LibraryIcon, href: `/teams/${teamId}/coach/biblioteca` },
     { key: "equipo", label: "Equipo", icon: UsersIcon, href: `/teams/${teamId}/equipo` },
     { key: "ajustes", label: "Ajustes", icon: SettingsIcon, href: `/teams/${teamId}/coach/ajustes` },
   ]

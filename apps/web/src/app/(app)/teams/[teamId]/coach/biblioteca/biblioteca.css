@@ -1,0 +1,75 @@
+/* Biblioteca de plantillas (T3.2). Vive bajo `.coach-ui`; usa solo las variables --cu-* del sistema visual. */
+.coach-ui .bib { display: grid; gap: 12px; margin-top: 12px; }
+.coach-ui .bib-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.coach-ui .bib-seg { display: inline-flex; background: var(--cu-card); border: 1px solid var(--cu-line); border-radius: var(--cu-r-pill); padding: 3px; }
+.coach-ui .bib-seg-end { margin-left: auto; }
+.coach-ui .bib-seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: var(--cu-r-pill); font: inherit; font-size: 13px; font-weight: 500; color: var(--cu-ink2); cursor: pointer; white-space: nowrap; }
+.coach-ui .bib-seg button b { font-weight: 500; font-size: 11px; margin-left: 5px; opacity: .7; }
+.coach-ui .bib-seg button[aria-pressed="true"] { background: var(--cu-ink); color: #fff; }
+.coach-ui .bib-search { width: 260px; max-width: 100%; border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: var(--cu-r-pill); padding: 8px 14px; font: inherit; font-size: 13px; color: var(--cu-ink); }
+
+.coach-ui .bib-filters { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.coach-ui .bib-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.coach-ui .bib-chips-l { font-size: 12px; color: var(--cu-ink2); font-weight: 600; }
+.coach-ui .bib-chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: var(--cu-r-pill); padding: 4px 11px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; color: var(--cu-ink); }
+.coach-ui .bib-chip[aria-pressed="true"] { background: var(--cu-ink); color: #fff; border-color: var(--cu-ink); }
+.coach-ui .bib-clear { border: 0; background: none; color: var(--cu-accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+.coach-ui .bib-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.coach-ui .bib-d-strength { background: var(--cu-strength); }
+.coach-ui .bib-d-swim { background: var(--cu-swim); }
+.coach-ui .bib-d-bike { background: var(--cu-bike); }
+.coach-ui .bib-d-run { background: var(--cu-run); }
+.coach-ui .bib-dots { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
+
+.coach-ui .bib-split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: start; }
+@media (max-width: 960px) { .coach-ui .bib-split { grid-template-columns: 1fr; } }
+
+.coach-ui .bib-list { list-style: none; margin: 0; padding: 0; background: var(--cu-card); border-radius: var(--cu-r-card); overflow: clip; }
+.coach-ui .bib-list li + li { border-top: 1px solid var(--cu-line); }
+.coach-ui .bib-row { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; text-align: left; padding: 10px 16px; min-height: 54px; font: inherit; color: var(--cu-ink); cursor: pointer; }
+.coach-ui .bib-row:hover { background: var(--cu-soft); }
+.coach-ui .bib-row[aria-current="true"] { background: rgba(45, 98, 238, .09); }
+.coach-ui .bib-row-main { flex: 1; min-width: 0; display: grid; }
+.coach-ui .bib-row-main b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coach-ui .bib-row-main small { font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .bib-mini { width: 72px; height: 30px; flex: none; color: var(--cu-ink); background: var(--cu-soft); border-radius: 8px; padding: 2px 3px; }
+
+.coach-ui .bib-badge { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; border-radius: var(--cu-r-pill); padding: 2px 9px; white-space: nowrap; background: var(--cu-soft); color: var(--cu-ink2); }
+.coach-ui .bib-badge.is-team { background: transparent; border: 1px solid var(--cu-ink); color: var(--cu-ink); }
+
+.coach-ui .bib-detail { display: grid; gap: 12px; align-content: start; position: sticky; top: 16px; }
+.coach-ui .bib-detail-empty { color: var(--cu-ink2); }
+.coach-ui .bib-eyebrow { margin: 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .bib-title { margin: 0; font-family: var(--cu-f-num); font-weight: 600; font-size: 32px; line-height: 1.05; }
+.coach-ui .bib-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-ui .bib-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+.coach-ui .bib-stats div { background: var(--cu-soft); border-radius: 14px; padding: 8px 12px; }
+.coach-ui .bib-stats dt { font-size: 11.5px; color: var(--cu-ink2); }
+.coach-ui .bib-stats dd { margin: 0; font-weight: 600; font-size: 14px; }
+.coach-ui .bib-curve { background: var(--cu-soft); border-radius: 16px; padding: 10px 12px; }
+.coach-ui .bib-curve-h { margin: 0 0 6px; font-size: 12px; color: var(--cu-ink2); font-weight: 600; }
+.coach-ui .bib-big { width: 100%; height: 90px; display: block; color: var(--cu-ink); }
+.coach-ui .bib-curve-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--cu-ink2); }
+.coach-ui .bib-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-ui .bib-note { margin: 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .bib-err { margin: 0; font-size: 12.5px; color: #bf3a2f; }
+
+.coach-ui .bib-state { margin: 24px 0; color: var(--cu-ink2); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.coach-ui .bib-empty { display: grid; gap: 6px; }
+.coach-ui .bib-h { margin: 0; font-family: var(--cu-f-num); font-weight: 600; font-size: 24px; }
+.coach-ui .bib-p { margin: 0; color: var(--cu-ink2); font-size: 13.5px; }
+
+.coach-ui .bib-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 960px) { .coach-ui .bib-tree { grid-template-columns: 1fr; } }
+.coach-ui .bib-col { padding: 12px; display: grid; gap: 8px; }
+.coach-ui .bib-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.coach-ui .bib-col-h { margin: 0; font-family: var(--cu-f-num); font-weight: 600; font-size: 22px; }
+.coach-ui .bib-node { display: grid; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 14px; padding: 8px 10px; font: inherit; color: var(--cu-ink); cursor: pointer; }
+.coach-ui .bib-node:hover { background: var(--cu-soft); }
+.coach-ui .bib-node[aria-current="true"] { background: rgba(45, 98, 238, .09); }
+.coach-ui .bib-node b { font-size: 13px; font-weight: 600; }
+.coach-ui .bib-node small, .coach-ui .bib-sess small { display: block; font-size: 11.5px; color: var(--cu-ink2); }
+.coach-ui .bib-sess { display: grid; grid-template-columns: 40px 1fr; gap: 8px; padding: 6px 10px; font-size: 13px; }
+.coach-ui .bib-sess a { color: var(--cu-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.coach-ui .bib-wd { font-weight: 600; color: var(--cu-ink2); font-size: 12px; }

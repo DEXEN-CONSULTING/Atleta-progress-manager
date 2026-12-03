@@ -91,6 +91,20 @@ function assertRoutineFeature(
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
+async function setRoutinePublished(userId: string, id: string, published: boolean) {
+  const [r] = await db.select().from(routine).where(eq(routine.id, id)).limit(1)
+  if (!r) throw new TRPCError({ code: "NOT_FOUND" })
+  await assertCoach(userId, r.teamId)
+  const [row] = await db
+    .update(routine)
+    .set(published
+      ? { visibility: "team", publishedAt: new Date(), publishedBy: userId }
+      : { visibility: "personal", publishedAt: null, publishedBy: null })
+    .where(eq(routine.id, id))
+    .returning()
+  return { id: row!.id, visibility: row!.visibility, publishedAt: row!.publishedAt?.toISOString() ?? null }
+}
+
 export const routinesRouter = router({
   create: protectedProcedure
     .input(z.object({
@@ -201,6 +215,15 @@ export const routinesRouter = router({
         return { ...out, ...genericEnduranceFields(out.endurance), zoneProfile: profiles[i] }
       })
     }),
+
+  // Biblioteca: publicar al equipo / volver a personal. Solo coach; no toca updatedAt (no rompe la concurrencia optimista).
+  publish: protectedProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .mutation(({ ctx, input }) => setRoutinePublished(ctx.session.user.id, input.id, true)),
+
+  unpublish: protectedProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .mutation(({ ctx, input }) => setRoutinePublished(ctx.session.user.id, input.id, false)),
 
   get: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))

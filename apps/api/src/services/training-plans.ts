@@ -190,6 +190,7 @@ export type ListPlansFilters = {
 export async function listPlans(
   actor: PlanActor,
   input: { teamId: string; includeArchived?: boolean } & ListPlansFilters,
+  opts: { templateMeta?: boolean } = {},
 ) {
   await assertMember(actor.id, input.teamId)
   const conditions = [eq(trainingPlan.teamId, input.teamId)]
@@ -226,6 +227,17 @@ export async function listPlans(
     .where(and(...conditions))
     .orderBy(desc(trainingPlan.updatedAt))
 
+  // Solo la biblioteca (plans.library): disciplinas derivadas de las rutinas del plan. list/MCP no lo piden.
+  const disciplinesByPlan = new Map<string, Discipline[]>()
+  if (opts.templateMeta && rows.length > 0) {
+    const ds = await db
+      .selectDistinct({ planId: trainingPlanWorkout.planId, discipline: routine.discipline })
+      .from(trainingPlanWorkout)
+      .innerJoin(routine, eq(trainingPlanWorkout.routineId, routine.id))
+      .where(inArray(trainingPlanWorkout.planId, rows.map((r) => r.plan.id)))
+    for (const d of ds) disciplinesByPlan.set(d.planId, [...(disciplinesByPlan.get(d.planId) ?? []), d.discipline])
+  }
+
   return {
     teamId: input.teamId,
     plans: rows.map(({ plan, workoutCount, activeAssignments }) => ({
@@ -237,8 +249,30 @@ export async function listPlans(
       workoutCount: Number(workoutCount),
       activeAssignments: Number(activeAssignments),
       updatedAt: plan.updatedAt.toISOString(),
+      ...(opts.templateMeta && {
+        kind: plan.kind,
+        visibility: plan.visibility,
+        level: plan.level,
+        phase: plan.phase,
+        publishedAt: plan.publishedAt?.toISOString() ?? null,
+        disciplines: (disciplinesByPlan.get(plan.id) ?? []).sort(),
+      }),
     })),
   }
+}
+
+/** Publica (visibility team) o despublica (personal) un plan/plantilla. Solo coach; no toca updatedAt. */
+export async function setPlanPublished(actor: PlanActor, input: { planId: string }, published: boolean) {
+  const plan = await loadPlan(input.planId)
+  await assertCoach(actor.id, plan.teamId)
+  const [row] = await db
+    .update(trainingPlan)
+    .set(published
+      ? { visibility: "team", publishedAt: new Date(), publishedBy: actor.id }
+      : { visibility: "personal", publishedAt: null, publishedBy: null })
+    .where(eq(trainingPlan.id, plan.id))
+    .returning()
+  return { planId: row!.id, visibility: row!.visibility, publishedAt: row!.publishedAt?.toISOString() ?? null }
 }
 
 export async function getPlan(actor: PlanActor, input: { planId: string }) {
