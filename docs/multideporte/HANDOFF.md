@@ -1,6 +1,6 @@
 # Handoff — Multideporte, fase 1
 
-> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P5 hecho en código, pendiente el APK de testing; P6 parte A hecha: P6a, P6c, P6d, P6e y arreglos; parte B espera diseño).
+> Para retomar este trabajo en una sesión nueva. **Última actualización:** 2026-12-03 (P1–P4 completos; P5 hecho en código, pendiente el APK de testing; P6 parte A y B hechas).
 
 ## Dónde está todo
 
@@ -111,6 +111,14 @@ IA arme y ajuste mesociclos sobre los planes que ya existen. Fuerza y circuitos 
 - Pruebas: `test/mcp/endurance-guides.test.ts` (ejemplos con `normalizeEnduranceContent`, ops con `applyEnduranceEdits`, texto de las guías), `test/mcp/server.test.ts` (resources y prompts con y sin flag, instrucciones, nombres de herramientas mencionados) y `e2e-agent.itest.ts`.
 - Decisiones nuevas: D50–D52 en [decisiones.md](decisiones.md). Sin migración.
 - Con esto **P4 queda completo** en código. **Pendiente: la prueba real con Claude** (criterio de terminado de P4 en plan §7), ver abajo.
+
+## Hecho: P6b — Web del coach, Expediente (2026-12-03)
+
+- Menú "Atletas" (coach + flag `endurance`) → `/teams/[teamId]/atletas` (lista) → `/atletas/[athleteId]` con pestañas **Semana** y **Zonas** (D56; Plan e Historial en 1b). Código en `apps/web/src/app/(app)/teams/[teamId]/atletas/`.
+- Semana: números héroe (cumplimiento, RPE medio, sRPE con deltas contra la semana previa), fila L–D con estado por forma, tabla programado/terminado por disciplina, barras por zona y comentarios. Lógica pura en `lib/athlete-week-view.ts`.
+- Zonas: tres disciplinas, referencia grande, barra a escala, tabla editable con recálculo (`zones.template`) y celdas manuales marcadas, guardado con vigencia y confirmación, historial en solo lectura. Lógica pura en `lib/zones-table.ts`.
+- Ficha de resistencia mejorada (`components/endurance-readonly.tsx`): color de disciplina, ambiente, barra de intensidad y pasos.
+- Pruebas: `test/athlete-week-view.test.ts`, `test/zones-table.test.ts`, `test/endurance-format.test.ts`. Huecos de API (no tocados): ver el reporte de P6b (`athleteWeek` sin sesiones por día; historial de zonas sin referencia; sin cumplimiento por lote para la lista).
 
 ### Prueba real con Claude contra el entorno multideporte (pendiente)
 

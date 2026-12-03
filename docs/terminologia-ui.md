@@ -15,7 +15,7 @@ Lo que ve la persona usa estos nombres. Los nombres internos no cambian.
 
 ## Navegación
 
-- Coach: Equipo · Entrenamientos · Ejercicios · Explorar · Progreso (solo con el flag `progress`).
+- Coach: Equipo · Entrenamientos · Ejercicios · Explorar · Atletas (solo con el flag `endurance`: expediente con Semana y Zonas) · Progreso (solo con el flag `progress`).
 - Atleta: Hoy · Ejercicios · Explorar · Progreso (solo con el flag `progress`).
 - Coach con auto-entrenamiento: añade "Hoy" tras "Entrenamientos".
 
