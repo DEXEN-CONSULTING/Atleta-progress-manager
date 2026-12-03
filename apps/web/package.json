@@ -11,6 +11,7 @@
   "dependencies": {
     "@atleta/api": "workspace:*",
     "@atleta/db": "workspace:*",
+    "@atleta/endurance": "workspace:*",
     "@better-auth/oauth-provider": "1.6.9",
     "@better-fetch/fetch": "^1.1.21",
     "@dnd-kit/core": "^6.3.1",
