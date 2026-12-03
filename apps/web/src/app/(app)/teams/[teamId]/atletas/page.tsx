@@ -1,20 +1,28 @@
 "use client"
 
 import { formatDecimal, formatPct, shiftWeek } from "@/lib/athlete-week-view"
-import { FeatureGate } from "@/lib/features"
+import { FeatureGate, useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { ChevronRightIcon } from "lucide-react"
 import Link from "next/link"
 import { use } from "react"
 import { useCoachGuard } from "@/lib/use-coach-guard"
 import { todayUtc } from "@/lib/week"
+import { CoachShell } from "../coach/coach-shell"
 
 export default function AtletasPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
-  return (
+  const coachDashboard = useFeature("coach_dashboard")
+  const gated = (
     <FeatureGate feature="endurance" teamId={teamId}>
       <AtletasList teamId={teamId} />
     </FeatureGate>
+  )
+  if (!coachDashboard) return gated
+  return (
+    <CoachShell teamId={teamId} active="atletas" title="Atletas">
+      <div className="cu-legacy">{gated}</div>
+    </CoachShell>
   )
 }
 

@@ -62,7 +62,11 @@
 }
 
 /* ---------- Cascarón ---------- */
-.coach-ui .cu-shell {
+/* Vistas antiguas dentro del cascarón: sin ancho/padding propios y sin título duplicado */
+.coach-ui .cu-legacy > div { max-width: none; margin: 0; padding: 0; }
+.coach-ui .cu-legacy h1 { display: none; }
+
+.coach-ui.cu-shell {
   display: flex;
   min-height: 100dvh;
 }
