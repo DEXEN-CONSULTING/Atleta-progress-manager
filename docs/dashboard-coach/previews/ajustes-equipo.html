@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajustes del equipo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Barra de prototipo arriba (organización A/B/C, escritorio/móvil, tabla ECOs) y debajo la app. */
+:root{
+  color-scheme:light;
+  --canvas:#EEEEEC;--card:#FFFFFF;--ink:#111111;--ink2:#56564F;--line:#E2E2DD;--soft:#F5F5F3;
+  --strength:#7B3FC4;--swim:#0B8EA0;--bike:#D02F6B;--run:#E0601E;
+  --z1:#C6DDF0;--z2:#8EBFE3;--z3:#E5D77E;--z4:#F3B95F;--z5:#EE8A48;--z6:#DD5F37;--z7:#BF3A2F;--z8:#8A1C2B;
+  --accent:#2D62EE;--on-accent:#FFFFFF;--accent-tint:rgba(45,98,238,.09);--err:#B3261E;
+  --f-ui:"Inter",ui-sans-serif,system-ui,sans-serif;--f-num:"Barlow Condensed","Arial Narrow",sans-serif;
+  --r-card:24px;--r-pill:999px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--canvas)}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 16px}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--ink2)}
+.tab{font-variant-numeric:tabular-nums}
+
+/* barra de vista previa */
+.ctl{max-width:1408px;margin:0 auto 10px;display:grid;gap:8px}
+.ctl-top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.ctl h1{font-family:var(--f-num);font-weight:700;font-size:30px;line-height:1;margin:0}
+.ctl h1 small{display:block;font-family:var(--f-ui);font-size:12.5px;font-weight:500;color:var(--ink2);margin:4px 0 0}
+.ctl-sw{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--card);border-radius:var(--r-pill);padding:4px;gap:2px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:var(--r-pill);font-weight:500;color:var(--ink2);font-size:13px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.note{margin:0;color:var(--ink2);font-size:13px;max-width:120ch}
+.note b{color:var(--ink)}
+
+/* app */
+.appw{max-width:1408px;margin:0 auto}
+.app{height:calc(100vh - 172px);min-height:680px;background:var(--canvas);border:1px solid var(--line);border-radius:28px;display:flex;overflow:hidden;position:relative;margin:0 auto}
+.app.mob{width:100%;max-width:390px;height:800px;flex-direction:column;border-radius:36px}
+.side{width:208px;flex:none;background:var(--card);padding:22px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px;font-family:var(--f-num);font-weight:700;font-size:26px;line-height:1}
+.brand small{display:block;font-family:var(--f-ui);font-weight:500;color:var(--ink2);font-size:12px;margin-top:3px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-pill);color:var(--ink2);font-weight:500;border:0;background:none;width:100%;text-align:left}
+.nav.on{background:var(--ink);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+.me{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--line);font-size:12.5px}
+.me i{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;font-style:normal;font-weight:600;display:grid;place-items:center;font-size:12px;flex:none}
+.me small{display:block;color:var(--ink2)}
+.mob .side{order:2;width:100%;flex-direction:row;padding:6px 6px 10px;gap:0;border-right:0;border-top:1px solid var(--line)}
+.mob .brand,.mob .me{display:none}
+.mob .nav{flex-direction:column;gap:2px;padding:6px 0;font-size:10.5px;border-radius:14px;justify-content:center;align-items:center;text-align:center}
+
+.main{flex:1;min-width:0;padding:22px 24px 0;display:flex;flex-direction:column;gap:12px;min-height:0}
+.mob .main{padding:16px 14px 0;order:1;gap:10px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.title{font-family:var(--f-num);font-weight:600;font-size:40px;line-height:1;margin:0}
+.mob .title{font-size:32px}
+.eyebrow{color:var(--ink2);font-size:13px;margin:0 0 3px}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r-pill);background:var(--card);border:1px solid var(--line);padding:8px 14px;font-weight:600;font-size:13px;white-space:nowrap}
+.pill.acc{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.pill.sm{padding:5px 11px;font-size:12.5px}
+.pill:hover{border-color:var(--ink)}
+.pill.acc:hover{filter:brightness(1.08)}
+.pill:disabled{background:var(--soft);color:var(--ink2);border-color:var(--line);cursor:default;filter:none}
+.pill.danger{color:var(--err)}
+.pill svg{width:15px;height:15px}
+
+/* guardar */
+.savebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.unsaved{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:var(--card);border:1px solid var(--ink);border-radius:var(--r-pill);padding:5px 12px}
+.unsaved i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+.saved{font-size:12.5px;color:var(--ink2)}
+
+/* cuerpo scroll */
+.scroll{flex:1;min-height:0;overflow:auto;padding-bottom:20px;display:grid;gap:14px;align-content:start}
+.abody{flex:1;min-height:0;display:grid;grid-template-columns:176px minmax(0,1fr);gap:18px}
+.mob .abody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}
+.aidx{display:grid;gap:2px;align-content:start;padding-top:2px}
+.aidx button{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;padding:9px 14px;border-radius:var(--r-pill);font-weight:500;color:var(--ink2);text-align:left;font-size:13.5px}
+.aidx button.on{background:var(--ink);color:#fff}
+.aidx button:hover:not(.on){background:var(--card)}
+.mob .aidx{display:flex;overflow-x:auto;gap:6px;padding:2px 0 4px}
+.mob .aidx button{background:var(--card);border:1px solid var(--line);white-space:nowrap;padding:6px 12px;font-size:12.5px;flex:none}
+.mob .aidx button.on{background:var(--ink);border-color:var(--ink)}
+.dotu{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;display:inline-block;box-shadow:0 0 0 2px var(--card)}
+.on .dotu{box-shadow:0 0 0 2px var(--ink)}
+
+/* pestañas (B) */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+.tabs button{border:0;background:none;padding:10px 16px;font-weight:600;font-size:14px;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.mob .tabs button{padding:8px 12px;font-size:13px}
+
+/* maestro-detalle (C) */
+.cbody{flex:1;min-height:0;display:grid;grid-template-columns:292px minmax(0,1fr);gap:16px}
+.mob .cbody{grid-template-columns:minmax(0,1fr)}
+.clist{display:grid;gap:8px;align-content:start;overflow:auto;padding-bottom:20px}
+.cs{background:var(--card);border-radius:20px;padding:12px 14px;border:2px solid transparent;text-align:left;display:grid;gap:3px;width:100%}
+.cs:hover{border-color:var(--line)}
+.cs.on{border-color:var(--ink)}
+.cs b{font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cs span.st{font-size:12.5px;color:var(--ink2)}
+.cs .big{font-family:var(--f-num);font-size:22px;font-weight:600;color:var(--ink);line-height:1.1}
+.cs.small{padding:10px 14px}
+.back{border:0;background:none;color:var(--accent);font-weight:600;padding:2px 0;text-align:left;width:max-content;font-size:13px}
+
+/* tarjetas de sección */
+.card{background:var(--card);border-radius:var(--r-card);padding:20px 22px;display:grid;gap:14px;min-width:0}
+.mob .card{padding:16px 14px;border-radius:20px}
+.sh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sh h2{font-family:var(--f-num);font-weight:600;font-size:30px;line-height:1;margin:0 0 4px}
+.sh p{margin:0;color:var(--ink2);font-size:13px;max-width:62ch}
+.formula{background:var(--soft);border-radius:16px;padding:10px 14px;font-size:13px;color:var(--ink2)}
+.formula b{color:var(--ink);font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border:1px solid var(--ink);border-radius:var(--r-pill);padding:3px 11px;background:var(--soft)}
+.badge button{border:0;background:none;color:var(--accent);font-weight:600;font-size:12px;padding:0 0 0 4px;text-decoration:underline}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;align-items:start}
+.mob .two{grid-template-columns:minmax(0,1fr)}
+.blk h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:.05em;text-transform:uppercase}
+.rows{display:grid;gap:4px}
+.zr{display:grid;grid-template-columns:44px minmax(0,1fr) 78px;gap:10px;align-items:center;background:var(--soft);border-radius:14px;padding:6px 8px}
+.mob .zr{grid-template-columns:44px minmax(0,1fr) 44px}
+.zc{font-size:11.5px;font-weight:700;border-radius:var(--r-pill);padding:2px 0;color:#111;text-align:center}
+.zc.w{color:#fff}
+.bar{height:8px;border-radius:4px;background:#E6E6E1;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:4px}
+.num{width:100%;border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:5px 10px;font-size:13.5px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.num:hover{border-color:var(--ink)}
+.num.bad{border-color:var(--err);color:var(--err)}
+.val{font-family:var(--f-num);font-size:20px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.hint{font-size:12px;color:var(--ink2);margin:0}
+.hint.err{color:var(--err);font-weight:600}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:10px;align-items:center;background:var(--soft);border-radius:14px;padding:7px 8px 7px 12px}
+.mob .fr{grid-template-columns:minmax(0,1fr) 54px}
+.fr span{display:inline-flex;align-items:center;gap:8px;font-weight:500;min-width:0}
+.fr small{color:var(--ink2);font-size:11.5px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.pv{background:var(--accent-tint);border-radius:20px;padding:14px 16px;display:grid;gap:8px}
+.pv h3{margin:0;font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:.05em;text-transform:uppercase}
+.pv .sent{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13.5px}
+.pv .num{width:62px;padding:4px 8px}
+.pv select,.gf select{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:5px 10px;font-size:13px;font-weight:600}
+.pv .out{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pv .out b{font-family:var(--f-num);font-size:44px;font-weight:600;line-height:1}
+.pv .out span{color:var(--ink2);font-size:12.5px}
+.empty{background:var(--soft);border-radius:20px;padding:26px 20px;display:grid;gap:10px;justify-items:center;text-align:center}
+.empty b{font-family:var(--f-num);font-size:26px;font-weight:600}
+.empty p b{font-family:var(--f-ui);font-size:inherit;font-weight:700}
+.empty p{margin:0;color:var(--ink2);max-width:58ch}
+.empty .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.ro{display:flex;gap:8px;align-items:flex-start;background:var(--soft);border-radius:14px;padding:10px 12px;font-size:12.5px;color:var(--ink2)}
+.ro svg{width:16px;height:16px;flex:none;margin-top:1px;color:var(--ink)}
+
+/* zonas */
+.nseg{display:inline-flex;background:var(--soft);border-radius:var(--r-pill);padding:4px;gap:2px;flex-wrap:wrap}
+.nseg button{border:0;background:transparent;padding:8px 20px;border-radius:var(--r-pill);font-family:var(--f-num);font-size:24px;font-weight:600;line-height:1;color:var(--ink2)}
+.nseg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.nseg button:disabled{cursor:default;opacity:1}
+.zramp{display:flex;height:22px;border-radius:8px;overflow:hidden;gap:2px}
+.zramp i{flex:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.st{background:var(--soft);border-radius:14px;padding:8px 12px;display:grid}
+.st span{font-size:11.5px;color:var(--ink2)}
+.st b{font-family:var(--f-num);font-size:26px;font-weight:600;line-height:1.1}
+.notice{display:grid;grid-template-columns:20px 1fr;gap:4px 10px;background:var(--soft);border:1px solid var(--ink);border-radius:18px;padding:10px 14px;font-size:12.5px}
+.notice svg{width:18px;height:18px;margin-top:1px}
+.notice span{color:var(--ink2)}
+
+/* plantillas */
+.lv{display:inline-flex;font-size:11.5px;font-weight:600;background:var(--soft);color:var(--ink2);border-radius:var(--r-pill);padding:2px 9px;white-space:nowrap}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) 112px 92px 70px auto;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line);font-size:13px}
+.pr.th{border-top:0;padding-block:4px;color:var(--ink2);font-size:12px;font-weight:600}
+.pr .nm{min-width:0}
+.pr .nm b{display:block;font-weight:600;line-height:1.25}
+.pr .nm small{display:flex;gap:6px;align-items:center;margin-top:3px}
+.pr .r{text-align:right}
+.pr .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pr .sub{grid-column:1/-1;background:var(--soft);border-radius:14px;padding:10px 12px;display:grid;gap:8px;font-size:12.5px}
+.pr .sub .acts{justify-content:flex-start}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:var(--r-pill);padding:2px 10px;font-size:12px;font-weight:500}
+.mob .pr{grid-template-columns:minmax(0,1fr);gap:6px;background:var(--soft);border-radius:16px;padding:12px;border-top:0;margin-bottom:6px}
+.mob .pr.th{display:none}
+.mob .pr .r{text-align:left}
+.mob .pr .acts{justify-content:flex-start}
+.mob .pr .sub{background:var(--card)}
+.pm{display:flex;gap:12px;color:var(--ink2);font-size:12.5px;flex-wrap:wrap}
+.pm b{color:var(--ink);font-weight:600}
+
+/* general */
+.gf{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.gf label{display:grid;gap:5px;font-size:12.5px;font-weight:600}
+.gf input[type=text],.gf select{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:9px 14px;font-size:14px;font-weight:500;width:100%}
+.gf input[type=text]:hover,.gf select:hover{border-color:var(--ink)}
+.gf .rv{font-weight:500;font-size:14px;background:var(--soft);border-radius:var(--r-pill);padding:9px 14px}
+.mem{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:12px 18px;border:0;width:100%;text-align:left}
+.mem:hover{box-shadow:0 0 0 2px var(--line)}
+.mem b{display:block;font-weight:600}
+.mem small{color:var(--ink2);font-size:12.5px}
+.mem .go{color:var(--accent);font-weight:600;white-space:nowrap}
+
+/* diálogo y aviso */
+.scrim{position:absolute;inset:0;background:rgba(17,17,17,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.dlg{background:var(--card);border-radius:var(--r-card);padding:22px;max-width:520px;width:100%;display:grid;gap:12px;box-shadow:0 18px 50px rgba(17,17,17,.3);max-height:100%;overflow:auto}
+.dlg h2{font-family:var(--f-num);font-size:30px;font-weight:600;line-height:1.05;margin:0}
+.dlg ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.dlg li{display:grid;grid-template-columns:20px 1fr;gap:8px;font-size:13.5px}
+.dlg li svg{width:18px;height:18px;margin-top:1px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:var(--r-pill);padding:10px 18px;font-size:13px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86%;text-align:center}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <div class="ctl-top">
+    <h1>Ajustes del equipo<small>Vista previa de diseño · 3 organizaciones · datos de ejemplo</small></h1>
+    <div class="ctl-sw">
+      <div class="seg" role="group" aria-label="Organización" id="lay">
+        <button data-lay="a" aria-pressed="true">A · Página larga</button>
+        <button data-lay="b" aria-pressed="false">B · Pestañas</button>
+        <button data-lay="c" aria-pressed="false">C · Maestro-detalle</button>
+      </div>
+      <div class="seg" role="group" aria-label="Dispositivo" id="dev">
+        <button data-dev="desk" aria-pressed="true">Escritorio</button>
+        <button data-dev="mob" aria-pressed="false">Móvil</button>
+      </div>
+      <div class="seg" role="group" aria-label="Tabla de ECOs" id="ecos">
+        <button data-eco="full" aria-pressed="true">Tabla ECOs: con datos</button>
+        <button data-eco="empty" aria-pressed="false">Tabla ECOs: vacía</button>
+      </div>
+    </div>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+<div class="appw"><div class="app" id="app"></div></div>
+
+<script>
+/* ---------- constantes ---------- */
+const ZC=['#C6DDF0','#8EBFE3','#E5D77E','#F3B95F','#EE8A48','#DD5F37','#BF3A2F','#8A1C2B'];
+const DC={fuerza:'#7B3FC4',natacion:'#0B8EA0',ciclismo:'#D02F6B',carrera:'#E0601E'};
+const DN={fuerza:'Fuerza',natacion:'Natación',ciclismo:'Ciclismo',carrera:'Carrera'};
+const DORD=['carrera','natacion','ciclismo','fuerza'];
+const ICONS={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',book:'<path d="M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v15h-7"/>',team:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',dot:'<circle cx="12" cy="12" r="3"/>'};
+const ic=(k,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SECS=[['carga','Carga'],['zonas','Zonas'],['plant','Plantillas publicadas'],['general','General']];
+const EX_SCORES=[1,2,4,7,12,20,32,50];             /* valores de ejemplo, no oficiales */
+const EX_FACT={carrera:1,natacion:.75,ciclismo:.5,fuerza:.6};
+const ATH=['Camila Ortega','Diego Salas','Valeria Nieto','Mateo Quiroga','Lucía Ferrer','Andrés Pardo','Sofía Landa','Tomás Beltrán','Irene Cuesta','Hugo Maldonado','Paula Rivas','Nicolás Arce','Renata Ibarra','Bruno Cabello'];
+const AFFECTED=14;
+
+/* ---------- estado ---------- */
+const S={
+  lay:'a',dev:innerWidth<760?'mob':'desk',eco:'full',tab:'carga',sel:'carga',cscreen:'list',
+  dirty:{carga:false,zonas:false,plant:false,general:false},
+  nSaved:8,nz:8,stale:false,
+  scores:EX_SCORES.slice(),fact:{...EX_FACT},example:true,
+  pv:{d:'ciclismo',m1:40,z1:2,m2:20,z2:4},
+  pub:[
+    {id:1,n:"Meso Base aeróbica 4+1",lv:'Mesociclo',au:'Tú',dt:'14 nov 2026',uses:12},
+    {id:2,n:"Fondo largo Z2 carrera 90'",lv:'Sesión',au:'Mariana R.',dt:'28 nov 2026',uses:9},
+    {id:3,n:'Semana específica 70.3',lv:'Semana',au:'Tú',dt:'20 nov 2026',uses:7},
+    {id:4,n:'Temporada triatlón olímpico 46 sem',lv:'Temporada',au:'Tú',dt:'3 nov 2026',uses:4},
+    {id:5,n:"Umbral 3×10' Z4 bici",lv:'Sesión',au:'Tú',dt:'30 nov 2026',uses:14},
+    {id:6,n:'Semana base aeróbica triatlón',lv:'Semana',au:'Mariana R.',dt:'25 nov 2026',uses:10}
+  ],
+  who:null,unpub:null,dlg:null,
+  gen:{name:'Club Pulso',tz:'UTC−6 · Ciudad de México',wk:'Lunes'}
+};
+const M=()=>S.dev==='mob';
+const hasEco=()=>S.eco==='full'&&S.scores;
+function zcol(j,n){return ZC[n===1?0:Math.round(j*7/(n-1))]}
+function zchip(j,n){const k=n===1?0:Math.round(j*7/(n-1));return `<span class="zc ${k>=6?'w':''}" style="background:${ZC[k]}">Z${j+1}</span>`}
+function interp(a,n){if(a.length===n)return a.slice();return Array.from({length:n},(_,j)=>{const p=n===1?0:j*(a.length-1)/(n-1),i=Math.floor(p),f=p-i,b=a[Math.min(i+1,a.length-1)];return Math.max(1,Math.min(50,Math.round(a[i]+(b-a[i])*f)))})}
+const fmt=x=>(Math.round(x*10)/10).toLocaleString('es-MX',{maximumFractionDigits:1});
+
+/* ---------- guardar ---------- */
+function savebar(scope){
+  const d=scope.some(s=>S.dirty[s]);
+  return `<div class="savebar" data-scope="${scope.join(',')}">${d?'<span class="unsaved"><i></i>Cambios sin guardar</span>':'<span class="saved">Todo guardado</span>'}<button class="pill acc" data-a="save" data-s="${scope.join(',')}" ${d?'':'disabled'}>Guardar</button></div>`;
+}
+function touch(sec){
+  S.dirty[sec]=true;
+  if(sec==='carga'&&S.nz!==S.nSaved)S.dirty.zonas=true;
+  refreshChrome();
+}
+function save(scope){
+  scope.forEach(s=>S.dirty[s]=false);
+  if(S.nz!==S.nSaved&&(scope.includes('carga')||scope.includes('zonas'))){S.dirty.carga=S.dirty.zonas=false;S.nSaved=S.nz}
+  refreshChrome();toast('Cambios guardados');
+}
+function refreshChrome(){
+  document.querySelectorAll('.savebar').forEach(el=>{el.outerHTML=savebar(el.dataset.scope.split(','))});
+  const t=document.getElementById('tabs');if(t)t.innerHTML=tabsHtml();
+  const c=document.getElementById('clist');if(c)c.innerHTML=clistHtml();
+  const a=document.getElementById('aidx');if(a)a.innerHTML=aidxHtml();
+  const zs=document.getElementById('zpend');if(zs)zs.hidden=!(S.nz!==S.nSaved);
+}
+
+/* ---------- secciones ---------- */
+function ecoBadge(){
+  if(!hasEco())return '';
+  return S.example?`<span class="badge">Valores de ejemplo (AIYM) · reemplazar con la tabla de tu equipo${M()?'':'<button data-a="exoff">Es la de mi equipo</button>'}</span>`:`<span class="badge">Tabla del equipo</span>`;
+}
+function scoreRows(){
+  const n=S.nz;
+  return S.scores.map((v,j)=>{
+    const bad=!(v>=1&&v<=50);
+    return `<div class="zr">${zchip(j,n)}<div class="bar" aria-hidden="true"><i data-bar="${j}" style="width:${bad?0:v/50*100}%"></i></div>${M()?`<div class="val">${v}</div>`:`<input class="num ${bad?'bad':''}" type="number" min="1" max="50" step="1" value="${v}" data-sc="${j}" aria-label="Puntaje de la zona ${j+1} (1 a 50)">`}</div>`;
+  }).join('');
+}
+function factRows(){
+  return DORD.map(d=>`<div class="fr"><span><i class="dot" style="background:${DC[d]}"></i>${DN[d]}${d==='fuerza'?' <small>(sin dato AIYM)</small>':''}</span>${M()?`<div class="val">${fmt(S.fact[d])}</div>`:`<input class="num" type="number" min="0" max="2" step="0.05" value="${S.fact[d]}" data-fc="${d}" aria-label="Factor de ${DN[d]}">`}</div>`).join('');
+}
+function pvHtml(){
+  if(!hasEco())return `<div class="pv"><h3>Previsualización</h3><div class="sent">Sin tabla, el equipo ve <b>sRPE</b>: una sesión de 60 min con RPE 6 = <b>360 u. a.</b> (RPE × duración).</div></div>`;
+  const p=S.pv,opts=(sel)=>Array.from({length:S.nz},(_,j)=>`<option value="${j+1}" ${j+1===sel?'selected':''}>Z${j+1}</option>`).join('');
+  const dsel=DORD.map(d=>`<option value="${d}" ${d===p.d?'selected':''}>${DN[d]}</option>`).join('');
+  const ctl=M()?`<div class="sent">Sesión de <b id="pv-t"></b> min · ${p.m1} min en <b>Z${p.z1}</b> y ${p.m2} min en <b>Z${p.z2}</b> · <b>${DN[p.d]}</b></div>`:
+  `<div class="sent">Sesión de <b id="pv-t"></b> min:
+    <input class="num" type="number" min="0" max="600" value="${p.m1}" data-pv="m1" aria-label="Minutos en la primera zona"> min en
+    <select data-pv="z1" aria-label="Primera zona">${opts(p.z1)}</select> y
+    <input class="num" type="number" min="0" max="600" value="${p.m2}" data-pv="m2" aria-label="Minutos en la segunda zona"> min en
+    <select data-pv="z2" aria-label="Segunda zona">${opts(p.z2)}</select> en
+    <select data-pv="d" aria-label="Disciplina">${dsel}</select></div>`;
+  return `<div class="pv"><h3>Previsualización en vivo</h3>${ctl}<div class="out"><b id="pv-v"></b><span id="pv-f"></span></div></div>`;
+}
+function pvUpdate(){
+  const v=document.getElementById('pv-v');if(!v||!hasEco())return;
+  const p=S.pv,sc=z=>{const x=S.scores[z-1];return x>=1&&x<=50?x:0},f=S.fact[p.d]||0;
+  const tot=(p.m1*sc(p.z1)+p.m2*sc(p.z2))*f;
+  v.textContent=fmt(tot)+' ECOs';
+  document.getElementById('pv-t').textContent=p.m1+p.m2;
+  document.getElementById('pv-f').textContent=`(${p.m1} × ${sc(p.z1)} + ${p.m2} × ${sc(p.z2)}) × ${fmt(f)} de ${DN[p.d].toLowerCase()}`;
+}
+function secCarga(){
+  const mob=M();
+  const head=`<header class="sh"><div><h2>Carga · ECOs</h2><p>Cuánto pesa cada minuto de entrenamiento. Con esta tabla el equipo ve ECOs; sin ella, ve sRPE.</p></div>${ecoBadge()}</header>`;
+  const ro=mob?`<div class="ro">${ic('lock',16)}<span>La tabla de ECOs se edita solo en escritorio. Aquí puedes consultarla.</span></div>`:'';
+  if(!hasEco()){
+    return `<section class="card" id="s-carga" data-sec="carga">${head}${ro}<div class="empty"><b>Sin tabla de ECOs</b><p>Hoy el equipo ve <b>sRPE</b> (RPE × duración) en lugar de ECOs. No se inventan números: la carga en ECOs aparece cuando el equipo captura su tabla.</p>${mob?'':`<div class="acts"><button class="pill acc" data-a="seed">Empezar con valores de ejemplo (AIYM)</button><button class="pill" data-a="stay">Seguir con sRPE</button></div>`}</div>${pvHtml()}</section>`;
+  }
+  return `<section class="card" id="s-carga" data-sec="carga">${head}${ro}
+    <div class="formula"><b>ECOs</b> = Σ (minutos en la zona × puntaje de la zona) × factor de la disciplina</div>
+    <div class="two">
+      <div class="blk"><h3>Puntaje por zona (1–50) · ${S.nz} zonas</h3><div class="rows">${scoreRows()}</div><p class="hint" style="margin-top:6px" id="sc-hint">${mob?'':'Entero de 1 a 50. Las zonas siguen el nº de zonas del equipo.'}</p></div>
+      <div class="blk"><h3>Factor por disciplina</h3><div class="rows">${factRows()}</div><p class="hint" style="margin-top:6px">Refleja daño muscular y costo energético. Ejemplo AIYM: carrera 1.0 · natación 0.75 · ciclismo 0.5.</p></div>
+    </div>${pvHtml()}</section>`;
+}
+function secZonas(){
+  const mob=M(),n=S.nz;
+  const seg=[5,7,8,10].map(k=>`<button data-a="zsel" data-n="${k}" aria-pressed="${k===n}" ${mob?'disabled':''}>${k}</button>`).join('');
+  const ramp=Array.from({length:n},(_,j)=>`<i style="background:${zcol(j,n)}"></i>`).join('');
+  return `<section class="card" id="s-zonas" data-sec="zonas">
+    <header class="sh"><div><h2>Zonas</h2><p>Número de zonas del equipo (el modelo admite de 1 a 10). Es igual para todos los atletas: mezclar 5 y 8 rompería la comparación de carga.</p></div></header>
+    ${mob?`<div class="ro">${ic('lock',16)}<span>Cambiar el número de zonas se hace solo en escritorio.</span></div>`:''}
+    <div><div class="nseg" role="group" aria-label="Número de zonas">${seg}</div></div>
+    <div class="zramp" aria-hidden="true">${ramp}</div>
+    <div class="stats"><div class="st"><span>Zonas del equipo</span><b>${S.nSaved}</b></div><div class="st"><span>Atletas con zonas</span><b>${AFFECTED}</b></div><div class="st"><span>Con zonas viejas (&gt; 8 sem)</span><b>3</b></div></div>
+    <div class="notice" id="zpend" ${S.nz!==S.nSaved?'':'hidden'}>${ic('info')}<div><b>Pendiente de guardar: ${n} zonas.</b><br><span>Al guardar, ${AFFECTED} atletas quedan con zonas por actualizar.</span></div></div>
+    ${S.stale&&S.nz===S.nSaved?`<div class="notice">${ic('info')}<div><b>${AFFECTED} atletas con zonas por actualizar.</b><br><span>Sus zonas anteriores quedaron como versión histórica; define las nuevas desde el expediente de cada atleta.</span></div></div>`:''}
+  </section>`;
+}
+function secPlant(){
+  const mob=M(),P=S.pub;
+  const rows=P.map(t=>{
+    const users=ATH.slice(0,Math.min(t.uses,6)),more=t.uses-users.length;
+    const sub=S.who===t.id?`<div class="sub"><b>Quién la usa (${t.uses} asignaciones)</b><div class="chips">${users.map(u=>`<span class="chip">${u}</span>`).join('')}${more>0?`<span class="chip">+${more} más</span>`:''}</div></div>`:'';
+    const un=S.unpub===t.id?`<div class="sub"><span><b>¿Despublicar “${esc(t.n)}”?</b> Vuelve a ser personal de ${esc(t.au)} y el equipo deja de verla. Lo ya asignado no cambia.</span><div class="acts"><button class="pill sm danger" data-a="unpubok" data-id="${t.id}">Despublicar</button><button class="pill sm" data-a="unpubno">Cancelar</button></div></div>`:'';
+    const au=t.au==='Tú'?'Tú':esc(t.au);
+    return `<div class="pr"><div class="nm"><b>${esc(t.n)}</b><small><span class="lv">${t.lv}</span></small></div>
+      ${mob?`<div class="pm"><span>${au}</span><span>${t.dt}</span><span>Asignada <b>${t.uses}</b> veces</span></div>`:`<div>${au}</div><div class="muted">${t.dt}</div><div class="r tab"><b>${t.uses}</b></div>`}
+      <div class="acts"><button class="pill sm" data-a="view" data-id="${t.id}">Ver</button><button class="pill sm" data-a="who" data-id="${t.id}" aria-expanded="${S.who===t.id}">Quién la usa</button><button class="pill sm danger" data-a="unpub" data-id="${t.id}">Despublicar</button></div>${sub}${un}</div>`;
+  }).join('');
+  return `<section class="card" id="s-plant" data-sec="plant">
+    <header class="sh"><div><h2>Plantillas publicadas</h2><p>Lo que tú y el equipo compartieron en la Biblioteca. Las acciones se aplican al instante, no requieren guardar.</p></div><span class="lv" style="font-size:13px;padding:4px 12px">${P.length} publicadas</span></header>
+    <div class="ro">${ic('info',16)}<span>Editar o despublicar una plantilla <b>no cambia lo ya asignado</b>: cada atleta conserva su copia.</span></div>
+    ${P.length?`<div><div class="pr th"><div>Plantilla</div><div>Autor</div><div>Publicada</div><div class="r">Asignada</div><div></div></div>${rows}</div>`:`<div class="empty"><b>Nada publicado</b><p>Cuando publiques una plantilla desde la Biblioteca aparecerá aquí.</p></div>`}
+  </section>`;
+}
+function secGeneral(){
+  const mob=M(),g=S.gen;
+  const tzs=['UTC−6 · Ciudad de México','UTC−5 · Bogotá','UTC−3 · Buenos Aires','UTC+1 · Madrid'];
+  const f=mob?`<div class="gf"><label>Nombre del equipo<div class="rv">${esc(g.name)}</div></label><label>Zona horaria<div class="rv">${g.tz}</div></label><label>La semana empieza el<div class="rv">${g.wk}</div></label></div><div class="ro">${ic('lock',16)}<span>Los datos del equipo se editan en escritorio.</span></div>`:
+  `<div class="gf"><label>Nombre del equipo<input type="text" value="${esc(g.name)}" data-gen="name"></label>
+    <label>Zona horaria<select data-gen="tz">${tzs.map(t=>`<option ${t===g.tz?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>La semana empieza el<select data-gen="wk">${['Lunes','Domingo'].map(t=>`<option ${t===g.wk?'selected':''}>${t}</option>`).join('')}</select></label></div>`;
+  return `<section class="card" id="s-general" data-sec="general"><header class="sh"><div><h2>General</h2><p>Datos básicos del equipo.</p></div></header>${f}</section>`;
+}
+function memCard(){return `<button class="mem" data-a="mem"><div><b>Miembros (12)</b><small>Invitaciones y roles, en su pantalla actual</small></div><span class="go">Abrir →</span></button>`}
+const SEC={carga:secCarga,zonas:secZonas,plant:secPlant,general:secGeneral};
+
+/* ---------- chrome por organización ---------- */
+function tabsHtml(){return SECS.map(([k,l])=>`<button role="tab" data-a="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}${S.dirty[k]?'<i class="dotu" title="Cambios sin guardar"></i>':''}</button>`).join('')}
+function aidxHtml(){return SECS.map(([k,l])=>`<button data-a="anchor" data-k="${k}" class="${S.aOn===k?'on':''}">${l}${S.dirty[k]?'<i class="dotu" title="Cambios sin guardar"></i>':''}</button>`).join('')+(M()?'':'')}
+function stat(k){
+  if(k==='carga')return hasEco()?(S.example?'ECOs: tabla de ejemplo, por reemplazar':'ECOs: tabla del equipo'):'ECOs: sin tabla — mostrando sRPE';
+  if(k==='zonas')return 'Zonas: '+S.nz+(S.nz!==S.nSaved?' (sin guardar)':'');
+  if(k==='plant')return 'Plantillas publicadas: '+S.pub.length;
+  return S.gen.name+' · '+S.gen.tz.split(' · ')[0];
+}
+function clistHtml(){
+  const it=SECS.map(([k,l])=>`<button class="cs ${S.sel===k&&(!M()||S.cscreen==='detail')?'on':''}" data-a="csel" data-k="${k}"><b>${l}${S.dirty[k]?'<i class="dotu" title="Cambios sin guardar"></i>':''}</b><span class="st">${stat(k)}</span></button>`).join('');
+  return it+`<button class="cs small" data-a="mem"><b>Miembros (12) <span style="color:var(--accent)">→</span></b><span class="st">Ya existe: invitaciones y roles</span></button>`;
+}
+function head(title,right){return `<div class="head"><div><p class="eyebrow">Equipo</p><h1 class="title">${title}</h1></div>${right||''}</div>`}
+
+function mainHtml(){
+  const mob=M();
+  if(S.lay==='a'){
+    return `${head('Ajustes del equipo',mob?'':savebar(['carga','zonas','general']))}
+      <div class="abody"><nav class="aidx" id="aidx" aria-label="Secciones">${aidxHtml()}</nav>
+      <div class="scroll" id="scroll">${SECS.map(([k])=>SEC[k]()).join('')}${memCard()}</div></div>`;
+  }
+  if(S.lay==='b'){
+    const k=S.tab,right=mob?'':(k==='plant'?'<span class="saved">Las acciones se aplican al instante</span>':savebar(k==='general'?['general']:['carga','zonas'].includes(k)?[k]:[k]));
+    return `${head('Ajustes del equipo',right)}<div class="tabs" id="tabs" role="tablist">${tabsHtml()}</div>
+      <div class="scroll" id="scroll">${SEC[k]()}${k==='general'?memCard():''}</div>`;
+  }
+  /* C */
+  const k=S.sel,right=mob?'':(k==='plant'?'<span class="saved">Las acciones se aplican al instante</span>':savebar([k]));
+  if(mob&&S.cscreen==='list')return `${head('Ajustes del equipo')}<div class="clist" id="clist">${clistHtml()}</div>`;
+  const hd=mob?`${head(SECS.find(s=>s[0]===k)[1])}<button class="back" data-a="back">← Ajustes</button>`:`${head('Ajustes del equipo',right)}`;
+  return `${hd}<div class="cbody">${mob?'':`<div class="clist" id="clist">${clistHtml()}</div>`}<div class="scroll" id="scroll">${SEC[k]()}</div></div>`;
+}
+function sideHtml(){
+  const LOGO=`<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#111" stroke-width="3.5"/><circle cx="20" cy="20" r="17" fill="none" stroke="#2D62EE" stroke-width="3.5" stroke-dasharray="78 200" transform="rotate(-90 20 20)"/></svg>`;
+  return `<aside class="side" aria-label="Navegación"><div class="brand">${LOGO}<div>Atleta<small>Club Pulso</small></div></div>${[['home','Inicio'],['users','Atletas'],['cal','Planificación'],['book','Biblioteca'],['team','Equipo']].map(([k,l])=>`<button class="nav ${k==='team'?'on':''}" ${k==='team'?'aria-current="page"':''}>${ic(k)}<span>${l}</span></button>`).join('')}<div class="me"><i>TÚ</i><div>Tú<small>Coach</small></div></div></aside>`;
+}
+function dlgHtml(){
+  const d=S.dlg;if(!d)return '';
+  const e=hasEco();
+  return `<div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h2 id="dlg-t">¿Cambiar de ${S.nz} a ${d.n} zonas?</h2>
+    <p class="muted" style="margin:0;font-size:13.5px">El número de zonas es del equipo, no de cada atleta. Esto es lo que va a pasar:</p>
+    <ul>
+      <li>${ic('users')}<span><b>Afecta a ${AFFECTED} atletas</b> con zonas guardadas.</span></li>
+      <li>${ic('info')}<span>${e?'<b>Los puntajes de ECOs se reinterpolan</b> a '+d.n+' zonas; revísalos antes de guardar.':'<b>Sin tabla de ECOs no hay puntajes que reinterpolar.</b> El equipo sigue viendo sRPE.'}</span></li>
+      <li>${ic('cal')}<span><b>Las zonas vigentes quedan como versión histórica</b> y se marcan por actualizar en cada expediente.</span></li>
+    </ul>
+    <div class="acts"><button class="pill" data-a="dno" id="dlg-no">Cancelar</button><button class="pill acc" data-a="dok">Cambiar a ${d.n} zonas</button></div>
+  </div></div>`;
+}
+const NOTES={
+  a:'<b>A · Página larga con índice.</b> Conviene si el coach revisa varias cosas de corrido y quiere ver todo el equipo de un vistazo. Trade-off: una sola página larga con un Guardar global; es fácil perderse y guardar sin querer cambios de otra sección.',
+  b:'<b>B · Pestañas.</b> Conviene para concentrarse en una cosa y guardar por sección (aquí Carga y Zonas se guardan juntas si cambias el nº de zonas). Trade-off: no ves el estado de las demás sin cambiar de pestaña.',
+  c:'<b>C · Maestro-detalle.</b> Conviene porque las tarjetas de estado dicen qué está configurado (ECOs sin tabla, zonas, publicadas) antes de abrir nada. Trade-off: ocupa más ancho y, en móvil, añade una pantalla extra de lista.'
+};
+let toastT;
+function toast(msg){const el=document.getElementById('toast');if(!el)return;el.textContent=msg;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2600)}
+
+function render(keepScroll){
+  const app=document.getElementById('app'),sc=document.getElementById('scroll'),top=keepScroll&&sc?sc.scrollTop:0;
+  app.className='app'+(M()?' mob':'');
+  app.innerHTML=sideHtml()+`<main class="main" aria-label="Ajustes del equipo">${mainHtml()}</main>${dlgHtml()}<div class="toast" id="toast" role="status"></div>`;
+  document.querySelectorAll('#lay button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lay===S.lay));
+  document.querySelectorAll('#dev button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dev===S.dev));
+  document.querySelectorAll('#ecos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.eco===S.eco));
+  document.getElementById('note').innerHTML=NOTES[S.lay]+(M()?' <b>Móvil:</b> consulta y acciones rápidas (despublicar, ver); la edición de ECOs, zonas y datos del equipo es solo de escritorio.':'');
+  const n=document.getElementById('scroll');if(n&&keepScroll)n.scrollTop=top;
+  pvUpdate();
+  if(S.dlg){const b=document.getElementById('dlg-no');if(b)b.focus()}
+  if(S.lay==='a'){S.aOn=S.aOn||'carga';bindSpy()}
+}
+function bindSpy(){
+  const sc=document.getElementById('scroll');if(!sc)return;
+  sc.addEventListener('scroll',()=>{
+    let cur='carga';const t=sc.getBoundingClientRect().top;
+    SECS.forEach(([k])=>{const el=document.getElementById('s-'+k);if(el&&el.getBoundingClientRect().top-t<=60)cur=k});
+    if(sc.scrollTop+sc.clientHeight>=sc.scrollHeight-4)cur='general';
+    if(cur!==S.aOn){S.aOn=cur;const a=document.getElementById('aidx');if(a)a.innerHTML=aidxHtml()}
+  });
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  const lay=e.target.closest('[data-lay]');if(lay){S.lay=lay.dataset.lay;S.dlg=null;S.cscreen='list';render();return}
+  const dev=e.target.closest('[data-dev]');if(dev){S.dev=dev.dataset.dev;S.dlg=null;S.cscreen='list';render();return}
+  const eco=e.target.closest('[data-eco]');if(eco){S.eco=eco.dataset.eco;if(S.eco==='full'&&!S.scores){S.scores=interp(EX_SCORES,S.nz);S.example=true}render(true);return}
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,id=+b.dataset.id;
+  if(a==='tab'){S.tab=b.dataset.k;S.who=null;S.unpub=null;render()}
+  else if(a==='csel'){S.sel=b.dataset.k;S.cscreen='detail';S.who=null;S.unpub=null;render()}
+  else if(a==='back'){S.cscreen='list';render()}
+  else if(a==='anchor'){const sc=document.getElementById('scroll'),el=document.getElementById('s-'+b.dataset.k);if(sc&&el){sc.scrollTo({top:sc.scrollTop+el.getBoundingClientRect().top-sc.getBoundingClientRect().top,behavior:'auto'});S.aOn=b.dataset.k;document.getElementById('aidx').innerHTML=aidxHtml()}}
+  else if(a==='save'){save(b.dataset.s.split(','))}
+  else if(a==='zsel'){const n=+b.dataset.n;if(n!==S.nz){S.dlg={n};render(true)}}
+  else if(a==='dno'){S.dlg=null;render(true)}
+  else if(a==='dok'){const n=S.dlg.n;if(S.scores)S.scores=interp(S.scores,n);S.nz=n;S.stale=true;S.pv.z1=Math.min(S.pv.z1,n);S.pv.z2=Math.min(S.pv.z2,n);S.dlg=null;S.dirty.zonas=true;if(hasEco())S.dirty.carga=true;render(true);toast('Nº de zonas cambiado. Guarda para aplicarlo')}
+  else if(a==='seed'){S.scores=interp(EX_SCORES,S.nz);S.fact={...EX_FACT};S.example=true;S.eco='full';touch('carga');render(true)}
+  else if(a==='stay'){toast('El equipo sigue viendo sRPE')}
+  else if(a==='exoff'){S.example=false;touch('carga');render(true)}
+  else if(a==='who'){S.who=S.who===id?null:id;S.unpub=null;render(true)}
+  else if(a==='unpub'){S.unpub=S.unpub===id?null:id;S.who=null;render(true)}
+  else if(a==='unpubno'){S.unpub=null;render(true)}
+  else if(a==='unpubok'){S.pub=S.pub.filter(t=>t.id!==id);S.unpub=null;render(true);refreshChrome();toast('Plantilla despublicada. Lo ya asignado no cambió')}
+  else if(a==='view'){toast('Abriría la plantilla en la Biblioteca')}
+  else if(a==='mem'){toast('Abriría Miembros e invitaciones (pantalla existente)')}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.sc!==undefined){
+    const j=+t.dataset.sc,v=t.value===''?NaN:+t.value;S.scores[j]=v;
+    const ok=v>=1&&v<=50&&Number.isInteger(v);t.classList.toggle('bad',!ok);
+    const bar=document.querySelector(`[data-bar="${j}"]`);if(bar)bar.style.width=(ok?v/50*100:0)+'%';
+    const bad=S.scores.some(x=>!(x>=1&&x<=50));const h=document.getElementById('sc-hint');
+    if(h){h.className='hint'+(bad?' err':'');h.textContent=bad?'Cada puntaje debe ser un entero de 1 a 50.':'Entero de 1 a 50. Las zonas siguen el nº de zonas del equipo.'}
+    touch('carga');pvUpdate();
+  }else if(t.dataset.fc){S.fact[t.dataset.fc]=+t.value;touch('carga');pvUpdate()}
+  else if(t.dataset.pv){const k=t.dataset.pv;S.pv[k]=k==='d'?t.value:Math.max(0,+t.value||0);pvUpdate()}
+  else if(t.dataset.gen){S.gen[t.dataset.gen]=t.value;touch('general')}
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.pv){const k=t.dataset.pv;S.pv[k]=(k==='d')?t.value:(k[0]==='z'?+t.value:Math.max(0,+t.value||0));pvUpdate()}if(t.dataset.gen&&t.tagName==='SELECT'){const c=document.getElementById('clist');if(c)c.innerHTML=clistHtml()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.dlg){S.dlg=null;render(true)}});
+render();
+</script>
+</body>
+</html>

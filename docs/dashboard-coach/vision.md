@@ -161,3 +161,40 @@ Vista previa: https://claude.ai/artifact/7eHSSYYtBJ3Pagc72Sfujf
 | V41 | Vista elegida: **B · tabla unificada**, con la **barra a escala de C** de solo lectura sobre cada disciplina | El coach edita números y la tabla es lo más rápido; la barra a escala da la proporción de las zonas sin costo de edición |
 
 Vista previa: https://claude.ai/artifact/LdNTjkDfLpYA38K41RuxxT
+
+## 11. Historial y Ajustes del equipo (decisiones 2026-12-03)
+
+El usuario delegó la elección de opciones ("decide tú si puedes defenderlo"); cada decisión lleva su razón.
+Vistas previas: Historial https://claude.ai/artifact/MSESQppUMt5W7aMjMeSn3j · Ajustes https://claude.ai/artifact/Ef49DkbdN9XvcPU9NSNDoJ
+(copias en [previews/](previews/)).
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V42 | **Historial: A · línea de semanas, con el detalle de B al abrir una semana** (tabla de cifras y sesiones por día) | Repite el patrón de carga programada vs hecha del Expediente y la temporada (V15, V28, V30): la forma se lee de un vistazo y el número exacto está a un clic. C (diario) deja la voz del atleta en primer plano, pero esa voz ya vive en el Expediente (V15) y cuesta comparar semanas |
+| V43 | **Ajustes del equipo: C · maestro-detalle con tarjetas de estado** | Dice qué está configurado ("ECOs: sin tabla, se muestra sRPE", "Zonas: 8", "Plantillas publicadas: 6") sin abrir nada, y guarda por sección sin el riesgo de la página larga (A) ni ocultar el estado de las demás secciones (B). Coincide con la lista + panel de la biblioteca (V35) |
+| V44 | Alcance de Ajustes: **solo lo nuevo** (Carga, Zonas, Plantillas publicadas, Datos del equipo) y un enlace a Miembros | Respuesta del usuario. Miembros e invitaciones ya existen y se usan a diario; no se rediseñan en este ciclo |
+| V45 | Carga ECOs: **puntaje por zona (1–50) y factor por disciplina, ambos editables**, precargados con ejemplo marcado "reemplazar con la tabla de tu equipo"; sin tabla → sRPE | Respuesta del usuario; es V12 aplicada. Cada equipo trae su método. Los valores de la maqueta son inventados |
+| V46 | Cambiar el nº de zonas **pide confirmación con el impacto** (atletas afectados), reinterpola los puntajes y **no borra** zonas de atletas: quedan como versión histórica y "por actualizar" | Respuesta del usuario; respeta el solo-agregar (D25). El estado se **deriva** (nº de zonas del atleta ≠ del equipo), no se guarda. El nº de zonas ofrecido es **5, 7 u 8**: es lo que genera la plantilla de `packages/endurance` (`ZONE_COUNTS`); la maqueta mostraba también 10 y se corrige al implementar |
+
+## 12. Modelo de datos (decisiones 2026-12-03)
+
+Detalle completo en [modelo-datos.md](modelo-datos.md).
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V47 | **`team_load_model` versionada** (`effective_from`, método ECO o sRPE, nº de zonas, puntajes, factores por disciplina). Fuerza sin factor | Cambiar un puntaje no debe reescribir el Historial ni la temporada; mismo patrón append-only de las zonas. Fuerza no tiene minutos estimados (D40) |
+| V48 | **La temporada (`season`) es de un atleta**; la vista de equipo es la unión de las activas. El **evento es del equipo** (`team_event`) y la **prioridad A/B/C es del atleta** (`season_event`); una sola A por temporada | Se periodiza por atleta (V25) pero la carrera es compartida; la A de uno puede ser C de otro |
+| V49 | **No hay tabla de mesociclo**: es el `training_plan_assignment` existente, con `season_id` y `phase` nuevos | Ya es una copia con fecha de inicio (V22); evita un modelo paralelo y reusa `plans.schedule`, MCP y calendario |
+| V50 | **Plantillas sin tablas paralelas**: sesión = `routine`, semana = `training_plan` con `kind = week`, meso = `training_plan`, más `visibility`, `level`, `phase`, `published_*`; la **temporada** es `season_template` con `structure` jsonb | Un lugar para todo (V31) con lo que ya existe. jsonb en temporada porque nunca se consulta por dentro. Disciplina y duración se derivan de las rutinas y `weeks_count` |
+| V51 | **Tests** (`athlete_test`) planeados o hechos; confirmar uno **propone zonas** con `defaultZoneTemplate` y crea una versión de zonas con `effective_from` = fecha del test, enlazada | Cierra el ciclo V27 sin edición manual y con trazabilidad |
+| V52 | **Historial sin tablas nuevas**: endpoint `insights.athleteHistory` (hasta 26 semanas) que reutiliza `athleteWeek` y calcula ECOs con la versión de `team_load_model` de cada fecha | Todo se deriva de sesiones; guardar agregados crearía datos que se desactualizan |
+| V53 | Flags **`coach_dashboard`** (UI) y **`seasons`** (API de temporada; exige `endurance` + `training_plans`) | Permite lanzar por partes y apagar sin tocar la app; mismo patrón de flags por usuario |
+
+## 13. Plan de implementación (decisiones 2026-12-03)
+
+Detalle por tarea en [plan-implementacion.md](plan-implementacion.md).
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V54 | **Coordinación con multideporte:** F1 **absorbe P6** (semana, zonas y ficha en la web); P5 sigue aparte; el **editor manual de resistencia** (D17/1b) lo hace este plan en F3 como panel del constructor; contrato de API de P3/P4 congelado (solo se agregan endpoints); migraciones serializadas por orden de merge | Evita pantallas duplicadas y dos editores; P3/P4 ya están probados |
+| V55 | Orden **F0 cimientos → F1 Inicio/Expediente ∥ F2 Ajustes de carga ∥ F3 plantillas y constructor → F4 temporada → F5 MCP y piloto** | Lo que el coach usa a diario (Inicio, Expediente) llega primero; la temporada depende de las columnas de plantillas (T3.1); el MCP se agrega al final sobre API estable. **Sin tocar código de la app hasta que el dueño lo indique** |
