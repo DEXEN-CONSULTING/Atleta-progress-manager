@@ -62,7 +62,7 @@ Se activan por usuario con variables de entorno en la API. El dueño las tiene t
 | Programar asignados para una fecha futura | `scheduled_sessions` | `FEATURE_SCHEDULED_SESSIONS_USERS` | Sin probar; solo se ha usado "Ahora" |
 | Grupos de atletas | `groups` | `FEATURE_GROUPS_USERS` | Tiene bugs pendientes de revisar |
 | Planes de entrenamiento de varias semanas (semanas → días → entrenamientos, programarlos a atletas en fechas; hoy solo desde el conector MCP) | `training_plans` | `FEATURE_TRAINING_PLANS_USERS` | Nuevo; requiere además `scheduled_sessions`. Sin interfaz web todavía |
-| Dashboard del coach (cascarón: ruta `/teams/[teamId]/coach` con barra lateral y tokens visuales; sin datos todavía; T2.1 2026-12-03: pantalla Ajustes del equipo en `/coach/ajustes`, maestro-detalle con estado de carga/zonas y enlace a Miembros, Carga y Zonas "próximamente") | `coach_dashboard` | `FEATURE_COACH_DASHBOARD_USERS` | Planeada→Limitada: solo el cascarón vacío; el resto está en la fila "Dashboard del coach (rediseño)" |
+| Dashboard del coach (cascarón + pantallas, por confirmar 2026-12-03: ruta `/teams/[teamId]/coach` con Inicio (T1.2, sobre `dashboard.home`), Expediente · Semana en `/coach/atletas/[athleteId]` (T1.3) y Ajustes del equipo en `/coach/ajustes` con Carga (ECOs) y Nº de zonas; sin probar en navegador ni con datos reales; Inicio y Expediente además requieren `endurance`) | `coach_dashboard` | `FEATURE_COACH_DASHBOARD_USERS` | Planeada→Limitada: Inicio, Expediente · Semana, Ajustes, Biblioteca y Constructor en código; faltan Plan/Zonas/Historial del Expediente y temporada. Detalle en la fila "Dashboard del coach (rediseño)" |
 
 ## Por pulir
 
