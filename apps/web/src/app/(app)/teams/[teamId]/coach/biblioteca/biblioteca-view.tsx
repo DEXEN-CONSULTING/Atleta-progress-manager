@@ -7,6 +7,7 @@ import { Card, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useMemo, useState } from "react"
 import "./biblioteca.css"
+import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
   DISCIPLINES, DURATIONS, LEVELS, PHASES, activeFilterCount, countByLevel, curveMinutes, curvePoints, disciplineLabel,
   emptyFilters, filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, routineToItem, toggle, weekdayLabel,
@@ -227,6 +228,7 @@ function Detail({ teamId, item }: { teamId: string; item: TemplateItem | null })
   const unpubPlan = trpc.plans.unpublish.useMutation({ onSuccess: done })
   const pubRoutine = trpc.routines.publish.useMutation({ onSuccess: done })
   const unpubRoutine = trpc.routines.unpublish.useMutation({ onSuccess: done })
+  const [applying, setApplying] = useState(false)
 
   if (!item) {
     return (
@@ -261,8 +263,9 @@ function Detail({ teamId, item }: { teamId: string; item: TemplateItem | null })
         <Pill variant={item.published ? "neutral" : "cta"} onClick={toggleMut} disabled={mutation.isPending}>
           {mutation.isPending ? "Guardando…" : item.published ? "Despublicar" : "Publicar al equipo"}
         </Pill>
-        {isSession ? <Pill href={`/teams/${teamId}/plantillas/${item.id}`}>Abrir</Pill> : <Pill href={`/teams/${teamId}/coach/constructor/${item.id}`}>Editar</Pill>}
+        {isSession ? <Pill href={`/teams/${teamId}/plantillas/${item.id}`}>Abrir</Pill> : <><Pill href={`/teams/${teamId}/coach/constructor/${item.id}`}>Editar</Pill><Pill onClick={() => setApplying(true)}>Aplicar a atletas</Pill></>}
       </div>
+      {applying && <AplicarDialog teamId={teamId} planId={item.id} onClose={() => setApplying(false)} />}
       {mutation.isError && <p className="bib-err" role="alert">No se pudo cambiar la publicación. Intenta de nuevo.</p>}
       <p className="bib-note">Editar una plantilla no cambia lo que ya asignaste: cada asignación es una copia.</p>
     </Card>

@@ -12,6 +12,7 @@ import { DEFAULT_ZONE_COUNT, ZONE_COUNTS, type LoadModel } from "@atleta/enduran
 import { PlusIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import "./constructor.css"
+import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import { AddPanel, SessionPanel } from "./session-panel"
 import {
   DISCIPLINE_NAMES, WEEKDAYS, addWorkoutInput, allWorkouts, canAddWeek, chartGeometry, dayPoints, describeError, findWorkout, formatLoad, formatMinutes,
@@ -33,6 +34,7 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
   const [week, setWeek] = useState(1)
   const [panel, setPanel] = useState<Panel>(null)
   const [error, setError] = useState<string | null>(null)
+  const [applying, setApplying] = useState(false)
 
   const plan = planQ.data
   const model = (modelQ.data?.model ?? null) as LoadModel | null
@@ -82,6 +84,8 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
         <Pill href={`/teams/${teamId}/coach/biblioteca`}>← Biblioteca</Pill>
         <PlanName key={plan.updatedAt + plan.name} name={plan.name} disabled={busy} onSave={(name) => void apply({ name })} />
         <span className="cons-muted">{weeks} {weeks === 1 ? "semana" : "semanas"}{busy ? " · Guardando…" : ""}</span>
+        <Pill onClick={() => setApplying(true)}>Aplicar a atletas</Pill>
+        {applying && <AplicarDialog teamId={teamId} planId={planId} onClose={() => setApplying(false)} />}
       </div>
 
       {error && (
