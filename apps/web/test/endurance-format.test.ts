@@ -1,9 +1,25 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
-  approx, disciplineLabel, formatEstimateInline, DISCIPLINE_COLORS, formatHeartRate, formatKm, formatMinutes, formatPacePer100m, formatPacePerKm,
+  environmentLabel, intensitySegments, approx, disciplineLabel, formatEstimateInline, DISCIPLINE_COLORS, formatHeartRate, formatKm, formatMinutes, formatPacePer100m, formatPacePerKm,
   formatPower, formatZoneRange, zoneBreakdown, zoneColor, ZONE_COLORS, zoneLabel,
 } from "../src/lib/endurance-format"
+
+describe("endurance-format: ficha", () => {
+  it("etiqueta del ambiente", () => {
+    assert.equal(environmentLabel("pool_25"), "Piscina 25 m")
+    assert.equal(environmentLabel("open_water"), "Aguas abiertas")
+    assert.equal(environmentLabel(undefined), null)
+    assert.equal(environmentLabel("otro"), "otro")
+  })
+
+  it("segmentos de intensidad por tiempo en zona", () => {
+    const segs = intensitySegments({ 1: { seconds: 600, meters: 0 }, 4: { seconds: 200, meters: 0 }, 5: { seconds: 0, meters: 0 } })
+    assert.deepEqual(segs.map((s) => s.zone), [1, 4])
+    assert.equal(segs[0]!.fraction, 0.75)
+    assert.deepEqual(intensitySegments(null), [])
+  })
+})
 
 describe("endurance-format", () => {
   it("ritmos mm:ss y redondeo al segundo", () => {

@@ -63,6 +63,7 @@ export function SessionView({ sessionId }: Props) {
           discipline={session.discipline}
           lines={session.lines}
           estimate={session.estimate}
+          environment={session.endurance?.environment}
         />
       </div>
     )

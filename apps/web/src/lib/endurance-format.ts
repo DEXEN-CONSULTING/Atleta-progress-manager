@@ -133,6 +133,37 @@ export function formatKm(meters: number): string {
   return formatDistance(meters).replace(".", ",")
 }
 
+// ─── Ambiente e intensidad ────────────────────────────────────────────────────
+
+const ENVIRONMENT_LABELS: Record<string, string> = {
+  pool_25: "Piscina 25 m",
+  pool_50: "Piscina 50 m",
+  open_water: "Aguas abiertas",
+  indoor: "Bajo techo",
+  outdoor: "Exterior",
+  track: "Pista",
+  trail: "Sendero",
+}
+
+/** Etiqueta del ambiente del entrenamiento; null si no hay ambiente. Uno desconocido se muestra tal cual. */
+export function environmentLabel(environment: string | null | undefined): string | null {
+  if (!environment) return null
+  return ENVIRONMENT_LABELS[environment] ?? environment
+}
+
+export type IntensitySegment = { zone: number; seconds: number; fraction: number }
+
+/**
+ * Segmentos de la barra de intensidad de una sesión: tiempo por zona (`estimate.byZone`) como fracción del trabajo
+ * por zona. Vacío si no hay tiempo en zonas.
+ */
+export function intensitySegments(byZone: EnduranceEstimate["byZone"] | Record<string, ZoneVolume> | null | undefined): IntensitySegment[] {
+  const rows = zoneBreakdown(byZone).filter((r) => r.seconds > 0)
+  const total = rows.reduce((s, r) => s + r.seconds, 0)
+  if (total <= 0) return []
+  return rows.map((r) => ({ zone: r.zone, seconds: r.seconds, fraction: r.seconds / total }))
+}
+
 /** Duración y distancia en una línea ("≈45 min · 8,5 km"); vacío si la estimación no trae datos. */
 export function formatEstimateInline(
   e: { durationSeconds?: number | null; distanceMeters?: number | null; estimated?: boolean | null } | null | undefined,

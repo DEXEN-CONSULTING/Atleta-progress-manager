@@ -262,7 +262,7 @@ export default function RoutinePage({ params }: { params: Promise<{ teamId: stri
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
         <Link href={`/teams/${teamId}/plantillas`} className="text-sm text-muted-foreground hover:text-foreground">← Entrenamientos</Link>
-        <EnduranceReadOnly name={data.name} discipline={data.discipline} lines={data.lines} estimate={data.estimate} />
+        <EnduranceReadOnly name={data.name} discipline={data.discipline} lines={data.lines} estimate={data.estimate} environment={data.endurance?.environment} />
       </div>
     )
   }
