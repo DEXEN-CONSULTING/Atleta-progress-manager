@@ -2,6 +2,7 @@
 //   - atleta://guia/contenido-rutina: formato de contenido de rutina (markdown + JSON Schema de RoutineContentInput)
 //   - atleta://guia/programacion: convenciones de programación (cargas, tempo, circuitos, límites seguros)
 //   - atleta://guia/resistencia y atleta://guia/periodizacion-resistencia: solo con el flag `endurance` (endurance-guides.ts)
+//   - atleta://guia/periodizacion-temporada: solo con el flag `seasons` (season-guides.ts)
 //   - atleta://rutinas/{routineId}: una rutina, con el mismo JSON que get_routine (format "outline")
 // La plantilla atleta://planes/{planId} la registra el módulo de planes (tools/plans.ts).
 
@@ -31,6 +32,7 @@ import {
 import { describeToolError } from "./errors"
 import { ENDURANCE_GUIDE_URI, ENDURANCE_PERIODIZATION_GUIDE_URI, enduranceGuide, periodizationGuide } from "./endurance-guides"
 import { toRoutineView } from "./format"
+import { SEASON_GUIDE_URI, seasonGuide } from "./season-guides"
 import type { McpToolContext } from "./types"
 
 export const ROUTINE_CONTENT_GUIDE_URI = "atleta://guia/contenido-rutina"
@@ -140,6 +142,16 @@ export function registerResources(server: McpServer, ctx: McpToolContext): void 
       ENDURANCE_PERIODIZATION_GUIDE_URI,
       { title: "Periodización de resistencia", description: "Reglas orientativas para planificar y ajustar mesociclos: distribución de intensidad, progresión, descarga y cómo usar el historial, RPE y estimate_plan.", mimeType: "text/markdown" },
       async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: periodizationGuide() }] }),
+    )
+  }
+
+  // Guía de temporada: no existe (ni se lista) sin el flag `seasons`; leerla sin él da FORBIDDEN (server.ts)
+  if (ctx.features.has("seasons")) {
+    server.registerResource(
+      "periodizacion-temporada",
+      SEASON_GUIDE_URI,
+      { title: "Periodización de temporada", description: "Cómo armar una temporada hacia atrás desde la competencia A: una sola A, rampa de fases, tests y flujo con las herramientas de temporada.", mimeType: "text/markdown" },
+      async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: seasonGuide() }] }),
     )
   }
 

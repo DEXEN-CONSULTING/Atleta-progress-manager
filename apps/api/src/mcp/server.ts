@@ -7,6 +7,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchem
 import { ENDURANCE_GUIDE_URIS } from "./endurance-guides"
 import { McpToolError, toToolError } from "./errors"
 import { registerPrompts } from "./prompts"
+import { SEASON_GUIDE_URIS } from "./season-guides"
 import { registerResources, toResourceError } from "./resources"
 import { registerAccountTools } from "./tools/account"
 import { registerAssignmentTools } from "./tools/assignments"
@@ -14,6 +15,7 @@ import { registerCatalogTools } from "./tools/catalog"
 import { registerPlanTools } from "./tools/plans"
 import { registerRoutineTools } from "./tools/routines"
 import { registerSearchFetchTools } from "./tools/search-fetch"
+import { registerSeasonTools } from "./tools/seasons"
 import { registerSkillTools } from "./tools/skills"
 import { registerZoneTools } from "./tools/zones"
 import { publishedInputSchema } from "./tool"
@@ -46,9 +48,14 @@ export const MCP_ENDURANCE_INSTRUCTIONS = `Resistencia (natación, ciclismo y ca
 - Antes de planificar o ajustar: get_athlete_zones y get_athlete_history; con las herramientas de planes, estimate_plan para ver minutos por zona antes de create_plan.
 - No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE. Confirma antes de guardar rutinas, zonas o planes.`
 
-/** Instrucciones del servidor: las de siempre y, con el flag `endurance`, el párrafo de resistencia. */
+/** Párrafo que se añade a las instrucciones con el flag `seasons` (T5.1). */
+export const MCP_SEASONS_INSTRUCTIONS = `Temporadas (por atleta), función activa en esta cuenta:
+- list_seasons (con seasonId trae fases, competencias A/B/C y tests), create_season con phases opcionales, create_event con assign (prioridad A/B/C por temporada; una sola A), schedule_test, record_test_result. Reglas en atleta://guia/periodizacion-temporada.
+- Se periodiza hacia atrás desde la competencia A. No elijas la A por el usuario y confirma temporada, fases, competencias y tests antes de crear.`
+
+/** Instrucciones del servidor: las de siempre y, según los flags, los párrafos de resistencia y de temporadas. */
 export function mcpInstructions(features: ReadonlySet<FeatureKey>): string {
-  return features.has("endurance") ? `${MCP_INSTRUCTIONS}\n\n${MCP_ENDURANCE_INSTRUCTIONS}` : MCP_INSTRUCTIONS
+  return [MCP_INSTRUCTIONS, features.has("endurance") && MCP_ENDURANCE_INSTRUCTIONS, features.has("seasons") && MCP_SEASONS_INSTRUCTIONS].filter(Boolean).join("\n\n")
 }
 
 type Register = (server: McpServer, ctx: McpToolContext) => void
@@ -62,6 +69,7 @@ const TOOL_MODULES: Register[] = [
   registerSearchFetchTools,
   registerPlanTools,
   registerZoneTools,
+  registerSeasonTools,
 ]
 
 /** Nombres de herramientas que registran los módulos (envuelve registerTool solo para contarlas). */
@@ -112,6 +120,9 @@ export function createMcpServer(ctx: McpToolContext): McpServer {
       return setHandler(ReadResourceRequestSchema, (req, extra) => {
         if (ENDURANCE_GUIDE_URIS.includes(req.params.uri) && !ctx.features.has("endurance")) {
           throw toResourceError(new McpToolError("FORBIDDEN", "Esta guía requiere la función de resistencia (endurance), que no está activa en esta cuenta."), ctx)
+        }
+        if (SEASON_GUIDE_URIS.includes(req.params.uri) && !ctx.features.has("seasons")) {
+          throw toResourceError(new McpToolError("FORBIDDEN", "Esta guía requiere la función de temporadas (seasons), que no está activa en esta cuenta."), ctx)
         }
         return (handler as (r: typeof req, e: typeof extra) => ReturnType<typeof toToolError>)(req, extra)
       })

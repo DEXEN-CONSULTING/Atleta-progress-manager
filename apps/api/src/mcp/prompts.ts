@@ -115,8 +115,46 @@ No modifiques nada: es solo una revisión. Si quiero aplicar los ajustes, hazlo 
   }
 }
 
+/**
+ * Prompt de temporada (T5.1): termina en create_season / create_event / schedule_test, así que exige lectura, escritura y `seasons`.
+ */
+function registerSeasonPrompts(server: McpServer, ctx: McpToolContext): void {
+  if (!ctx.features.has("seasons")) return
+  if (!ctx.principal.scopes.has("atleta:read") || !ctx.principal.scopes.has("atleta:write")) return
+
+  server.registerPrompt(
+    "periodizar_hacia_atras_desde_a",
+    {
+      title: "Periodizar hacia atrás desde la competencia A",
+      description: "Arma la temporada de un atleta desde su competencia A hacia atrás (fases, otras competencias y tests) y la guarda tras tu confirmación.",
+      argsSchema: {
+        atleta: z.string().describe("Atleta (nombre o athleteId de list_athletes)"),
+        competencia_a: z.string().describe("La competencia A: nombre, fecha, modalidad y distancia"),
+        fecha_inicio: z.string().optional().describe("Inicio de la temporada YYYY-MM-DD; si falta se pregunta"),
+        otras_competencias: z.string().optional().describe("Competencias B y C con su fecha"),
+        indicaciones: z.string().optional().describe("Días y horas por semana, nivel, lesiones, restricciones"),
+      },
+    },
+    (args) =>
+      userText(
+        `Quiero periodizar la temporada de un atleta en Atleta, hacia atrás desde su competencia A.
+${line("Atleta", args.atleta)}${line("Competencia A", args.competencia_a)}${line("Inicio de la temporada", args.fecha_inicio)}${line("Otras competencias", args.otras_competencias)}${line("Indicaciones", args.indicaciones)}
+Sigue este flujo con las herramientas de Atleta:
+1. whoami (equipo y fecha de hoy, UTC) y list_athletes para el athleteId. list_seasons del atleta: si ya hay una temporada que cubra esas fechas, dímelo antes de crear otra.
+2. Lee atleta://guia/periodizacion-temporada (una sola A, rampa de fases, tests) y atleta://guia/periodizacion-resistencia (progresión, descarga, taper). Parte de lo real con get_athlete_zones y get_athlete_history. ${NO_INVENT}
+3. Si no di la fecha de inicio, pregúntamela. Confírmame cuál es la A y las demás competencias (B/C); no elijas la A por mí. Cuenta las semanas lunes–domingo entre el inicio y la A.
+4. Propón en texto la tabla de fases hacia atrás desde la A (competition, specific, build, base y, si cabe, transition: kind, fechas, semanas y enfoque), la prioridad de cada competencia y los tests (tipo y fecha). Las reglas son orientativas: si algo no cabe, dime qué recortas. Espera mi confirmación.
+5. Con mi visto bueno: create_season con phases (sin traslape y dentro de las fechas), luego create_event con assign para cada competencia (una sola A por temporada; si responde CONFLICT, cambia la prioridad de la actual antes) y schedule_test para cada test.
+6. Resume lo creado (seasonId, fases, competencias con prioridad, tests). Si quiero planificar el mesociclo de una fase, hazlo después con planificar_mesociclo_resistencia.
+
+No crees nada sin mi confirmación.`,
+      ),
+  )
+}
+
 export function registerPrompts(server: McpServer, ctx: McpToolContext): void {
   registerEndurancePrompts(server, ctx)
+  registerSeasonPrompts(server, ctx)
   const canWrite = ctx.principal.scopes.has("atleta:write")
   const canRead = ctx.principal.scopes.has("atleta:read")
 

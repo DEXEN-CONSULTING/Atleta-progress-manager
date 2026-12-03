@@ -14,7 +14,7 @@ import { createRateLimiter } from "../../src/lib/rate-limit"
 import { ENDURANCE_EDIT_OP_NAMES } from "../../src/services/endurance-edits"
 import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../../src/mcp/errors"
 import { enduranceGuide, periodizationGuide } from "../../src/mcp/endurance-guides"
-import { createMcpServer, MCP_ENDURANCE_INSTRUCTIONS, MCP_INSTRUCTIONS, mcpInstructions } from "../../src/mcp/server"
+import { createMcpServer, MCP_ENDURANCE_INSTRUCTIONS, MCP_INSTRUCTIONS, MCP_SEASONS_INSTRUCTIONS, mcpInstructions } from "../../src/mcp/server"
 import type { AppCaller, McpScope, McpToolContext } from "../../src/mcp/types"
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
@@ -109,10 +109,14 @@ const ENDURANCE_WRITE_TOOLS = ["edit_endurance_routine", "set_athlete_zones"]
 const ENDURANCE_READ_TOOLS = ["get_athlete_zones", "get_athlete_history"]
 // estimate_plan: lectura, exige endurance y training_plans
 const ENDURANCE_PLAN_READ_TOOLS = ["estimate_plan"]
+// Solo con el flag seasons (T5.1)
+const SEASON_READ_TOOLS = ["list_seasons"]
+const SEASON_WRITE_TOOLS = ["create_season", "create_event", "schedule_test", "record_test_result"]
 const PLAN_READ_TOOLS = ["list_plans", "get_plan"]
 const PLAN_WRITE_TOOLS = ["create_plan", "update_plan", "duplicate_plan", "schedule_plan", "cancel_plan_assignment"]
 
 const ENDURANCE_PROMPTS_ALL = ["ajustar_entrenamiento", "ajustar_siguiente_bloque", "crear_entrenamiento", "planificar_mesociclo", "planificar_mesociclo_resistencia", "revisar_adherencia", "revisar_semana"]
+const SEASON_PROMPT = "periodizar_hacia_atras_desde_a"
 
 const planView = () => ({
   planId: PLAN, teamId: TEAM, name: "Mesociclo de fuerza", description: null, goal: "Fuerza máxima", weeks: 2, status: "draft",
@@ -521,25 +525,25 @@ describe("createMcpServer con todos los flags", () => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name)
     assert.equal(new Set(names).size, names.length)
-    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS].sort())
-    for (const t of tools) assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
+    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS, ...SEASON_READ_TOOLS, ...SEASON_WRITE_TOOLS].sort())
+    for (const t of tools) assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS, ...SEASON_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
     for (const name of ["update_plan", "cancel_plan_assignment"]) assert.equal(tools.find((t) => t.name === name)!.annotations?.destructiveHint, true, name)
 
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name).sort()
-    assert.deepEqual(prompts, ENDURANCE_PROMPTS_ALL)
+    assert.deepEqual(prompts, [...ENDURANCE_PROMPTS_ALL, SEASON_PROMPT].sort())
     const templates = (await client.listResourceTemplates()).resourceTemplates.map((t) => t.uriTemplate).sort()
     assert.deepEqual(templates, ["atleta://planes/{planId}", "atleta://rutinas/{routineId}"])
     const resources = (await client.listResources()).resources.map((r) => r.uri).sort()
-    assert.deepEqual(resources, ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/programacion", "atleta://guia/resistencia"])
+    assert.deepEqual(resources, ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/periodizacion-temporada", "atleta://guia/programacion", "atleta://guia/resistencia"])
   })
 
   it("con solo atleta:read no aparece ninguna herramienta W y las de plan responden INSUFFICIENT_SCOPE", async () => {
     const calls: Call[] = []
     const client = await connect(allFlags(["atleta:read"], calls))
     const { tools } = await client.listTools()
-    assert.deepEqual(tools.map((t) => t.name).sort(), [...READ_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS].sort())
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...READ_TOOLS, ...ENDURANCE_READ_TOOLS, ...ENDURANCE_PLAN_READ_TOOLS, ...PLAN_READ_TOOLS, ...SEASON_READ_TOOLS].sort())
     for (const t of tools) assert.equal(t.annotations?.readOnlyHint, true, `${t.name}: readOnlyHint`)
-    for (const name of [...WRITE_TOOLS, ...PLAN_WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS]) {
+    for (const name of [...WRITE_TOOLS, ...PLAN_WRITE_TOOLS, ...ENDURANCE_WRITE_TOOLS, ...SEASON_WRITE_TOOLS]) {
       const r = await client.callTool({ name, arguments: {} })
       assert.equal(errorOf(r).code, "INSUFFICIENT_SCOPE", name)
     }
@@ -690,5 +694,168 @@ describe("peso de tools/list con las guías (P4d)", () => {
     console.log(`tools/list: todos los flags ${all}, sin endurance ${without}`)
     assert.ok(all < 80_000, `todos los flags: ${all}`)
     assert.ok(without < all)
+  })
+})
+
+describe("temporadas (T5.1)", () => {
+  const SEASON = id(30)
+  const SEASON2 = id(31)
+  const EVENT = id(40)
+  const TEST = id(50)
+  const ATHLETE_ID = "athlete-1"
+  const seasonRow = (over: Record<string, unknown> = {}) => ({ id: SEASON, athleteId: ATHLETE_ID, name: "Temporada 2027", startDate: "2027-01-04", endDate: "2027-09-26", status: "draft", updatedAt: UPDATED, ...over })
+  const detail = (events: { eventId: string; priority: string }[] = []) => ({
+    ...seasonRow(),
+    phases: [{ id: id(60), kind: "base", startDate: "2027-01-04", endDate: "2027-03-28" }],
+    events: events.map((e) => ({ ...e, name: "Ironman", eventDate: "2027-09-19", modality: "triathlon", distanceLabel: null, location: null, notes: null })),
+    tests: [],
+  })
+  const eventRow = { id: EVENT, name: "70.3", eventDate: "2027-06-06", modality: "triathlon", distanceLabel: "70.3", location: null, notes: null }
+  const testRow = { id: TEST, athleteId: ATHLETE_ID, seasonId: SEASON, discipline: "bike", kind: "ftp", testDate: "2027-02-01", status: "planned", result: null, zoneSetId: null, notes: null }
+  const seasonsCtx = (calls: Call[], overrides: Record<string, (input: never) => unknown> = {}, scopes?: McpScope[]) =>
+    makeCtx({ features: [...FEATURES], scopes, calls, overrides: { "seasons.get": () => detail(), ...overrides } })
+  const SEASON_TOOLS = [...SEASON_READ_TOOLS, ...SEASON_WRITE_TOOLS]
+
+  it("sin el flag seasons no hay herramientas, ni guía, ni prompt; con él y sin escritura solo lectura", async () => {
+    const client = await connect(makeCtx({ features: FEATURES.filter((f) => f !== "seasons") }))
+    const names = (await client.listTools()).tools.map((t) => t.name)
+    for (const n of SEASON_TOOLS) assert.equal(names.includes(n), false, n)
+    assert.equal((await client.listResources()).resources.some((r) => r.uri.includes("temporada")), false)
+    await assert.rejects(client.readResource({ uri: "atleta://guia/periodizacion-temporada" }), (e: Error) => /FORBIDDEN/.test(e.message) && /seasons/.test(e.message))
+    assert.equal((await client.listPrompts()).prompts.some((p) => p.name === SEASON_PROMPT), false)
+    assert.equal(mcpInstructions(new Set(["mcp"])), MCP_INSTRUCTIONS)
+
+    const ro = await connect(seasonsCtx([], {}, ["atleta:read"]))
+    assert.deepEqual((await ro.listTools()).tools.map((t) => t.name).filter((n) => SEASON_TOOLS.includes(n)), SEASON_READ_TOOLS)
+    assert.equal((await ro.listPrompts()).prompts.some((p) => p.name === SEASON_PROMPT), false)
+    assert.equal(errorOf(await ro.callTool({ name: "create_season", arguments: {} })).code, "INSUFFICIENT_SCOPE")
+  })
+
+  it("list_seasons: lista y detalle con filtros; seasonId no se mezcla con filtros", async () => {
+    const calls: Call[] = []
+    const client = await connect(seasonsCtx(calls, { "seasons.list": () => [seasonRow()] }))
+    const list = data<{ teamId: string; seasons: { seasonId: string; status: string }[] }>(await client.callTool({ name: "list_seasons", arguments: { athleteId: ATHLETE_ID, status: "draft" } }))
+    assert.equal(list.teamId, TEAM)
+    assert.deepEqual(list.seasons.map((s) => [s.seasonId, s.status]), [[SEASON, "draft"]])
+    assert.deepEqual(calls.find((c) => c.path === "seasons.list")!.input, { teamId: TEAM, athleteId: ATHLETE_ID, status: "draft" })
+    const one = data<{ season: { phases: { kind: string }[]; events: { priority: string }[]; tests: unknown[] } }>(
+      await client.callTool({ name: "list_seasons", arguments: { seasonId: SEASON } }),
+    )
+    assert.deepEqual([one.season.phases[0]!.kind, one.season.events.length, one.season.tests.length], ["base", 0, 0])
+    assert.equal(errorOf(await client.callTool({ name: "list_seasons", arguments: { seasonId: SEASON, status: "active" } })).code, "INVALID_INPUT")
+  })
+
+  it("create_season: pasa fases al router (por defecto []) y valida fechas y tipos", async () => {
+    const calls: Call[] = []
+    const client = await connect(seasonsCtx(calls, { "seasons.create": () => detail() }))
+    const args = { athleteId: ATHLETE_ID, name: "Temporada 2027", startDate: "2027-01-04", endDate: "2027-09-26" }
+    const r = await client.callTool({ name: "create_season", arguments: { ...args, phases: [{ kind: "base", startDate: "2027-01-04", endDate: "2027-03-28" }] } })
+    assert.equal(r.isError, undefined, JSON.stringify(r.content))
+    assert.equal(data<{ season: { seasonId: string } }>(r).season.seasonId, SEASON)
+    assert.deepEqual((calls.find((c) => c.path === "seasons.create")!.input as { phases: unknown[] }).phases.length, 1)
+    await client.callTool({ name: "create_season", arguments: args })
+    assert.deepEqual((calls.filter((c) => c.path === "seasons.create")[1]!.input as { phases: unknown[] }).phases, [])
+    assert.equal(errorOf(await client.callTool({ name: "create_season", arguments: { ...args, phases: [{ kind: "invierno", startDate: "2027-01-04", endDate: "2027-03-28" }] } })).code, "INVALID_INPUT")
+    assert.equal(errorOf(await client.callTool({ name: "create_season", arguments: { ...args, startDate: "04/01/2027" } })).code, "INVALID_INPUT")
+  })
+
+  it("create_event: crea y asigna A/B/C; una segunda A es CONFLICT antes de crear nada", async () => {
+    const calls: Call[] = []
+    const client = await connect(seasonsCtx(calls, {
+      "events.create": () => eventRow,
+      "events.assign": () => [],
+      "seasons.get": ((i: { seasonId: string }) => (i.seasonId === SEASON2 ? detail([{ eventId: id(41), priority: "A" }]) : detail())) as never,
+    }))
+    const base = { name: "70.3", eventDate: "2027-06-06", modality: "triathlon", distanceLabel: "70.3" }
+    const ok = await client.callTool({ name: "create_event", arguments: { ...base, assign: [{ seasonId: SEASON, priority: "A" }] } })
+    assert.equal(ok.isError, undefined, JSON.stringify(ok.content))
+    assert.deepEqual(data<{ created: boolean; assigned: unknown[] }>(ok).assigned, [{ seasonId: SEASON, priority: "A" }])
+    assert.deepEqual(calls.find((c) => c.path === "events.assign")!.input, { teamId: TEAM, eventId: EVENT, seasonId: SEASON, priority: "A" })
+
+    const before = calls.filter((c) => c.path === "events.create").length
+    const clash = errorOf(await client.callTool({ name: "create_event", arguments: { ...base, assign: [{ seasonId: SEASON2, priority: "A" }] } }))
+    assert.equal(clash.code, "CONFLICT")
+    assert.equal(calls.filter((c) => c.path === "events.create").length, before, "no crea la competencia si la asignación choca")
+    // Como B sí cabe
+    assert.equal((await client.callTool({ name: "create_event", arguments: { ...base, assign: [{ seasonId: SEASON2, priority: "B" }] } })).isError, undefined)
+  })
+
+  it("create_event: eventId solo asigna; combinaciones inválidas y fallo parcial con eventId para reintentar", async () => {
+    const calls: Call[] = []
+    let failAssign = false
+    const client = await connect(seasonsCtx(calls, {
+      "events.list": () => [{ ...eventRow, athleteCount: 0, athletes: [] }],
+      "events.create": () => eventRow,
+      "events.assign": (() => { if (failAssign) throw new TRPCError({ code: "CONFLICT", message: "La temporada ya tiene una competencia A" }); return [] }) as never,
+    }))
+    const assignOnly = await client.callTool({ name: "create_event", arguments: { eventId: EVENT, assign: [{ seasonId: SEASON, priority: "C" }] } })
+    assert.equal(assignOnly.isError, undefined, JSON.stringify(assignOnly.content))
+    assert.equal(data<{ created: boolean }>(assignOnly).created, false)
+    assert.equal(calls.some((c) => c.path === "events.create"), false)
+
+    for (const args of [{}, { name: "x" }, { eventId: EVENT }, { eventId: EVENT, name: "x", assign: [{ seasonId: SEASON, priority: "B" }] }, { name: "x", eventDate: "2027-06-06", modality: "run", assign: [{ seasonId: SEASON, priority: "B" }, { seasonId: SEASON, priority: "C" }] }]) {
+      assert.equal(errorOf(await client.callTool({ name: "create_event", arguments: args })).code, "INVALID_INPUT", JSON.stringify(args))
+    }
+    assert.equal(errorOf(await client.callTool({ name: "create_event", arguments: { eventId: id(99), assign: [{ seasonId: SEASON, priority: "B" }] } })).code, "NOT_FOUND")
+
+    failAssign = true
+    const partial = errorOf(await client.callTool({ name: "create_event", arguments: { name: "x", eventDate: "2027-06-06", modality: "run", assign: [{ seasonId: SEASON, priority: "B" }] } }))
+    assert.equal(partial.code, "CONFLICT")
+    assert.match(partial.message, new RegExp(EVENT))
+    assert.equal(partial.details?.eventId, EVENT)
+  })
+
+  it("schedule_test y record_test_result envuelven tests.schedule / tests.recordResult", async () => {
+    const calls: Call[] = []
+    const client = await connect(seasonsCtx(calls, {
+      "tests.schedule": () => testRow,
+      "tests.recordResult": () => ({ ...testRow, status: "done", result: { ftp: 250 } }),
+    }))
+    const s = data<{ test: { testId: string; status: string; zonesConfirmed: boolean } }>(
+      await client.callTool({ name: "schedule_test", arguments: { athleteId: ATHLETE_ID, discipline: "bike", kind: "ftp", testDate: "2027-02-01", seasonId: SEASON } }),
+    )
+    assert.deepEqual([s.test.testId, s.test.status, s.test.zonesConfirmed], [TEST, "planned", false])
+    assert.deepEqual(calls.find((c) => c.path === "tests.schedule")!.input, { teamId: TEAM, athleteId: ATHLETE_ID, discipline: "bike", kind: "ftp", testDate: "2027-02-01", seasonId: SEASON })
+    const r = data<{ test: { status: string; result: { ftp: number } } }>(await client.callTool({ name: "record_test_result", arguments: { testId: TEST, result: { ftp: 250 } } }))
+    assert.deepEqual([r.test.status, r.test.result.ftp], ["done", 250])
+    for (const args of [{ athleteId: ATHLETE_ID, discipline: "strength", kind: "ftp", testDate: "2027-02-01" }, { athleteId: ATHLETE_ID, discipline: "bike", kind: "vo2", testDate: "2027-02-01" }]) {
+      assert.equal(errorOf(await client.callTool({ name: "schedule_test", arguments: args })).code, "INVALID_INPUT")
+    }
+  })
+
+  it("errores del router salen como CÓDIGO: mensaje y un atleta (no coach) no escribe", async () => {
+    const calls: Call[] = []
+    const client = await connect(seasonsCtx(calls, {
+      "teams.list": () => [{ team: { id: TEAM, name: "Equipo" }, role: "athlete", selfAthlete: false }],
+      "seasons.list": () => [],
+    }))
+    assert.equal(errorOf(await client.callTool({ name: "create_event", arguments: { name: "x", eventDate: "2027-06-06", modality: "run" } })).code, "FORBIDDEN")
+    assert.equal(errorOf(await client.callTool({ name: "schedule_test", arguments: { athleteId: ATHLETE_ID, discipline: "run", kind: "css", testDate: "2027-02-01" } })).code, "FORBIDDEN")
+    assert.equal((await client.callTool({ name: "list_seasons", arguments: {} })).isError, undefined)
+    assert.equal(calls.some((c) => c.path.startsWith("events.") || c.path.startsWith("tests.")), false)
+
+    const missing = await connect(seasonsCtx([], { "seasons.get": (() => { throw new TRPCError({ code: "NOT_FOUND", message: "Temporada no encontrada" }) }) as never }))
+    const r = await missing.callTool({ name: "list_seasons", arguments: { seasonId: SEASON } })
+    assert.match((r.content as { text: string }[])[0]!.text, /^NOT_FOUND: /)
+  })
+
+  it("guía de temporada y prompt: existen con el flag, citan herramientas y guías reales y los argumentos", async () => {
+    const client = await connect(makeCtx({ features: [...FEATURES] }))
+    const toolNames = new Set((await client.listTools()).tools.map((t) => t.name))
+    const resourceUris = new Set((await client.listResources()).resources.map((r) => r.uri))
+    assert.ok(resourceUris.has("atleta://guia/periodizacion-temporada"))
+    const guide = (await client.readResource({ uri: "atleta://guia/periodizacion-temporada" })).contents[0] as { text: string; mimeType: string }
+    assert.equal(guide.mimeType, "text/markdown")
+    for (const needle of ["hacia atrás", "una sola", "competition", "transition", "record_test_result", "create_event"]) assert.ok(guide.text.toLowerCase().includes(needle.toLowerCase()), needle)
+
+    const prompt = (await client.getPrompt({ name: SEASON_PROMPT, arguments: { atleta: "Ana Pérez", competencia_a: "Ironman 70.3 el 2027-09-19", fecha_inicio: "2027-01-04", otras_competencias: "10K B el 2027-05-01" } })).messages[0]!.content as { text: string }
+    for (const needle of ["Ana Pérez", "Ironman 70.3", "2027-01-04", "10K B", "create_season", "create_event", "schedule_test", "confirmación"]) assert.ok(prompt.text.includes(needle), needle)
+    for (const text of [guide.text, prompt.text, MCP_SEASONS_INSTRUCTIONS]) {
+      const mentioned = [...text.matchAll(/\b((?:get|set|edit|create|update|estimate|schedule|cancel|list|assign|record)_[a-z_]+|whoami)\b/g)].map((m) => m[1]!)
+      assert.ok(mentioned.length > 0)
+      for (const name of mentioned) assert.ok(toolNames.has(name), `herramienta inexistente: ${name}`)
+      for (const uri of text.match(/atleta:\/\/guia\/[a-z-]+/g) ?? []) assert.ok(resourceUris.has(uri), `guía inexistente: ${uri}`)
+    }
+    assert.equal(mcpInstructions(new Set(["mcp", "seasons"])), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
   })
 })
