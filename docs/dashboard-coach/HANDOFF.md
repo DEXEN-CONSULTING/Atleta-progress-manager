@@ -1,7 +1,7 @@
 # Traspaso — Dashboard del coach
 
 > **Fecha:** 2026-12-03. **Rama:** `claude/affectionate-wright-kjej7k`.
-> **Estado:** visión, modelo de datos y plan cerrados (V1–V55 en [vision.md](vision.md)). **No hay código de la app escrito** y no se toca hasta que el dueño lo indique.
+> **Estado:** **F0 hecha** (T0.1–T0.4, commits `0fffc48`, `74b170d`, `f582a68`, `709b3f6`). Decisiones V1–V59 en [vision.md](vision.md). Siguiente: F1, F2 y F3 en paralelo.
 
 ## Cómo se trabaja
 
@@ -48,3 +48,10 @@ se lanza F0.
 - **Tabla de puntajes ECOs** del cliente (o captura por equipo, V12). Sin ella se muestra sRPE.
 - **Editor manual de resistencia** (V6) reabre D17.
 - Vista previa sin usar, opcional borrar: https://claude.ai/artifact/8SghGCVAgcjK77i7y2ueKP (lienzo vacío).
+
+## Avance (2026-12-03)
+
+- **F0 completa, pruebas verdes:** flag `coach_dashboard`, cascarón `/teams/[teamId]/coach`, componentes base y hoja interna `/coach/componentes`, `eco()` en `packages/endurance`, tabla `team_load_model` (**migración 0011**) y router `loadModel.*`.
+- **Para multideporte:** se agregó la migración 0011 (la última pasa a ser 0011), el router `loadModel` y el campo `discipline` en `EnduranceEstimate` (aditivo). No cambió `insights.athleteWeek`, `zones.*` ni `plans.*`. Próximas fases tocarán: F1 `dashboard.*` e `insights.athleteHistory`; F2 solo UI de Ajustes; F3 columnas de plantillas (migración 0012).
+- **Deuda menor:** `loadModel` valida con zod propio; sustituir por `validateLoadModel` de `@atleta/endurance` y reusar `pickLoadModel`.
+- **No verificado:** el cascarón y la hoja de componentes no se han visto en navegador.

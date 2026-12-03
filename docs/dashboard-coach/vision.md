@@ -198,3 +198,12 @@ Detalle por tarea en [plan-implementacion.md](plan-implementacion.md).
 |---|---|---|
 | V54 | **Coordinación con multideporte:** F1 **absorbe P6** (semana, zonas y ficha en la web); P5 sigue aparte; el **editor manual de resistencia** (D17/1b) lo hace este plan en F3 como panel del constructor; contrato de API de P3/P4 congelado (solo se agregan endpoints); migraciones serializadas por orden de merge | Evita pantallas duplicadas y dos editores; P3/P4 ya están probados |
 | V55 | Orden **F0 cimientos → F1 Inicio/Expediente ∥ F2 Ajustes de carga ∥ F3 plantillas y constructor → F4 temporada → F5 MCP y piloto** | Lo que el coach usa a diario (Inicio, Expediente) llega primero; la temporada depende de las columnas de plantillas (T3.1); el MCP se agrega al final sobre API estable. **Sin tocar código de la app hasta que el dueño lo indique** |
+
+## 14. Decisiones de implementación (2026-12-03, F0)
+
+| # | Decisión | Por qué |
+|---|---|---|
+| V56 | `EnduranceEstimate` gana el campo aditivo `discipline` y `eco()` devuelve `null` sin tabla o con método `srpe` (el llamador cae a sRPE) | `eco` necesita la disciplina para elegir el factor; `null` hace explícito el caso V12 sin números inventados |
+| V57 | Los fallos de `sessions` en las itests (`activate: ANOTHER_ACTIVE`, `skipMyStep…`) ya existían antes de F0 | Comprobado sobre la base sin T0.4; no se mezclan con este plan |
+| V58 | `loadModel.get` lo lee cualquier miembro (también el atleta); `set`, `previewZoneChange` y `remap` solo coach; todo exige el flag `endurance` | Mismo patrón que `zones.*` |
+| V59 | El cascarón usa Inter y Barlow ya cargadas en `app/layout.tsx` y tokens `--cu-*` bajo `.coach-ui` | Sin fuentes nuevas; sin flag la app no cambia |
