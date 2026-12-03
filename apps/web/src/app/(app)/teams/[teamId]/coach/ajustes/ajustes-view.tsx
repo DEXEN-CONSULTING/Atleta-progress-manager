@@ -1,12 +1,13 @@
 "use client"
 
 // Ajustes del equipo · shell (T2.1): maestro-detalle (V43). Lista de secciones con tarjeta de estado
-// a la izquierda y detalle a la derecha. Carga es T2.2; Zonas sigue como placeholder (T2.3).
+// a la izquierda y detalle a la derecha. Carga es T2.2; Zonas es T2.3.
 
 import { Card, Pill, StatusMark } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import { CargaSection } from "./carga/carga-section"
+import { ZonasSection } from "./zonas/zonas-section"
 import { SECTIONS, type SectionKey, type StatusSummary, loadStatus, zonesStatus } from "./status"
 
 export function AjustesView({ teamId }: { teamId: string }) {
@@ -50,9 +51,7 @@ export function AjustesView({ teamId }: { teamId: string }) {
 
       <Card className="cu-ajustes-detail" aria-label={SECTIONS.find((s) => s.key === sel)?.label}>
         {sel === "carga" && <CargaSection teamId={teamId} />}
-        {sel === "zonas" && (
-          <Soon title="Zonas" text="Aquí cambiarás el número de zonas del equipo, con vista previa del impacto en tus atletas." />
-        )}
+        {sel === "zonas" && <ZonasSection teamId={teamId} />}
         {sel === "miembros" && (
           <>
             <h2 className="cu-ajustes-h">Miembros</h2>
@@ -64,15 +63,5 @@ export function AjustesView({ teamId }: { teamId: string }) {
         )}
       </Card>
     </div>
-  )
-}
-
-function Soon({ title, text }: { title: string; text: string }) {
-  return (
-    <>
-      <h2 className="cu-ajustes-h">{title}</h2>
-      <p className="cu-ajustes-p">{text}</p>
-      <p className="cu-ajustes-soon">Próximamente</p>
-    </>
   )
 }
