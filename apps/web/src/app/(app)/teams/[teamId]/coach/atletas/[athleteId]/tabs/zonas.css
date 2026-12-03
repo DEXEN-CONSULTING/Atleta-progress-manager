@@ -1,0 +1,26 @@
+/* Expediente · Zonas y vista de equipo (T1.5). Tokens de coach-ui.css, todo bajo .coach-ui. */
+.coach-ui .zn-stack { display: grid; gap: 14px; }
+.coach-ui .zn-warn { margin: 0; padding: 12px 14px; border-radius: 16px; background: #fff3e6; border: 1px solid var(--cu-z5); font-size: 14px; font-weight: 600; }
+.coach-ui .zn-table { display: grid; gap: 0; }
+.coach-ui .zn-row { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--cu-line); }
+.coach-ui .zn-row:first-child { border-top: 0; }
+.coach-ui .zn-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.coach-ui .zn-disc { font-weight: 700; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
+.coach-ui .zn-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.coach-ui .zn-ref { font-family: var(--cu-f-num); font-size: 30px; font-weight: 700; line-height: 1; }
+.coach-ui .zn-refname { font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .zn-meta { margin-left: auto; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .zn-tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--cu-z5); color: #fff; }
+.coach-ui .zn-thr { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .zn-thr b { color: var(--cu-ink); }
+.coach-ui .zn-muted { margin: 0; color: var(--cu-ink2); font-size: 13px; }
+.coach-ui .zn-state { display: grid; gap: 10px; }
+.coach-ui .zn-skel { height: 96px; border-radius: 16px; background: var(--cu-soft); }
+.coach-ui .zn-team { display: grid; gap: 0; }
+.coach-ui .zn-team-row { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center; padding: 12px 8px; border-top: 1px solid var(--cu-line); border-radius: 12px; }
+.coach-ui .zn-team-row:first-child { border-top: 0; }
+.coach-ui .zn-team-row[data-stale="true"] { background: #fff3e6; }
+.coach-ui .zn-team-name { font-weight: 700; color: var(--cu-ink); text-decoration: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.coach-ui .zn-mini { display: grid; gap: 6px; }
+.coach-ui .zn-mini-line { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--cu-ink2); }
+@media (max-width: 640px) { .coach-ui .zn-team-row { grid-template-columns: 1fr; } }
