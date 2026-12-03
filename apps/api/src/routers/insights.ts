@@ -1,15 +1,18 @@
 import { db } from "@atleta/db/client"
 import { athleteSession, routine, teamMember, trainingSession, user } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
+import type { LoadModel } from "@atleta/endurance"
 import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import { hasFeature } from "../lib/features"
+import { buildAthleteHistory, MAX_HISTORY_DAYS, type AthleteHistory } from "../services/athlete-history"
 import { buildAthleteWeek, type AthleteWeek, type WeekSessionInput } from "../services/athlete-week"
 import { todayUtc } from "../services/session-assign"
 import { calendarDate, MAX_CALENDAR_DAYS } from "../services/session-calendar"
+import { listLoadModelVersions } from "../services/load-model"
 import { enduranceViewsFor } from "../services/session-endurance"
 import { featureProcedure, router } from "../trpc"
-import { assertCanReadAthlete, assertCoach } from "./teams"
+import { assertAthleteInTeam, assertCanReadAthlete, assertCoach } from "./teams"
 
 export type TeamWeekAthlete = {
   athleteId: string
@@ -151,5 +154,25 @@ export const insightsRouter = router({
           }
         })
         .sort((x, y) => x.name.localeCompare(y.name, "es"))
+    }),
+
+  // Historial del atleta (solo coach, V42/V52): serie semanal (mensual si el rango pasa de 26 semanas) con cumplimiento,
+  // carga (ECOs con el modelo vigente en la fecha de cada sesión; sin modelo, sRPE), minutos por disciplina/zona y el
+  // detalle por sesión. Sin tablas nuevas: todo sale de las sesiones. Forma y reglas en `services/athlete-history.ts`.
+  athleteHistory: featureProcedure("endurance")
+    .input(z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1), from: z.string().date(), to: z.string().date() }))
+    .query(async ({ ctx, input }): Promise<AthleteHistory> => {
+      const span = (Date.parse(`${input.to}T00:00:00Z`) - Date.parse(`${input.from}T00:00:00Z`)) / 86_400_000
+      if (span < 0) throw new TRPCError({ code: "BAD_REQUEST", message: "La fecha inicial debe ser anterior o igual a la final" })
+      if (span > MAX_HISTORY_DAYS) throw new TRPCError({ code: "BAD_REQUEST", message: `El rango máximo es de ${MAX_HISTORY_DAYS} días` })
+      await assertCoach(ctx.session.user.id, input.teamId)
+      await assertAthleteInTeam(input.athleteId, input.teamId)
+
+      const today = todayUtc()
+      const [rows, versions] = await Promise.all([
+        loadWeekRows({ user: ctx.session.user, teamId: input.teamId, athletes: [input.athleteId], from: input.from, to: input.to, today }),
+        listLoadModelVersions(input.teamId),
+      ])
+      return buildAthleteHistory(rows, { from: input.from, to: input.to, today, versions: versions as unknown as LoadModel[] })
     }),
 })

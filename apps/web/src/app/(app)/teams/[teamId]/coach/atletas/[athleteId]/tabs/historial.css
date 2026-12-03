@@ -1,0 +1,41 @@
+/* Expediente · Historial (T1.7). Tokens de coach-ui.css; todo bajo .coach-ui. */
+.coach-ui .hi-stack { display: grid; gap: 16px; }
+.coach-ui .hi-h { margin: 0 0 12px; font-family: var(--cu-f-num); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.coach-ui .hi-muted { color: var(--cu-ink2); font-size: 13px; margin: 0; }
+.coach-ui .hi-ranges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.coach-ui .hi-heroes { display: grid; gap: 20px; }
+@media (min-width: 640px) { .coach-ui .hi-heroes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.coach-ui .hi-scroll { overflow-x: auto; }
+.coach-ui .hi-chart { min-width: 560px; }
+.coach-ui .hi-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--cu-ink2); margin: 8px 0 0; }
+.coach-ui .hi-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.coach-ui .hi-state { display: grid; gap: 12px; }
+.coach-ui .hi-state .hi-h { margin: 0; }
+
+.coach-ui .hi-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.coach-ui .hi-item { border-radius: 16px; background: var(--cu-soft); overflow: hidden; }
+.coach-ui .hi-row {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 20px; gap: 8px; align-items: center;
+  width: 100%; padding: 12px 14px; background: none; border: 0; font: inherit; color: var(--cu-ink); text-align: left; cursor: pointer;
+}
+.coach-ui .hi-row:focus-visible { outline: 2px solid var(--cu-ink); outline-offset: -2px; }
+.coach-ui .hi-row-title { font-weight: 700; }
+.coach-ui .hi-cell { font-size: 14px; }
+.coach-ui .hi-cell small { display: block; color: var(--cu-ink2); font-size: 12px; }
+.coach-ui .hi-chev { transition: transform 0.15s; justify-self: end; }
+.coach-ui .hi-row[aria-expanded="true"] .hi-chev { transform: rotate(180deg); }
+@media (max-width: 639px) { .coach-ui .hi-row { grid-template-columns: minmax(0, 1fr) 20px; } .coach-ui .hi-cell { grid-column: 1; } .coach-ui .hi-chev { grid-row: 1; grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .coach-ui .hi-chev { transition: none; } }
+
+.coach-ui .hi-detail { padding: 4px 14px 14px; display: grid; gap: 12px; }
+.coach-ui .hi-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.coach-ui .hi-table th, .coach-ui .hi-table td { text-align: left; padding: 6px; border-top: 1px solid var(--cu-line); vertical-align: top; }
+.coach-ui .hi-table thead th { border-top: 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .hi-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.coach-ui .hi-ses { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.coach-ui .hi-ses li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; background: var(--cu-card); border-radius: 12px; padding: 8px 10px; font-size: 14px; }
+.coach-ui .hi-ses-date { font-weight: 700; min-width: 56px; }
+.coach-ui .hi-ses-name { font-weight: 600; flex: 1; min-width: 140px; overflow-wrap: anywhere; }
+.coach-ui .hi-skel { background: var(--cu-card); border-radius: var(--cu-r-card); height: 220px; animation: hi-pulse 1.4s ease-in-out infinite; }
+@keyframes hi-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .coach-ui .hi-skel { animation: none; } }
