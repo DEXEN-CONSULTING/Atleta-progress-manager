@@ -1,7 +1,7 @@
 # Visión — Dashboard del coach
 
-> **Estado:** visión acordada, sin implementar. **Fecha:** 2026-12-02.
-> **Siguiente paso:** diseñar el constructor de mesociclos; la dirección visual del Inicio y del Expediente ya está elegida (§5).
+> **Estado:** visión acordada, sin implementar. **Fecha:** 2026-12-03.
+> **Siguiente paso:** ver [HANDOFF.md](HANDOFF.md).
 
 ## 1. Por qué
 
@@ -158,3 +158,6 @@ Vista previa: https://claude.ai/artifact/7eHSSYYtBJ3Pagc72Sfujf
 | V38 | **Historial** como mini gráfica de la referencia en la temporada (un punto por versión); dos versiones se comparan lado a lado | El progreso del atleta se ve como una línea; respeta el solo-agregar (D25) |
 | V39 | **Vista de equipo**: tabla de referencias con aviso de **zonas viejas** (más de 8 semanas sin test) | Dice a quién testear antes de que la carga estimada pierda sentido |
 | V40 | El **número de zonas se fija por equipo** (no por atleta) | La tabla de ECOs es por zona; mezclar 5 y 8 rompe la comparación de carga |
+| V41 | Vista elegida: **B · tabla unificada**, con la **barra a escala de C** de solo lectura sobre cada disciplina | El coach edita números y la tabla es lo más rápido; la barra a escala da la proporción de las zonas sin costo de edición |
+
+Vista previa: https://claude.ai/artifact/LdNTjkDfLpYA38K41RuxxT

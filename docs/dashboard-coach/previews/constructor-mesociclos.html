@@ -1,0 +1,304 @@
+<title>Constructor de mesociclos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: controles de la vista previa arriba; escenario de 1200px con la app (sidebar + constructor + panel lateral).
+   Solo claro, mismo sistema que el dashboard elegido (opción D, acento azul). */
+:root{
+  color-scheme:light;
+  --canvas:#EEEEEC;--card:#FFFFFF;--ink:#111111;--ink2:#56564F;--line:#E2E2DD;--soft:#F5F5F3;
+  --strength:#7B3FC4;--swim:#0B8EA0;--bike:#D02F6B;--run:#E0601E;
+  --z1:#C6DDF0;--z2:#8EBFE3;--z3:#E5D77E;--z4:#F3B95F;--z5:#EE8A48;--z6:#DD5F37;--z7:#BF3A2F;--z8:#8A1C2B;
+  --accent:#2D62EE;--on-accent:#FFFFFF;
+  --f-ui:"Inter",ui-sans-serif,system-ui,sans-serif;--f-num:"Barlow Condensed","Arial Narrow",sans-serif;
+  --r-card:24px;--r-pill:999px;
+}
+*{box-sizing:border-box}
+body{background:var(--canvas);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.tab{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink2)}
+
+.ctl{max-width:1232px;margin:0 auto 16px;display:grid;gap:14px}
+.ctl-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.ctl h1{font-family:var(--f-num);font-weight:700;font-size:34px;line-height:1;margin:0}
+.ctl .sub{color:var(--ink2);margin:4px 0 0;max-width:68ch}
+.seg{display:inline-flex;background:var(--card);border-radius:var(--r-pill);padding:4px;gap:2px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:var(--r-pill);font-weight:500;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.opt{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:14px 16px;text-align:left;display:grid;gap:6px}
+.opt[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt b{font-size:15px}.opt p{margin:0;color:var(--ink2);font-size:13px}.opt .to{font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:12.5px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+
+.stage{max-width:1232px;margin:0 auto;overflow-x:auto;border-radius:28px}
+.app{width:1200px;min-height:820px;background:var(--canvas);border:1px solid var(--line);border-radius:28px;display:flex;overflow:hidden;margin:0 auto;position:relative}
+.side{width:196px;flex:none;background:var(--card);padding:22px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px;font-weight:700}
+.brand small{display:block;font-weight:500;color:var(--ink2);font-size:12px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-pill);color:var(--ink2);font-weight:500;border:0;background:none;width:100%;text-align:left}
+.nav.on{background:var(--ink);color:#fff}
+.side.compact{width:68px;padding:22px 10px;align-items:center}.side.compact .brand{padding:0 0 18px}.side.compact .brand div,.side.compact .nav span{position:absolute;left:-9999px}.side.compact .nav{justify-content:center;padding:10px;width:44px}
+.nav svg{width:18px;height:18px}
+.main{flex:1;padding:24px 24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.eyebrow{color:var(--ink2);font-size:13px;margin:0 0 2px}
+.title{font-family:var(--f-num);font-weight:600;font-size:38px;line-height:1;margin:0}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-pill);background:var(--card);border:1px solid var(--line);padding:8px 14px;font-weight:500;font-size:13px}
+.pill.dark{background:var(--ink);color:#fff;border-color:var(--ink);padding:6px 6px 6px 16px}
+.pill.dark .arr{width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center}
+.pill.acc{background:var(--accent);color:#fff;border-color:transparent}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:var(--r-pill);padding:3px 10px;background:var(--soft);color:var(--ink2)}
+.card{background:var(--card);border-radius:var(--r-card);padding:18px 20px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* sesiones */
+.ses{border-radius:12px;padding:7px 8px;background:var(--soft);font-size:11.5px;display:grid;gap:2px;border-left:4px solid var(--c);cursor:pointer;text-align:left;border-top:0;border-right:0;border-bottom:0;width:100%;transition:transform .15s,box-shadow .15s}
+.ses:hover{box-shadow:0 0 0 1.5px var(--ink) inset}
+.ses.sel{background:#fff;box-shadow:0 0 0 2px var(--accent)}
+.ses b{font-size:12px;overflow-wrap:break-word;hyphens:auto}
+.ses .zb{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:3px}
+.add{border:1.5px dashed var(--line);border-radius:12px;background:transparent;color:var(--ink2);font-size:12px;padding:6px;width:100%}
+.add:hover{border-color:var(--accent);color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.ses:active{transform:scale(.98)}}
+
+/* A: rejilla */
+.grid-a{display:grid;grid-template-columns:62px repeat(7,minmax(0,1fr)) 104px;gap:6px;align-items:stretch}
+.grid-a .hd{font-size:12px;color:var(--ink2);font-weight:500;text-align:center;padding-bottom:2px}
+.wk{background:var(--card);border-radius:16px;padding:10px;font-size:12px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.grid-a .ses b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;line-height:1.25}
+.wk b{font-family:var(--f-num);font-size:18px;font-weight:600}
+.cell{background:var(--card);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:0;min-height:96px}
+.cell.rest{background:transparent;border:1.5px dashed var(--line);justify-content:center;align-items:center;color:var(--ink2);font-size:11.5px}
+.load{background:var(--card);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px;justify-content:center;font-size:11.5px}
+.load b{font-family:var(--f-num);font-size:22px;font-weight:600;line-height:1}
+.stack{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.stack i{display:block;height:100%}
+
+/* B: semana con zoom */
+.strip{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:8px}
+.wbtn{border:0;background:var(--card);border-radius:18px;padding:12px 14px;text-align:left;display:grid;gap:6px}
+.wbtn.on{background:var(--ink);color:#fff}
+.wbtn.on .muted{color:#cfcfca}
+.wbtn b{font-family:var(--f-num);font-size:24px;font-weight:600;line-height:1}
+.mini{display:flex;align-items:flex-end;gap:3px;height:28px}
+.mini i{flex:1;border-radius:2px;display:block}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.day{background:var(--card);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:300px}
+.day h4{margin:0;font-size:12px;color:var(--ink2);font-weight:500;display:flex;justify-content:space-between}
+.day.rest{background:transparent;border:1.5px dashed var(--line)}
+.summary{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px}
+.hero{font-family:var(--f-num);font-size:46px;font-weight:600;line-height:.9}
+.hero small{font-size:20px;font-weight:500}
+
+/* C: pistas */
+.tl{display:grid;grid-template-columns:96px repeat(28,minmax(0,1fr));gap:3px;align-items:stretch;font-size:11px}
+.tl .wh{grid-column:span 7;text-align:center;font-weight:600;font-size:12px;padding:6px;border-radius:10px;background:var(--soft)}
+.tl .wh.now{background:var(--ink);color:#fff}
+.tl .lane{display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px}
+.tl .dh{text-align:center;color:var(--ink2);font-size:10.5px}
+.tl .slot{height:40px;border-radius:7px;background:var(--soft);position:relative;border:0;padding:0}
+.tl .slot.on{background:var(--c);cursor:pointer}
+.tl .slot.on.sel{box-shadow:0 0 0 2px var(--ink)}
+.tl .slot span{position:absolute;inset:auto 0 3px 0;text-align:center;color:#fff;font-size:10px;font-weight:600}
+.area text{font-family:var(--f-ui);font-size:11px;fill:var(--ink2)}
+
+/* panel lateral */
+.panel{width:384px;flex:none;background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:100%}
+.panel .ph{padding:18px 20px 12px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.panel .pb{padding:14px 20px;display:grid;gap:14px;align-content:start;flex:1}
+.panel .pf{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.x{border:0;background:var(--soft);border-radius:50%;width:30px;height:30px;display:grid;place-items:center}
+.field{display:grid;gap:4px;font-size:12px;color:var(--ink2)}
+.field input,.field select{font:inherit;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.blk{display:grid;gap:6px}
+.blk h5{margin:0;font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:.04em;text-transform:uppercase;display:flex;justify-content:space-between}
+.step{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;background:var(--soft);border-radius:12px;padding:8px 10px;font-size:12.5px}
+.step .grip{color:#B0B0AA;cursor:grab;letter-spacing:-2px}
+.zc{font-size:11px;font-weight:700;border-radius:var(--r-pill);padding:2px 8px;color:#111}
+.rep{border:1.5px solid var(--line);border-radius:14px;padding:8px;display:grid;gap:6px}
+.rep .rh{font-size:12px;font-weight:600;display:flex;justify-content:space-between}
+.est{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.est div{background:var(--soft);border-radius:12px;padding:8px 10px;font-size:11.5px;color:var(--ink2)}
+.est b{display:block;font-family:var(--f-num);font-size:22px;color:var(--ink);font-weight:600;line-height:1.1}
+.zbar{display:flex;height:10px;border-radius:5px;overflow:hidden}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:8px 16px;font-weight:600;font-size:13px}
+.btn.pri{background:var(--accent);color:#fff;border-color:transparent}
+.ex{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;background:var(--soft);border-radius:12px;padding:8px 10px;font-size:12.5px}
+
+/* nuevo mesociclo */
+.origin{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ocard{background:var(--card);border-radius:var(--r-card);padding:22px;display:grid;gap:10px;align-content:start;border:2px solid transparent;text-align:left}
+.ocard.on{border-color:var(--accent)}
+.ocard .ic{width:44px;height:44px;border-radius:14px;background:var(--soft);display:grid;place-items:center}
+.ocard h3{margin:0;font-size:17px}
+.ocard p{margin:0;color:var(--ink2);font-size:13px}
+.tpl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;background:var(--soft);border-radius:16px;font-size:12.5px}
+.tpl b{font-size:13.5px}
+.tpl.on{background:#fff;box-shadow:0 0 0 2px var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:6px 12px;font-size:12.5px;font-weight:500;color:var(--ink2)}
+.chip.on{background:var(--accent);color:#fff;border-color:transparent}
+.code{font-family:ui-monospace,monospace;font-size:12px;background:var(--soft);border-radius:12px;padding:10px 12px;color:var(--ink)}
+.note{max-width:1232px;margin:14px auto 0;color:var(--ink2);font-size:12.5px}
+</style>
+
+<div class="ctl">
+  <div class="ctl-top">
+    <div>
+      <h1>Constructor de mesociclos · vista previa</h1>
+      <p class="sub">Mesociclo de 4 semanas para Ana Torres (triatlón sprint). Tres maneras de ver y editar el mismo plan; en las tres, la sesión se edita en un panel lateral y la carga por semana solo informa.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Pantalla">
+      <button id="v-new" data-view="new" aria-pressed="false">1 · Nuevo mesociclo</button>
+      <button id="v-build" data-view="build" aria-pressed="true">2 · Constructor</button>
+    </div>
+  </div>
+  <div class="opts" role="group" aria-label="Dirección">
+    <button class="opt" id="o-A" data-opt="A" aria-pressed="false"><b>A · Rejilla completa</b><p>Semanas en filas y días en columnas, con la carga de cada semana al final de la fila. Todo el mesociclo en una pantalla.</p><span class="to">A favor: se ve la progresión completa y se arrastra entre semanas. En contra: las tarjetas son chicas y se lee poco detalle.</span></button>
+    <button class="opt" id="o-B" data-opt="B" aria-pressed="false"><b>B · Semana con zoom (elegida, con la curva de carga de C)</b><p>Tira del mesociclo arriba para elegir la semana; abajo, esa semana grande, igual que el Expediente.</p><span class="to">A favor: mismo lenguaje que el Expediente y tarjetas legibles. En contra: para mover algo entre semanas hay que cambiar de semana.</span></button>
+    <button class="opt" id="o-C" data-opt="C" aria-pressed="false"><b>C · Pistas por disciplina</b><p>Una fila por disciplina a lo largo de los 28 días, con la curva de carga arriba. Pensado para equilibrar natación, ciclismo, carrera y fuerza.</p><span class="to">A favor: el balance entre disciplinas y la periodización se ven de un golpe. En contra: es la menos familiar y el detalle de cada sesión vive solo en el panel.</span></button>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--strength)"></i>Fuerza</span><span><i class="dot" style="background:var(--swim)"></i>Natación</span><span><i class="dot" style="background:var(--bike)"></i>Ciclismo</span><span><i class="dot" style="background:var(--run)"></i>Carrera</span>
+    <span>Haz clic en una sesión para abrirla en el panel.</span>
+  </div>
+</div>
+<div class="stage" id="stage"></div>
+<p class="note">Datos de ejemplo. ECOs con puntajes provisionales. En la plantilla, la IA y la copia por atleta se usa el modelo actual de planes (semanas → días → entrenamientos).</p>
+
+<script>
+const D={strength:'var(--strength)',swim:'var(--swim)',bike:'var(--bike)',run:'var(--run)'};
+const DN={strength:'Fuerza',swim:'Natación',bike:'Ciclismo',run:'Carrera'};
+const DAYS=['L','M','X','J','V','S','D'];
+const ZC=i=>`var(--z${i})`;
+// sesiones tipo: [disciplina, nombre, detalle, minutos, distancia, zonas[min por zona 1..5]]
+const T={
+ sw:['swim','Natación técnica','8×100 Z2',50,2400,[10,35,5,0,0]],
+ sw2:['swim','Natación umbral','5×200 Z4',55,2600,[12,25,0,18,0]],
+ bk:['bike','Rodillo intervalos','3×8′ Z4',60,null,[15,15,6,24,0]],
+ bkl:['bike','Fondo ciclismo','90′ Z2',90,45000,[10,75,5,0,0]],
+ rn:['run','Carrera continua','45′ Z2',45,8500,[8,35,2,0,0]],
+ rnq:['run','Series de carrera','6×3′ Z5',50,9000,[15,12,5,0,18]],
+ br:['run','Transición','Bici 40′ + carrera 15′',55,null,[10,30,15,0,0]],
+ st:['strength','Fuerza tren inferior','5 ejercicios · 40′',40,null,null],
+ sc:['strength','Core y movilidad','6 ejercicios · 25′',25,null,null],
+};
+const W=[
+ {n:'Base',k:[null,['sw','st'],['rn'],['bk'],['sw'],['bkl'],['rn']]},
+ {n:'Carga',k:[null,['sw2','st'],['rn'],['bk'],['sw'],['bkl'],['rnq']]},
+ {n:'Carga',k:[null,['sw2','st'],['rnq'],['bk','sc'],['sw'],['br'],['rn']]},
+ {n:'Descarga',k:[null,['sw'],['rn'],['sc'],['sw'],['bkl'],null]},
+];
+const SCORE=[1,2,3,5,8]; const FACTOR={run:1,swim:.75,bike:.5};
+const ecos=k=>{const t=T[k];if(!t[5])return Math.round(t[3]*1.2);return Math.round(t[5].reduce((s,m,i)=>s+m*SCORE[i],0)*FACTOR[t[0]])};
+const wk=w=>{let e=0,m=0;const by={swim:0,bike:0,run:0,strength:0},z=[0,0,0,0,0];w.k.forEach(d=>d&&d.forEach(k=>{e+=ecos(k);m+=T[k][3];by[T[k][0]]+=T[k][3];if(T[k][5])T[k][5].forEach((v,i)=>z[i]+=v)}));return {e,m,by,z}};
+const WS=W.map(wk);
+const S={opt:'B',view:'build',week:2,sel:'2-3-0',origin:'tpl',tpl:0};
+const ICONS={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',book:'<path d="M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v15h-7"/>',team:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',tpl:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',plus:'<path d="M12 5v14M5 12h14"/>',ai:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'};
+const ic=(k,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const LOGO=`<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#111" stroke-width="3.5"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="78 200" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" style="font:700 14px var(--f-num);fill:#111">PR</text></svg>`;
+const side=c=>`<aside class="side ${c?'compact':''}"><div class="brand">${LOGO}<div>Atleta<small>Demo Resistencia</small></div></div>${[['home','Inicio'],['users','Atletas'],['cal','Planificación'],['book','Biblioteca'],['team','Equipo']].map(([k,l])=>`<button class="nav ${k==='cal'?'on':''}" title="${l}">${ic(k)}<span>${l}</span></button>`).join('')}</aside>`;
+const zbar=z=>{const t=z.reduce((a,b)=>a+b,0)||1;return z.map((v,i)=>v?`<i style="display:block;width:${v/t*100}%;background:${ZC(i+1)}"></i>`:'').join('')};
+const stack=by=>{const t=Object.values(by).reduce((a,b)=>a+b,0)||1;return `<span class="stack">${Object.entries(by).map(([d,v])=>v?`<i style="width:${v/t*100}%;background:${D[d]}"></i>`:'').join('')}</span>`};
+const fmtDist=t=>t[4]?(t[0]==='swim'?`${t[4].toLocaleString('es-MX')} m`:`${(t[4]/1000).toLocaleString('es-MX')} km`):'';
+function ses(k,id,full){const t=T[k];return `<button class="ses ${S.sel===id?'sel':''}" style="--c:${D[t[0]]}" data-sel="${id}"><b>${t[1]}</b>${full?`<span class="muted">${t[2]}</span>`:''}<span class="muted tab">${t[3]}′${full&&t[4]?' · '+fmtDist(t):''}${full?' · '+ecos(k)+' ECOs':''}</span>${t[5]&&full?`<span class="zb">${zbar(t[5])}</span>`:''}</button>`}
+const header=()=>`<div class="head"><div><p class="eyebrow">Planificación › Ana Torres › Copia del atleta</p><h2 class="title">Construcción sprint</h2><p class="muted" style="margin:6px 0 0">4 semanas · 2 dic – 29 dic · Desde la plantilla "Triatlón sprint · Nivel B · Construcción" <span class="badge">Copia de Ana: los cambios no tocan la plantilla</span></p></div><div style="display:flex;gap:8px"><span class="pill">${ic('copy',15)}Guardar como plantilla</span><span class="pill dark">Programar<span class="arr">${ic('arrow',15)}</span></span></div></div>`;
+
+/* ---------- A ---------- */
+function A_view(){
+  let h=`<div class="grid-a"><span></span>${DAYS.map(d=>`<span class="hd">${d}</span>`).join('')}<span class="hd">Carga (informativa)</span>`;
+  W.forEach((w,wi)=>{const s=WS[wi];
+    h+=`<div class="wk" style="${wi===2?'box-shadow:0 0 0 2px var(--ink)':''}"><span class="muted">Sem ${wi+1}</span><b>${w.n}</b></div>`;
+    w.k.forEach((d,di)=>{h+=d?`<div class="cell">${d.map((k,j)=>ses(k,`${wi}-${di}-${j}`,false)).join('')}<button class="add">+</button></div>`:`<div class="cell rest">Descanso</div>`});
+    h+=`<div class="load"><b>${s.e}</b><span class="muted">ECOs · ${Math.round(s.m/60*10)/10} h</span>${stack(s.by)}<span class="stack">${zbar(s.z)}</span></div>`});
+  return h+'</div>';
+}
+/* ---------- B ---------- */
+function B_view(){
+  const max=Math.max(...WS.map(s=>s.e));
+  const strip=`<div class="strip">${W.map((w,wi)=>`<button class="wbtn ${S.week===wi?'on':''}" data-week="${wi}"><span class="muted" style="font-size:12px">Sem ${wi+1} · ${w.n}</span><b>${WS[wi].e} <span style="font-size:13px;font-weight:500">ECOs</span></b><span class="muted" style="font-size:12px">${Math.round(WS[wi].m/60*10)/10} h · ${w.k.flat().filter(Boolean).length} sesiones</span></button>`).join('')}<button class="wbtn" style="place-items:center;color:var(--ink2)">${ic('plus')}<span style="font-size:12px">Semana</span></button></div>`;
+  const w=W[S.week],s=WS[S.week];
+  const days=`<div class="days">${w.k.map((d,di)=>`<div class="day ${d?'':'rest'}"><h4><span>${DAYS[di]} ${[2,9,16,23][S.week]+di}</span><span class="tab">${d?d.reduce((a,k)=>a+ecos(k),0):''}</span></h4>${d?d.map((k,j)=>ses(k,`${S.week}-${di}-${j}`,true)).join(''):'<span class="muted" style="font-size:12px">Descanso</span>'}<button class="add">+ Agregar</button></div>`).join('')}</div>`;
+  const sum=`<div class="summary"><div class="card"><h3>Carga de la semana <span class="badge">solo informa</span></h3><div class="hero">${s.e}<small> ECOs</small></div><span class="muted" style="font-size:12.5px">${Math.round(s.m/60*10)/10} h · ${w.k.flat().filter(Boolean).length} sesiones · semana anterior ${S.week?WS[S.week-1].e:'—'}</span></div><div class="card"><h3>Por disciplina</h3>${stack(s.by)}<div style="display:grid;gap:4px;font-size:12px">${Object.entries(s.by).filter(([,v])=>v).map(([d,v])=>`<span style="display:flex;justify-content:space-between"><span><i class="dot" style="background:${D[d]}"></i> ${DN[d]}</span><b class="tab">${v}′</b></span>`).join('')}</div></div><div class="card"><h3>Por zona</h3><span class="zbar">${zbar(s.z)}</span><div style="display:flex;justify-content:space-between;font-size:12px" class="tab">${s.z.map((v,i)=>`<span>Z${i+1}<br><b>${v}′</b></span>`).join('')}</div></div></div>`;
+  return areaCard()+strip+days+sum;
+}
+/* ---------- C ---------- */
+function areaCard(){
+  const w=1000,h=90,all=W.flatMap(x=>x.k.map(d=>d?d.reduce((a,k)=>a+ecos(k),0):0));
+  const step=(w-96)/28;let pts=all.map((v,i)=>[96+step*i+step/2,h-v/170*(h-12)]);
+  // media móvil de 7 días = tendencia de carga
+  const trend=all.map((_,i)=>{const sl=all.slice(Math.max(0,i-6),i+1);return sl.reduce((a,b)=>a+b,0)/sl.length});
+  const tp=trend.map((v,i)=>[96+step*i+step/2,h-v/170*(h-12)]);
+  const area=`<svg class="area" viewBox="96 0 ${w-96} ${h+4}" width="100%" role="img" aria-label="Carga diaria y tendencia">${pts.map(([x,y],i)=>`<rect x="${x-step/2+3}" y="${y}" width="${step-6}" height="${h-y}" rx="3" fill="${Math.floor(i/7)===S.week?'var(--accent)':'#D6D6D0'}" data-week="${Math.floor(i/7)}" style="cursor:pointer"/>`).join('')}<path d="${tp.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')}" fill="none" stroke="#111" stroke-width="2"/></svg>`;
+  return `<div class="card" style="padding:14px 18px;gap:6px"><h3>Carga diaria del mesociclo <span class="muted" style="font-weight:400;font-size:12px">barras: ECOs por día · línea: media de 7 días · clic para ir a la semana</span></h3>${area.replace('<svg','<svg preserveAspectRatio="none" style="height:90px"')}</div>`;
+}
+function C_view(){
+  const area=areaCard();
+  let g=`<div class="tl"><span></span>${W.map((x,i)=>`<span class="wh ${i===2?'now':''}">Sem ${i+1} · ${x.n} · ${WS[i].e}</span>`).join('')}<span></span>${W.flatMap(()=>DAYS).map(d=>`<span class="dh">${d}</span>`).join('')}`;
+  ['swim','bike','run','strength'].forEach(dc=>{
+    g+=`<span class="lane"><i class="dot" style="background:${D[dc]}"></i>${DN[dc]}</span>`;
+    W.forEach((x,wi)=>x.k.forEach((d,di)=>{const j=d?d.findIndex(k=>T[k][0]===dc):-1;
+      if(j>=0){const k=d[j],id=`${wi}-${di}-${j}`;g+=`<button class="slot on ${S.sel===id?'sel':''}" style="--c:${D[dc]}" data-sel="${id}" title="${T[k][1]}"><span>${T[k][3]}′</span></button>`}else g+=`<span class="slot"></span>`}))});
+  g+='</div>';
+  const tot=['swim','bike','run','strength'].map(dc=>`<div class="card" style="padding:14px 16px;gap:6px"><span style="font-size:12px;display:flex;justify-content:space-between"><span class="muted"><i class="dot" style="background:${D[dc]}"></i> ${DN[dc]}</span><b class="tab">${Math.round(WS.reduce((a,s)=>a+s.by[dc],0)/60*10)/10} h</b></span><div style="display:flex;gap:10px;align-items:flex-end">${WS.map((s,i)=>`<span style="display:grid;gap:3px;justify-items:center;font-size:11px" class="muted"><i style="display:block;width:22px;height:${s.by[dc]/4}px;background:${i===2?D[dc]:'#D6D6D0'};border-radius:4px"></i>S${i+1}</span>`).join('')}</div></div>`).join('');
+  return `${area}<div class="card">${g}</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">${tot}</div>`;
+}
+/* ---------- panel ---------- */
+function panel(){
+  if(!S.sel)return '';
+  const [wi,di,j]=S.sel.split('-').map(Number),k=W[wi].k[di][j],t=T[k];
+  const zchip=z=>`<span class="zc" style="background:${ZC(z)}">Z${z}</span>`;
+  let body;
+  if(t[0]==='strength'){
+    body=`<div class="blk"><h5>Ejercicios <span>arrastra para ordenar</span></h5>${[['Sentadilla trasera','4 × 6 · RPE 7'],['Peso muerto rumano','3 × 8 · RPE 7'],['Zancada búlgara','3 × 10 por lado'],['Elevación de talones','3 × 15'],['Plancha lateral','3 × 30″ por lado']].map(([a,b])=>`<div class="ex"><span class="grip">⋮⋮</span><b style="font-weight:500">${a}</b><span class="muted">${b}</span></div>`).join('')}<button class="add">+ Agregar ejercicio</button></div><p class="muted" style="font-size:12px;margin:0">El editor de fuerza es el builder actual, dentro del panel.</p>`;
+  }else{
+    const main={sw:[['8 × 100 m',2,'desc. 20″']],sw2:[['5 × 200 m',4,'desc. 30″']],bk:[['3 × 8′',4,'rec. 4′ Z1']],bkl:[['80′',2,'cadencia 85–90']],rn:[['35′',2,'']],rnq:[['6 × 3′',5,'rec. 2′ Z1']],br:[['Bici 40′',2,''],['Carrera 15′',3,'transición rápida']]}[k];
+    body=`<div class="row2"><label class="field">Ambiente<select id="f-env"><option>${t[0]==='swim'?'Alberca 25 m':t[0]==='bike'?'Rodillo':'Pista / calle'}</option></select></label><label class="field">Medir por<select id="f-measure"><option>Tiempo</option><option>Distancia</option></select></label></div>
+    <div class="blk"><h5>Calentamiento</h5><div class="step"><span class="grip">⋮⋮</span><span>${t[0]==='swim'?'400 m suave':'10′ progresivo'}</span>${zchip(1)}</div></div>
+    <div class="blk"><h5>Principal</h5>${main.map(([a,z,n])=>a.includes('×')?`<div class="rep"><span class="rh">${a.split(' ')[0]} repeticiones <span class="muted" style="font-weight:400">${n}</span></span><div class="step"><span class="grip">⋮⋮</span><span>${a.split('× ')[1]}</span>${zchip(z)}</div></div>`:`<div class="step"><span class="grip">⋮⋮</span><span>${a}${n?' · '+n:''}</span>${zchip(z)}</div>`).join('')}<button class="add">+ Paso o repetición</button></div>
+    <div class="blk"><h5>Vuelta a la calma</h5><div class="step"><span class="grip">⋮⋮</span><span>${t[0]==='swim'?'200 m suave':'5′ suave'}</span>${zchip(1)}</div></div>
+    <div class="blk"><h5>Rango personal de Ana</h5><span class="muted" style="font-size:12.5px">${t[0]==='swim'?'Z2 1:52–1:58 /100 m · Z4 1:38–1:42 /100 m':t[0]==='bike'?'Z2 150–175 W · Z4 220–240 W (FTP 250)':'Z2 5:20–5:45 /km · Z5 3:55–4:05 /km'}</span></div>`;
+  }
+  return `<aside class="panel" aria-label="Editor de sesión"><div class="ph"><div style="display:flex;justify-content:space-between;align-items:center"><span class="badge"><i class="dot" style="background:${D[t[0]]}"></i>${DN[t[0]]} · Sem ${wi+1} · ${DAYS[di]}</span><button class="x" data-close="1" aria-label="Cerrar">${ic('x',15)}</button></div><label class="field"><span class="sr" style="position:absolute;left:-9999px">Nombre</span><input id="f-name" value="${t[1]}" style="font-size:18px;font-weight:600;border:0;padding:0"></label>
+  <div class="est"><div><b>${t[3]}′</b>duración</div><div><b>${t[4]?fmtDist(t):'—'}</b>distancia</div><div><b>${ecos(k)}</b>ECOs</div></div>${t[5]?`<span class="zbar">${zbar(t[5])}</span>`:''}</div>
+  <div class="pb">${body}<label class="field">Notas para el atleta<input id="f-notes" value="${t[0]==='bike'?'Cadencia alta en los intervalos.':''}" placeholder="Opcional"></label></div>
+  <div class="pf"><button class="btn">Duplicar</button><button class="btn">Mover a…</button><button class="btn pri">Listo</button></div></aside>`;
+}
+/* ---------- nuevo mesociclo ---------- */
+function newView(){
+  const tpls=[['Triatlón sprint · Nivel B · Construcción','4 sem · 6 días · natación, ciclismo, carrera y fuerza','1.580 ECOs'],['Triatlón sprint · Nivel A · Base','4 sem · 5 días','1.120 ECOs'],['Duatlón · Nivel B · Específico','3 sem · 6 días','1.390 ECOs'],['Fuerza para resistencia · Base','6 sem · 2 días','—']];
+  const o=[['tpl','tpl','Desde plantilla','Elige una plantilla de macro, meso o semana y ajústala a tu atleta.'],['plus','scratch','Desde cero','Define semanas y días de entrenamiento y llénalos con tu biblioteca.'],['ai','ai','Con IA','Pídelo a tu asistente (Claude, ChatGPT) con el conector de Atleta. Lo que cree aparece aquí como borrador.']];
+  let detail='';
+  if(S.origin==='tpl') detail=`<div class="card"><h3>Plantillas <span class="chips"><span class="chip on">Triatlón</span><span class="chip">Duatlón</span><span class="chip">Carrera</span><span class="chip">Fuerza</span><span class="chip on">Sprint</span><span class="chip on">Nivel B</span></span></h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${tpls.map((t,i)=>`<button class="tpl ${S.tpl===i?'on':''}" data-tpl="${i}" style="border:0;text-align:left"><b>${t[0]}</b><span class="tab muted">${t[2]}</span><span class="muted" style="grid-column:1/-1">${t[1]}</span></button>`).join('')}</div></div>`;
+  if(S.origin==='scratch') detail=`<div class="card"><h3>Estructura</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"><label class="field">Nombre<input id="n-name" value="Mesociclo de base"></label><label class="field">Semanas<select id="n-weeks"><option>4</option><option>3</option><option>6</option></select></label><label class="field">Empieza<input id="n-start" value="lun 2 dic"></label><label class="field">Días de descanso<input id="n-rest" value="Lunes"></label></div></div>`;
+  if(S.origin==='ai') detail=`<div class="card"><h3>Cómo pedirlo</h3><p class="muted" style="margin:0">Escribe en tu asistente algo como:</p><div class="code">Arma un mesociclo de 4 semanas para Ana, triatlón sprint en marzo, 6 días por semana, nivel intermedio, descanso los lunes.</div><p class="muted" style="margin:0;font-size:12.5px">La IA consulta sus zonas e historial, te propone el plan con la carga por semana y lo guarda aquí cuando lo confirmas. Desde aquí lo editas como cualquier otro.</p></div>`;
+  return `<main class="main"><div class="head"><div><p class="eyebrow">Planificación › Ana Torres</p><h2 class="title">Nuevo mesociclo</h2></div><span class="pill dark">${S.origin==='ai'?'Ver borradores':'Crear y abrir'}<span class="arr">${ic('arrow',15)}</span></span></div>
+  <div class="origin">${o.map(([i,k,t,p])=>`<button class="ocard ${S.origin===k?'on':''}" data-origin="${k}"><span class="ic">${ic(i,22)}</span><h3>${t}</h3><p>${p}</p></button>`).join('')}</div>${detail}
+  <div class="card"><h3>Para quién</h3><div class="chips"><span class="chip on">Ana Torres</span><span class="chip">+ Agregar atletas</span></div><p class="muted" style="margin:0;font-size:12.5px">Cada atleta recibe su propia copia editable. Los cambios en una copia no tocan la plantilla ni a los demás.</p></div></main>`;
+}
+
+const stage=document.getElementById('stage');
+function render(){
+  document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.opt===S.opt));
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
+  if(S.view==='new'){stage.innerHTML=`<div class="app">${side()}${newView()}</div>`;return}
+  const v={A:A_view,B:B_view,C:C_view}[S.opt]();
+  stage.innerHTML=`<div class="app">${side(!!S.sel)}<main class="main">${header()}${v}</main>${panel()}</div>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-opt],[data-view],[data-sel],[data-week],[data-close],[data-origin],[data-tpl]');if(!t)return;
+  const d=t.dataset;
+  if(d.opt)S.opt=d.opt;else if(d.view)S.view=d.view;else if(d.sel){S.sel=d.sel;S.week=+d.sel[0]}
+  else if(d.week){S.week=+d.week}else if(d.close)S.sel=null;else if(d.origin)S.origin=d.origin;else if(d.tpl)S.tpl=+d.tpl;
+  render();
+});
+render();
+</script>

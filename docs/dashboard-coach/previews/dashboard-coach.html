@@ -1,0 +1,569 @@
+<title>Dashboard del coach</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: barra de control de la vista previa arriba; debajo, un "escenario" con la app del coach
+   (escritorio 1200px, con scroll lateral propio en pantallas chicas) o un teléfono de 390px.
+   Diseño deliberadamente solo en claro: es la propuesta "claro primero" (V10). */
+:root{
+  color-scheme: light;
+  --canvas:#EEEEEC; --card:#FFFFFF; --ink:#111111; --ink2:#56564F; --line:#E2E2DD; --soft:#F5F5F3;
+  --strength:#7B3FC4; --swim:#0B8EA0; --bike:#D02F6B; --run:#E0601E;
+  --z1:#C6DDF0; --z2:#8EBFE3; --z3:#E5D77E; --z4:#F3B95F; --z5:#EE8A48; --z6:#DD5F37; --z7:#BF3A2F; --z8:#8A1C2B;
+  --accent:#2D62EE; --on-accent:#FFFFFF;
+  --f-ui:"Inter",ui-sans-serif,system-ui,sans-serif;
+  --f-num:"Barlow Condensed","Arial Narrow",ui-sans-serif,sans-serif;
+  --r-card:24px; --r-pill:999px;
+}
+body{background:var(--canvas);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tab{font-variant-numeric:tabular-nums}
+
+/* ---------- controles de la vista previa ---------- */
+.ctl{max-width:1232px;margin:0 auto 16px;display:grid;gap:14px}
+.ctl-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.ctl h1{font-family:var(--f-num);font-weight:700;font-size:34px;line-height:1;margin:0;text-wrap:balance}
+.ctl .sub{color:var(--ink2);margin:4px 0 0;max-width:62ch}
+.seg{display:inline-flex;background:var(--card);border-radius:var(--r-pill);padding:4px;gap:2px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:var(--r-pill);font-weight:500;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.ctl-row{display:flex;flex-wrap:wrap;gap:10px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.opt{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:14px 16px;text-align:left;display:grid;gap:6px}
+.opt[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt b{display:flex;align-items:center;gap:8px;font-size:15px}
+.opt .sw{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.opt p{margin:0;color:var(--ink2);font-size:13px}
+.opt .to{font-size:12.5px;color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:12.5px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.zr{display:inline-flex}.zr i{width:16px;height:10px;display:block}
+.zr i:first-child{border-radius:5px 0 0 5px}.zr i:last-child{border-radius:0 5px 5px 0}
+
+/* ---------- escenario ---------- */
+.stage{max-width:1232px;margin:0 auto;overflow-x:auto;border-radius:28px}
+.app{width:1200px;min-height:780px;background:var(--canvas);border:1px solid var(--line);border-radius:28px;display:flex;overflow:hidden;margin:0 auto}
+.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;padding:8px 0}
+
+/* sidebar */
+.side{width:208px;flex:none;background:var(--card);padding:22px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px;font-weight:700}
+.brand small{display:block;font-weight:500;color:var(--ink2);font-size:12px}
+.logo{width:34px;height:34px;flex:none}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-pill);color:var(--ink2);font-weight:500;border:0;background:none;text-align:left;width:100%}
+.nav svg{width:18px;height:18px}
+.nav.on{background:var(--ink);color:#fff}
+.nav:hover:not(.on){background:var(--soft);color:var(--ink)}
+.side .grow{flex:1}
+.me{display:flex;align-items:center;gap:10px;padding:10px 8px;border-top:1px solid var(--line);font-size:13px}
+
+/* rail (opción B) */
+.rail{width:84px;flex:none;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 6px}
+.rail .nav{flex-direction:column;gap:4px;padding:9px 4px;border-radius:16px;font-size:11px;text-align:center;justify-content:center}
+
+/* topnav (opción C) */
+.col{flex:1;display:flex;flex-direction:column;min-width:0}
+.topnav{display:flex;align-items:center;gap:6px;background:var(--card);padding:12px 22px;border-bottom:1px solid var(--line)}
+.topnav .nav{width:auto}
+.topnav .brand{padding:0 18px 0 0}
+
+.main{flex:1;padding:26px 28px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.eyebrow{color:var(--ink2);font-size:13px;margin:0 0 2px}
+.title{font-family:var(--f-num);font-weight:600;font-size:42px;line-height:1;margin:0}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-pill);background:var(--card);border:1px solid var(--line);padding:8px 14px;font-weight:500;font-size:13px}
+.pill.dark{background:var(--ink);color:#fff;border-color:var(--ink);padding:6px 6px 6px 16px}
+.pill.dark .arr{width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center}
+.pill.acc{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:6px 12px;font-size:12.5px;font-weight:500;color:var(--ink2)}
+.chip.on{background:var(--accent);color:var(--on-accent);border-color:transparent}
+
+.card{background:var(--card);border-radius:var(--r-card);padding:20px 22px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.card h3 .lbl{display:flex;align-items:center;gap:8px}
+.sq{width:10px;height:10px;border-radius:3px;background:var(--ink)}
+.muted{color:var(--ink2)}
+.hero{font-size:64px;line-height:.9;font-weight:600}
+.hero small{font-size:26px;font-weight:500;margin-left:2px}
+.delta{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:var(--r-pill);padding:3px 9px;background:var(--soft)}
+.delta.up{background:#E4F3E8;color:#14612F}.delta.down{background:#FBE7E4;color:#9A2416}
+.cmp{font-size:12.5px;color:var(--ink2)}
+.card.tint{background:var(--accent);color:var(--on-accent)}
+.card.tint .muted,.card.tint .cmp{color:inherit;opacity:.85}
+
+/* filas de atletas */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-weight:500;color:var(--ink2);text-align:left;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr.row{cursor:pointer;transition:background .15s}
+.tbl tr.row:hover{background:var(--soft)}
+.who{display:flex;align-items:center;gap:10px;font-weight:600}
+.who small{display:block;font-weight:400;color:var(--ink2);font-size:12px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:11.5px;font-weight:700;flex:none;border:1px solid var(--line)}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;width:90px}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:3px}
+.flag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent)}
+.ok{color:var(--ink2);font-size:12px}
+.disc{display:inline-flex;gap:3px}
+
+/* pendientes */
+.att{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.att:last-child{border-bottom:0}
+.att .ic{width:34px;height:34px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}
+.att .ic svg{width:17px;height:17px}
+.att p{margin:0;font-size:13px}
+.att .t{font-weight:600}
+.att .go{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:5px 11px;font-size:12px;font-weight:500;white-space:nowrap}
+
+/* gráficas */
+svg text{font-family:var(--f-ui);fill:var(--ink2);font-size:11px}
+.bar{transform-box:fill-box;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleY(.02)}to{transform:none}}
+.lol{animation:fade .6s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bar,.lol{animation:none}.tbl tr.row{transition:none}}
+
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:6px 12px;font-size:12.5px;font-weight:500;color:var(--ink2)}
+.tabs button.on{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.rtabs{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:var(--r-pill);border:1px solid var(--line);width:max-content}
+.rtabs span{padding:7px 14px;border-radius:var(--r-pill);font-weight:500;color:var(--ink2);font-size:13px}
+.rtabs span.on{background:var(--ink);color:#fff}
+
+.zrow{display:grid;grid-template-columns:28px 1fr 96px;white-space:nowrap;gap:10px;align-items:center;font-size:12px}
+.ztrack{position:relative;height:16px}
+.ztrack .p{position:absolute;left:0;top:0;height:16px;border-radius:5px;border:1.5px dashed var(--ink2);background:transparent}
+.ztrack .d{position:absolute;left:0;top:3px;height:10px;border-radius:4px}
+
+.voice{background:var(--soft);border-radius:18px;padding:14px 16px;font-size:14px;line-height:1.5}
+.voice footer{margin-top:8px;font-size:12px;color:var(--ink2);display:flex;gap:10px;flex-wrap:wrap}
+
+.tot{display:grid;gap:8px}
+.tot div{background:var(--soft);border-radius:14px;padding:10px}
+.tot b{display:block;font-family:var(--f-num);font-size:24px;font-weight:600;line-height:1.1}
+.tot small{font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:5px}
+
+/* matriz C */
+.mx{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.mx th{font-weight:500;color:var(--ink2);font-size:12px;padding:6px;text-align:center}
+.mx th:first-child{text-align:left}
+.mx td{padding:6px;text-align:center;border-top:1px solid var(--line)}
+.mx td:first-child{text-align:left}
+.mx .today{background:var(--soft)}
+.mx tr.row{cursor:pointer}.mx tr.row:hover td{background:var(--soft)}
+.glyphs{display:inline-flex;gap:3px;justify-content:center}
+
+.meso{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mw{border-radius:16px;padding:10px 12px;background:var(--soft);font-size:12px}
+.mw b{display:block;font-family:var(--f-num);font-size:22px;font-weight:600}
+.mw.now{background:var(--ink);color:#fff}
+.mw.now .muted{color:#d0d0cc}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.day{background:var(--card);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:180px}
+.day.today{box-shadow:0 0 0 2px var(--ink)}
+.days>*{min-width:0}.days.compact{gap:6px}.days.compact .day{padding:8px;min-height:150px;border-radius:14px}.days.compact .ses{font-size:11.5px;padding:6px}.days.compact .ses b{font-size:11.5px;overflow-wrap:break-word;hyphens:auto}
+.day h4{margin:0;font-size:12px;color:var(--ink2);font-weight:500;display:flex;justify-content:space-between}
+.ses{border-radius:12px;padding:8px;background:var(--soft);font-size:12px;display:grid;gap:3px;border-left:4px solid var(--c)}
+.ses b{font-size:12.5px}
+
+/* B */
+.cmd{display:grid;grid-template-columns:400px 1fr;gap:18px;flex:1;min-height:0}
+.list{background:var(--card);border-radius:var(--r-card);padding:16px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.lrow{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;cursor:pointer;border:0;background:none;text-align:left;width:100%}
+.lrow:hover{background:var(--soft)}
+.lrow.sel{background:var(--ink);color:#fff}
+.lrow.sel .av{color:var(--ink)}
+.lrow.sel small,.lrow.sel .muted{color:#d0d0cc}
+.lrow .nm{font-weight:600;font-size:13px}
+.lrow small{display:block;color:var(--ink2);font-size:11.5px;font-weight:400}
+.lsec{font-size:11.5px;font-weight:600;color:var(--ink2);padding:10px 10px 4px;letter-spacing:.04em;text-transform:uppercase}
+
+.grid{display:grid;gap:14px}
+
+/* teléfono */
+.phone{width:390px;max-width:100%;background:var(--canvas);border:10px solid #1b1b1b;border-radius:48px;overflow:hidden;display:flex;flex-direction:column;height:780px;position:relative}
+.phone .scr{flex:1;overflow-y:auto;padding:18px 16px 90px;display:flex;flex-direction:column;gap:12px}
+.phone .bnav{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 6px 18px}
+.phone .bnav span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--ink2);font-weight:500}
+.phone .bnav span.on{color:var(--ink)}
+.phone .bnav span.on svg{background:var(--accent);color:var(--on-accent);border-radius:10px;padding:3px;width:30px;height:24px}
+.phone .bnav svg{width:20px;height:20px}
+.cap{font-size:12px;color:var(--ink2);text-align:center;margin-top:8px}
+.qa{display:flex;gap:6px;margin-top:4px}
+.qa button{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:6px 12px;font-size:12px;font-weight:500}
+.confirm{background:var(--ink);color:#fff;border-radius:16px;padding:12px;font-size:12.5px;display:grid;gap:8px}
+.confirm .qa button{background:#fff;color:var(--ink);border:0}
+.confirm .qa button.sec{background:transparent;color:#fff;border:1px solid #555}
+.toast{position:absolute;left:16px;right:16px;bottom:86px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center}
+.toast button{background:none;border:0;color:var(--accent);font-weight:700}
+.note{max-width:1232px;margin:14px auto 0;color:var(--ink2);font-size:12.5px}
+</style>
+
+<div class="ctl">
+  <div class="ctl-top">
+    <div>
+      <h1>Dashboard del coach · vista previa</h1>
+      <p class="sub">Tres direcciones con layouts distintos sobre los mismos datos de ejemplo (equipo de 14 atletas, mesociclo de 4 semanas). Todas en claro y con la misma regla de color.</p>
+    </div>
+    <div class="ctl-row">
+      <div class="seg" role="group" aria-label="Pantalla">
+        <button id="v-home" data-view="home" aria-pressed="true">Inicio</button>
+        <button id="v-rec" data-view="rec" aria-pressed="false">Expediente</button>
+      </div>
+      <div class="seg" role="group" aria-label="Dispositivo">
+        <button id="d-desk" data-dev="desk" aria-pressed="true">Escritorio</button>
+        <button id="d-mob" data-dev="mob" aria-pressed="false">Móvil</button>
+      </div>
+    </div>
+  </div>
+  <div class="opts" role="group" aria-label="Dirección">
+    <button class="opt" id="o-D" data-opt="D" aria-pressed="true" style="grid-column:1/-1">
+      <b><span class="sw" id="d-sw" style="background:#2D62EE"></span>D · Combinada (elegida: acento azul, lista de atletas plegada)</b>
+      <p>Inicio de A con la tabla que alterna a la matriz de la semana de C; Expediente de C (mesociclo arriba, semana como eje) con el selector de atletas de B a la izquierda, plegable.</p>
+      <span class="to" id="acc-pick">Acento: <span class="chips" style="display:inline-flex;vertical-align:middle"><span class="chip" data-acc="A" role="button" tabindex="0">Azul</span><span class="chip" data-acc="B" role="button" tabindex="0">Volt</span><span class="chip" data-acc="C" role="button" tabindex="0">Dorado</span></span></span>
+    </button>
+    <button class="opt" id="o-A" data-opt="A" aria-pressed="false">
+      <b><span class="sw" style="background:#2D62EE"></span>A · Bento fiel</b>
+      <p>Mosaico de tarjetas con números héroe, muy cerca de la referencia. Acento azul de marca.</p>
+      <span class="to">A favor: la más vistosa y fácil de leer. En contra: con 40 atletas la tabla queda abajo y hay más scroll.</span>
+    </button>
+    <button class="opt" id="o-B" data-opt="B" aria-pressed="false">
+      <b><span class="sw" style="background:#D4F56A"></span>B · Centro de mando</b>
+      <p>Lista de atletas siempre visible a la izquierda y el detalle a la derecha (master-detail). Acento volt.</p>
+      <span class="to">A favor: la más rápida para revisar a 40 atletas uno tras otro. En contra: menos espacio para gráficas grandes.</span>
+    </button>
+    <button class="opt" id="o-C" data-opt="C" aria-pressed="false">
+      <b><span class="sw" style="background:#E8B13A"></span>C · Semana primero</b>
+      <p>La semana L–D es el eje: matriz atletas × días y expediente alrededor del calendario. Acento dorado.</p>
+      <span class="to">A favor: se lee como un plan de entrenamiento, que es lo que el coach piensa. En contra: los números de carga quedan en segundo plano.</span>
+    </button>
+  </div>
+  <div class="legend" aria-label="Leyenda">
+    <span><i class="dot" style="background:var(--strength)"></i>Fuerza</span>
+    <span><i class="dot" style="background:var(--swim)"></i>Natación</span>
+    <span><i class="dot" style="background:var(--bike)"></i>Ciclismo</span>
+    <span><i class="dot" style="background:var(--run)"></i>Carrera</span>
+    <span>Zonas <span class="zr"><i style="background:var(--z1)"></i><i style="background:var(--z2)"></i><i style="background:var(--z3)"></i><i style="background:var(--z4)"></i><i style="background:var(--z5)"></i><i style="background:var(--z6)"></i><i style="background:var(--z7)"></i><i style="background:var(--z8)"></i></span> Z1→Z8</span>
+    <span id="lg-states"></span>
+  </div>
+</div>
+
+<div class="stage" id="stage"></div>
+<p class="note">Datos de ejemplo. Carga en ECOs con puntajes provisionales; mientras no exista la tabla del cliente, ese lugar muestra sRPE. Haz clic en un atleta para abrir su expediente.</p>
+
+<script>
+const D={strength:'var(--strength)',swim:'var(--swim)',bike:'var(--bike)',run:'var(--run)'};
+const DN={strength:'Fuerza',swim:'Natación',bike:'Ciclismo',run:'Carrera'};
+const ACC={A:['#2D62EE','#FFFFFF'],B:['#D4F56A','#111111'],C:['#E8B13A','#111111']};
+const DAYS=['L','M','X','J','V','S','D'];
+const TODAY=3; // jueves
+// estado por día: [disciplina, estado]  estados: d=hecho p=pendiente s=saltado m=no hecho r=descanso
+const A=[
+ {n:'Ana Torres',i:'AT',m:'Triatlón sprint',w:'3/4',ph:'Construcción',c:92,e:[402,445],rpe:6.8,ex:6.0,f:'rpe',wk:[['swim','d'],['bike','d'],['run','d'],['strength','p'],['swim','p'],['bike','p'],['r','r']]},
+ {n:'Diego Ramírez',i:'DR',m:'Carrera 10k',w:'2/4',ph:'Base',c:50,e:[180,360],rpe:5.2,ex:5.5,f:'miss',wk:[['run','d'],['strength','m'],['run','m'],['run','p'],['r','r'],['run','p'],['run','p']]},
+ {n:'Lucía Méndez',i:'LM',m:'Natación',w:'4/4',ph:'Descarga',c:100,e:[210,215],rpe:4.9,ex:5.0,f:'comment',wk:[['swim','d'],['swim','d'],['strength','d'],['swim','p'],['swim','p'],['r','r'],['r','r']]},
+ {n:'Sofía Herrera',i:'SH',m:'Duatlón',w:'4/4',ph:'Descarga',c:75,e:[240,300],rpe:5.6,ex:5.5,f:'noplan',wk:[['run','d'],['bike','d'],['r','r'],['run','p'],['bike','p'],['run','p'],['r','r']]},
+ {n:'Mateo Cruz',i:'MC',m:'Ciclismo',w:'1/4',ph:'Base',c:83,e:[300,330],rpe:6.1,ex:6.0,f:'nozones',wk:[['bike','d'],['bike','d'],['strength','d'],['bike','p'],['r','r'],['bike','p'],['bike','p']]},
+ {n:'Valeria Ortiz',i:'VO',m:'Triatlón olímpico',w:'3/4',ph:'Construcción',c:96,e:[520,560],rpe:6.4,ex:6.5,f:null,wk:[['swim','d'],['run','d'],['bike','d'],['swim','p'],['strength','p'],['bike','p'],['run','p']]},
+ {n:'Andrés Vega',i:'AV',m:'Fuerza · Hipertrofia',w:'2/6',ph:'Acumulación',c:100,e:[160,160],rpe:7.5,ex:7.5,f:null,wk:[['strength','d'],['r','r'],['strength','d'],['strength','p'],['r','r'],['strength','p'],['r','r']]},
+ {n:'Camila Ríos',i:'CR',m:'Carrera 21k',w:'3/5',ph:'Específico',c:88,e:[410,440],rpe:6.6,ex:6.5,f:null,wk:[['run','d'],['run','d'],['strength','s'],['run','p'],['run','p'],['r','r'],['run','p']]},
+ {n:'Jorge Salinas',i:'JS',m:'Triatlón sprint',w:'3/4',ph:'Construcción',c:90,e:[380,410],rpe:6.2,ex:6.0,f:null,wk:[['bike','d'],['swim','d'],['run','d'],['swim','p'],['bike','p'],['run','p'],['r','r']]},
+ {n:'Paula Navarro',i:'PN',m:'Calistenia',w:'5/6',ph:'Intensificación',c:100,e:[140,140],rpe:7.2,ex:7.0,f:null,wk:[['strength','d'],['strength','d'],['r','r'],['strength','p'],['strength','p'],['r','r'],['r','r']]},
+ {n:'Iván Paredes',i:'IP',m:'Ciclismo',w:'2/4',ph:'Base',c:80,e:[350,390],rpe:5.9,ex:6.0,f:null,wk:[['bike','d'],['r','r'],['bike','d'],['bike','p'],['strength','p'],['bike','p'],['bike','p']]},
+ {n:'Renata Gil',i:'RG',m:'Natación',w:'2/4',ph:'Base',c:86,e:[260,280],rpe:5.4,ex:5.5,f:null,wk:[['swim','d'],['swim','d'],['swim','d'],['swim','p'],['r','r'],['swim','p'],['r','r']]},
+ {n:'Tomás Aguilar',i:'TA',m:'Duatlón',w:'1/4',ph:'Base',c:78,e:[250,290],rpe:6.0,ex:5.5,f:null,wk:[['run','d'],['bike','s'],['run','d'],['bike','p'],['r','r'],['run','p'],['bike','p']]},
+ {n:'Elena Castro',i:'EC',m:'Carrera 10k',w:'4/4',ph:'Descarga',c:100,e:[200,200],rpe:4.8,ex:5.0,f:null,wk:[['run','d'],['r','r'],['run','d'],['strength','p'],['run','p'],['r','r'],['r','r']]},
+];
+const FLAGS={
+ rpe:{t:'RPE por encima de lo planeado',d:'Rodillo 60′ · 3×8′ Z4: RPE 9, se esperaba 7',ic:'pulse',cta:'Revisar'},
+ miss:{t:'2 sesiones no hechas',d:'Fuerza (martes) y Carrera 45′ Z2 (miércoles)',ic:'alert',cta:'Reprogramar'},
+ comment:{t:'Comentario nuevo',d:'“Me molesta el hombro derecho en los últimos 200 m”',ic:'chat',cta:'Leer'},
+ noplan:{t:'Sin plan la próxima semana',d:'Termina su mesociclo el domingo',ic:'cal',cta:'Planificar'},
+ nozones:{t:'Sin zonas de ciclismo',d:'Sus sesiones muestran Z3 sin rango personal',ic:'zones',cta:'Agregar'},
+};
+const ICONS={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ book:'<path d="M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v15h-7"/>',
+ team:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+ pulse:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+ alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+ zones:'<path d="M4 20V14M9 20V10M14 20V7M19 20V4"/>',
+ arrow:'<path d="M7 17L17 7M9 7h8v8"/>',
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+};
+const ic=(k,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const LOGO=`<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#111" stroke-width="3.5"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="78 200" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" style="font:700 14px var(--f-num);fill:#111">PR</text></svg>`;
+
+// glifo de estado: forma comunica el estado, color la disciplina
+function glyph(d,s,size=18){
+  if(d==='r') return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" role="img" aria-label="Descanso"><path d="M6 10h8" stroke="#B8B8B2" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const c=D[d], lab=DN[d];
+  if(s==='d') return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" role="img" aria-label="${lab}: hecho"><circle cx="10" cy="10" r="8.5" fill="${c}"/><path d="M6.2 10.2l2.5 2.5 5-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if(s==='p') return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" role="img" aria-label="${lab}: pendiente"><circle cx="10" cy="10" r="7.5" fill="#fff" stroke="${c}" stroke-width="2.2"/></svg>`;
+  if(s==='s') return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" role="img" aria-label="${lab}: saltado"><circle cx="10" cy="10" r="7.5" fill="#fff" stroke="${c}" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M7 10h6" stroke="${c}" stroke-width="2" stroke-linecap="round"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" role="img" aria-label="${lab}: no hecho"><circle cx="10" cy="10" r="7.5" fill="#fff" stroke="${c}" stroke-width="2.2"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>`;
+}
+document.getElementById('lg-states').innerHTML=`Estados: ${glyph('swim','d',14)} hecho ${glyph('swim','p',14)} pendiente ${glyph('swim','s',14)} saltado ${glyph('swim','m',14)} no hecho`;
+
+const S={opt:'D',acc:'A',tbl:'list',list:false,view:'home',dev:'desk',sel:0,tab:'Carga',moved:null};
+const flagged=A.filter(a=>a.f);
+const av=a=>`<span class="av">${a.i}</span>`;
+const discs=a=>[...new Set(a.wk.map(x=>x[0]).filter(x=>x!=='r'))];
+const ddots=a=>`<span class="disc">${discs(a).map(d=>`<i class="dot" style="background:${D[d]}" title="${DN[d]}"></i>`).join('')}</span>`;
+const flagPill=a=>a.f?`<span class="flag">${ic(FLAGS[a.f].ic,13)}${FLAGS[a.f].t.split(' ').slice(0,2).join(' ')}</span>`:`<span class="ok">Al día</span>`;
+const meter=v=>`<span class="meter"><i style="width:${v}%"></i></span>`;
+
+function nav(kind){
+  const items=[['home','Inicio'],['users','Atletas'],['cal','Planificación'],['book','Biblioteca'],['team','Equipo']];
+  const on=S.view==='home'?'home':'users';
+  const b=items.map(([k,l])=>`<button class="nav ${k===on?'on':''}" data-go="${k}">${ic(k)}<span>${l}</span></button>`).join('');
+  if(kind==='rail') return `<aside class="rail">${LOGO}<div style="height:10px"></div>${b}</aside>`;
+  if(kind==='top') return `<header class="topnav"><div class="brand">${LOGO}<div>Atleta<small>Demo Resistencia</small></div></div>${b}<span style="flex:1"></span><span class="pill">${ic('search',15)}Buscar atleta</span></header>`;
+  return `<aside class="side"><div class="brand">${LOGO}<div>Atleta<small>Demo Resistencia</small></div></div>${b}<div class="grow"></div><div class="me">${'<span class="av">CR</span>'}<div><b>Coach Resistencia</b><br><span class="muted">14 atletas</span></div></div></aside>`;
+}
+
+/* ---------- piezas de datos ---------- */
+const team={c:Math.round(A.reduce((s,a)=>s+a.c,0)/A.length),e:A.reduce((s,a)=>s+a.e[0],0),ep:A.reduce((s,a)=>s+a.e[1],0)};
+
+function attList(limit){
+  return flagged.slice(0,limit).map(a=>{const f=FLAGS[a.f];return `<div class="att"><span class="ic">${ic(f.ic)}</span><div><p class="t">${a.n} · ${f.t}</p><p class="muted">${f.d}</p></div><button class="go" data-ath="${A.indexOf(a)}">${f.cta}</button></div>`}).join('');
+}
+function athTable(rows){
+  return `<table class="tbl"><thead><tr><th>Atleta</th><th>Semana</th><th>Cumplimiento</th><th class="tab">Carga (ECOs)</th><th>RPE</th><th>Esta semana</th><th>Atención</th></tr></thead><tbody>${
+    rows.map(a=>`<tr class="row" data-ath="${A.indexOf(a)}"><td><div class="who">${av(a)}<div>${a.n}<small>${a.m}</small></div></div></td><td><span class="tab">Sem ${a.w}</span><br><span class="muted" style="font-size:12px">${a.ph}</span></td><td><div style="display:flex;align-items:center;gap:8px">${meter(a.c)}<span class="tab">${a.c} %</span></div></td><td class="tab">${a.e[0]} <span class="muted">/ ${a.e[1]}</span></td><td class="tab">${a.rpe.toFixed(1)}${a.rpe-a.ex>=0.5?' <span class="muted">↑</span>':''}</td><td><span class="glyphs">${a.wk.map(([d,s])=>glyph(d,s,16)).join('')}</span></td><td>${flagPill(a)}</td></tr>`).join('')
+  }</tbody></table>`;
+}
+
+// Expediente: datos de Ana (o del atleta elegido, escalados)
+function rec(a){
+  const k=a.e[1]/445;
+  const weeks=[[420,418],[510,492],[580,a.e[0]/k],[350,0]].map(([p,d])=>[Math.round(p*k),Math.round(d*k)]);
+  return {weeks,
+    zones:[[48,52],[210,186],[95,80],[64,58],[40,44],[18,12],[6,0],[0,0]],
+    daily:a.wk.map(([d,s],i)=>({d,s,v:d==='r'?0:[62,88,74,45,70,96,0][i]})),
+    totals:discs(a).map(d=>({d,h:{swim:'2:10',bike:'3:00',run:'1:35',strength:'1:00'}[d],km:{swim:'6,8',bike:'72',run:'16,4',strength:'—'}[d],n:a.wk.filter(x=>x[0]===d).length}))};
+}
+function chartWeeks(r,w=520,h=200){
+  const max=640,pad=28,bw=58,gap=(w-pad-4*bw)/4;
+  let s=`<svg viewBox="0 0 ${w} ${h+34}" width="100%" role="img" aria-label="Carga por semana del mesociclo, programado contra hecho">`;
+  [0,200,400,600].forEach(v=>{const y=h-v/max*h;s+=`<line x1="${pad}" x2="${w}" y1="${y}" y2="${y}" stroke="#E2E2DD"/><text x="0" y="${y+4}">${v}</text>`});
+  r.weeks.forEach(([p,d],i)=>{
+    const x=pad+gap/2+i*(bw+gap), now=i===2, ph=p/max*h, dh=d/max*h;
+    s+=`<rect class="bar" x="${x}" y="${h-ph}" width="${bw}" height="${ph}" rx="12" fill="${now?'#fff':'#E9E9E5'}" stroke="${now?'#111':'none'}" stroke-dasharray="${now?'4 3':''}" stroke-width="1.5"/>`;
+    if(d) s+=`<rect class="bar" style="animation-delay:${.1+i*.08}s" x="${x+8}" y="${h-dh}" width="${bw-16}" height="${dh}" rx="9" fill="${now?'var(--accent)':'#9A9A93'}"/>`;
+    s+=`<text x="${x+bw/2}" y="${h+18}" text-anchor="middle" style="font-weight:${now?700:400};fill:${now?'#111':'var(--ink2)'}">Sem ${i+1}</text>`;
+    if(now) s+=`<text x="${x+bw/2}" y="${h-ph-8}" text-anchor="middle" style="fill:#111;font-weight:600">${d} / ${p}</text>`;
+    if(i===3) s+=`<text x="${x+bw/2}" y="${h+31}" text-anchor="middle" style="font-size:10px">descarga</text>`;
+  });
+  return s+'</svg>';
+}
+function lollis(r,w=300,h=150){
+  const max=100,step=w/7;let s=`<svg viewBox="0 0 ${w} ${h+22}" width="100%" role="img" aria-label="Carga diaria de la semana">`;
+  r.daily.forEach((o,i)=>{const x=step*i+step/2;
+    s+=`<line x1="${x}" x2="${x}" y1="${h}" y2="12" stroke="#EFEFEB" stroke-width="6" stroke-linecap="round"/>`;
+    if(o.d!=='r'){const y=h-o.v/max*(h-14);s+=`<line class="lol" x1="${x}" x2="${x}" y1="${h}" y2="${y}" stroke="${o.s==='d'?D[o.d]:'#CFCFC9'}" stroke-width="2"/><g class="lol" transform="translate(${x-9} ${y-9})">${glyph(o.d,o.s,18)}</g>`}
+    s+=`<text x="${x}" y="${h+18}" text-anchor="middle" style="font-weight:${i===TODAY?700:400};fill:${i===TODAY?'#111':'var(--ink2)'}">${DAYS[i]}</text>`});
+  return s+'</svg>';
+}
+function zonesBlock(r){
+  const max=220;
+  return `<div class="grid" style="gap:7px">${r.zones.map(([p,d],i)=>`<div class="zrow"><b>Z${i+1}</b><div class="ztrack">${p?`<span class="p" style="width:${p/max*100}%"></span>`:''}${d?`<span class="d" style="width:${d/max*100}%;background:var(--z${i+1})"></span>`:''}</div><span class="tab muted">${d} / ${p} min</span></div>`).join('')}</div><p class="cmp" style="margin:0">Barra de color: hecho · contorno punteado: programado</p>`;
+}
+function totals(r){return `<div class="tot" style="grid-template-columns:repeat(4,1fr)">${r.totals.map(t=>`<div><small><i class="dot" style="background:${D[t.d]}"></i>${DN[t.d]}</small><b>${t.h}</b><small>${t.km}${t.km!=='—'?' km':''} · ${t.n} ses.</small></div>`).join('')}</div>`}
+const voice=a=>`<div class="voice">“El rodillo del martes se me hizo muy pesado, creo que dormí poco. El nado de hoy salió fluido.”<footer><span>${a.n.split(' ')[0]} · jueves 7:40</span><span>RPE 9 en Rodillo 60′</span><span>RPE 5 en Natación 2.400 m</span></footer></div>`;
+const tabsHtml=()=>`<div class="tabs" role="tablist">${['Carga','Volumen','Intensidad','Cumplimiento'].map(t=>`<button role="tab" class="${S.tab===t?'on':''}" data-tab="${t}">${t}</button>`).join('')}</div>`;
+const recHead=a=>`<div class="head"><div><p class="eyebrow">Atletas › Expediente</p><h2 class="title">${a.n}</h2><p class="muted" style="margin:6px 0 0">${a.m} · Mesociclo “Construcción sprint” · Sem ${a.w} · Meta: 15 mar</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill">${ic('cal',15)}25 nov – 1 dic</span><span class="pill dark">Ver plan<span class="arr">${ic('arrow',15)}</span></span></div></div><div class="rtabs"><span class="on">Semana</span><span>Plan</span><span>Zonas</span><span>Historial</span></div>`;
+const heroC=(a,cls='')=>`<div class="card ${cls}"><h3><span class="lbl">Cumplimiento</span><span class="delta down">↓ 4 pts</span></h3><div class="hero num">${a.c}<small>%</small></div><span class="cmp">6 de 7 sesiones a tiempo · semana pasada 96 %</span></div>`;
+const heroR=a=>`<div class="card"><h3><span class="lbl">RPE medio</span><span class="delta">esperado ${a.ex.toFixed(1)}</span></h3><div class="hero num">${a.rpe.toFixed(1)}</div><span class="cmp">${a.rpe>a.ex?'Por encima de lo planeado: revisar intensidad':'En línea con lo planeado'}</span></div>`;
+const heroE=a=>`<div class="card"><h3><span class="lbl">Carga semana</span><span class="delta up">↑ 8 %</span></h3><div class="hero num">${a.e[0]}<small> ECOs</small></div><span class="cmp">de ${a.e[1]} programados · sRPE 2.310</span></div>`;
+
+/* ---------- opción A: bento ---------- */
+function A_home(){
+  return `${nav('side')}<main class="main">
+  <div class="head"><div><p class="eyebrow">Jueves 28 de noviembre</p><h2 class="title">Inicio</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill">${ic('cal',15)}Esta semana</span><span class="pill dark">Planificar<span class="arr">${ic('arrow',15)}</span></span></div></div>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card tint"><h3><span class="lbl">Te necesitan hoy</span>${ic('alert',16)}</h3><div class="hero num">${flagged.length}</div><span class="cmp">de 14 atletas</span></div>
+    <div class="card"><h3><span class="lbl">Cumplimiento del equipo</span><span class="delta up">↑ 3 pts</span></h3><div class="hero num">${team.c}<small>%</small></div><span class="cmp">semana pasada 82 %</span></div>
+    <div class="card"><h3><span class="lbl">Carga hecha</span><span class="delta">${Math.round(team.e/team.ep*100)} % del plan</span></h3><div class="hero num">${team.e.toLocaleString('es-MX')}</div><span class="cmp">de ${team.ep.toLocaleString('es-MX')} ECOs programados</span></div>
+    <div class="card"><h3><span class="lbl">RPE medio</span><span class="delta">esperado 6.0</span></h3><div class="hero num">6.0</div><span class="cmp">2 atletas por encima de lo planeado</span></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1.25fr 1fr">
+    <div class="card"><h3><span class="lbl"><i class="sq" style="background:var(--accent)"></i>¿Quién te necesita hoy?</span><span class="muted" style="font-weight:400">${flagged.length} pendientes</span></h3><div>${attList(5)}</div></div>
+    <div class="card"><h3><span class="lbl"><i class="sq"></i>Cumplimiento por atleta</span><span class="muted" style="font-weight:400">de menor a mayor</span></h3>${cmpBars()}</div>
+  </div>
+  <div class="card"><h3><span class="lbl"><i class="sq"></i>Atletas</span><span class="chips"><span class="chip on">Todos 14</span><span class="chip">Con pendientes ${flagged.length}</span><span class="chip">Resistencia</span><span class="chip">Fuerza</span></span></h3>${athTable(A)}</div>
+  </main>`;
+}
+function cmpBars(){
+  const rows=[...A].sort((x,y)=>x.c-y.c).slice(0,8);
+  return `<div class="grid" style="gap:8px">${rows.map(a=>`<div style="display:grid;grid-template-columns:120px 1fr 44px;gap:10px;align-items:center;font-size:12.5px;cursor:pointer" data-ath="${A.indexOf(a)}"><span>${a.n}</span><span style="height:12px;background:var(--soft);border-radius:6px;overflow:hidden"><i class="bar" style="display:block;height:100%;width:${a.c}%;background:${a.c<70?'var(--accent)':'#9A9A93'};border-radius:6px;transform-origin:left"></i></span><b class="tab" style="text-align:right">${a.c} %</b></div>`).join('')}</div><p class="cmp" style="margin:0">En color, quien va por debajo del 70 %.</p>`;
+}
+function A_rec(){
+  const a=A[S.sel],r=rec(a);
+  return `${nav('side')}<main class="main">${recHead(a)}
+  <div class="grid" style="grid-template-columns:1.6fr 1fr 1fr">
+    <div class="card" style="grid-row:span 2"><h3><span class="lbl"><i class="sq" style="background:var(--accent)"></i>Carga por semana del mesociclo</span>${tabsHtml()}</h3>${chartWeeks(r)}<p class="cmp" style="margin:0">Gris claro: programado · relleno: hecho · semana actual en color. sRPE disponible como dato secundario.</p></div>
+    ${heroC(a,'tint')}${heroR(a)}
+    <div class="card" style="grid-column:span 2"><h3><span class="lbl">Totales de la semana</span><span class="muted" style="font-weight:400">horas · km · sesiones</span></h3>${totals(r)}</div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr 1.2fr">
+    <div class="card"><h3><span class="lbl">Distribución por zona</span><span class="muted" style="font-weight:400">minutos</span></h3>${zonesBlock(r)}</div>
+    <div class="card"><h3><span class="lbl">Carga diaria</span>${heroE(a).match(/↑ 8 %/)?'<span class="delta up">↑ 8 %</span>':''}</h3>${lollis(r)}<p class="cmp" style="margin:0">Relleno: hecho · hueco: pendiente · color: disciplina</p></div>
+    <div class="card"><h3><span class="lbl">La voz del atleta</span>${ic('chat',16)}</h3>${voice(a)}<div class="qa"><button>Responder</button><button>Ajustar próxima sesión</button></div></div>
+  </div></main>`;
+}
+
+/* ---------- opción B: centro de mando ---------- */
+function B_list(){
+  const fl=A.filter(a=>a.f), rest=A.filter(a=>!a.f);
+  const row=a=>`<button class="lrow ${S.view==='rec'&&A.indexOf(a)===S.sel?'sel':''}" data-ath="${A.indexOf(a)}">${av(a)}<span><span class="nm">${a.n}</span><small>${a.m} · Sem ${a.w}</small></span><span style="text-align:right"><b class="tab">${a.c} %</b><br>${a.f?`<span class="flag" style="padding:1px 7px;font-size:11px">${ic(FLAGS[a.f].ic,11)}</span>`:`<span class="glyphs">${a.wk.slice(0,4).map(([d,s])=>glyph(d,s,11)).join('')}</span>`}</span></button>`;
+  return `<section class="list" aria-label="Atletas"><div style="display:flex;gap:8px;padding:0 6px 8px;align-items:center"><span class="pill" style="flex:1">${ic('search',15)}<span class="muted">Buscar atleta</span></span><span class="pill">Orden: atención</span></div><div class="lsec">Necesitan atención · ${fl.length}</div>${fl.map(row).join('')}<div class="lsec">Al día · ${rest.length}</div>${rest.map(row).join('')}</section>`;
+}
+function B_home(){
+  const groups=[['Requieren decisión',['miss','rpe','noplan']],['Para leer o completar',['comment','nozones']]];
+  return `${nav('rail')}<main class="main"><div class="head"><div><p class="eyebrow">Jueves 28 de noviembre</p><h2 class="title">Inicio</h2></div><div class="chips"><span class="chip on">${team.c} % cumplimiento</span><span class="chip">${team.e.toLocaleString('es-MX')} / ${team.ep.toLocaleString('es-MX')} ECOs</span><span class="chip">RPE 6.0</span></div></div>
+  <div class="cmd">${B_list()}<section class="grid" style="align-content:start">
+    <div class="card"><h3><span class="lbl">Bandeja de hoy</span><span class="pill acc" style="padding:4px 12px">${flagged.length} pendientes</span></h3>
+    ${groups.map(([g,ks])=>`<div><p class="lsec" style="padding-left:0">${g}</p>${flagged.filter(a=>ks.includes(a.f)).map(a=>{const f=FLAGS[a.f];return `<div class="att"><span class="ic">${ic(f.ic)}</span><div><p class="t">${a.n} · ${f.t}</p><p class="muted">${f.d}</p></div><button class="go" data-ath="${A.indexOf(a)}">${f.cta}</button></div>`}).join('')}</div>`).join('')}</div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card"><h3><span class="lbl">Semana del equipo</span></h3>${teamDaily()}</div>
+      <div class="card"><h3><span class="lbl">Fases del mesociclo</span></h3>${phases()}</div>
+    </div></section></div></main>`;
+}
+function teamDaily(){
+  const vals=DAYS.map((_,i)=>{let d=0,t=0;A.forEach(a=>{if(a.wk[i][0]!=='r'){t++;if(a.wk[i][1]==='d')d++}});return [d,t]});
+  const w=300,h=120,step=w/7;let s=`<svg viewBox="0 0 ${w} ${h+20}" width="100%" role="img" aria-label="Sesiones hechas por día">`;
+  vals.forEach(([d,t],i)=>{const x=step*i+8,bw=step-16,th=t/14*h,dh=d/14*h;s+=`<rect x="${x}" y="${h-th}" width="${bw}" height="${th}" rx="7" fill="#EFEFEB"/>`;if(dh)s+=`<rect class="bar" x="${x}" y="${h-dh}" width="${bw}" height="${dh}" rx="7" fill="${i===TODAY?'#111':'#9A9A93'}"/>`;s+=`<text x="${x+bw/2}" y="${h+15}" text-anchor="middle">${DAYS[i]}</text>`});
+  return s+`</svg><p class="cmp" style="margin:0">Sesiones hechas sobre programadas, por día</p>`;
+}
+function phases(){
+  const p={};A.forEach(a=>p[a.ph]=(p[a.ph]||0)+1);
+  return `<div class="grid" style="gap:8px">${Object.entries(p).map(([k,v])=>`<div style="display:grid;grid-template-columns:110px 1fr 24px;gap:8px;align-items:center;font-size:12.5px"><span>${k}</span><span style="height:10px;background:var(--soft);border-radius:5px"><i style="display:block;height:100%;width:${v/14*100*2.2}%;max-width:100%;background:#111;border-radius:5px"></i></span><b class="tab">${v}</b></div>`).join('')}</div>`;
+}
+function B_rec(){
+  const a=A[S.sel],r=rec(a);
+  return `${nav('rail')}<main class="main"><div class="cmd" style="grid-template-columns:340px 1fr">${B_list()}<section class="grid" style="align-content:start;gap:12px">${recHead(a)}
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:12px">${heroC(a)}${heroR(a)}${heroE(a)}</div>
+  <div class="card"><h3><span class="lbl">Carga por semana del mesociclo</span>${tabsHtml()}</h3>${chartWeeks(r,640,150)}</div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
+    <div class="card"><h3><span class="lbl">Carga diaria</span></h3>${lollis(r,300,110)}</div>
+    <div class="card"><h3><span class="lbl">Distribución por zona</span></h3>${zonesBlock(r)}</div>
+    <div class="card" style="grid-column:span 2"><h3><span class="lbl">La voz del atleta</span></h3>${voice(a)}</div>
+  </div></section></div></main>`;
+}
+
+/* ---------- opción C: semana primero ---------- */
+function C_home(){
+  return `<div class="col">${nav('top')}<main class="main">
+  <div class="head"><div><p class="eyebrow">Semana del 25 nov al 1 dic</p><h2 class="title">Inicio</h2></div><div style="display:flex;gap:8px"><span class="pill">‹ Semana anterior</span><span class="pill dark">Siguiente semana<span class="arr">${ic('arrow',15)}</span></span></div></div>
+  <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px">${flagged.map(a=>{const f=FLAGS[a.f];return `<button class="card" data-ath="${A.indexOf(a)}" style="flex:0 0 230px;border:0;text-align:left;padding:14px 16px;gap:6px;${a.f==='miss'||a.f==='rpe'?'background:var(--accent);color:var(--on-accent)':''}"><span style="display:flex;gap:8px;align-items:center;font-weight:600">${ic(f.ic,16)}${f.t}</span><span style="font-size:12.5px">${a.n}</span><span style="font-size:12px;opacity:.85">${f.d}</span></button>`}).join('')}</div>
+  <div class="card"><h3><span class="lbl">Atletas × días</span><span class="chips"><span class="chip on">Todos</span><span class="chip">Triatlón</span><span class="chip">Carrera</span><span class="chip">Natación</span><span class="chip">Fuerza</span></span></h3>
+  ${matrix()}</div></main></div>`;
+}
+function matrix(){
+  return `<table class="mx"><thead><tr><th>Atleta</th>${DAYS.map((d,i)=>`<th class="${i===TODAY?'today':''}" style="border-radius:10px 10px 0 0">${d}<br><span style="font-size:11px">${25+i>30?25+i-30:25+i}</span></th>`).join('')}<th>Hecho</th><th>Carga</th></tr></thead><tbody>
+  ${A.map(a=>`<tr class="row" data-ath="${A.indexOf(a)}"><td><div class="who">${av(a)}<div>${a.n}<small>${a.m} · Sem ${a.w}</small></div></div></td>${a.wk.map(([d,s],i)=>`<td class="${i===TODAY?'today':''}">${glyph(d,s,20)}</td>`).join('')}<td class="tab"><b>${a.c} %</b></td><td class="tab">${a.e[0]}<span class="muted"> / ${a.e[1]}</span></td></tr>`).join('')}
+  </tbody></table>`;
+}
+function C_rec(){
+  const a=A[S.sel],r=rec(a);
+  const SES={swim:['Natación 2.400 m','Z2 · técnica, 8×100'],bike:['Rodillo 60′','3×8′ Z4 · rec 4′ Z1'],run:['Carrera 45′','Z2 · cadencia'],strength:['Fuerza · Tren inferior','5 ejercicios · 40′']};
+  return `<div class="col">${nav('top')}<main class="main">${recHead(a)}
+  <div class="meso">${r.weeks.map(([p,d],i)=>`<div class="mw ${i===2?'now':''}"><span class="muted">Sem ${i+1} · ${['Base','Carga','Carga','Descarga'][i]}</span><b>${d||'—'}<span style="font-size:14px;font-weight:500"> / ${p} ECOs</span></b><span class="muted">${i<2?'completa':i===2?'en curso':'próxima'}</span></div>`).join('')}</div>
+  <div class="grid" style="grid-template-columns:1fr 300px;align-items:start">
+    <div class="days">${a.wk.map(([d,s],i)=>`<div class="day ${i===TODAY?'today':''}"><h4><span>${DAYS[i]} ${25+i>30?25+i-30:25+i}</span>${i===TODAY?'<b style="color:#111">Hoy</b>':''}</h4>${d==='r'?'<span class="muted" style="font-size:12px">Descanso</span>':`<div class="ses" style="--c:${D[d]}"><span style="display:flex;justify-content:space-between;align-items:center"><b>${SES[d][0]}</b>${glyph(d,s,14)}</span><span class="muted">${SES[d][1]}</span>${s==='d'?`<span>RPE ${[6,9,5][i]||6}</span>`:''}</div>`}${i===1?`<div class="ses" style="--c:var(--strength)"><span style="display:flex;justify-content:space-between"><b>Core</b>${glyph('strength','d',14)}</span><span class="muted">15′</span></div>`:''}</div>`).join('')}</div>
+    <div class="grid" style="gap:12px">${heroC(a)}${heroR(a)}<div class="card"><h3><span class="lbl">Por zona</span></h3>${zonesBlock(r)}</div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1.3fr 1fr"><div class="card"><h3><span class="lbl">Totales de la semana</span></h3>${totals(r)}</div><div class="card"><h3><span class="lbl">La voz del atleta</span></h3>${voice(a)}</div></div>
+  </main></div>`;
+}
+
+/* ---------- opción D: combinada ---------- */
+function D_home(){
+  const tbl=S.tbl==='list'?athTable(A):matrix();
+  return A_home().replace(/<div class="card"><h3><span class="lbl"><i class="sq"><\/i>Atletas<\/span>[\s\S]*<\/main>$/,
+   `<div class="card"><h3><span class="lbl"><i class="sq"></i>Atletas</span><span style="display:flex;gap:8px;flex-wrap:wrap"><span class="chips"><span class="chip on">Todos 14</span><span class="chip">Con pendientes ${flagged.length}</span></span><span class="seg"><button data-tbl="list" aria-pressed="${S.tbl==='list'}">Lista</button><button data-tbl="week" aria-pressed="${S.tbl==='week'}">Semana</button></span></span></h3>${tbl}</div></main>`);
+}
+function weekDays(a,compact){
+  const SES={swim:['Natación 2.400 m','Z2 · técnica, 8×100'],bike:['Rodillo 60′','3×8′ Z4 · rec 4′ Z1'],run:['Carrera 45′','Z2 · cadencia'],strength:['Fuerza · Tren inferior','5 ejercicios · 40′']};
+  return `<div lang="es" class="days ${compact?'compact':''}">${a.wk.map(([d,s],i)=>`<div class="day ${i===TODAY?'today':''}"><h4><span>${DAYS[i]} ${25+i>30?25+i-30:25+i}</span>${i===TODAY?'<b style="color:#111">Hoy</b>':''}</h4>${d==='r'?'<span class="muted" style="font-size:12px">Descanso</span>':`<div class="ses" style="--c:${D[d]}"><span style="display:flex;justify-content:space-between;gap:4px;align-items:flex-start"><b>${SES[d][0]}</b>${glyph(d,s,14)}</span><span class="muted">${SES[d][1]}</span>${s==='d'?`<span>RPE ${[6,9,5][i]||6}</span>`:''}</div>`}${i===1?`<div class="ses" style="--c:var(--strength)"><span style="display:flex;justify-content:space-between"><b>Core</b>${glyph('strength','d',14)}</span><span class="muted">15′</span></div>`:''}</div>`).join('')}</div>`;
+}
+function D_rec(){
+  const a=A[S.sel],r=rec(a);
+  const list=S.list?B_list().replace('<section class="list"','<section class="list" style="width:250px;flex:none;align-self:flex-start"'):'';
+  const meso=`<div class="meso">${r.weeks.map(([p,d],i)=>`<div class="mw ${i===2?'now':''}"><span class="muted">Sem ${i+1} · ${['Base','Carga','Carga','Descarga'][i]}</span><b>${d||'—'}<span style="font-size:14px;font-weight:500"> / ${p} ECOs</span></b><span class="muted">${i<2?'completa':i===2?'en curso':'próxima'}</span></div>`).join('')}</div>`;
+  return `${nav('side')}<div style="flex:1;display:flex;min-width:0;padding:26px 0 26px 18px;gap:16px">${list}
+  <main class="main" style="padding:0 24px 0 0">
+    <div><button class="pill" data-list="1">${S.list?'‹ Ocultar atletas':'› Mostrar atletas'}</button></div>
+    ${recHead(a)}${meso}
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:12px">${heroC(a,'tint')}${heroR(a)}${heroE(a)}</div>
+    ${weekDays(a,true)}
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
+      <div class="card"><h3><span class="lbl">Distribución por zona</span><span class="muted" style="font-weight:400">minutos</span></h3>${zonesBlock(r)}</div>
+      <div class="grid" style="gap:12px;align-content:start"><div class="card"><h3><span class="lbl">Totales de la semana</span></h3>${totals(r).replace('repeat(4,1fr)','repeat(2,1fr)')}</div><div class="card"><h3><span class="lbl">La voz del atleta</span></h3>${voice(a)}</div></div>
+    </div>
+  </main></div>`;
+}
+
+/* ---------- móvil ---------- */
+function bnav(on){return `<nav class="bnav">${[['home','Inicio'],['users','Atletas'],['chat','Mensajes'],['team','Más']].map(([k,l])=>`<span class="${k===on?'on':''}">${ic(k)}${l}</span>`).join('')}</nav>`}
+function M_home(){
+  return `<div><div class="phone"><div class="scr">
+  <div><p class="eyebrow">Jueves 28 nov</p><h2 class="title" style="font-size:34px">Inicio</h2></div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div class="card tint" style="padding:14px"><span style="font-size:12px">Te necesitan</span><div class="hero num" style="font-size:48px">${flagged.length}</div></div><div class="card" style="padding:14px"><span class="muted" style="font-size:12px">Cumplimiento</span><div class="hero num" style="font-size:48px">${team.c}<small style="font-size:20px">%</small></div></div></div>
+  <div class="card" style="padding:14px 16px;gap:0"><h3>Pendientes</h3>${attList(5)}</div>
+  <div class="card" style="padding:14px 16px;gap:8px"><h3>Atletas</h3>${A.slice(5,10).map(a=>`<div class="who" style="justify-content:space-between;font-size:13px"><span class="who">${av(a)}<span>${a.n}<small>${a.m}</small></span></span><b class="tab">${a.c} %</b></div>`).join('')}</div>
+  </div>${bnav('home')}</div><p class="cap">Inicio: pendientes primero</p></div>`;
+}
+function M_rec(){
+  const a=A[S.sel],r=rec(a);
+  const moved=S.moved;
+  const todayCard=moved==='cancel'?`<div class="card" style="padding:14px"><span class="muted">Hoy: sesión cancelada</span></div>`:`<div class="card" style="padding:14px 16px;gap:8px"><h3><span class="lbl">Hoy · ${moved==='move'?'movida al viernes':'jueves'}</span>${glyph('strength','p',16)}</h3><b>Fuerza · Tren inferior</b><span class="muted" style="font-size:12.5px">5 ejercicios · 40′ · sin empezar</span>${S.confirm?`<div class="confirm"><span>${S.confirm==='move'?'¿Mover la sesión de hoy al viernes? Ana recibe un aviso.':'¿Cancelar la sesión de hoy? Ana recibe un aviso.'}</span><div class="qa"><button data-qa="ok">${S.confirm==='move'?'Mover':'Cancelar sesión'}</button><button class="sec" data-qa="no">Volver</button></div></div>`:moved?'':`<div class="qa"><button data-qa="move">Mover al viernes</button><button data-qa="cancel">Cancelar</button></div>`}</div>`;
+  return `<div><div class="phone"><div class="scr">
+  <p class="eyebrow" style="margin:0">‹ Atletas</p><div><h2 class="title" style="font-size:32px">${a.n}</h2><p class="muted" style="margin:4px 0 0;font-size:12.5px">${a.m} · Sem ${a.w}</p></div>
+  ${todayCard}
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${heroC(a).replace('class="card ','class="card " style="padding:14px" ').replace('hero num','hero num" style="font-size:44px')}${heroR(a).replace('class="card"','class="card" style="padding:14px"').replace('hero num','hero num" style="font-size:44px')}</div>
+  <div class="card" style="padding:14px 16px"><h3>Semana</h3>${lollis(r,320,100)}</div>
+  <div class="card" style="padding:14px 16px"><h3>La voz del atleta</h3>${voice(a)}</div>
+  </div>${moved?`<div class="toast"><span>${moved==='move'?'Sesión movida al viernes':'Sesión cancelada'}</span><button data-qa="undo">Deshacer</button></div>`:''}${bnav('users')}</div><p class="cap">Expediente en solo lectura + acciones rápidas</p></div>`;
+}
+
+/* ---------- render ---------- */
+const stage=document.getElementById('stage');
+function render(){
+  const [acc,on]=ACC[S.opt==='D'?S.acc:S.opt];document.getElementById('d-sw').style.background=ACC[S.acc][0];document.querySelectorAll('[data-acc]').forEach(c=>c.classList.toggle('on',c.dataset.acc===S.acc));
+  document.documentElement.style.setProperty('--accent',acc);
+  document.documentElement.style.setProperty('--on-accent',on);
+  document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.opt===S.opt));
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
+  document.querySelectorAll('[data-dev]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dev===S.dev));
+  if(S.dev==='mob'){stage.innerHTML=`<div class="phones">${M_home()}${M_rec()}</div>`;return}
+  const f={D:[D_home,D_rec],A:[A_home,A_rec],B:[B_home,B_rec],C:[C_home,C_rec]}[S.opt][S.view==='home'?0:1];
+  stage.innerHTML=`<div class="app">${f()}</div>`;
+}
+document.addEventListener('click',e=>{
+  const ac=e.target.closest('[data-acc]');if(ac){S.opt='D';S.acc=ac.dataset.acc;render();return}
+  const t=e.target.closest('[data-tbl],[data-list],[data-opt],[data-view],[data-dev],[data-ath],[data-tab],[data-go],[data-qa]');if(!t)return;
+  if(t.dataset.tbl){S.tbl=t.dataset.tbl}
+  else if(t.dataset.list){S.list=!S.list}
+  else if(t.dataset.opt){S.opt=t.dataset.opt}
+  else if(t.dataset.view){S.view=t.dataset.view}
+  else if(t.dataset.dev){S.dev=t.dataset.dev}
+  else if(t.dataset.ath!==undefined){S.sel=+t.dataset.ath;S.view='rec';S.moved=null;S.confirm=null}
+  else if(t.dataset.tab){S.tab=t.dataset.tab}
+  else if(t.dataset.go){S.view=t.dataset.go==='home'?'home':'rec'}
+  else if(t.dataset.qa){const q=t.dataset.qa;if(q==='move'||q==='cancel')S.confirm=q;else if(q==='ok'){S.moved=S.confirm;S.confirm=null}else if(q==='no')S.confirm=null;else if(q==='undo')S.moved=null}
+  render();
+});
+render();
+</script>

@@ -1,0 +1,267 @@
+<title>Línea de temporada</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: controles arriba; escenario de 1200px con la app. Solo claro; mismo sistema del dashboard (acento azul).
+   Fases en una rampa de grises (más oscuro = más cerca de competir): el color queda para disciplinas, zonas y la competencia A. */
+:root{
+  color-scheme:light;
+  --canvas:#EEEEEC;--card:#FFFFFF;--ink:#111111;--ink2:#56564F;--line:#E2E2DD;--soft:#F5F5F3;
+  --strength:#7B3FC4;--swim:#0B8EA0;--bike:#D02F6B;--run:#E0601E;
+  --z1:#C6DDF0;--z2:#8EBFE3;--z3:#E5D77E;--z4:#F3B95F;--z5:#EE8A48;--z6:#DD5F37;--z7:#BF3A2F;--z8:#8A1C2B;
+  --ph-tr:#F1F1EE;--ph-ba:#DDDDD7;--ph-co:#BDBDB5;--ph-es:#8F8F87;--ph-pp:#5C5C56;--ph-cp:#111111;
+  --accent:#2D62EE;--on-accent:#FFFFFF;
+  --f-ui:"Inter",ui-sans-serif,system-ui,sans-serif;--f-num:"Barlow Condensed","Arial Narrow",sans-serif;
+  --r-card:24px;--r-pill:999px;
+}
+*{box-sizing:border-box}
+body{background:var(--canvas);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.muted{color:var(--ink2)}.tab{font-variant-numeric:tabular-nums}
+.ctl{max-width:1232px;margin:0 auto 16px;display:grid;gap:14px}
+.ctl-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.ctl h1{font-family:var(--f-num);font-weight:700;font-size:34px;line-height:1;margin:0}
+.ctl .sub{color:var(--ink2);margin:4px 0 0;max-width:70ch}
+.seg{display:inline-flex;background:var(--card);border-radius:var(--r-pill);padding:4px;gap:2px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:var(--r-pill);font-weight:500;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.opt{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:14px 16px;text-align:left;display:grid;gap:6px}
+.opt[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt b{font-size:15px}.opt p{margin:0;color:var(--ink2);font-size:13px}.opt .to{font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12.5px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:22px;height:10px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.08)}
+.stage{max-width:1232px;margin:0 auto;overflow-x:auto;border-radius:28px}
+.app{width:1200px;min-height:760px;background:var(--canvas);border:1px solid var(--line);border-radius:28px;display:flex;overflow:hidden;margin:0 auto}
+.side{width:196px;flex:none;background:var(--card);padding:22px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line)}
+.side.compact{width:68px;padding:22px 10px;align-items:center}.side.compact .brand div,.side.compact .nav span{position:absolute;left:-9999px}.side.compact .nav{justify-content:center;width:44px;padding:10px}.side.compact .brand{padding:0 0 18px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px;font-weight:700}
+.brand small{display:block;font-weight:500;color:var(--ink2);font-size:12px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-pill);color:var(--ink2);font-weight:500;border:0;background:none;width:100%;text-align:left}
+.nav.on{background:var(--ink);color:#fff}.nav svg{width:18px;height:18px}
+.main{flex:1;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.eyebrow{color:var(--ink2);font-size:13px;margin:0 0 2px}
+.title{font-family:var(--f-num);font-weight:600;font-size:38px;line-height:1;margin:0}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-pill);background:var(--card);border:1px solid var(--line);padding:8px 14px;font-weight:500;font-size:13px}
+.pill.dark{background:var(--ink);color:#fff;border-color:var(--ink);padding:6px 6px 6px 16px}
+.pill.dark .arr{width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center}
+.card{background:var(--card);border-radius:var(--r-card);padding:18px 20px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:var(--r-pill);padding:3px 10px;background:var(--soft);color:var(--ink2)}
+.badge.a{background:var(--accent);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--card);border-radius:20px;padding:14px 16px;display:grid;gap:2px}
+.kpi b{font-family:var(--f-num);font-size:34px;font-weight:600;line-height:1}
+.kpi span{font-size:12.5px;color:var(--ink2)}
+.kpi.acc{background:var(--accent);color:#fff}.kpi.acc span{color:#fff;opacity:.85}
+
+/* línea horizontal */
+.tl svg text{font-family:var(--f-ui);font-size:11px;fill:var(--ink2)}
+.tl svg .lane{font-size:12px;font-weight:600;fill:var(--ink)}
+.hit{cursor:pointer}
+.hit:hover{opacity:.85}
+
+/* vertical (C) */
+.vt{display:grid;grid-template-columns:72px 1fr 300px;gap:0 16px}
+.vt .mo{font-family:var(--f-num);font-size:20px;font-weight:600;padding-top:10px;border-top:1px solid var(--line)}
+.vt .mo.now{color:var(--accent)}
+.vt .blocks{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.vt .side2{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px;align-content:start}
+.mblk{border-radius:16px;padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12.5px;border:0;text-align:left;width:100%}
+.mblk b{font-size:13.5px}
+.ev{display:flex;gap:8px;align-items:center;font-size:12.5px;background:var(--card);border-radius:12px;padding:8px 10px;border:0;text-align:left;width:100%}
+
+/* panel */
+.panel{width:380px;flex:none;background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.panel .ph{padding:18px 20px 12px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.panel .pb{padding:14px 20px;display:grid;gap:14px;align-content:start;flex:1}
+.panel .pf{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{border:0;background:var(--soft);border-radius:50%;width:30px;height:30px;display:grid;place-items:center}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:var(--r-pill);padding:8px 16px;font-weight:600;font-size:13px}
+.btn.pri{background:var(--accent);color:#fff;border-color:transparent}
+.ztbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.ztbl th{text-align:left;color:var(--ink2);font-weight:500;font-size:11.5px;padding:5px 4px;border-bottom:1px solid var(--line)}
+.ztbl td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.ztbl .new{font-weight:700}
+.zc{display:inline-block;font-size:11px;font-weight:700;border-radius:var(--r-pill);padding:1px 8px;color:#111}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.res div{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:12px;color:var(--ink2)}
+.res b{display:block;font-family:var(--f-num);font-size:26px;color:var(--ink);font-weight:600;line-height:1.1}
+.done{background:#E4F3E8;color:#14612F;border-radius:14px;padding:10px 12px;font-size:12.5px}
+.note{max-width:1232px;margin:14px auto 0;color:var(--ink2);font-size:12.5px}
+</style>
+
+<div class="ctl">
+  <div class="ctl-top">
+    <div>
+      <h1>Línea de temporada · vista previa</h1>
+      <p class="sub">Temporada 2026–27 (septiembre a julio). La vista de equipo es común; las tres opciones cambian la temporada del atleta. Haz clic en un test (◆) para ver la propuesta de zonas nuevas, o en un atleta del equipo para abrir su temporada.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Vista">
+      <button id="v-team" data-view="team" aria-pressed="false">Equipo</button>
+      <button id="v-ath" data-view="ath" aria-pressed="true">Atleta</button>
+    </div>
+  </div>
+  <div class="opts" role="group" aria-label="Dirección">
+    <button class="opt" id="o-A" data-opt="A" aria-pressed="true"><b>A · Carriles</b><p>Filas fijas: Fases, Mesociclos, Competencias, Tests y Carga, sobre un mismo eje de semanas. La versión limpia de AIYM.</p><span class="to">A favor: cada tipo de dato tiene su lugar y el coach de AIYM lo reconoce. En contra: la carga queda chica, como una fila más.</span></button>
+    <button class="opt" id="o-B" data-opt="B" aria-pressed="false"><b>B · Carga protagonista</b><p>La gráfica de carga semanal (programada y hecha) ocupa el centro; las fases son bandas de fondo y las competencias banderas encima.</p><span class="to">A favor: se ve la periodización como una forma, con subidas, descargas y afinamiento. En contra: los nombres de los mesociclos quedan en una fila delgada.</span></button>
+    <button class="opt" id="o-C" data-opt="C" aria-pressed="false"><b>C · Temporada vertical</b><p>Meses hacia abajo, como un documento: bloques de mesociclo con sus números y los eventos de cada mes a la derecha.</p><span class="to">A favor: se lee de corrido y funciona igual en el celular. En contra: no se ve la temporada completa de un vistazo.</span></button>
+  </div>
+  <div class="legend">
+    <span>Fases:</span>
+    <span><i class="sw" style="background:var(--ph-tr)"></i>Transición</span><span><i class="sw" style="background:var(--ph-ba)"></i>Base</span><span><i class="sw" style="background:var(--ph-co)"></i>Construcción</span><span><i class="sw" style="background:var(--ph-es)"></i>Específico</span><span><i class="sw" style="background:var(--ph-pp)"></i>Puesta a punto</span><span><i class="sw" style="background:var(--ph-cp)"></i>Competición</span>
+    <span>Competencias: <b style="color:var(--accent)">A</b> objetivo · <b>B</b> importante · <b class="muted">C</b> preparación</span><span>◆ Test</span>
+  </div>
+</div>
+<div class="stage" id="stage"></div>
+<p class="note">Datos de ejemplo. ECOs con puntajes provisionales. "Hoy" es la semana del 30 de noviembre de 2026.</p>
+
+<script>
+const START=new Date(2026,7,31); // lunes 31 ago 2026
+const NW=46, NOW=13;
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const wDate=w=>{const d=new Date(START);d.setDate(d.getDate()+w*7);return d};
+const fmt=d=>`${d.getDate()} ${MES[d.getMonth()]}`;
+const PH={Transición:'var(--ph-tr)',Base:'var(--ph-ba)',Construcción:'var(--ph-co)',Específico:'var(--ph-es)','Puesta a punto':'var(--ph-pp)',Competición:'var(--ph-cp)'};
+const DARK=p=>['Específico','Puesta a punto','Competición'].includes(p);
+const MESO=[[0,2,'Transición','Transición'],[2,4,'Base I','Base'],[6,4,'Base II','Base'],[10,3,'Construcción I','Construcción'],[13,4,'Construcción sprint','Construcción'],[17,4,'Específico I','Específico'],[21,4,'Específico II','Específico'],[25,3,'Puesta a punto','Puesta a punto'],[28,1,'Competición','Competición'],[29,2,'Transición','Transición'],[31,4,'Base III','Base'],[35,3,'Construcción olímpico','Construcción'],[38,3,'Puesta a punto','Puesta a punto'],[41,1,'Competición','Competición'],[42,4,'Transición','Transición']];
+const EV=[[22,'C','10k de Reyes','Carrera 10 km',6],[25,'B','Acuatlón de invierno','1 km + 5 km',4],[28,'A','Triatlón sprint nacional','750 m · 20 km · 5 km',9],[35,'C','Travesía 1.500 m','Aguas abiertas',3],[41,'A','Triatlón olímpico','1,5 km · 40 km · 10 km',7]];
+const TESTS=[[2,'Test de campo ciclismo','20 min',[228,240]],[10,'Test de lactato carrera','Escalonado',null],[NOW,'Test de campo ciclismo','20 min',[240,262]],[31,'Test de natación','CSS 400/200 m',null]];
+const base={Transición:220,Base:470,Construcción:640,Específico:700,'Puesta a punto':430,Competición:300};
+const phaseAt=w=>MESO.find(m=>w>=m[0]&&w<m[0]+m[1])[3];
+const PLAN=[...Array(NW)].map((_,w)=>{const m=MESO.find(m=>w>=m[0]&&w<m[0]+m[1]);const i=w-m[0];let v=base[m[3]];if(['Base','Construcción','Específico'].includes(m[3]))v=v*(i===3?0.7:1+i*0.07);if(m[3]==='Puesta a punto')v=v*(1-i*0.18);return Math.round(v)});
+const DONE=PLAN.map((v,w)=>w<NOW?Math.round(v*[0.92,1.03,0.86,0.97,1.0,0.9,1.05,0.95][w%8]):w===NOW?Math.round(v*0.55):null);
+const ATH=[['Ana Torres','Triatlón sprint',0],['Diego Ramírez','Carrera 10k',1],['Lucía Méndez','Natación',2],['Sofía Herrera','Duatlón',3],['Mateo Cruz','Ciclismo',1],['Valeria Ortiz','Triatlón olímpico',4],['Andrés Vega','Fuerza',5],['Camila Ríos','Carrera 21k',2],['Jorge Salinas','Triatlón sprint',0],['Paula Navarro','Calistenia',5],['Iván Paredes','Ciclismo',3],['Renata Gil','Natación',2],['Tomás Aguilar','Duatlón',3],['Elena Castro','Carrera 10k',1]];
+const S={opt:'A',view:'ath',panel:null,applied:false};
+const ICONS={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',book:'<path d="M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v15h-7"/>',team:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const ic=(k,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const LOGO=`<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#111" stroke-width="3.5"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="78 200" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" style="font:700 14px var(--f-num);fill:#111">PR</text></svg>`;
+const side=c=>`<aside class="side ${c?'compact':''}"><div class="brand">${LOGO}<div>Atleta<small>Demo Resistencia</small></div></div>${[['home','Inicio'],['users','Atletas'],['cal','Planificación'],['book','Biblioteca'],['team','Equipo']].map(([k,l])=>`<button class="nav ${k==='cal'?'on':''}" title="${l}">${ic(k)}<span>${l}</span></button>`).join('')}</aside>`;
+
+/* ---------- utilidades SVG ---------- */
+function axis(x0,cw,y,months=true){let s='';for(let w=0;w<NW;w++){const d=wDate(w);if(d.getDate()<=7)s+=`<line x1="${x0+w*cw}" x2="${x0+w*cw}" y1="${y}" y2="${y+6}" stroke="#B8B8B2"/><text x="${x0+w*cw+3}" y="${y+18}" style="font-weight:600;fill:#111">${MES[d.getMonth()]}${d.getMonth()===0?' 27':''}</text>`}return s}
+const nowLine=(x0,cw,y1,y2)=>`<g style="pointer-events:none"><line x1="${x0+NOW*cw+cw/2}" x2="${x0+NOW*cw+cw/2}" y1="${y1}" y2="${y2}" stroke="var(--accent)" stroke-width="2"/><rect x="${x0+NOW*cw+cw/2-18}" y="${y1-16}" width="36" height="16" rx="8" fill="var(--accent)"/><text x="${x0+NOW*cw+cw/2}" y="${y1-4}" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:10px">Hoy</text></g>`;
+const evTitle=i=>`<title>${EV[i][1]} · ${EV[i][2]} · ${fmt(wDate(EV[i][0]))}</title>`;
+function evMark(x,y,p,id,big){
+  if(p==='A')return `<g class="hit" data-panel="ev-${id}">${evTitle(id)}<path d="M${x} ${y+(big?26:18)}V${y}" stroke="var(--accent)" stroke-width="2"/><path d="M${x} ${y}h${big?16:12}l-4 ${big?5:4} 4 ${big?5:4}h-${big?16:12}z" fill="var(--accent)"/><text x="${x+3}" y="${y+(big?8:7)}" style="fill:#fff;font-weight:800;font-size:${big?9:8}px">A</text></g>`;
+  if(p==='B')return `<g class="hit" data-panel="ev-${id}">${evTitle(id)}<path d="M${x} ${y+(big?26:18)}V${y}" stroke="#111" stroke-width="2"/><path d="M${x} ${y}h${big?14:11}l-4 ${big?5:4} 4 ${big?5:4}h-${big?14:11}z" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="${x+3}" y="${y+(big?8:7)}" style="fill:#111;font-weight:800;font-size:${big?9:8}px">B</text></g>`;
+  return `<g class="hit" data-panel="ev-${id}">${evTitle(id)}<path d="M${x} ${y+(big?26:18)}V${y+4}" stroke="#8F8F87" stroke-width="1.5"/><circle cx="${x}" cy="${y+4}" r="${big?6:5}" fill="#fff" stroke="#8F8F87" stroke-width="1.5"/><text x="${x}" y="${y+(big?7:6.5)}" text-anchor="middle" style="fill:#56564F;font-weight:800;font-size:${big?8:7}px">C</text></g>`;
+}
+const diamond=(x,y,i,r=6)=>`<g class="hit" data-panel="test-${i}"><rect x="${x-r}" y="${y-r}" width="${r*2}" height="${r*2}" transform="rotate(45 ${x} ${y})" fill="#111"/></g>`;
+
+/* ---------- A: carriles ---------- */
+function A_view(){
+  const x0=118,W=S.panel?660:900,cw=(W-x0)/NW,H=420;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Temporada de Ana por carriles">`;
+  const lanes=[['Fases',40],['Mesociclos',84],['Competencias',150],['Tests',206],['Carga (ECOs)',250]];
+  lanes.forEach(([l,y],i)=>{s+=`<text class="lane" x="0" y="${y+16}">${l}</text>`;if(i)s+=`<line x1="0" x2="${W}" y1="${y-10}" y2="${y-10}" stroke="#ECECE8"/>`});
+  // fases (agrupadas)
+  let g=[];MESO.forEach(m=>{const l=g[g.length-1];if(l&&l[2]===m[3])l[1]+=m[1];else g.push([m[0],m[1],m[3]])});
+  g.forEach(([a,n,p])=>{s+=`<rect x="${x0+a*cw+1}" y="40" width="${n*cw-2}" height="24" rx="6" fill="${PH[p]}"/>`;if(n*cw>58)s+=`<text x="${x0+a*cw+7}" y="56" style="fill:${DARK(p)?'#fff':'#111'};font-weight:600">${p}</text>`});
+  MESO.forEach(([a,n,name,p])=>{s+=`<g class="hit" data-panel="meso-${a}"><rect x="${x0+a*cw+1}" y="84" width="${n*cw-2}" height="40" rx="8" fill="#fff" stroke="${a===13?'var(--accent)':'#D6D6D0'}" stroke-width="${a===13?2:1}"/>`;if(n>=3)s+=`<text x="${x0+a*cw+7}" y="100" style="fill:#111;font-weight:600;font-size:${n>=4?11:10}px">${name.length>n*5?name.slice(0,n*5-1)+'…':name}</text><text x="${x0+a*cw+7}" y="115">${n} sem</text>`;s+='</g>'});
+  EV.forEach(([w,p],i)=>{s+=evMark(x0+w*cw+cw/2,150,p,i,true)});
+  EV.forEach(([w,p,n],i)=>{if(p==='A')s+=`<text x="${x0+w*cw+cw/2+(p==='A'?18:16)}" y="${168}" style="fill:${p==='A'?'var(--accent)':'#111'};font-weight:600">${n.split(' ').slice(0,2).join(' ')}</text>`});
+  TESTS.forEach(([w],i)=>s+=diamond(x0+w*cw+cw/2,216,i));
+  const max=900,bh=120,by=260;
+  PLAN.forEach((v,w)=>{const x=x0+w*cw+1.5,h=v/max*bh;s+=`<rect x="${x}" y="${by+bh-h}" width="${cw-3}" height="${h}" rx="2" fill="#E6E6E1"/>`;if(DONE[w]!=null){const d=DONE[w]/max*bh;s+=`<rect x="${x+1}" y="${by+bh-d}" width="${cw-5}" height="${d}" rx="2" fill="${w===NOW?'var(--accent)':'#8F8F87'}"/>`}});
+  s+=`<text x="0" y="${by+bh}">0</text><text x="0" y="${by+bh-600/max*bh+4}">600</text><line x1="${x0}" x2="${W}" y1="${by+bh-600/max*bh}" y2="${by+bh-600/max*bh}" stroke="#ECECE8" stroke-dasharray="3 3"/>`;
+  s+=axis(x0,cw,by+bh+6)+nowLine(x0,cw,34,by+bh)+'</svg>';
+  return `<div class="card tl">${s}<p class="muted" style="margin:0;font-size:12px">Carga: barra clara = programada · oscura = hecha · azul = semana actual. Haz clic en un mesociclo para abrirlo en el constructor.</p></div>`;
+}
+/* ---------- B: carga protagonista ---------- */
+function B_view(){
+  const x0=36,W=S.panel?660:900,cw=(W-x0)/NW,H=420,top=70,bh=250,max=900;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Carga semanal de la temporada con fases y competencias">`;
+  let g=[];MESO.forEach(m=>{const l=g[g.length-1];if(l&&l[2]===m[3])l[1]+=m[1];else g.push([m[0],m[1],m[3]])});
+  g.forEach(([a,n,p])=>{s+=`<rect x="${x0+a*cw}" y="${top}" width="${n*cw}" height="${bh}" fill="${PH[p]}" opacity="${DARK(p)?0.28:0.55}"/>`;if(n*cw>58)s+=`<text x="${x0+a*cw+5}" y="${top+14}" style="font-weight:600;fill:#111">${p}</text>`});
+  [200,400,600].forEach(v=>{const y=top+bh-v/max*bh;s+=`<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="#fff" stroke-width="1"/><text x="0" y="${y+4}">${v}</text>`});
+  PLAN.forEach((v,w)=>{const x=x0+w*cw+2,h=v/max*bh;s+=`<rect x="${x}" y="${top+bh-h}" width="${cw-4}" height="${h}" rx="3" fill="#fff" stroke="#BDBDB5"/>`;if(DONE[w]!=null){const d=DONE[w]/max*bh;s+=`<rect x="${x+2}" y="${top+bh-d}" width="${cw-8}" height="${d}" rx="2" fill="${w===NOW?'var(--accent)':'#56564F'}"/>`}});
+  // línea de tendencia programada
+  s+=`<path d="${PLAN.map((v,w)=>(w?'L':'M')+(x0+w*cw+cw/2)+' '+(top+bh-v/max*bh)).join(' ')}" fill="none" stroke="#111" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  EV.forEach(([w,p,n],i)=>{s+=evMark(x0+w*cw+cw/2,top-44,p,i,true);if(p==='A')s+=`<text x="${x0+w*cw+cw/2+18}" y="${top-36}" style="fill:${p==='A'?'var(--accent)':'#111'};font-weight:600">${n.split(' ').slice(0,2).join(' ')}</text>`;s+=`<line x1="${x0+w*cw+cw/2}" x2="${x0+w*cw+cw/2}" y1="${top-18}" y2="${top+bh}" stroke="${p==='A'?'var(--accent)':'#8F8F87'}" stroke-dasharray="2 3"/>`});
+  TESTS.forEach(([w],i)=>s+=diamond(x0+w*cw+cw/2,top+bh+14,i,5));
+  MESO.forEach(([a,n,name])=>{s+=`<g class="hit" data-panel="meso-${a}"><rect x="${x0+a*cw+1}" y="${top+bh+28}" width="${n*cw-2}" height="26" rx="6" fill="#fff" stroke="${a===13?'var(--accent)':'#D6D6D0'}" stroke-width="${a===13?2:1}"/>${n>=4?`<text x="${x0+a*cw+6}" y="${top+bh+45}" style="fill:#111;font-size:10.5px">${name.length>n*4.5?name.slice(0,n*4.5-1)+'…':name}</text>`:''}</g>`});
+  s+=axis(x0,cw,top+bh+58)+nowLine(x0,cw,top,top+bh)+'</svg>';
+  return `<div class="card tl">${s}<p class="muted" style="margin:0;font-size:12px">Barra blanca = programada · relleno = hecho · línea punteada = tendencia programada · ◆ test · abajo, los mesociclos.</p></div>`;
+}
+/* ---------- C: vertical ---------- */
+function C_view(){
+  const months=[];for(let w=0;w<NW;w++){const d=wDate(w),k=d.getFullYear()*12+d.getMonth();let m=months.find(x=>x.k===k);if(!m)months.push(m={k,d,ws:[]});m.ws.push(w)}
+  return `<div class="card" style="padding:8px 20px 16px"><div class="vt">${months.slice(0,9).map(m=>{
+    const mesos=MESO.filter(x=>m.ws.includes(x[0]));const evs=EV.filter(e=>m.ws.includes(e[0])),ts=TESTS.filter(t=>m.ws.includes(t[0]));
+    const now=m.ws.includes(NOW);const pl=m.ws.reduce((a,w)=>a+PLAN[w],0),dn=m.ws.reduce((a,w)=>a+(DONE[w]||0),0);
+    return `<div class="mo ${now?'now':''}">${MES[m.d.getMonth()]}<div class="muted" style="font:500 11px var(--f-ui)">${m.d.getFullYear()}</div></div>
+    <div class="blocks">${mesos.length?mesos.map(([a,n,name,p])=>`<button class="mblk hit" data-panel="meso-${a}" style="background:${PH[p]};color:${DARK(p)?'#fff':'#111'};${a===13?'box-shadow:0 0 0 2px var(--accent)':''}"><b>${name}</b><span>${n} sem</span><span style="opacity:.8">${p} · desde ${fmt(wDate(a))}</span><span class="tab" style="opacity:.8">${MESO.find(x=>x[0]===a)?[...Array(n)].reduce((s,_,i)=>s+PLAN[a+i],0):''} ECOs</span></button>`).join(''):'<span class="muted" style="font-size:12.5px">Continúa el mesociclo anterior</span>'}
+      <div style="display:flex;gap:6px;align-items:center;font-size:12px" class="muted">${m.ws.map(w=>`<i style="display:block;width:44px;height:6px;border-radius:3px;background:linear-gradient(90deg,${w===NOW?'var(--accent)':'#8F8F87'} ${DONE[w]!=null?Math.min(100,DONE[w]/PLAN[w]*100):0}%,#E6E6E1 0)"></i>`).join('')}<span class="tab">${dn?dn+' / ':''}${pl} ECOs</span></div></div>
+    <div class="side2">${evs.map(([w,p,n,dt,c])=>`<button class="ev hit" data-panel="ev-${EV.findIndex(e=>e[0]===w)}" style="${p==='A'?'background:var(--accent);color:#fff':''}"><b style="width:20px;text-align:center">${p}</b><span><b>${n}</b><br><span style="opacity:.8">${fmt(wDate(w))} · ${dt}</span></span></button>`).join('')}${ts.map(([w,n])=>`<button class="ev hit" data-panel="test-${TESTS.findIndex(t=>t[0]===w)}" style="background:var(--soft)"><b style="width:20px;text-align:center">◆</b><span>${n}<br><span class="muted">${fmt(wDate(w))}</span></span></button>`).join('')}</div>`}).join('')}</div><p class="muted" style="font-size:12px;margin:8px 0 0">Mostrando septiembre a mayo; sigue hacia abajo hasta julio.</p></div>`;
+}
+
+/* ---------- equipo ---------- */
+function team(){
+  const x0=150,W=S.panel?660:900,cw=(W-x0)/NW,rh=26,top=78,H=top+ATH.length*rh+40;
+  // planes por patrón: desplazamiento de mesociclos
+  const pat=k=>MESO.map(([a,n,name,p])=>[Math.max(0,a+[0,-2,2,1,-1,3,0][k]),n,name,p]);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Temporada del equipo">`;
+  s+=`<text class="lane" x="0" y="30">Competencias</text>`;
+  EV.forEach(([w,p,n,dt,c],i)=>{const x=x0+w*cw+cw/2;s+=evMark(x,10,p,i,true);s+=`<rect x="${x-13}" y="40" width="26" height="16" rx="8" fill="${p==='A'?'var(--accent)':'#F0F0EC'}"/><text x="${x}" y="52" text-anchor="middle" style="fill:${p==='A'?'#fff':'#111'};font-weight:700;font-size:10px">${c}</text><line x1="${x}" x2="${x}" y1="58" y2="${top+ATH.length*rh}" stroke="${p==='A'?'var(--accent)':'#CFCFC9'}" stroke-dasharray="2 3"/>`});
+  s+=`<text x="0" y="52" style="font-size:10.5px">atletas inscritos</text>`;
+  ATH.forEach(([n,m,k],i)=>{const y=top+i*rh;
+    s+=`<g class="hit" data-ath="${i}"><rect x="0" y="${y}" width="${W}" height="${rh}" fill="${i%2?'#FAFAF8':'#fff'}"/><text x="0" y="${y+17}" style="fill:#111;font-weight:600;font-size:11.5px">${n}</text>`;
+    if(k===5)s+=`<rect x="${x0+cw*2}" y="${y+6}" width="${cw*36}" height="${rh-12}" rx="5" fill="var(--ph-ba)"/><text x="${x0+cw*2+6}" y="${y+17}" style="fill:#111;font-size:10px">Fuerza · bloques de 6 semanas</text>`;
+    else pat(k).forEach(([a,n,,p])=>{if(i===3&&a>=17&&a<25)return;if(a<NW)s+=`<rect x="${x0+a*cw+0.5}" y="${y+5}" width="${Math.min(n,NW-a)*cw-1}" height="${rh-10}" rx="4" fill="${PH[p]}"/>`});
+    s+='</g>';
+    if(i===3)s+=`<rect x="${x0+17*cw}" y="${y+5}" width="${cw*8}" height="${rh-10}" rx="4" fill="#fff" stroke="var(--accent)" stroke-dasharray="3 2"/><text x="${x0+17*cw+5}" y="${y+16}" style="fill:var(--accent);font-weight:600;font-size:10px">Sin plan</text>`;
+  });
+  s+=axis(x0,cw,top+ATH.length*rh+4)+nowLine(x0,cw,top,top+ATH.length*rh)+'</svg>';
+  return `<div class="kpis"><div class="kpi acc"><b>2</b><span>competencias A en la temporada</span></div><div class="kpi"><b>9</b><span>atletas en el Triatlón sprint nacional (14 mar)</span></div><div class="kpi"><b>1</b><span>atleta sin plan después del 27 dic</span></div><div class="kpi"><b>3</b><span>tests programados este mes</span></div></div><div class="card tl"><h3>Temporada del equipo <span class="muted" style="font-weight:400;font-size:12px">clic en un atleta para abrir su temporada</span></h3>${s}</div>`;
+}
+
+/* ---------- panel ---------- */
+function panel(){
+  if(!S.panel)return '';
+  const [t,i]=S.panel.split('-');let h,b,f;
+  if(t==='test'){
+    const [w,n,proto,ftp]=TESTS[+i];const past=w<=NOW;
+    h=`<span class="badge">◆ Test · ${fmt(wDate(w))}</span><h3 style="margin:0;font-size:18px">${n}</h3><span class="muted" style="font-size:12.5px">Ana Torres · protocolo ${proto}</span>`;
+    if(ftp){const z=[[1,0,.55],[2,.56,.75],[3,.76,.9],[4,.91,1.05],[5,1.06,1.2]];
+      b=`<div class="res"><div><b>${ftp[0]} W</b>FTP anterior</div><div><b style="color:var(--accent)">${ftp[1]} W</b>FTP del test (+${Math.round((ftp[1]/ftp[0]-1)*100)} %)</div></div>
+      <div><b style="font-size:13px">Zonas de ciclismo propuestas</b><table class="ztbl"><thead><tr><th>Zona</th><th>Actual</th><th>Nueva</th></tr></thead><tbody>${z.map(([k,a,c])=>`<tr><td><span class="zc" style="background:var(--z${k})">Z${k}</span></td><td class="tab">${Math.round(ftp[0]*a)}–${Math.round(ftp[0]*c)} W</td><td class="tab new">${Math.round(ftp[1]*a)}–${Math.round(ftp[1]*c)} W</td></tr>`).join('')}</tbody></table></div>
+      ${S.applied?`<div class="done">Zonas actualizadas desde el ${fmt(wDate(w))}. Las anteriores quedan en el historial; las sesiones ya hechas conservan su cálculo.</div>`:`<p class="muted" style="margin:0;font-size:12.5px">Se guardan como una versión nueva desde la fecha del test. Las anteriores quedan en el historial y las sesiones futuras usan los rangos nuevos.</p>`}`;
+      f=S.applied?`<button class="btn" data-close="1">Cerrar</button>`:`<button class="btn" data-close="1">Ahora no</button><button class="btn pri" data-apply="1">Actualizar zonas</button>`;
+    }else{b=`<p class="muted" style="margin:0">${past?'Resultado registrado sin cambio de zonas.':'Programado. Cuando Ana registre el resultado, aquí aparecerá la propuesta de zonas nuevas para que la confirmes.'}</p>`;f=`<button class="btn" data-close="1">Cerrar</button>`}
+  }else if(t==='ev'){
+    const [w,p,n,dt,c]=EV[+i];const weeks=w-NOW;
+    h=`<span class="badge ${p==='A'?'a':''}">Competencia ${p} · ${fmt(wDate(w))}</span><h3 style="margin:0;font-size:18px">${n}</h3><span class="muted" style="font-size:12.5px">${dt}</span>`;
+    b=`<div class="res"><div><b>${weeks>0?weeks:'—'}</b>semanas para la competencia</div><div><b>${c}</b>atletas inscritos</div></div><label style="display:grid;gap:4px;font-size:12px" class="muted">Prioridad<select id="ev-prio" style="font:inherit;font-size:13px;color:#111;border:1px solid var(--line);border-radius:12px;padding:8px"><option ${p==='A'?'selected':''}>A · objetivo de la temporada</option><option ${p==='B'?'selected':''}>B · importante</option><option ${p==='C'?'selected':''}>C · preparación</option></select></label><p class="muted" style="margin:0;font-size:12.5px">La prioridad A ancla la periodización: los mesociclos de Ana terminan en "Puesta a punto" la semana previa.</p>`;
+    f=`<button class="btn">Inscribir atletas</button><button class="btn pri" data-close="1">Listo</button>`;
+  }else{
+    const m=MESO.find(x=>x[0]===+i),[a,n,name,p]=m;const pl=[...Array(n)].reduce((s,_,k)=>s+PLAN[a+k],0);
+    h=`<span class="badge">${p} · ${fmt(wDate(a))} – ${fmt(wDate(a+n))}</span><h3 style="margin:0;font-size:18px">${name}</h3><span class="muted" style="font-size:12.5px">Mesociclo de ${n} semanas · copia de Ana</span>`;
+    b=`<div class="res"><div><b>${pl}</b>ECOs programados</div><div><b>${a<NOW?Math.round([...Array(n)].reduce((s,_,k)=>s+(DONE[a+k]||0),0)/pl*100)+' %':a===NOW?'en curso':'—'}</b>cumplido</div></div><p class="muted" style="margin:0;font-size:12.5px">Arrastra los bordes en la línea para cambiar su duración, o ábrelo en el constructor para editar sus semanas.</p>`;
+    f=`<button class="btn">Duplicar</button><button class="btn pri">Abrir en el constructor</button>`;
+  }
+  return `<aside class="panel"><div class="ph"><div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div style="display:grid;gap:6px">${h}</div><button class="x" data-close="1" aria-label="Cerrar">${ic('x',15)}</button></div></div><div class="pb">${b}</div><div class="pf">${f}</div></aside>`;
+}
+
+const stage=document.getElementById('stage');
+function render(){
+  document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.opt===S.opt));
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
+  const head=S.view==='team'?`<div class="head"><div><p class="eyebrow">Planificación › Temporada</p><h2 class="title">Temporada 2026–27</h2></div><div style="display:flex;gap:8px"><span class="pill">${ic('plus',15)}Competencia</span><span class="pill">${ic('plus',15)}Test</span></div></div>`
+   :`<div class="head"><div><p class="eyebrow">Planificación › Temporada › Ana Torres</p><h2 class="title">Ana Torres · temporada 2026–27</h2><p class="muted" style="margin:6px 0 0">Triatlón sprint · 2 competencias A · semana 14 de 46</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill">${ic('plus',15)}Mesociclo</span><span class="pill">${ic('plus',15)}Competencia</span><span class="pill">${ic('plus',15)}Test</span></div></div>
+   <div class="kpis"><div class="kpi acc"><b>15</b><span>semanas al Triatlón sprint nacional (A)</span></div><div class="kpi"><b>94 %</b><span>carga hecha contra programada en la temporada</span></div><div class="kpi"><b>Construcción</b><span>fase actual · sem 1 de 4</span></div><div class="kpi"><b>262 W</b><span>FTP del último test (+9 %)</span></div></div>`;
+  const body=S.view==='team'?team():{A:A_view,B:B_view,C:C_view}[S.opt]();
+  stage.innerHTML=`<div class="app">${side(!!S.panel)}<main class="main">${head}${body}</main>${panel()}</div>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-opt],[data-view],[data-panel],[data-close],[data-apply],[data-ath]');if(!t)return;const d=t.dataset;
+  if(d.opt){S.opt=d.opt;if(S.view==='team')S.view='ath'}else if(d.view)S.view=d.view;else if(d.panel){S.panel=d.panel;S.applied=false}
+  else if(d.close)S.panel=null;else if(d.apply)S.applied=true;else if(d.ath){S.view='ath';S.panel=null}
+  render();
+});
+render();
+</script>
