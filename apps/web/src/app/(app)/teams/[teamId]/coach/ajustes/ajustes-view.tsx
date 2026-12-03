@@ -1,11 +1,12 @@
 "use client"
 
 // Ajustes del equipo · shell (T2.1): maestro-detalle (V43). Lista de secciones con tarjeta de estado
-// a la izquierda y detalle a la derecha. Carga y Zonas son placeholders (T2.2/T2.3).
+// a la izquierda y detalle a la derecha. Carga es T2.2; Zonas sigue como placeholder (T2.3).
 
 import { Card, Pill, StatusMark } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
+import { CargaSection } from "./carga/carga-section"
 import { SECTIONS, type SectionKey, type StatusSummary, loadStatus, zonesStatus } from "./status"
 
 export function AjustesView({ teamId }: { teamId: string }) {
@@ -48,9 +49,7 @@ export function AjustesView({ teamId }: { teamId: string }) {
       </nav>
 
       <Card className="cu-ajustes-detail" aria-label={SECTIONS.find((s) => s.key === sel)?.label}>
-        {sel === "carga" && (
-          <Soon title="Carga (ECOs)" text="Aquí definirás el puntaje por zona y el factor por disciplina. Mientras no haya tabla, la carga se muestra en sRPE." />
-        )}
+        {sel === "carga" && <CargaSection teamId={teamId} />}
         {sel === "zonas" && (
           <Soon title="Zonas" text="Aquí cambiarás el número de zonas del equipo, con vista previa del impacto en tus atletas." />
         )}

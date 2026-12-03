@@ -1,0 +1,25 @@
+.coach-ui .cu-carga-empty { display: grid; gap: 10px; padding: 18px; background: var(--cu-soft); border-radius: 20px; }
+.coach-ui .cu-carga-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coach-ui .cu-carga-label { font-size: 13px; font-weight: 600; color: var(--cu-ink2); }
+.coach-ui .cu-carga-grid { display: grid; gap: 20px; }
+@media (min-width: 900px) { .coach-ui .cu-carga-grid { grid-template-columns: 1fr 1fr; } }
+.coach-ui .cu-carga-h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.coach-ui .cu-carga-rows { display: grid; gap: 8px; }
+.coach-ui .cu-carga-field { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: 4px 10px; font-size: 14px; }
+.coach-ui .cu-carga-field .cu-carga-err, .coach-ui .cu-carga-field .cu-carga-part { grid-column: 1 / -1; }
+.coach-ui .cu-carga-field .cu-carga-part { grid-column: 3; grid-row: 1; font-size: 13px; color: var(--cu-ink2); white-space: nowrap; }
+.coach-ui .cu-carga-preview .cu-carga-field { grid-template-columns: minmax(0, 1fr) 88px 90px; }
+.coach-ui .cu-carga-date { margin-top: 14px; }
+.coach-ui .cu-carga-input {
+  width: 100%; padding: 8px 10px; font: inherit; color: var(--cu-ink); background: var(--cu-card);
+  border: 1px solid var(--cu-line); border-radius: 12px;
+}
+.coach-ui .cu-carga-input[aria-invalid="true"] { border-color: var(--cu-z7); }
+.coach-ui .cu-carga-input:focus-visible { outline: 2px solid var(--cu-accent); outline-offset: 1px; }
+.coach-ui .cu-carga-err { font-size: 12px; color: var(--cu-z7); }
+.coach-ui .cu-carga-ok { margin: 0; font-size: 13px; font-weight: 600; }
+.coach-ui .cu-carga-hint { margin: 6px 0 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .cu-carga-warn { margin: 0; padding: 10px 14px; font-size: 13px; background: var(--cu-soft); border-radius: 14px; }
+.coach-ui .cu-carga-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-ui .cu-carga-preview { display: grid; gap: 10px; background: var(--cu-soft); box-shadow: none; }
+.coach-ui .cu-carga-total { margin: 0; font-family: var(--cu-f-num); font-size: 32px; font-weight: 700; }
