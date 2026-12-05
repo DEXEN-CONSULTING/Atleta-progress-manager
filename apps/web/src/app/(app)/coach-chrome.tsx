@@ -7,6 +7,7 @@
 import { AtletaMark } from "@/components/atleta-mark"
 import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
+import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarCheckIcon, CalendarRangeIcon, DumbbellIcon, EllipsisIcon, GaugeIcon, HouseIcon,
@@ -42,8 +43,10 @@ function NavLink({ item, active, onNavigate }: { item: CoachNavItem; active: boo
 
 export function CoachChrome({ teamId, legacy, children }: { teamId: string; legacy: boolean; children: ReactNode }) {
   const pathname = usePathname()
-  // TODO team-mode: sustituir por el hook de modo del equipo (multideporte vs. fuerza) cuando exista
-  const multisport = useFeature("endurance")
+  // Multideporte = equipo en modo multisport y coach con la función `endurance` (la API la exige)
+  const endurance = useFeature("endurance")
+  const { isMultisport } = useTeamSportMode(teamId)
+  const multisport = endurance && isMultisport
   const sections = coachNavSections(teamId, multisport)
   const flat = sections.flatMap((s) => s.items)
   const active = activeCoachNavKey(pathname)
