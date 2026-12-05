@@ -1,4 +1,4 @@
-import type { ElementType } from "react"
+import type { ElementType, ReactNode } from "react"
 import { CountUp } from "./count-up"
 import { formatDelta } from "./logic"
 
@@ -7,7 +7,7 @@ import { formatDelta } from "./logic"
  * (Barlow con conteo), "Semana anterior: X" y chip de variación (verde sube / rojo baja / gris igual).
  * Sin valor muestra `emptyHint` (una frase) en lugar de un "—" gigante.
  */
-export function KpiCard({ label, icon: Icon, value, unit, decimals = 0, previous, delta, deltaUnit, goodWhen = "up", previousLabel = "Semana anterior", emptyHint = "Aún no hay datos esta semana." }: {
+export function KpiCard({ label, icon: Icon, value, unit, decimals = 0, previous, delta, deltaUnit, goodWhen = "up", previousLabel = "Semana anterior", emptyHint = "Aún no hay datos esta semana.", children }: {
   label: string
   icon?: ElementType
   value: number | null
@@ -19,6 +19,7 @@ export function KpiCard({ label, icon: Icon, value, unit, decimals = 0, previous
   goodWhen?: "up" | "down"
   previousLabel?: string
   emptyHint?: string
+  children?: ReactNode
 }) {
   const empty = value === null || !Number.isFinite(value)
   const d = !empty && delta !== null && delta !== undefined ? formatDelta(delta, { decimals, unit: deltaUnit }) : null
@@ -53,6 +54,7 @@ export function KpiCard({ label, icon: Icon, value, unit, decimals = 0, previous
           )}
         </>
       )}
+      {children}
     </section>
   )
 }

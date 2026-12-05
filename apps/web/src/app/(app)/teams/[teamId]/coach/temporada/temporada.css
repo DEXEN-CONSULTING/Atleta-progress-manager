@@ -59,7 +59,7 @@
 .coach-ui .te-kpis-4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .coach-ui .te-kpis > .cu-reveal { display: flex; flex-direction: column; min-width: 0; }
 .coach-ui .te-kpis > .cu-reveal > .cu-kpi { flex: 1; }
-.coach-ui .te-kpi-note { margin: 6px 4px 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .te-kpi-note { margin: 4px 0 0; font-size: 12px; color: var(--cu-ink2); min-width: 0; }
 .coach-ui .te-kpi-chip { margin: 4px 0 0; min-height: 44px; display: flex; align-items: center; font-size: 18px; font-weight: 700; }
 
 /* Vista de equipo: tablero con carriles (la columna de atletas queda fija al hacer scroll horizontal) */
@@ -189,5 +189,5 @@
   .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-value { font-size: 28px; }
   .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-unit { font-size: 13px; }
   .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-empty { font-size: 11px; }
-  .coach-ui .te-kpi-note { font-size: 11px; margin: 4px 2px 0; }
+  .coach-ui .te-kpi-note { font-size: 11px; margin: 2px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

@@ -105,8 +105,9 @@ function Board({ teamId, today, details, names, mesos, events }: {
         <Reveal index={0}><KpiCard label="Atletas con temporada" icon={UsersIcon} value={sum.athletes} /></Reveal>
         <Reveal index={1}><KpiCard label="Con competencia A" icon={FlagIcon} value={sum.anchors} /></Reveal>
         <Reveal index={2}>
-          <KpiCard label="Próxima competencia" icon={CalendarCheckIcon} value={nextWeeks} unit=" sem" emptyHint="Sin competencias próximas." />
-          {sum.next && <p className="te-kpi-note">{sum.next.name} · {dayLabel(sum.next.eventDate)} · {sum.next.count} {sum.next.count === 1 ? "atleta" : "atletas"}</p>}
+          <KpiCard label="Próxima competencia" icon={CalendarCheckIcon} value={nextWeeks} unit=" sem" emptyHint="Sin competencias próximas.">
+            {sum.next && <p className="te-kpi-note">{sum.next.name} · {dayLabel(sum.next.eventDate)} · {sum.next.count} {sum.next.count === 1 ? "atleta" : "atletas"}</p>}
+          </KpiCard>
         </Reveal>
       </div>
 

@@ -71,20 +71,22 @@ export function AsignadosView({ teamId }: { teamId: string }) {
       </div>
 
       <div className="as-filters">
-        <div className="ci-chips" role="group" aria-label="Estado">
-          {AS_STATUSES.map((s) => (
-            <Pill key={s} variant={f.status === s ? "active" : "neutral"} onClick={() => set({ status: f.status === s ? null : s })}>{AS_STATUS_LABEL[s]}</Pill>
-          ))}
+        <div className="as-chips">
+          <div className="ci-chips" role="group" aria-label="Estado">
+            {AS_STATUSES.map((s) => (
+              <Pill key={s} variant={f.status === s ? "active" : "neutral"} onClick={() => set({ status: f.status === s ? null : s })}>{AS_STATUS_LABEL[s]}</Pill>
+            ))}
+          </div>
+          {isMultisport && (
+            <div className="ci-chips" role="group" aria-label="Disciplina">
+              {DISCIPLINES.map((d) => (
+                <Pill key={d} variant={f.discipline === d ? "active" : "neutral"} onClick={() => set({ discipline: f.discipline === d ? null : d })}>{DISCIPLINE_NAME[d]}</Pill>
+              ))}
+            </div>
+          )}
         </div>
         <FilterSelect label="Atleta" value={f.athleteId} onChange={(v) => set({ athleteId: v })} options={athletes.map((a) => ({ value: a.userId, label: a.userName || a.userEmail || "Atleta" }))} />
         <DateRangeField from={f.from} to={f.to} today={today} onChange={(r) => set(r)} />
-        {isMultisport && (
-          <div className="ci-chips" role="group" aria-label="Disciplina">
-            {DISCIPLINES.map((d) => (
-              <Pill key={d} variant={f.discipline === d ? "active" : "neutral"} onClick={() => set({ discipline: f.discipline === d ? null : d })}>{DISCIPLINE_NAME[d]}</Pill>
-            ))}
-          </div>
-        )}
       </div>
 
       {loading ? (

@@ -24,6 +24,7 @@
 .coach-ui .as-shares a { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--cu-ink); text-decoration: none; }
 .coach-ui .as-shares a svg { width: 16px; height: 16px; }
 @media (max-width: 640px) { .coach-ui .as-train .ci-muted { font-size: 12px; } .coach-ui .as-actions { white-space: normal; } }
+.coach-ui .as-chips { display: contents; }
 .coach-ui .as-cards { display: none; }
 @media (max-width: 640px) {
   .coach-ui .as-wrap { display: none; }
@@ -34,6 +35,10 @@
   .coach-ui .as-card-foot { display: flex; align-items: center; gap: 10px; }
   .coach-ui .as-rpe { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--cu-soft); color: var(--cu-ink2); }
   .coach-ui .as-card-foot .as-actions { margin-left: auto; }
+  .coach-ui .as-filters .as-chips { display: flex; flex-wrap: nowrap; gap: 8px; flex: 0 0 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .coach-ui .as-filters .as-chips::-webkit-scrollbar { display: none; }
+  .coach-ui .as-filters .as-chips .ci-chips { display: contents; }
+  .coach-ui .as-filters .as-chips .cu-pill { scroll-snap-align: start; }
   .coach-ui .as-filters .ci-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .coach-ui .as-filters .ci-chips::-webkit-scrollbar { display: none; }
   .coach-ui .as-filters .ci-chips .cu-pill { flex: none; white-space: nowrap; }
