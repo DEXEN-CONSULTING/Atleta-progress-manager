@@ -78,3 +78,19 @@
 | A7 | Datos demo ricos (macrociclos, mesociclos, sesiones hechas, comentarios) en el entorno multideporte |
 | A8 | **Dos modos de portal:** *completo* (fuerza + natación, ciclismo, carrera y combinados) y *clásico* (solo fuerza). Se activa en Ajustes, sin separar en BD. Macro y mesociclos son universales; lo exclusivo del completo es lo multideporte. Más adelante se limitará a usuarios de pago |
 | A9 | Se trabaja y se hace push directo a `claude/affectionate-wright-kjej7k` |
+| A10 | **Datos demo:** equipo nuevo "Demo Club Triatlón" (~15 atletas mixtos, 12 semanas de historial con sesiones hechas/saltadas, RPE, comentarios, temporada con competencia A, mesociclos y zonas) + un coach vacío para revisar la primera visita. Script en el repo, activado/desactivado por su propia variable; nunca corre en producción |
+| A11 | **Modo multideporte por equipo**, disponible solo para una lista de usuarios autorizados hasta definir el pago |
+| A12 | **Modo clásico** conserva Inicio, Atletas, Planificación (macro y meso), Biblioteca y Equipo; sin Zonas, tests ni disciplinas de resistencia |
+| A13 | La app móvil del atleta queda fuera de este ciclo |
+| A14 | Forma de trabajo: no presentar opciones; implementar una propuesta y corregir sobre ella. **No implementar hasta que el dueño lo indique** (2026-12-05) |
+
+## 5. Referencias del dueño (2026-12-05)
+
+Sin revisar aún en detalle: el entorno no pudo abrir Dribbble. Lo que el dueño destaca de cada una:
+
+| Referencia | Qué tomar | Dónde aplicarlo |
+|---|---|---|
+| [Training Program Dashboard](https://dribbble.com/shots/27146183-Training-Program-Dashboard) | Mucho contenido agrupado de forma limpia | Inicio / Expediente |
+| [Corporate LMS Employee Dashboard](https://dribbble.com/shots/25810133-Corporate-LMS-Employee-Dashboard) | Organización y agrupación de tarjetas | Sistema de rejilla general |
+| [Training Finder Dashboard](https://dribbble.com/shots/14296759-Training-Finder-Dashboard) | Uso de imágenes | Más adelante: Biblioteca, sobre todo rutinas (y ejercicios) |
+| [SkillBuild LMS Compliance](https://dribbble.com/shots/27772709-SkillBuild-LMS-Compliance-Training-SaaS-Product) | KPIs y gráficas | Números héroe y gráficas; anticipa **gráficas complejas con filtros** (futuro) |
