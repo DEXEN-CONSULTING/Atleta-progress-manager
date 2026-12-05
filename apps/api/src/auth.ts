@@ -154,6 +154,10 @@ export const auth = betterAuth({
       },
     }),
   ],
+  // La consulta de sesión es de solo lectura y el web la hace en cada navegación: sin límite propio
+  // (el general de 100 por 10 s por IP daba 429 a un coach navegando rápido). Login, registro y
+  // contraseñas conservan sus límites estrictos por defecto.
+  rateLimit: { customRules: { "/get-session": false } },
   trustedOrigins: [
     process.env.WEB_URL ?? "http://localhost:3000",
     "atleta://",

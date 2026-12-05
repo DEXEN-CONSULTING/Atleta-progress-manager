@@ -48,10 +48,14 @@ export async function middleware(request: NextRequest) {
   const sessionHeaders = signedHeaders(new Headers({ cookie: request.headers.get("cookie") ?? "" }))
   const forwardedFor = request.headers.get("x-forwarded-for")
   if (forwardedFor && process.env.WEB_PROXY_SECRET) sessionHeaders.set("x-forwarded-for", forwardedFor)
-  const { data: session } = await betterFetch<Session>("/api/auth/get-session", {
+  const { data: session, error } = await betterFetch<Session>("/api/auth/get-session", {
     baseURL: process.env.NEXT_PUBLIC_API_URL,
     headers: sessionHeaders,
   })
+
+  // Solo "sin sesión" (200 null) o 401/403 cierran la sesión. Un 429 (límite de tasa), un 5xx o un
+  // fallo de red no dicen nada sobre la sesión: se deja pasar y cada petición de datos la valida.
+  if (error && error.status !== 401 && error.status !== 403) return NextResponse.next()
 
   if (!session) {
     const loginUrl = new URL("/login", request.url)
