@@ -3,6 +3,7 @@ import path from "node:path"
 import { drizzle } from "drizzle-orm/postgres-js"
 import { migrate } from "drizzle-orm/postgres-js/migrator"
 import postgres from "postgres"
+import { seedDemoMultisport } from "./seed/demo-multisport"
 
 // Los mismos scripts que se ejecutan a mano en Railway (packages/db/sql) son la única fuente de los seeds.
 const SQL_DIR = path.join(__dirname, "..", "sql")
@@ -34,7 +35,6 @@ export async function runMigrations() {
     // Un fallo aquí no debe impedir que la API arranque.
     if (process.env.SEED_DEMO_MULTISPORT === "true") {
       try {
-        const { seedDemoMultisport } = await import("./seed/demo-multisport")
         await seedDemoMultisport(db)
       } catch (err) {
         console.error("⚠️  Seed demo multideporte falló (se continúa):", err)
