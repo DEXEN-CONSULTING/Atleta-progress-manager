@@ -29,6 +29,17 @@ export async function runMigrations() {
       await runSqlFile(client, "03_accounts.sql")
       await runSqlFile(client, "04_exercises.sql")
     }
+
+    // Demo multideporte (equipo "Demo Club Triatlón" + coach vacío): solo con su propia variable, nunca por defecto.
+    // Un fallo aquí no debe impedir que la API arranque.
+    if (process.env.SEED_DEMO_MULTISPORT === "true") {
+      try {
+        const { seedDemoMultisport } = await import("./seed/demo-multisport")
+        await seedDemoMultisport(db)
+      } catch (err) {
+        console.error("⚠️  Seed demo multideporte falló (se continúa):", err)
+      }
+    }
   } finally {
     await client.end()
   }

@@ -69,6 +69,7 @@ Ir a la pestaña **Variables** del servicio API y agregar:
 | `GOOGLE_CLIENT_ID` | *(Opcional)* Client ID del OAuth 2.0 de Google Cloud Console. Sin él, el login con Google se desactiva |
 | `GOOGLE_CLIENT_SECRET` | *(Opcional)* Client Secret del OAuth 2.0 de Google Cloud Console |
 | `SEED_DEMO_DATA` | `true` para sembrar cuentas de prueba + catálogo de ejercicios al arrancar (idempotente). `false` en producción real |
+| `SEED_DEMO_MULTISPORT` | `true` para sembrar además el equipo demo multideporte **Demo Club Triatlón** (15 atletas, rutinas, planes, sesiones de ~10 semanas atrás a 2 adelante, zonas, temporada y tests) y un coach vacío. Nunca por defecto; independiente de `SEED_DEMO_DATA` (la fuerza usa su catálogo de ejercicios si ya está sembrado). Idempotente; las fechas se regeneran relativas a hoy cuando los datos quedan viejos (`packages/db/src/seed/demo-multisport.ts`) |
 | `GEMINI_API_KEY` | *(Opcional)* Reportes de progreso con IA |
 | `OPENAI_API_KEY` | *(Opcional)* Botón "Completar con IA" al crear ejercicios |
 | `API_PUBLIC_URL` | URL pública de **esta API** (ej. `https://api-production-85b2.up.railway.app`). Obligatoria para el conector MCP: con ella se arman la URL del conector (`<API>/mcp`) y el Protected Resource Metadata. Ver [mcp.md](./mcp.md) |
@@ -176,6 +177,8 @@ for f in packages/db/sql/0*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "
 | `coach.resistencia@gmail.com` | `12345678` | Coach del equipo **Demo Resistencia** (multideporte; con rutinas de natación y carrera de ejemplo) |
 | `atleta.natacion@gmail.com` | `12345678` | Atleta de Demo Resistencia (zonas de natación de ejemplo) |
 | `atleta.triatlon@gmail.com` | `12345678` | Atleta de Demo Resistencia (zonas de carrera de ejemplo) |
+| `coach.club@atleta.com` | `12345678` | Coach (Mariana Ortiz) del equipo multideporte **Demo Club Triatlón**, con 15 atletas `atleta01.club@atleta.com` … `atleta15.club@atleta.com` (misma contraseña). Requiere `SEED_DEMO_MULTISPORT=true` |
+| `coach.nuevo@atleta.com` | `12345678` | Coach vacío (Coach Nuevo) con el equipo "Mi equipo" multideporte sin atletas ni datos, para probar el primer uso. Requiere `SEED_DEMO_MULTISPORT=true` |
 
 **Aviso:** con `SEED_DEMO_DATA=true` (y al ejecutar `03_accounts.sql`) la contraseña de todas estas cuentas se restablece en cada arranque (se borra y vuelve a crear su credencial), y las contraseñas son públicas en el repo. No uses esos correos con datos reales ni dejes `SEED_DEMO_DATA` activo en producción.
 
