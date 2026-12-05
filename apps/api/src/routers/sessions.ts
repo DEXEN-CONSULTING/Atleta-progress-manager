@@ -160,6 +160,109 @@ function soleAthleteId(athletes: { userId: string; status: string }[]): string |
   return active.length === 1 ? active[0]!.userId : null
 }
 
+const sessionFilters = {
+  teamId:    z.string().uuid(),
+  category:  z.enum(["evaluation", "training"]).optional(),
+  athleteId: z.string().optional(),
+  from:      z.string().date().optional(),
+  to:        z.string().date().optional(),
+  status:    z.array(z.enum(["scheduled", "active", "completed", "cancelled"])).min(1).optional(),
+  discipline: z.enum(["strength", "swim", "bike", "run"]).optional(),
+  planAssignmentId: z.string().uuid().optional(),
+}
+const listInput = z.object({ ...sessionFilters, limit: z.number().int().min(1).max(500).optional() })
+const pageInput = z.object({ ...sessionFilters, cursor: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(50) })
+
+export const encodeSessionCursor = (date: string, id: string): string => Buffer.from(`${date}|${id}`).toString("base64url")
+export function decodeSessionCursor(cursor: string): { date: string; id: string } {
+  const [date, id] = Buffer.from(cursor, "base64url").toString().split("|")
+  if (!date || !id || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[0-9a-f-]{36}$/i.test(id)) throw new TRPCError({ code: "BAD_REQUEST", message: "Cursor inválido" })
+  return { date, id }
+}
+const sessionDay = (r: { scheduledDate: string | null; startedAt: Date }): string => r.scheduledDate ?? r.startedAt.toISOString().slice(0, 10)
+
+type ListCtx = { session: { user: Parameters<typeof hasFeature>[0] & { id: string } } }
+
+async function listSessions(ctx: ListCtx, input: z.infer<typeof listInput> & { discipline?: "strength" | "swim" | "bike" | "run" }, paging?: { cursor?: string; limit: number }) {
+  const member = await assertMember(ctx.session.user.id, input.teamId)
+  const conditions: SQL[] = [eq(trainingSession.teamId, input.teamId)]
+  // Sin el flag las sesiones de evaluación quedan ocultas (no se borran)
+  if (!hasFeature(ctx.session.user, "evaluation")) {
+    if (input.category === "evaluation") return { items: [], nextCursor: null }
+    conditions.push(eq(routine.category, "training"))
+  }
+  // Sin el flag `endurance` las sesiones de resistencia quedan ocultas (D27)
+  if (!hasFeature(ctx.session.user, "endurance")) conditions.push(eq(trainingSession.discipline, "strength"))
+  if (input.category) conditions.push(eq(routine.category, input.category))
+  if (input.discipline) conditions.push(eq(trainingSession.discipline, input.discipline))
+  const sessionDate = sql`coalesce(${trainingSession.scheduledDate}, (${trainingSession.startedAt} at time zone 'UTC')::date)`
+  if (input.from) conditions.push(sql`${sessionDate} >= ${input.from}::date`)
+  if (input.to) conditions.push(sql`${sessionDate} <= ${input.to}::date`)
+  if (input.status) conditions.push(inArray(trainingSession.status, input.status))
+  if (input.planAssignmentId) conditions.push(eq(trainingSession.planAssignmentId, input.planAssignmentId))
+  // Paginación por cursor (fecha de la sesión, id): orden estable y sin saltos aunque haya sesiones del mismo día
+  const cursor = paging?.cursor ? decodeSessionCursor(paging.cursor) : null
+  if (cursor) conditions.push(sql`(${sessionDate}, ${trainingSession.id}) > (${cursor.date}::date, ${cursor.id}::uuid)`)
+
+  const columns = {
+    id: trainingSession.id,
+    status: trainingSession.status,
+    startedAt: trainingSession.startedAt,
+    scheduledDate: trainingSession.scheduledDate,
+    kind: trainingSession.kind,
+    position: trainingSession.position,
+    scheduledTime: trainingSession.scheduledTime,
+    routineId: trainingSession.routineId,
+    routineName: routine.name,
+    planAssignmentId: trainingSession.planAssignmentId,
+    discipline: trainingSession.discipline,
+    content: trainingSession.content,
+  }
+
+  // Filtrar por atleta: la sesión solo aparece si ese atleta está asignado a ella
+  const base = db.select(columns).from(trainingSession).innerJoin(routine, eq(trainingSession.routineId, routine.id))
+  if (input.athleteId) conditions.push(eq(athleteSession.athleteId, input.athleteId))
+  const filtered = (input.athleteId ? base.innerJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id)) : base)
+    .where(and(...conditions))
+  // Las de un mismo createMany comparten startedAt: desempata la fecha programada
+  const ordered = paging
+    ? filtered.orderBy(asc(sessionDate), asc(trainingSession.id))
+    : filtered.orderBy(desc(trainingSession.startedAt), sql`${trainingSession.scheduledDate} desc nulls first`)
+  const rows = await (paging ? ordered.limit(paging.limit + 1) : input.limit ? ordered.limit(input.limit) : ordered)
+  const hasMore = paging ? rows.length > paging.limit : false
+  if (hasMore) rows.pop()
+  const isCoach = member.role === "coach"
+  // Quien no es coach solo puede pedir sus propias zonas (igual que `get`)
+  if (!isCoach && input.athleteId !== undefined && input.athleteId !== ctx.session.user.id) throw new TRPCError({ code: "FORBIDDEN" })
+  const withAthletes = await withAssignedAthletes(isCoach, rows)
+  // Resistencia (P3b): estimate/lines con las zonas de un atleta. Con el filtro `athleteId`, las de ese atleta;
+  // sin él, el coach usa las del único atleta asignado (con varios, sin zonas: estimación marcada `estimated`);
+  // quien no es coach, las suyas. Una consulta de zonas por todo el lote. Fuerza: null.
+  const views = await enduranceViewsFor(
+    withAthletes.map((r) => ({ ...r, teamId: input.teamId })),
+    (r) => input.athleteId ?? (isCoach ? soleAthleteId(r.athletes) : ctx.session.user.id),
+  )
+  // Quien no es coach recibe su propio cierre (RPE, comentario, hora) en `mine`: una consulta por los ids listados
+  // y solo sus filas; el coach lo ve por atleta en `athletes`
+  const mineById = new Map<string, { rpe: number | null; comment: string | null; completedAt: Date | null }>()
+  if (!isCoach && rows.length > 0) {
+    const own = await db
+      .select({ sessionId: athleteSession.sessionId, rpe: athleteSession.rpe, comment: athleteSession.comment, completedAt: athleteSession.completedAt })
+      .from(athleteSession)
+      .where(and(eq(athleteSession.athleteId, ctx.session.user.id), inArray(athleteSession.sessionId, rows.map((r) => r.id))))
+    for (const o of own) mineById.set(o.sessionId, { rpe: o.rpe, comment: o.comment, completedAt: o.completedAt })
+  }
+  const items = (await withZoneProfiles(withAthletes)).map((r, i) => ({
+    ...r,
+    scheduledTime: toHHMM(r.scheduledTime),
+    estimate: views[i]?.estimate ?? null,
+    lines: views[i]?.lines ?? null,
+    mine: isCoach ? null : mineById.get(r.id) ?? null,
+  }))
+  const last = rows[rows.length - 1]
+  return { items, nextCursor: hasMore && last ? encodeSessionCursor(sessionDay(last), last.id) : null }
+}
+
 export const sessionsRouter = router({
   myList: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), localDate: localDateInput }))
@@ -486,85 +589,14 @@ export const sessionsRouter = router({
   // `from`/`to` sobre la fecha de la sesión (programada o, sin fecha, el día en que se creó, en UTC),
   // `status` de la sesión, `planAssignmentId` y `limit` (sin límite por defecto).
   list: protectedProcedure
-    .input(z.object({
-      teamId:    z.string().uuid(),
-      category:  z.enum(["evaluation", "training"]).optional(),
-      athleteId: z.string().optional(),
-      from:      z.string().date().optional(),
-      to:        z.string().date().optional(),
-      status:    z.array(z.enum(["scheduled", "active", "completed", "cancelled"])).min(1).optional(),
-      planAssignmentId: z.string().uuid().optional(),
-      limit:     z.number().int().min(1).max(500).optional(),
-    }))
-    .query(async ({ ctx, input }) => {
-      const member = await assertMember(ctx.session.user.id, input.teamId)
-      const conditions: SQL[] = [eq(trainingSession.teamId, input.teamId)]
-      // Sin el flag las sesiones de evaluación quedan ocultas (no se borran)
-      if (!hasFeature(ctx.session.user, "evaluation")) {
-        if (input.category === "evaluation") return []
-        conditions.push(eq(routine.category, "training"))
-      }
-      // Sin el flag `endurance` las sesiones de resistencia quedan ocultas (D27)
-      if (!hasFeature(ctx.session.user, "endurance")) conditions.push(eq(trainingSession.discipline, "strength"))
-      if (input.category) conditions.push(eq(routine.category, input.category))
-      const sessionDate = sql`coalesce(${trainingSession.scheduledDate}, (${trainingSession.startedAt} at time zone 'UTC')::date)`
-      if (input.from) conditions.push(sql`${sessionDate} >= ${input.from}::date`)
-      if (input.to) conditions.push(sql`${sessionDate} <= ${input.to}::date`)
-      if (input.status) conditions.push(inArray(trainingSession.status, input.status))
-      if (input.planAssignmentId) conditions.push(eq(trainingSession.planAssignmentId, input.planAssignmentId))
+    .input(listInput)
+    .query(async ({ ctx, input }) => (await listSessions(ctx, input)).items),
 
-      const columns = {
-        id: trainingSession.id,
-        status: trainingSession.status,
-        startedAt: trainingSession.startedAt,
-        scheduledDate: trainingSession.scheduledDate,
-        kind: trainingSession.kind,
-        position: trainingSession.position,
-        scheduledTime: trainingSession.scheduledTime,
-        routineId: trainingSession.routineId,
-        routineName: routine.name,
-        planAssignmentId: trainingSession.planAssignmentId,
-        discipline: trainingSession.discipline,
-        content: trainingSession.content,
-      }
-
-      // Filtrar por atleta: la sesión solo aparece si ese atleta está asignado a ella
-      const base = db.select(columns).from(trainingSession).innerJoin(routine, eq(trainingSession.routineId, routine.id))
-      if (input.athleteId) conditions.push(eq(athleteSession.athleteId, input.athleteId))
-      const filtered = (input.athleteId ? base.innerJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id)) : base)
-        .where(and(...conditions))
-        // Las de un mismo createMany comparten startedAt: desempata la fecha programada
-        .orderBy(desc(trainingSession.startedAt), sql`${trainingSession.scheduledDate} desc nulls first`)
-      const rows = await (input.limit ? filtered.limit(input.limit) : filtered)
-      const isCoach = member.role === "coach"
-      // Quien no es coach solo puede pedir sus propias zonas (igual que `get`)
-      if (!isCoach && input.athleteId !== undefined && input.athleteId !== ctx.session.user.id) throw new TRPCError({ code: "FORBIDDEN" })
-      const withAthletes = await withAssignedAthletes(isCoach, rows)
-      // Resistencia (P3b): estimate/lines con las zonas de un atleta. Con el filtro `athleteId`, las de ese atleta;
-      // sin él, el coach usa las del único atleta asignado (con varios, sin zonas: estimación marcada `estimated`);
-      // quien no es coach, las suyas. Una consulta de zonas por todo el lote. Fuerza: null.
-      const views = await enduranceViewsFor(
-        withAthletes.map((r) => ({ ...r, teamId: input.teamId })),
-        (r) => input.athleteId ?? (isCoach ? soleAthleteId(r.athletes) : ctx.session.user.id),
-      )
-      // Quien no es coach recibe su propio cierre (RPE, comentario, hora) en `mine`: una consulta por los ids listados
-      // y solo sus filas; el coach lo ve por atleta en `athletes`
-      const mineById = new Map<string, { rpe: number | null; comment: string | null; completedAt: Date | null }>()
-      if (!isCoach && rows.length > 0) {
-        const own = await db
-          .select({ sessionId: athleteSession.sessionId, rpe: athleteSession.rpe, comment: athleteSession.comment, completedAt: athleteSession.completedAt })
-          .from(athleteSession)
-          .where(and(eq(athleteSession.athleteId, ctx.session.user.id), inArray(athleteSession.sessionId, rows.map((r) => r.id))))
-        for (const o of own) mineById.set(o.sessionId, { rpe: o.rpe, comment: o.comment, completedAt: o.completedAt })
-      }
-      return (await withZoneProfiles(withAthletes)).map((r, i) => ({
-        ...r,
-        scheduledTime: toHHMM(r.scheduledTime),
-        estimate: views[i]?.estimate ?? null,
-        lines: views[i]?.lines ?? null,
-        mine: isCoach ? null : mineById.get(r.id) ?? null,
-      }))
-    }),
+  // Misma lista con filtros en el servidor (estado, atleta, disciplina, fechas) y paginación por cursor: `limit`
+  // (50 por defecto, 100 máx.) y `cursor` opaco del `nextCursor` anterior. Orden: fecha de la sesión asc, id asc.
+  page: protectedProcedure
+    .input(pageInput)
+    .query(({ ctx, input }) => listSessions(ctx, input, { cursor: input.cursor, limit: input.limit })),
 
   // Lista ordenada (position asc) de entrenamientos no cancelados de ese día que involucran a alguno de esos
   // atletas. Con ella el coach elige en qué parte del día va una rutina nueva (insertIndex en create/createMany).

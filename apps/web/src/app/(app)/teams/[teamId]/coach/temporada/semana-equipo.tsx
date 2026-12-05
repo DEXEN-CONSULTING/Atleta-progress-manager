@@ -2,7 +2,8 @@
 
 // Semana del equipo (Planificación): la matriz atletas × L–D de una semana, con minitarjetas de sesión
 // (borde superior de la disciplina, título, duración y estado). La fila se expande para ver el detalle.
-// Datos: `insights.athleteWeek` por atleta (incluye duración estimada); sirve para cualquier semana.
+// Datos: `insights.teamWeek` (una sola consulta para todo el equipo); la semana vecina se precarga al pasar el cursor
+// por las flechas y la matriz anterior se conserva mientras llega la siguiente.
 
 import { Button, Card, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { STATUS_LABEL } from "@/components/coach-ui/status-mark"
@@ -23,20 +24,20 @@ export function SemanaEquipo({ teamId, today }: { teamId: string; today: string 
   const endurance = useFeature("endurance")
   const [offset, setOffset] = useState(0)
   const from = weekStart(today, offset)
-  const to = weekDaysOf(from)[6]!
-  const membersQ = trpc.teams.members.useQuery({ teamId })
-  const athletes: Row[] = useMemo(
-    () => (membersQ.data ?? []).filter((m) => m.role === "athlete" || m.selfAthlete).map((m) => ({ athleteId: m.userId, name: m.userName })).sort((a, b) => a.name.localeCompare(b.name, "es")),
-    [membersQ.data],
+  const utils = trpc.useUtils()
+  const weekQ = trpc.insights.teamWeek.useQuery({ teamId, from }, { enabled: endurance, placeholderData: (prev) => prev, staleTime: 30_000 })
+  const prefetch = (delta: number) => { if (endurance) void utils.insights.teamWeek.prefetch({ teamId, from: weekStart(today, offset + delta) }, { staleTime: 30_000 }) }
+  const athletes: (Row & { sessions: WeekSessionRow[] })[] = useMemo(
+    () => (weekQ.data ?? []).map((a) => ({ athleteId: a.athleteId, name: a.name, sessions: a.sessions as WeekSessionRow[] })),
+    [weekQ.data],
   )
-  const weekQs = trpc.useQueries((t) => athletes.map((a) => t.insights.athleteWeek({ teamId, athleteId: a.athleteId, from, to }, { enabled: endurance })))
 
   const stepper = (
     <div className="te-wk-bar">
       <div className="te-wk-step" role="group" aria-label="Semana">
-        <Button variant="secondary" className="cu-btn-icon" aria-label="Semana anterior" onClick={() => setOffset((o) => o - 1)}><ChevronLeftIcon aria-hidden /></Button>
+        <Button variant="secondary" className="cu-btn-icon" aria-label="Semana anterior" onMouseEnter={() => prefetch(-1)} onFocus={() => prefetch(-1)} onClick={() => setOffset((o) => o - 1)}><ChevronLeftIcon aria-hidden /></Button>
         <span className="te-wk-range cu-num" aria-live="polite">{weekLabel(from)}</span>
-        <Button variant="secondary" className="cu-btn-icon" aria-label="Semana siguiente" onClick={() => setOffset((o) => o + 1)}><ChevronRightIcon aria-hidden /></Button>
+        <Button variant="secondary" className="cu-btn-icon" aria-label="Semana siguiente" onMouseEnter={() => prefetch(1)} onFocus={() => prefetch(1)} onClick={() => setOffset((o) => o + 1)}><ChevronRightIcon aria-hidden /></Button>
       </div>
       <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(0)}>Esta semana</Button>
     </div>
@@ -45,8 +46,8 @@ export function SemanaEquipo({ teamId, today }: { teamId: string; today: string 
   if (!endurance) {
     return <StateCard title="La semana del equipo requiere el módulo multideporte">Actívalo para ver las sesiones programadas de cada atleta, día por día.</StateCard>
   }
-  if (membersQ.isLoading) return <SemanaSkeleton />
-  if (athletes.length === 0) {
+  if (weekQ.isLoading) return <SemanaSkeleton />
+  if (athletes.length === 0 && !weekQ.isError) {
     return (
       <div className="te-stack">
         {stepper}
@@ -54,23 +55,19 @@ export function SemanaEquipo({ teamId, today }: { teamId: string; today: string 
       </div>
     )
   }
-  const loading = weekQs.some((q) => q.isLoading)
-  const failed = weekQs.some((q) => q.isError)
   const days = weekDaysOf(from)
   return (
     <div className="te-stack">
       <Reveal index={0}>{stepper}</Reveal>
-      {failed && (
+      {weekQ.isError && (
         <Card className="te-state" aria-label="Error">
-          <p className="te-muted">No se pudo cargar la semana de algunos atletas.</p>
-          <div><Button variant="secondary" onClick={() => weekQs.forEach((q) => q.isError && q.refetch())}>Reintentar</Button></div>
+          <p className="te-muted">No se pudo cargar la semana del equipo.</p>
+          <div><Button variant="secondary" onClick={() => void weekQ.refetch()}>Reintentar</Button></div>
         </Card>
       )}
-      {loading ? <SemanaSkeleton bare /> : (
-        <Reveal index={1} key={from}>
-          <Matrix teamId={teamId} today={today} days={days} rows={athletes.map((a, i) => ({ ...a, sessions: ((weekQs[i]?.data as { sessions?: WeekSessionRow[] } | undefined)?.sessions ?? []) }))} />
-        </Reveal>
-      )}
+      {athletes.length > 0 && <div aria-busy={weekQ.isPlaceholderData} style={weekQ.isPlaceholderData ? { opacity: 0.6, transition: "opacity 120ms" } : undefined}>
+        <Matrix teamId={teamId} today={today} days={days} rows={athletes} />
+      </div>}
     </div>
   )
 }

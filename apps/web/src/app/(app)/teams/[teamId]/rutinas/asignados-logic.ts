@@ -1,11 +1,11 @@
 // Lógica pura de Asignados (coach): una fila por atleta y sesión, estado, filtros y agrupación por día. Sin React.
 import type { HomeDiscipline } from "../coach/inicio/inicio-logic"
 
-export const PAGE_SIZE = 40
-/** Ventana por defecto: una semana atrás y tres adelante (la API admite hasta 500 sesiones por consulta). */
+/** Sesiones por página que pide la vista (la API admite hasta 100). */
+export const PAGE_LIMIT = 50
+/** Ventana por defecto: una semana atrás y tres adelante (la API pagina por cursor). */
 export const DEFAULT_PAST_DAYS = 7
 export const DEFAULT_FUTURE_DAYS = 21
-export const QUERY_LIMIT = 500
 
 export type AsStatus = "pending" | "today" | "done" | "missed"
 export const AS_STATUS_LABEL: Record<AsStatus, string> = { pending: "Pendiente", today: "Hoy", done: "Hecho", missed: "No hecho" }
@@ -121,3 +121,16 @@ export function dayLabel(date: string, today: string): string {
 export const statusMark = (s: AsStatus): "done" | "pending" | "missed" => (s === "done" ? "done" : s === "missed" ? "missed" : "pending")
 
 export const rowsLabel = (n: number): string => (n === 1 ? "1 asignación" : `${n} asignaciones`)
+
+/** Filtros que viajan al servidor (`sessions.page`): atleta, disciplina y fechas. El estado de la fila (hecho / hoy / pendiente /
+ *  no hecho) depende del atleta, así que se afina en el cliente; aquí solo se estrecha el rango de fechas cuando es seguro. */
+export function serverFilters(f: Filters, today: string): { athleteId?: string; discipline?: HomeDiscipline; from?: string; to?: string } {
+  let from = f.from || undefined
+  let to = f.to || undefined
+  const max = (a: string | undefined, b: string) => (a && a > b ? a : b)
+  const min = (a: string | undefined, b: string) => (a && a < b ? a : b)
+  if (f.status === "today") { from = max(from, today); to = min(to, today) }
+  else if (f.status === "pending") from = max(from, today)
+  else if (f.status === "missed") to = min(to, addDays(today, -1))
+  return { athleteId: f.athleteId ?? undefined, discipline: f.discipline ?? undefined, from, to }
+}

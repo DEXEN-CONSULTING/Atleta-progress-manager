@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { buildRows, filterRows, groupByDay, statusOf, defaultFilters, addDays } from "../src/app/(app)/teams/[teamId]/rutinas/asignados-logic"
+import { buildRows, filterRows, groupByDay, statusOf, defaultFilters, addDays, serverFilters } from "../src/app/(app)/teams/[teamId]/rutinas/asignados-logic"
 import { ageText, matchesZoneFilter, sortByZoneUrgency, teamAgeSummary } from "../src/app/(app)/teams/[teamId]/coach/atletas/[athleteId]/tabs/zonas-logic"
 
 const today = "2026-12-05"
@@ -45,5 +45,19 @@ describe("zonas de equipo por antigüedad", () => {
     assert.equal(ageText(0), "Actualizado esta semana")
     assert.match(teamAgeSummary(4, 2, 1), /2 con zonas viejas.*1 sin zonas/)
     assert.match(teamAgeSummary(4, 0, 0), /al día/)
+  })
+})
+
+describe("serverFilters", () => {
+  const base = { status: null, athleteId: null, discipline: null, from: "2026-11-28", to: "2026-12-26" } as const
+  it("manda atleta, disciplina y fechas", () => {
+    assert.deepEqual(serverFilters({ ...base, athleteId: "a", discipline: "run" }, today), { athleteId: "a", discipline: "run", from: "2026-11-28", to: "2026-12-26" })
+  })
+  it("estrecha las fechas según el estado", () => {
+    assert.equal(serverFilters({ ...base, status: "today" }, today).from, today)
+    assert.equal(serverFilters({ ...base, status: "today" }, today).to, today)
+    assert.equal(serverFilters({ ...base, status: "pending" }, today).from, today)
+    assert.equal(serverFilters({ ...base, status: "missed" }, today).to, "2026-12-04")
+    assert.equal(serverFilters({ ...base, status: "done" }, today).to, "2026-12-26")
   })
 })

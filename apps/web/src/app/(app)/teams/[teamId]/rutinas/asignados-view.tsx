@@ -1,20 +1,19 @@
 "use client"
 
 // Asignados (coach): sesiones asignadas por día, con filtros de estado, atleta, disciplina y fechas.
-// Una fila por atleta y sesión; lo que hay detrás es `sessions.list` (con from/to/limit) y `sessions.cancel`.
+// Una fila por atleta y sesión; lo que hay detrás es `sessions.page` (cursor + filtros en el servidor) y `sessions.cancel`.
 
 import { Button, Card, Pill, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import { Link2Icon, PlusIcon } from "lucide-react"
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { DISCIPLINE_NAME, type HomeDiscipline } from "../coach/inicio/inicio-logic"
 import "../coach/inicio/inicio.css"
 import {
-  AS_STATUSES, AS_STATUS_LABEL, PAGE_SIZE, QUERY_LIMIT, buildRows, dayLabel, defaultFilters, filterRows, groupByDay, localToday, rowsLabel, statusMark,
+  AS_STATUSES, AS_STATUS_LABEL, PAGE_LIMIT, buildRows, dayLabel, defaultFilters, filterRows, groupByDay, localToday, rowsLabel, serverFilters, statusMark,
   type AsRow, type Filters, type SessionLike,
 } from "./asignados-logic"
 import "../atletas/atletas.css"
@@ -24,39 +23,41 @@ const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
 
 export function AsignadosView({ teamId }: { teamId: string }) {
   const today = useMemo(() => localToday(), [])
-  const hasEvaluation = useFeature("evaluation")
   const { isMultisport } = useTeamSportMode(teamId)
   const [f, setF] = useState<Filters>(() => defaultFilters(today))
-  const [shown, setShown] = useState(PAGE_SIZE)
-  const set = (p: Partial<Filters>) => { setF((c) => ({ ...c, ...p })); setShown(PAGE_SIZE) }
+  const set = (p: Partial<Filters>) => setF((c) => ({ ...c, ...p }))
 
   const members = trpc.teams.members.useQuery({ teamId })
-  const range = { from: f.from || undefined, to: f.to || undefined }
-  const training = trpc.sessions.list.useQuery({ teamId, category: "training", ...range, limit: QUERY_LIMIT })
-  const evaluation = trpc.sessions.list.useQuery({ teamId, category: "evaluation", ...range, limit: QUERY_LIMIT }, { enabled: hasEvaluation })
+  const filtersKey = serverFilters(f, today)
+  const q = trpc.sessions.page.useInfiniteQuery(
+    { teamId, ...filtersKey, limit: PAGE_LIMIT },
+    { getNextPageParam: (last) => last.nextCursor ?? undefined, placeholderData: (prev) => prev },
+  )
   const shares = trpc.share.listForTeam.useQuery({ teamId }, { refetchInterval: 15000 })
-  const cancel = trpc.sessions.cancel.useMutation({ onSuccess: () => { void training.refetch(); if (hasEvaluation) void evaluation.refetch() } })
+  const cancel = trpc.sessions.cancel.useMutation({ onSuccess: () => { void q.refetch() } })
 
   const athletes = useMemo(() => (members.data ?? []).filter((m) => m.role === "athlete" || m.selfAthlete), [members.data])
   const sessions = useMemo<SessionLike[]>(
-    () => [...(training.data ?? []), ...(hasEvaluation ? evaluation.data ?? [] : [])] as unknown as SessionLike[],
-    [training.data, evaluation.data, hasEvaluation],
+    () => (q.data?.pages.flatMap((p) => p.items) ?? []) as unknown as SessionLike[],
+    [q.data],
   )
   const all = useMemo(() => buildRows(sessions, today), [sessions, today])
   const rows = useMemo(() => filterRows(all, f), [all, f])
   const groups = useMemo(() => groupByDay(rows), [rows])
 
-  const loading = training.isLoading || members.isLoading || (hasEvaluation && evaluation.isLoading)
-  const failed = training.isError || (hasEvaluation && evaluation.isError)
+  const loading = q.isLoading || members.isLoading
+  const failed = q.isError
   const filtered = !!(f.status || f.athleteId || f.discipline)
 
-  // Paginación por filas: se recortan los grupos hasta completar `shown`
-  let left = shown
-  const visible = groups.map((g) => {
-    const take = g.rows.slice(0, Math.max(0, left))
-    left -= take.length
-    return { ...g, rows: take }
-  }).filter((g) => g.rows.length > 0)
+  // Carga automática al llegar al final; "Cargar más" queda como respaldo
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !q.hasNextPage || q.isFetchingNextPage) return
+    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) void q.fetchNextPage() }, { rootMargin: "300px" })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [q.hasNextPage, q.isFetchingNextPage, q.fetchNextPage, rows.length])
 
   const onCancel = (r: AsRow) => {
     if (confirm(`¿Cancelar "${r.title}"${r.athleteId ? ` (${r.athleteName})` : ""}? Se cancela para todos los atletas asignados.`)) cancel.mutate({ id: r.sessionId })
@@ -65,7 +66,7 @@ export function AsignadosView({ teamId }: { teamId: string }) {
   return (
     <Reveal>
       <div className="as-head">
-        <span className="as-count" aria-live="polite">{loading ? "Cargando…" : rowsLabel(rows.length)}</span>
+        <span className="as-count" aria-live="polite">{loading ? "Cargando…" : rowsLabel(rows.length) + (q.hasNextPage ? "+" : "")}</span>
         <Button href={`/teams/${teamId}/sesiones/new`}><PlusIcon aria-hidden />Asignar sesión</Button>
       </div>
 
@@ -102,9 +103,9 @@ export function AsignadosView({ teamId }: { teamId: string }) {
       ) : failed ? (
         <Card className="at-empty">
           <p className="ci-muted">No pudimos cargar las sesiones asignadas.</p>
-          <Button variant="secondary" onClick={() => { void training.refetch(); if (hasEvaluation) void evaluation.refetch() }}>Reintentar</Button>
+          <Button variant="secondary" onClick={() => { void q.refetch() }}>Reintentar</Button>
         </Card>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && !q.hasNextPage ? (
         <Card className="at-empty">
           <strong>{filtered ? "Ninguna sesión coincide con los filtros" : "No hay sesiones en estas fechas"}</strong>
           <p className="ci-muted">{filtered ? "Prueba con otro estado o atleta, o amplía el rango de fechas." : "Asigna un entrenamiento a tus atletas o amplía el rango de fechas."}</p>
@@ -124,14 +125,18 @@ export function AsignadosView({ teamId }: { teamId: string }) {
                 <th scope="col"><span className="cu-sr">Acciones</span></th>
               </tr>
             </thead>
-            {visible.map((g) => (
+            {groups.map((g) => (
               <tbody key={g.date}>
                 <tr className="as-day"><th colSpan={5} scope="colgroup" data-today={g.date === today}>{dayLabel(g.date, today)}</th></tr>
                 {g.rows.map((r) => <Row key={r.key} r={r} teamId={teamId} busy={cancel.isPending} multisport={isMultisport} onCancel={onCancel} />)}
               </tbody>
             ))}
           </Table>
-          {shown < rows.length && <div className="at-more"><Button variant="secondary" onClick={() => setShown((s) => s + PAGE_SIZE)}>Mostrar más</Button></div>}
+          {q.hasNextPage && (
+            <div className="at-more" ref={sentinel}>
+              <Button variant="secondary" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{q.isFetchingNextPage ? "Cargando…" : "Cargar más"}</Button>
+            </div>
+          )}
         </>
       )}
       {cancel.isError && <p className="as-err" role="alert">No se pudo cancelar la sesión. Inténtalo de nuevo.</p>}

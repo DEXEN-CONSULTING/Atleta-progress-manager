@@ -7,6 +7,7 @@ import { z } from "zod"
 import { hasFeature } from "../lib/features"
 import { buildAthleteHistory, MAX_HISTORY_DAYS, type AthleteHistory } from "../services/athlete-history"
 import { buildAthleteWeek, type AthleteWeek, type WeekSessionInput } from "../services/athlete-week"
+import { buildTeamWeek, weekEnd, type TeamWeekAthlete } from "../services/team-week"
 import { todayUtc } from "../services/session-assign"
 import { calendarDate, MAX_CALENDAR_DAYS } from "../services/session-calendar"
 import { listLoadModelVersions } from "../services/load-model"
@@ -14,16 +15,7 @@ import { enduranceViewsFor } from "../services/session-endurance"
 import { featureProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCanReadAthlete, assertCoach } from "./teams"
 
-export type TeamWeekAthlete = {
-  athleteId: string
-  name: string
-  sessionsPlanned: number
-  sessionsCompleted: number
-  /** completadas / (completadas + saltadas + vencidas) × 100; null si todavía no hay nada exigible. */
-  compliance: number | null
-  rpeAvg: number | null
-  sRPE: number | null
-}
+export type { TeamWeekAthlete }
 
 function assertRange(from: string, to: string) {
   const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000
@@ -120,9 +112,10 @@ export const insightsRouter = router({
   // Resumen de la semana de todos los atletas del equipo (solo coach), en una sola pasada: una consulta de sesiones, una de
   // zonas y una de atletas, sin consultas por atleta. Mismas reglas que `athleteWeek` por atleta (D57).
   teamWeek: featureProcedure("endurance")
-    .input(z.object({ teamId: z.string().uuid(), from: z.string().date(), to: z.string().date() }))
+    .input(z.object({ teamId: z.string().uuid(), from: z.string().date(), to: z.string().date().optional() }))
     .query(async ({ ctx, input }): Promise<TeamWeekAthlete[]> => {
-      assertRange(input.from, input.to)
+      const to = input.to ?? weekEnd(input.from)
+      assertRange(input.from, to)
       await assertCoach(ctx.session.user.id, input.teamId)
       const athletes = await db
         .select({ athleteId: user.id, name: user.name, email: user.email })
@@ -132,28 +125,8 @@ export const insightsRouter = router({
       if (athletes.length === 0) return []
 
       const today = todayUtc()
-      const rows = await loadWeekRows({ user: ctx.session.user, teamId: input.teamId, athletes: athletes.map((a) => a.athleteId), from: input.from, to: input.to, today })
-      const byAthlete = new Map<string, WeekSessionInput[]>()
-      for (const { athleteId, ...row } of rows) {
-        if (row.cancelledByCoach) continue
-        const list = byAthlete.get(athleteId) ?? []
-        list.push(row)
-        byAthlete.set(athleteId, list)
-      }
-      return athletes
-        .map((a) => {
-          const { totals } = buildAthleteWeek(byAthlete.get(a.athleteId) ?? [], { from: input.from, to: input.to, today })
-          return {
-            athleteId: a.athleteId,
-            name: a.name || a.email,
-            sessionsPlanned: totals.sessions.planned,
-            sessionsCompleted: totals.sessions.completed,
-            compliance: totals.compliancePct,
-            rpeAvg: totals.rpe.mean,
-            sRPE: totals.srpe.total,
-          }
-        })
-        .sort((x, y) => x.name.localeCompare(y.name, "es"))
+      const rows = await loadWeekRows({ user: ctx.session.user, teamId: input.teamId, athletes: athletes.map((a) => a.athleteId), from: input.from, to, today })
+      return buildTeamWeek(athletes, rows, { from: input.from, to, today })
     }),
 
   // Historial del atleta (solo coach, V42/V52): serie semanal (mensual si el rango pasa de 26 semanas) con cumplimiento,
