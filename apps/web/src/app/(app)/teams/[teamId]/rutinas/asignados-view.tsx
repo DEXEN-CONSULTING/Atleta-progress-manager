@@ -123,6 +123,14 @@ export function AsignadosView({ teamId }: { teamId: string }) {
               </tbody>
             ))}
           </Table>
+          <div className="as-cards" aria-label="Sesiones asignadas">
+            {groups.map((g) => (
+              <section key={g.date}>
+                <h3 className="as-cday" data-today={g.date === today}>{dayLabel(g.date, today)}</h3>
+                {g.rows.map((r) => <CardRow key={r.key} r={r} teamId={teamId} busy={cancel.isPending} multisport={isMultisport} onCancel={onCancel} />)}
+              </section>
+            ))}
+          </div>
           {q.hasNextPage && (
             <div className="at-more" ref={sentinel}>
               <Button variant="secondary" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{q.isFetchingNextPage ? "Cargando…" : "Cargar más"}</Button>
@@ -171,5 +179,29 @@ function Row({ r, teamId, busy, multisport, onCancel }: { r: AsRow; teamId: stri
         {r.cancellable && <Button variant="ghost" disabled={busy} onClick={() => onCancel(r)}>Cancelar</Button>}
       </td>
     </tr>
+  )
+}
+
+function CardRow({ r, teamId, busy, multisport, onCancel }: { r: AsRow; teamId: string; busy: boolean; multisport: boolean; onCancel: (r: AsRow) => void }) {
+  const meta = [multisport ? DISCIPLINE_NAME[r.discipline] : null, r.durationMin ? formatDuration(r.durationMin) : null, r.time ? `a las ${r.time}` : null].filter(Boolean).join(" · ")
+  return (
+    <article className="as-card">
+      <span className="ci-who">
+        <span className="ci-avatar" aria-hidden>{r.athleteName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
+        <span className="ci-who-text ci-clip">{r.athleteName}</span>
+      </span>
+      <Link href={`/teams/${teamId}/sesiones/${r.sessionId}`} className="as-train" style={{ borderLeftColor: DISCIPLINE_VAR[r.discipline] }}>
+        <b className="ci-clip">{r.title}</b>
+        {meta && <span className="ci-muted">{meta}</span>}
+      </Link>
+      <div className="as-card-foot">
+        <span className="as-status"><StatusMark status={statusMark(r.status)} size={18} label={AS_STATUS_LABEL[r.status]} />{AS_STATUS_LABEL[r.status]}</span>
+        {r.rpe !== null && <span className="as-rpe">RPE <b className="cu-num">{r.rpe}</b></span>}
+        <span className="as-actions">
+          <Button variant="ghost" href={`/teams/${teamId}/sesiones/${r.sessionId}`}>Ver</Button>
+          {r.cancellable && <Button variant="ghost" disabled={busy} onClick={() => onCancel(r)}>Cancelar</Button>}
+        </span>
+      </div>
+    </article>
   )
 }

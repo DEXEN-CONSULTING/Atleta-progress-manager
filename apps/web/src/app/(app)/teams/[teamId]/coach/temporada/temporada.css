@@ -181,3 +181,13 @@
 .coach-ui .te-mload-done { transform-origin: left; animation: te-fill 420ms var(--cu-ease) backwards; }
 @media (prefers-reduced-motion: reduce) { .coach-ui .te-phase, .coach-ui .te-mload-done { animation: none; } }
 
+@media (max-width: 640px) {
+  .coach-ui .te-kpis:not(.te-kpis-4) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi { padding: 10px; gap: 2px; }
+  .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-icon { display: none; }
+  .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-label { font-size: 11px; line-height: 1.2; }
+  .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-value { font-size: 28px; }
+  .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-unit { font-size: 13px; }
+  .coach-ui .te-kpis:not(.te-kpis-4) .cu-kpi-empty { font-size: 11px; }
+  .coach-ui .te-kpi-note { font-size: 11px; margin: 4px 2px 0; }
+}
