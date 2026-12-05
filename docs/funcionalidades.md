@@ -2,7 +2,7 @@
 
 Registro de lo que tiene el producto y en qué estado está, para no perder el rastro. Cubre la web y menciona la app móvil.
 
-> **Última revisión:** 2026-12-03.
+> **Última revisión:** 2026-12-05.
 > **Cómo mantenerlo:** cuando una función cambie de estado, muévela de sección y actualiza la fecha. Las limitadas por usuario viven en `apps/api/src/lib/features.ts` (ver [feature-flags.md](feature-flags.md)); los nombres visibles, en [terminologia-ui.md](terminologia-ui.md).
 
 ## Estados
@@ -66,7 +66,29 @@ Se activan por usuario con variables de entorno en la API. El dueño las tiene t
 
 ## Por pulir
 
-Nada marcado todavía. Aquí van las funciones disponibles que tengan fallas conocidas.
+Aquí van las funciones disponibles que tengan fallas conocidas.
+
+### Portal del coach rediseñado (2026-12-05)
+
+Un solo portal para los coaches con `coach_dashboard` (el diseño viejo sale; las vistas se reconstruyeron con el sistema nuevo). Estado: **por pulir**, hecho en código y con tests de lógica; el dueño aún no lo revisa en navegador. Visión y decisiones en [dashboard-coach/auditoria-ui.md](dashboard-coach/auditoria-ui.md).
+
+| Función | Qué hace | Estado | Verificación |
+|---|---|---|---|
+| Inicio | KPIs con variación, atención (sesión no hecha o RPE >= 9 de los últimos 3 días, o comentario de hoy/ayer) separada de lo pendiente de configurar, matriz semanal y columna "Hoy"; estado vacío con guía. | Por pulir | Por confirmar |
+| Atletas (directorio) | Tabla con búsqueda, filtros y paginación; visible también en equipos clásicos. | Por pulir | Por confirmar |
+| Expediente del atleta | Cabecera única, pestañas subrayadas (Semana, Plan, Zonas, Historial), KPIs con variación y semana en tarjetas. | Por pulir | Por confirmar |
+| Biblioteca | Pestañas Entrenamientos, Planes y Ejercicios (Explorar quedó absorbido: `?tab=explorar` y las rutas viejas redirigen). Ejercicios con segmentado Catálogo, Propios y Guardados; tarjetas con portada por disciplina; menú Crear. Paginación en servidor (`routines.page`, `exercises.catalogPage`, límite + cursor). | Por pulir | Por confirmar |
+| Planificación | Temporada (equipo y atleta, timeline con carriles, banderas A/B/C, línea de hoy, diálogo Nueva temporada), Semana del equipo (matriz L–D) y Constructor de mesociclos. | Por pulir | Por confirmar |
+| Asignados, Miembros y Zonas del equipo | Reconstruidos en el diseño nuevo (Asignados en `/rutinas`, Miembros en `/equipo`). | Por pulir | Por confirmar |
+| Modo del equipo (Ajustes) | Clásico o multideporte por equipo (`team.sport_mode`, `teams.setSportMode`); multideporte solo para usuarios con el flag `endurance`. El menú del coach se adapta al modo. | Por pulir | Por confirmar |
+| Un 429 ya no cierra la sesión | El middleware solo redirige a login con 401/403 o sesión nula; `get-session` está exento del límite de tasa y tRPC reintenta con backoff ante 429/5xx. | Por pulir | Por confirmar |
+| Datos demo multideporte | `SEED_DEMO_MULTISPORT`: "Demo Club Triatlón" (15 atletas, 12 semanas de historial, temporada, zonas, modelo ECO) y un coach vacío; idempotente y nunca en producción ([deploy.md](deploy.md)). | Disponible (testing) | Por confirmar |
+
+Huecos conocidos del portal nuevo:
+- Asignados no tiene "reprogramar".
+- Atletas en equipos clásicos solo muestra nombre y búsqueda (`dashboard.home` exige `endurance`).
+- "RPE medio" se compara contra la semana anterior; no hay RPE esperado.
+- Crear mesociclo crea un plan vacío de 4 semanas.
 
 Pendientes ya detectados en el producto:
 - Decidir qué hacer con un invitado que abre un enlace de invitación y no se une: hoy recibe "Mi equipo" al entrar al dashboard.

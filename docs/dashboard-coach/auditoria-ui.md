@@ -134,3 +134,17 @@ Capturas enviadas por el dueño (Dribbble no se pudo abrir desde el entorno). Lo
 | Guiones gigantes | KPI con periodo anterior y delta; vacío con texto que guía y skeleton de la forma real |
 | Color sin función | Color solo en datos: borde por disciplina, delta, urgencia; el acento azul solo para el CTA y el dato destacado |
 | Sin "wow" | Medidor segmentado que se llena, barras que crecen escalonadas, tarjeta de foco que se superpone en el Inicio (la próxima competencia A) |
+
+## 6. Estado (2026-12-05)
+
+| # | Estado | Nota |
+|---|---|---|
+| G1 | Hecho | Portal único para coaches con `coach_dashboard` (`6e66d63`, `dd96675`); el menú se adapta al modo del equipo |
+| G2 | Hecho | Equipo, Asignados y Biblioteca viven dentro del portal nuevo; las rutas viejas redirigen |
+| G3 | Hecho | Biblioteca (Entrenamientos, Planes, Ejercicios; Explorar absorbido) y Asignados reconstruidos; pendiente el editor de rutinas en el diseño nuevo |
+| G4 | Hecho, por revisar | Rediseño de Inicio, Atletas, Expediente, Planificación y Biblioteca (botones rectangulares, pestañas subrayadas, tablas con hairlines); falta la revisión visual del dueño |
+| G5 | Parcial | Estados vacíos con guía en Inicio y Temporada; falta revisar el resto en navegador |
+| G6 | Parcial | Gráficas que se dibujan y curva animada del Constructor; transiciones entre vistas pendientes |
+| G7 | Hecho | Un 429 ya no cierra la sesión (`c805d4e`) y las queries reintentan con backoff |
+| G8 | Hecho | Seed `SEED_DEMO_MULTISPORT` (`6a80aab`): Demo Club Triatlón y coach vacío |
+

@@ -88,3 +88,11 @@ Lanzadas en paralelo. T4.3 solo AGREGA a `tests.*` (`proposeZones`, `confirmZone
 
 ## T4.5 y T5.1 hechas (2026-12-03)
 - T5.1: herramientas MCP `list_seasons`, `create_season`, `create_event`, `schedule_test`, `record_test_result` (flag `seasons`), guía `atleta://guia/periodizacion-temporada` y prompt `periodizar_hacia_atras_desde_a`. Solo agregan; contratos y migraciones sin cambio. `tools/list` queda a 21 caracteres del tope de 80.000 de la prueba: cualquier herramienta nueva exige recortar descripciones o subir el tope.
+
+## Rediseño UI (2026-12-05)
+- **Qué cambió:** portal único del coach (`coach_dashboard`) con Inicio, Atletas (directorio), Expediente, Biblioteca (Entrenamientos/Planes/Ejercicios; Explorar absorbido), Planificación (Temporada, Semana del equipo, Constructor), Asignados, Miembros, Zonas y Ajustes. "Modo del equipo" clásico/multideporte por equipo (migración 0014, `teams.setSportMode`; multideporte exige `endurance`). Un 429 ya no cierra la sesión; `routines.page` y `exercises.catalogPage` paginan en servidor. Seed demo `SEED_DEMO_MULTISPORT`. Estado en [funcionalidades.md](../funcionalidades.md) (por pulir) y auditoría en [auditoria-ui.md](auditoria-ui.md) sección 6.
+- **Forma de trabajo:** un orquestador y agentes Sonnet; cada agente debe pasar `next build` antes de commitear y commitea con rutas explícitas (nunca `git add -A`, stash ni reset), porque varios agentes commitean a la vez.
+- **Cuentas demo:** `coach.club@atleta.com` (Demo Club Triatlón) y `coach.nuevo@atleta.com` (coach vacío, primera visita); contraseña `12345678`.
+- **Entorno:** en el entorno multideporte de Railway está `FEATURE_ALL_USERS="*"`.
+- **Pendiente:** Asignados sin "reprogramar"; Atletas en equipos clásicos solo con nombre y búsqueda; "RPE medio" sin RPE esperado; crear mesociclo crea un plan vacío de 4 semanas.
+
