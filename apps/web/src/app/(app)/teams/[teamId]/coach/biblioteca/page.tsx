@@ -2,7 +2,7 @@
 
 import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
-import { use } from "react"
+import { Suspense, use } from "react"
 import { CoachShell } from "../coach-shell"
 import { BibliotecaView } from "./biblioteca-view"
 
@@ -21,7 +21,9 @@ function CoachOnly({ teamId }: { teamId: string }) {
   if (!isCoach) return null
   return (
     <CoachShell teamId={teamId} title="Biblioteca">
-      <BibliotecaView teamId={teamId} />
+      <Suspense fallback={null}>
+        <BibliotecaView teamId={teamId} />
+      </Suspense>
     </CoachShell>
   )
 }

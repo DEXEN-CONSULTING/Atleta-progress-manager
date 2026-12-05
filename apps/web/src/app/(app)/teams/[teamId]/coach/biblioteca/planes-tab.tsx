@@ -1,84 +1,73 @@
 "use client"
 
-// Biblioteca de plantillas (T3.2): lista + panel (V35 B), cambio a jerarquía (C), filtros disciplina/fase/duración
+// Pestaña "Planes" de la Biblioteca (T3.2): lista + panel (V35 B), cambio a jerarquía (C), filtros disciplina/fase/duración
 // con curva de carga mini (V34) y publicar/despublicar (V32). Sesiones = routines; semana/meso = training_plan.
 
-import { Card, Pill } from "@/components/coach-ui"
+import { Button, Card, Pill, Skeleton } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useMemo, useState } from "react"
 import "./biblioteca.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
-  DISCIPLINES, DURATIONS, LEVELS, PHASES, activeFilterCount, countByLevel, curveMinutes, curvePoints, disciplineLabel,
-  emptyFilters, filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, routineToItem, toggle, weekdayLabel,
-  type Discipline, type Filters, type Level, type Scope, type TemplateItem,
+  activeFilterCount, countByLevel, defaultPlanLevel, paginate, curveMinutes, curvePoints, disciplineLabel,
+  filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, weekdayLabel,
+  LEVELS, type Discipline, type Filters, type Level, type TemplateItem,
 } from "./logic"
 
 type View = "list" | "tree"
+const PLAN_LEVELS = LEVELS.filter((l) => l.key !== "session")
 
-const SCOPES: { key: Scope; label: string }[] = [
-  { key: "all", label: "Todas" },
-  { key: "mine", label: "Personales" },
-  { key: "team", label: "Del equipo" },
-]
-
-export function BibliotecaView({ teamId }: { teamId: string }) {
+export function PlanesTab({ teamId, filters }: { teamId: string; filters: Filters }) {
   const plansQ = trpc.plans.library.useQuery({ teamId })
-  const routinesQ = trpc.routines.list.useQuery({ teamId, category: "training" })
-  const [filters, setFilters] = useState<Filters>(emptyFilters("meso"))
+  const [userLevel, setUserLevel] = useState<Level | null>(null)
   const [view, setView] = useState<View>("list")
   const [selId, setSelId] = useState<string | null>(null)
+  const [pages, setPages] = useState(1)
 
-  const items = useMemo<TemplateItem[]>(
-    () => [...(plansQ.data?.plans ?? []).map(planToItem), ...(routinesQ.data ?? []).map(routineToItem)],
-    [plansQ.data, routinesQ.data],
-  )
+  const items = useMemo<TemplateItem[]>(() => (plansQ.data?.plans ?? []).map(planToItem), [plansQ.data])
   const counts = useMemo(() => countByLevel(items), [items])
-  const shown = useMemo(() => filterItems(items, filters), [items, filters])
+  const level = userLevel ?? defaultPlanLevel(counts)
+  const f = useMemo(() => ({ ...filters, level }), [filters, level])
+  const shown = useMemo(() => filterItems(items, f), [items, f])
+  const page = paginate(shown, pages)
   const selected = items.find((i) => i.id === selId) ?? null
-  const loading = plansQ.isLoading || routinesQ.isLoading
-  // Sin el flag de planes las plantillas de sesión siguen siendo útiles: el error solo se muestra si fallan ambas
-  const error = plansQ.isError && routinesQ.isError
-  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
+  const loading = plansQ.isLoading
 
   return (
     <div className="bib">
       <div className="bib-bar">
         <div className="bib-seg" role="group" aria-label="Nivel">
-          {LEVELS.map((l) => (
-            <button key={l.key} type="button" aria-pressed={filters.level === l.key} onClick={() => set({ level: l.key })}>
+          {PLAN_LEVELS.map((l) => (
+            <button key={l.key} type="button" aria-pressed={level === l.key} onClick={() => { setUserLevel(l.key); setPages(1) }}>
               {l.label}
               <b>{counts[l.key]}</b>
             </button>
           ))}
         </div>
-        <input
-          className="bib-search"
-          type="search"
-          placeholder="Buscar por nombre"
-          aria-label="Buscar plantillas"
-          value={filters.query}
-          onChange={(e) => set({ query: e.target.value })}
-        />
         <div className="bib-seg bib-seg-end" role="group" aria-label="Vista">
           <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
           <button type="button" aria-pressed={view === "tree"} onClick={() => setView("tree")}>Jerarquía</button>
         </div>
       </div>
 
-      <Filters filters={filters} set={set} onClear={() => setFilters(emptyFilters(filters.level))} />
-
       {loading ? (
-        <p className="bib-state" role="status">Cargando plantillas…</p>
-      ) : error ? (
+        <div className="bib-list" aria-busy="true" aria-label="Cargando planes">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="bib-row"><Skeleton width="50%" height={16} /></div>)}
+        </div>
+      ) : plansQ.isError ? (
         <div className="bib-state" role="alert">
-          No se pudo cargar la biblioteca.{" "}
-          <Pill onClick={() => { void plansQ.refetch(); void routinesQ.refetch() }}>Reintentar</Pill>
+          No se pudieron cargar los planes.{" "}
+          <Pill onClick={() => { void plansQ.refetch() }}>Reintentar</Pill>
         </div>
       ) : view === "list" ? (
-        <div className="bib-split">
-          <List items={shown} total={counts[filters.level]} selId={selId} onSelect={setSelId} filtered={activeFilterCount(filters) > 0} />
-          <Detail teamId={teamId} item={selected} />
+        <div className={`bib-split${selected ? "" : " bib-split-solo"}`}>
+          <div>
+            <List items={page.shown} total={counts[level]} selId={selId} onSelect={setSelId} filtered={activeFilterCount(filters) > 0} teamId={teamId} />
+            {page.hasMore && (
+              <div className="bib-more"><Button variant="secondary" onClick={() => setPages((p) => p + 1)}>Cargar más ({shown.length - page.shown.length})</Button></div>
+            )}
+          </div>
+          {selected && <Detail teamId={teamId} item={selected} onClose={() => setSelId(null)} />}
         </div>
       ) : (
         <Tree teamId={teamId} items={items} filters={filters} />
@@ -87,73 +76,19 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   )
 }
 
-// ---------- Filtros ----------
-
-function Filters({ filters, set, onClear }: { filters: Filters; set: (p: Partial<Filters>) => void; onClear: () => void }) {
-  const isSession = filters.level === "session"
-  return (
-    <div className="bib-filters" role="group" aria-label="Filtros">
-      <Chips label="Ámbito">
-        {SCOPES.map((s) => (
-          <button key={s.key} type="button" className="bib-chip" aria-pressed={filters.scope === s.key} onClick={() => set({ scope: s.key })}>
-            {s.label}
-          </button>
-        ))}
-      </Chips>
-      <Chips label="Disciplina">
-        {DISCIPLINES.map((d) => (
-          <button key={d.key} type="button" className="bib-chip" aria-pressed={filters.disciplines.includes(d.key)} onClick={() => set({ disciplines: toggle(filters.disciplines, d.key) })}>
-            <span className={`bib-dot bib-d-${d.key}`} aria-hidden />
-            {d.label}
-          </button>
-        ))}
-      </Chips>
-      {!isSession && (
-        <>
-          <Chips label="Fase">
-            {PHASES.map((p) => (
-              <button key={p.key} type="button" className="bib-chip" aria-pressed={filters.phases.includes(p.key)} onClick={() => set({ phases: toggle(filters.phases, p.key) })}>
-                {p.label}
-              </button>
-            ))}
-          </Chips>
-          <Chips label="Duración">
-            {DURATIONS.map((d) => (
-              <button key={d.key} type="button" className="bib-chip" aria-pressed={filters.durations.includes(d.key)} onClick={() => set({ durations: toggle(filters.durations, d.key) })}>
-                {d.label}
-              </button>
-            ))}
-          </Chips>
-        </>
-      )}
-      {activeFilterCount(filters) > 0 && (
-        <button type="button" className="bib-clear" onClick={onClear}>Limpiar filtros</button>
-      )}
-    </div>
-  )
-}
-
-function Chips({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="bib-chips">
-      <span className="bib-chips-l">{label}</span>
-      {children}
-    </div>
-  )
-}
-
 // ---------- Lista ----------
 
-function List({ items, total, selId, onSelect, filtered }: { items: TemplateItem[]; total: number; selId: string | null; onSelect: (id: string) => void; filtered: boolean }) {
+function List({ items, total, selId, onSelect, filtered, teamId }: { items: TemplateItem[]; total: number; selId: string | null; onSelect: (id: string) => void; filtered: boolean; teamId: string }) {
   if (items.length === 0) {
     return (
       <Card className="bib-empty">
-        <h2 className="bib-h">{total === 0 ? "Aún no hay plantillas de este nivel" : "Sin resultados"}</h2>
+        <h2 className="bib-h">{total === 0 ? "Aún no hay planes de este nivel" : "Sin resultados"}</h2>
         <p className="bib-p">
           {total === 0
-            ? "Las plantillas son los mesociclos, semanas y sesiones que guardas para reutilizar. Crea una en Rutinas o desde un plan."
-            : filtered ? "Ninguna plantilla cumple los filtros. Prueba quitar alguno." : ""}
+            ? "Los planes son los mesociclos y semanas que guardas para reutilizar. Crea uno con el botón Crear."
+            : filtered ? "Ningún plan cumple los filtros. Prueba quitar alguno." : ""}
         </p>
+        {total === 0 && <Button href={`/teams/${teamId}/coach/constructor`} variant="secondary">Ir al constructor</Button>}
       </Card>
     )
   }
@@ -221,7 +156,7 @@ function Curve({ values, w, h, className }: { values: number[]; w: number; h: nu
 
 // ---------- Panel de detalle ----------
 
-function Detail({ teamId, item }: { teamId: string; item: TemplateItem | null }) {
+function Detail({ teamId, item, onClose }: { teamId: string; item: TemplateItem; onClose: () => void }) {
   const utils = trpc.useUtils()
   const done = () => { void utils.plans.library.invalidate({ teamId }); void utils.routines.list.invalidate({ teamId }) }
   const pubPlan = trpc.plans.publish.useMutation({ onSuccess: done })
@@ -230,13 +165,6 @@ function Detail({ teamId, item }: { teamId: string; item: TemplateItem | null })
   const unpubRoutine = trpc.routines.unpublish.useMutation({ onSuccess: done })
   const [applying, setApplying] = useState(false)
 
-  if (!item) {
-    return (
-      <Card className="bib-detail bib-detail-empty" aria-label="Detalle">
-        <p className="bib-p">Elige una plantilla para ver su curva de carga y publicarla al equipo.</p>
-      </Card>
-    )
-  }
   const isSession = item.level === "session"
   const mutation = isSession ? (item.published ? unpubRoutine : pubRoutine) : (item.published ? unpubPlan : pubPlan)
   const toggleMut = () => {
@@ -247,7 +175,10 @@ function Detail({ teamId, item }: { teamId: string; item: TemplateItem | null })
 
   return (
     <Card className="bib-detail" aria-label={`Detalle de ${item.name}`}>
-      <p className="bib-eyebrow">{levelLabel}</p>
+      <div className="bib-detail-top">
+        <p className="bib-eyebrow">{levelLabel}</p>
+        <button type="button" className="bib-clear" onClick={onClose} aria-label="Cerrar detalle">Cerrar</button>
+      </div>
       <h2 className="bib-title">{item.name}</h2>
       <div className="bib-tags">
         <span className={`bib-badge${item.published ? " is-team" : ""}`}>{item.published ? "Publicada al equipo" : "Personal"}</span>

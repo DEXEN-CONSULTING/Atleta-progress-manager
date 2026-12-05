@@ -73,3 +73,32 @@ describe("biblioteca logic", () => {
     assert.equal(formatWeeks(null), "—")
   })
 })
+
+import { coverGradient, defaultPlanLevel, filterRoutines, paginate, parseTab } from "../src/app/(app)/teams/[teamId]/coach/biblioteca/logic"
+
+describe("biblioteca: pestañas y paginación", () => {
+  it("parsea la pestaña y cae en Entrenamientos", () => {
+    assert.deepEqual(["planes", "explorar", "x", null, undefined].map(parseTab), ["planes", "explorar", "entrenamientos", "entrenamientos", "entrenamientos"])
+  })
+  it("pagina de a 24", () => {
+    const xs = Array.from({ length: 50 }, (_, i) => i)
+    assert.deepEqual([paginate(xs, 1).shown.length, paginate(xs, 1).hasMore, paginate(xs, 3).shown.length, paginate(xs, 3).hasMore], [24, true, 50, false])
+  })
+  it("nivel por defecto de Planes nunca queda vacío", () => {
+    assert.equal(defaultPlanLevel({ session: 5, week: 2, meso: 0 }), "week")
+    assert.equal(defaultPlanLevel({ session: 0, week: 0, meso: 0 }), "meso")
+  })
+  it("filtra entrenamientos", () => {
+    const rows = [{ name: "Rodaje Z2", discipline: "run", kind: "main", publishedAt: null }, { name: "Fuerza", discipline: "strength", kind: "warmup", publishedAt: "x" }]
+    const f = { query: "", scope: "all" as const, disciplines: [], kinds: [] }
+    assert.equal(filterRoutines(rows, f).length, 2)
+    assert.equal(filterRoutines(rows, { ...f, disciplines: ["run"] })[0]!.name, "Rodaje Z2")
+    assert.equal(filterRoutines(rows, { ...f, scope: "team" })[0]!.name, "Fuerza")
+    assert.equal(filterRoutines(rows, { ...f, kinds: ["warmup"] }).length, 1)
+    assert.equal(filterRoutines(rows, { ...f, query: "rodáje" }).length, 1)
+  })
+  it("degradado por disciplina", () => {
+    assert.match(coverGradient("bike"), /--cu-bike/)
+    assert.match(coverGradient(null), /--cu-strength/)
+  })
+})

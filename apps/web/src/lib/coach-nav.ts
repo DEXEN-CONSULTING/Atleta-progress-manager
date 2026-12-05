@@ -22,8 +22,6 @@ export function coachNavSections(teamId: string, multisport: boolean): CoachNavS
     ] },
     { title: "Biblioteca", items: [
       { key: "biblioteca", label: "Biblioteca", path: `${base}/coach/biblioteca` },
-      { key: "entrenamientos", label: "Entrenamientos", path: `${base}/plantillas` },
-      { key: "ejercicios", label: "Ejercicios", path: `${base}/ejercicios` },
     ] },
     { title: "Cuenta", items: [
       { key: "miembros", label: "Miembros", path: `${base}/equipo` },
@@ -37,11 +35,11 @@ export function coachNavSections(teamId: string, multisport: boolean): CoachNavS
 export const MOBILE_PRIMARY: CoachNavKey[] = ["inicio", "atletas", "temporada", "biblioteca"]
 
 const BY_SECTION: Record<string, CoachNavKey | undefined> = {
-  plantillas: "entrenamientos",
+  plantillas: "biblioteca",
   rutinas: "asignados",
   sesiones: "asignados",
-  ejercicios: "ejercicios",
-  explorar: "ejercicios",
+  ejercicios: "biblioteca",
+  explorar: "biblioteca",
   equipo: "miembros",
   atletas: "atletas",
   progreso: "atletas",

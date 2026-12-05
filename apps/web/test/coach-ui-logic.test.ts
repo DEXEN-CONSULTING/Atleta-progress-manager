@@ -105,7 +105,7 @@ it("navegación del coach: secciones y activo por URL", () => {
   assert.ok(keys(true).includes("zonas") && !keys(false).includes("zonas"))
   assert.equal(activeCoachNavKey("/teams/t/coach"), "inicio")
   assert.equal(activeCoachNavKey("/teams/t/coach/temporada/atleta/a"), "temporada")
-  assert.equal(activeCoachNavKey("/teams/t/plantillas/nueva"), "entrenamientos")
+  assert.equal(activeCoachNavKey("/teams/t/plantillas/nueva"), "biblioteca")
   assert.equal(activeCoachNavKey("/teams/t/rutinas"), "asignados")
   assert.equal(activeCoachNavKey("/teams/t/equipo"), "miembros")
 })

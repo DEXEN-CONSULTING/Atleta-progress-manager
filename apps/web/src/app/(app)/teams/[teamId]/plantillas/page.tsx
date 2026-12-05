@@ -11,6 +11,7 @@ import { consumeBackNavigation } from "@/lib/page-transition"
 import { useFeature } from "@/lib/features"
 import { KIND_LABEL, KindBadge, ROUTINE_KINDS, type RoutineKind } from "@/lib/routine-kinds"
 import { getRoutineTypeConfig } from "@/lib/routine-types"
+import { useBibliotecaRedirect } from "@/lib/use-biblioteca-redirect"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
 import { PlusIcon, SearchIcon } from "lucide-react"
@@ -24,6 +25,11 @@ const sc = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
 
 export default function PlantillasPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
+  const legacy = useBibliotecaRedirect(teamId, "entrenamientos")
+  return legacy ? <PlantillasLegacy teamId={teamId} /> : null
+}
+
+function PlantillasLegacy({ teamId }: { teamId: string }) {
   const router = useRouter()
 
   const hasEvaluation = useFeature("evaluation")

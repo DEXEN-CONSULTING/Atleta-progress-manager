@@ -196,3 +196,55 @@ export function formatWeeks(weeks: number | null): string {
 
 export const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 export const weekdayLabel = (n: number) => WEEKDAYS[n - 1] ?? String(n)
+
+// ---------- Pestañas, paginación y tarjetas de entrenamiento ----------
+
+export type BibTab = "entrenamientos" | "planes" | "ejercicios" | "explorar"
+export const BIB_TABS: { key: BibTab; label: string }[] = [
+  { key: "entrenamientos", label: "Entrenamientos" },
+  { key: "planes", label: "Planes" },
+  { key: "ejercicios", label: "Ejercicios" },
+  { key: "explorar", label: "Explorar" },
+]
+/** Pestaña desde `?tab=`; cualquier valor desconocido cae en Entrenamientos (nunca abre en un nivel vacío). */
+export const parseTab = (v: string | null | undefined): BibTab => BIB_TABS.find((t) => t.key === v)?.key ?? "entrenamientos"
+
+export const PAGE_SIZE = 24
+/** Primeros `pages * 24` elementos y si quedan más ("Cargar más"). */
+export function paginate<T>(items: T[], pages: number, size = PAGE_SIZE): { shown: T[]; hasMore: boolean } {
+  const n = Math.max(1, pages) * size
+  return { shown: items.slice(0, n), hasMore: items.length > n }
+}
+
+/** Nivel por defecto de Planes: Mesociclo si hay; si no, Semana si hay; si no, Mesociclo. */
+export function defaultPlanLevel(counts: Record<Level, number>): Level {
+  return counts.meso > 0 ? "meso" : counts.week > 0 ? "week" : "meso"
+}
+
+/** Estilo del degradado de portada según la disciplina (color del sistema `--cu-*`). */
+export const coverGradient = (d: Discipline | string | null | undefined): string => {
+  const v = d === "swim" || d === "bike" || d === "run" ? d : "strength"
+  return `linear-gradient(135deg, var(--cu-${v}) 0%, color-mix(in srgb, var(--cu-${v}) 55%, #111) 100%)`
+}
+
+export type Kind = "warmup" | "main" | "recovery"
+export const KINDS: { key: Kind; label: string }[] = [
+  { key: "warmup", label: "Calentamiento" },
+  { key: "main", label: "Principal" },
+  { key: "recovery", label: "Recuperación" },
+]
+
+type RoutineLite = { name: string; discipline: string; kind?: string | null; publishedAt?: string | Date | null }
+
+/** Filtra entrenamientos (sesiones) por búsqueda, ámbito, disciplina y tipo. Dentro de cada filtro "o", entre filtros "y". */
+export function filterRoutines<T extends RoutineLite>(rows: T[], f: { query: string; scope: Scope; disciplines: Discipline[]; kinds: Kind[] }): T[] {
+  const q = norm(f.query)
+  return rows.filter((r) => {
+    if (f.scope === "team" && !r.publishedAt) return false
+    if (f.scope === "mine" && r.publishedAt) return false
+    if (f.disciplines.length && !f.disciplines.includes(r.discipline as Discipline)) return false
+    if (f.kinds.length && !(r.kind && f.kinds.includes(r.kind as Kind))) return false
+    if (q && !norm(r.name).includes(q)) return false
+    return true
+  })
+}
