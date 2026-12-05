@@ -87,6 +87,7 @@ function SkeletonBody({ ghost, steps }: { ghost?: boolean; steps?: React.ReactNo
     <>
       <div className="ci-area-kpis">
         {steps}
+        {ghost && <p className="ci-ghost-label">Aquí verás el cumplimiento y la carga de tu equipo</p>}
         <div className={`ci-kpis${cls ? ` ${cls}` : ""}`} aria-hidden={ghost || undefined}>
           {[0, 1, 2, 3].map((i) => <KpiSkeleton key={i} />)}
         </div>

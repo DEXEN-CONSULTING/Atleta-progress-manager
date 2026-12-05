@@ -13,7 +13,7 @@ export function coachNavSections(teamId: string, multisport: boolean): CoachNavS
   const all: CoachNavSection[] = [
     { title: "Equipo", items: [
       { key: "inicio", label: "Inicio", path: `${base}/coach` },
-      { key: "atletas", label: "Atletas", path: `${base}/atletas`, multisportOnly: true },
+      { key: "atletas", label: "Atletas", path: `${base}/atletas` },
       { key: "zonas", label: "Zonas", path: `${base}/coach/zonas`, multisportOnly: true },
     ] },
     { title: "Planificación", items: [

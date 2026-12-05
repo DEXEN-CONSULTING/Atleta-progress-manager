@@ -1,0 +1,8 @@
+.coach-ui .at-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
+.coach-ui .at-count { font-size: 14px; color: var(--cu-ink2); }
+.coach-ui .at-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.coach-ui .at-search { flex: 1 1 220px; max-width: 320px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--cu-line); border-radius: 10px; background: var(--cu-card, #fff); font: inherit; font-size: 14px; color: var(--cu-ink); }
+.coach-ui .at-bar { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--cu-soft); overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.coach-ui .at-bar > i { display: block; height: 100%; background: var(--cu-accent); }
+.coach-ui .at-empty { display: grid; justify-items: center; gap: 10px; padding: 40px 16px; text-align: center; }
+.coach-ui .at-more { display: flex; justify-content: center; margin-top: 12px; }

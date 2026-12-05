@@ -34,8 +34,9 @@
 }
 
 /* Fantasma (sin atletas) */
-.coach-ui .ci-ghost { opacity: 0.55; pointer-events: none; }
-.coach-ui .ci-ghost .cu-skel { animation: none; }
+.coach-ui .ci-ghost { opacity: 0.3; pointer-events: none; }
+.coach-ui .ci-ghost .cu-skel { animation: none; background: #ecece8; }
+.coach-ui .ci-ghost-label { text-align: center; margin: 20px 0 8px; font-size: 13px; color: var(--cu-muted, #6b6b66); }
 .coach-ui .ci-steps { display: grid; gap: 14px; }
 .coach-ui .ci-steps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .coach-ui .ci-step { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--cu-line-hair); flex-wrap: wrap; }

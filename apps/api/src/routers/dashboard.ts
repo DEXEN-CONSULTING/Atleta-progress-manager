@@ -5,7 +5,7 @@ import { and, between, count, eq, gte, inArray, isNotNull, lte, ne, or, sql } fr
 import { z } from "zod"
 import type { AthleteWeek } from "../services/athlete-week"
 import type { HomePreviousWeek } from "../services/dashboard-home"
-import { athletePendings, mesoWeek, previousWeekSummary, weekLoad, type HomeLoad, type HomePending, type MesoWeek } from "../services/dashboard-home"
+import { athletePendings, isSetupPending, mesoWeek, previousWeekSummary, weekLoad, type HomeLoad, type HomePending, type MesoWeek } from "../services/dashboard-home"
 import { listLoadModelVersions } from "../services/load-model"
 import { addDays, mondayOf } from "../services/plan-calendar"
 import { todayUtc } from "../services/session-assign"
@@ -185,7 +185,7 @@ export const dashboardRouter = router({
             compliance: week.totals.compliancePct,
             load: weekLoad(week, model),
             mesocycle: meso ? { planId: meso.planId, planName: meso.planName, week: meso.week, totalWeeks: meso.totalWeeks } : null,
-            attention: mine.length > 0,
+            attention: mine.some((p) => !isSetupPending(p.kind)),
             weekSessions: week.sessions
               .filter((x) => x.status !== "cancelled")
               .map((x) => ({ id: x.id, date: x.date, discipline: x.discipline, name: x.name, status: x.status })),

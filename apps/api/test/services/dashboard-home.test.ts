@@ -66,7 +66,8 @@ describe("athletePendings", () => {
   })
   it("sesión vencida, RPE alto, comentario nuevo y sin zonas", () => {
     const week = buildAthleteWeek([
-      row({ date: "2026-12-01" }), // vencida
+      row({ date: "2026-12-01" }), // vencida (hace 2 días)
+      row({ date: "2026-11-30" }), // vencida hace 3 días: ya no cuenta
       row({ date: "2026-12-02", athleteStatus: "completed", rpe: 9 }),
       row({ date: "2026-12-03", athleteStatus: "completed", rpe: 5, comment: "Dolor leve" }),
       row({ date: "2026-11-30", athleteStatus: "completed", rpe: 5, comment: "Viejo" }),
@@ -74,6 +75,10 @@ describe("athletePendings", () => {
     const p = athletePendings({ ...who, week, nextWeekSessions: 3, hasZones: false })
     assert.deepEqual(p.map((x) => x.kind), ["missed_session", "high_rpe", "new_comment", "no_zones"])
     assert.equal(p[2]!.comment, "Dolor leve")
+  })
+  it("RPE alto de hace más de 3 días no cuenta", () => {
+    const week = buildAthleteWeek([row({ date: "2026-11-30", athleteStatus: "completed", rpe: 10 })], range)
+    assert.deepEqual(athletePendings({ ...who, week, nextWeekSessions: 3, hasZones: true }), [])
   })
   it("con zonas y plan próximo, sin pendientes", () => {
     const week = buildAthleteWeek([row({ athleteStatus: "completed", rpe: 5 })], range)

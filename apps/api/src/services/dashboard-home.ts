@@ -10,6 +10,8 @@ const ENDURANCE = ["swim", "bike", "run"] as const
 export const HIGH_RPE = 9
 /** Días hacia atrás (incluido hoy) en que un comentario cuenta como "nuevo". */
 export const NEW_COMMENT_DAYS = 2
+/** Días hacia atrás (incluido hoy) en que una sesión no hecha o con RPE alto cuenta como atención. */
+export const ATTENTION_DAYS = 3
 
 export type HomeLoad = {
   /** `eco` con modelo vigente de método eco; `srpe` sin modelo o con método srpe (V12). */
@@ -94,11 +96,12 @@ export function athletePendings(a: {
   const { week, athleteId, name } = a
   const who = { athleteId, athleteName: name }
   const out: HomePending[] = []
+  const recent = addDays(week.today, -(ATTENTION_DAYS - 1))
   for (const s of week.sessions) {
-    if (s.status === "missed") out.push({ kind: "missed_session", ...who, sessionId: s.id, sessionName: s.name, date: s.date })
+    if (s.status === "missed" && s.date >= recent) out.push({ kind: "missed_session", ...who, sessionId: s.id, sessionName: s.name, date: s.date })
   }
   for (const s of week.sessions) {
-    if (s.status === "completed" && s.rpe !== null && s.rpe >= HIGH_RPE) out.push({ kind: "high_rpe", ...who, sessionId: s.id, sessionName: s.name, date: s.date, rpe: s.rpe })
+    if (s.status === "completed" && s.date >= recent && s.rpe !== null && s.rpe >= HIGH_RPE) out.push({ kind: "high_rpe", ...who, sessionId: s.id, sessionName: s.name, date: s.date, rpe: s.rpe })
   }
   const since = addDays(week.today, -(NEW_COMMENT_DAYS - 1))
   for (const c of week.comments) {
@@ -109,6 +112,9 @@ export function athletePendings(a: {
   if (!a.hasZones && endurancePlanned) out.push({ kind: "no_zones", ...who })
   return out
 }
+
+/** Pendientes de configuración (no son atención). */
+export const isSetupPending = (k: PendingKind): boolean => k === "no_plan_next_week" || k === "no_zones"
 
 /** Cumplimiento de la semana anterior del equipo, para deltas. */
 export type HomePreviousWeek = { completed: number; due: number; compliance: number | null }
