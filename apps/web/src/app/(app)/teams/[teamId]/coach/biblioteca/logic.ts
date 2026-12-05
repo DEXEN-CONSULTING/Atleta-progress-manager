@@ -199,15 +199,16 @@ export const weekdayLabel = (n: number) => WEEKDAYS[n - 1] ?? String(n)
 
 // ---------- Pestañas, paginación y tarjetas de entrenamiento ----------
 
-export type BibTab = "entrenamientos" | "planes" | "ejercicios" | "explorar"
+export type BibTab = "entrenamientos" | "planes" | "ejercicios"
 export const BIB_TABS: { key: BibTab; label: string }[] = [
   { key: "entrenamientos", label: "Entrenamientos" },
   { key: "planes", label: "Planes" },
   { key: "ejercicios", label: "Ejercicios" },
-  { key: "explorar", label: "Explorar" },
 ]
 /** Pestaña desde `?tab=`; cualquier valor desconocido cae en Entrenamientos (nunca abre en un nivel vacío). */
-export const parseTab = (v: string | null | undefined): BibTab => BIB_TABS.find((t) => t.key === v)?.key ?? "entrenamientos"
+export const parseTab = (v: string | null | undefined): BibTab =>
+  // "Explorar" se fundió en Ejercicios (Catálogo): los enlaces viejos siguen funcionando
+  BIB_TABS.find((t) => t.key === (v === "explorar" ? "ejercicios" : v))?.key ?? "entrenamientos"
 
 export const PAGE_SIZE = 24
 /** Primeros `pages * 24` elementos y si quedan más ("Cargar más"). */

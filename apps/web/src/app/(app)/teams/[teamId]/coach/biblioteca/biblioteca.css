@@ -115,3 +115,14 @@
 .coach-ui .bib-menu-pop button:hover { background: var(--cu-soft); }
 .coach-ui .bib-create .bib-menu-pop { min-width: 180px; }
 .coach-ui .bib-create .cu-btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Catálogo de ejercicios */
+.coach-ui .bib-catbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.coach-ui .bib-select { border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: var(--cu-r-pill); padding: 8px 12px; font: inherit; font-size: 13px; color: var(--cu-ink); max-width: 160px; }
+.coach-ui .bib-thumb { display: block; width: 64px; height: 36px; border-radius: 6px; object-fit: cover; background: var(--cu-line); }
+.coach-ui .bib-xrow { cursor: pointer; }
+.coach-ui .bib-xname { font-weight: 500; }
+.coach-ui .bib-muted { color: var(--cu-ink2); font-size: 13px; }
+.coach-ui .bib-line { display: block; font-size: 12px; color: var(--cu-ink2); min-height: 6px; }
+.coach-ui .bib-segwrap { margin-bottom: 12px; }
+@media (max-width: 640px) { .coach-ui .bib-hide-sm { display: none; } .coach-ui .bib-select { max-width: 120px; } }

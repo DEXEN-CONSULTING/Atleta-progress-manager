@@ -103,9 +103,9 @@ const EMPTY_FORM: FormState = {
 
 
 /** Vista de ejercicios. `embedded` quita el título y el botón propio (la Biblioteca los aporta); `openCreateNonce` abre el alta al cambiar. */
-export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0 }: { teamId: string; embedded?: boolean; openCreateNonce?: number }) {
+export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, fixedView }: { teamId: string; embedded?: boolean; openCreateNonce?: number; fixedView?: CollectionView }) {
   // "Todos" por defecto: los guardados también cuentan para llegar a un ejercicio en ≤3 toques
-  const [view, setView] = useState<CollectionView>("todos")
+  const [view, setView] = useState<CollectionView>(fixedView ?? "todos")
 
   const { data: exercises, refetch } = trpc.exercises.listAllOwned.useQuery()
   const { data: saved, refetch: refetchSaved } = trpc.exercises.listSaved.useQuery()
@@ -228,7 +228,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0 }
       </div>
       )}
 
-      <CollectionTabs
+      {!fixedView && <CollectionTabs
         view={view}
         onChange={setView}
         counts={{
@@ -236,7 +236,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0 }
           propios: personal.length + teamExercises.length,
           guardados: savedList.length,
         }}
-      />
+      />}
 
       {pool.length === 0 ? (
         <div className="text-center py-12 space-y-3">

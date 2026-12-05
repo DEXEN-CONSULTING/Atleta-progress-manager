@@ -1,7 +1,7 @@
 import { db } from "@atleta/db/client"
 import { athleteSession, disciplineEnum, templateVisibilityEnum, exercise, isEnduranceContent, routine, trainingSession, type AnyRoutineContent, type Discipline, type RoutineContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, countDistinct, eq, inArray, isNotNull, isNull } from "drizzle-orm"
+import { and, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull } from "drizzle-orm"
 import { z } from "zod"
 import { aiRoutineInputSchema, generateRoutineWithAI } from "../services/ai-routines"
 import { createTweakDeps } from "../services/ai-routine-editor/deps-real"
@@ -28,6 +28,53 @@ import { assertCoach, assertMember } from "./teams"
 const TWEAK_RATE_MAX = 20
 const TWEAK_RATE_WINDOW_MS = 10 * 60 * 1000
 const tweakRateLimiter = createRateLimiter({ max: TWEAK_RATE_MAX, windowMs: TWEAK_RATE_WINDOW_MS })
+
+const listInput = z.object({
+  teamId:   z.string().uuid(),
+  category: z.enum(["evaluation", "training"]).optional(),
+  // Solo entrenamientos del tipo indicado (las evaluaciones no tienen tipo)
+  kind: routineKindSchema.optional(),
+  // Las archivadas quedan fuera salvo que se pidan
+  includeArchived: z.boolean().optional(),
+  // Solo rutinas de esa disciplina
+  discipline: z.enum(disciplineEnum.enumValues).optional(),
+  // Biblioteca de plantillas: personal / publicada al equipo
+  visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
+  // true = solo publicadas; false = solo no publicadas
+  published: z.boolean().optional(),
+})
+
+/** Condiciones de `list`/`page`; null = el resultado es vacío por falta de flags. */
+function listConditions(user: Parameters<typeof hasFeature>[0], input: z.infer<typeof listInput>) {
+  const conditions = [eq(routine.teamId, input.teamId)]
+  if (input.visibility) conditions.push(eq(routine.visibility, input.visibility))
+  if (input.published !== undefined) {
+    conditions.push(input.published ? isNotNull(routine.publishedAt) : isNull(routine.publishedAt))
+  }
+  if (!input.includeArchived) conditions.push(isNull(routine.archivedAt))
+  // Sin el flag las rutinas de evaluación quedan ocultas (no se borran)
+  if (!hasFeature(user, "evaluation")) {
+    if (input.category === "evaluation") return null
+    conditions.push(eq(routine.category, "training"))
+  }
+  // Sin el flag `endurance` las de resistencia quedan ocultas (no se borran)
+  if (!hasFeature(user, "endurance")) {
+    if (input.discipline && input.discipline !== "strength") return null
+    conditions.push(eq(routine.discipline, "strength"))
+  }
+  if (input.discipline) conditions.push(eq(routine.discipline, input.discipline))
+  if (input.category) conditions.push(eq(routine.category, input.category))
+  if (input.kind) conditions.push(eq(routine.kind, input.kind))
+  return conditions
+}
+
+async function withProfiles(rows: (typeof routine.$inferSelect)[]) {
+  const profiles = await zoneProfiles(rows.map((r) => r.content))
+  return rows.map((r, i) => {
+    const out = toRoutineOutput(r)
+    return { ...out, ...genericEnduranceFields(out.endurance), zoneProfile: profiles[i] }
+  })
+}
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
@@ -174,47 +221,43 @@ export const routinesRouter = router({
     }),
 
   list: protectedProcedure
-    .input(z.object({
-      teamId:   z.string().uuid(),
-      category: z.enum(["evaluation", "training"]).optional(),
-      // Solo entrenamientos del tipo indicado (las evaluaciones no tienen tipo)
-      kind: routineKindSchema.optional(),
-      // Las archivadas quedan fuera salvo que se pidan
-      includeArchived: z.boolean().optional(),
-      // Solo rutinas de esa disciplina
-      discipline: z.enum(disciplineEnum.enumValues).optional(),
-      // Biblioteca de plantillas: personal / publicada al equipo
-      visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
-      // true = solo publicadas; false = solo no publicadas
-      published: z.boolean().optional(),
+    .input(listInput)
+    .query(async ({ ctx, input }) => {
+      await assertMember(ctx.session.user.id, input.teamId)
+      const conditions = listConditions(ctx.session.user, input)
+      if (!conditions) return []
+      const rows = await db.select().from(routine).where(and(...conditions))
+      return withProfiles(rows)
+    }),
+
+  // Biblioteca: misma lista que `list` pero paginada (límite + cursor) y con búsqueda/ámbito en servidor.
+  // Orden estable: más recientes primero. `nextCursor` es null cuando no quedan más.
+  page: protectedProcedure
+    .input(listInput.extend({
+      query: z.string().trim().max(100).optional(),
+      disciplines: z.array(z.enum(disciplineEnum.enumValues)).max(4).optional(),
+      kinds: z.array(routineKindSchema).max(8).optional(),
+      limit: z.number().int().min(1).max(100).default(50),
+      cursor: z.number().int().min(0).optional(),
     }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
-      const conditions = [eq(routine.teamId, input.teamId)]
-      if (input.visibility) conditions.push(eq(routine.visibility, input.visibility))
-      if (input.published !== undefined) {
-        conditions.push(input.published ? isNotNull(routine.publishedAt) : isNull(routine.publishedAt))
-      }
-      if (!input.includeArchived) conditions.push(isNull(routine.archivedAt))
-      // Sin el flag las rutinas de evaluación quedan ocultas (no se borran)
-      if (!hasFeature(ctx.session.user, "evaluation")) {
-        if (input.category === "evaluation") return []
-        conditions.push(eq(routine.category, "training"))
-      }
-      // Sin el flag `endurance` las de resistencia quedan ocultas (no se borran)
-      if (!hasFeature(ctx.session.user, "endurance")) {
-        if (input.discipline && input.discipline !== "strength") return []
-        conditions.push(eq(routine.discipline, "strength"))
-      }
-      if (input.discipline) conditions.push(eq(routine.discipline, input.discipline))
-      if (input.category) conditions.push(eq(routine.category, input.category))
-      if (input.kind) conditions.push(eq(routine.kind, input.kind))
-      const rows = await db.select().from(routine).where(and(...conditions))
-      const profiles = await zoneProfiles(rows.map((r) => r.content))
-      return rows.map((r, i) => {
-        const out = toRoutineOutput(r)
-        return { ...out, ...genericEnduranceFields(out.endurance), zoneProfile: profiles[i] }
-      })
+      const conditions = listConditions(ctx.session.user, input)
+      if (!conditions) return { items: [], nextCursor: null as number | null }
+      if (input.query) conditions.push(ilike(routine.name, `%${input.query.replace(/[\\%_]/g, "\\$&")}%`))
+      if (input.disciplines?.length) conditions.push(inArray(routine.discipline, input.disciplines))
+      if (input.kinds?.length) conditions.push(inArray(routine.kind, input.kinds))
+      const offset = input.cursor ?? 0
+      const rows = await db
+        .select()
+        .from(routine)
+        .where(and(...conditions))
+        .orderBy(desc(routine.updatedAt), desc(routine.id))
+        .limit(input.limit + 1)
+        .offset(offset)
+      const hasMore = rows.length > input.limit
+      const items = await withProfiles(hasMore ? rows.slice(0, input.limit) : rows)
+      return { items, nextCursor: hasMore ? offset + input.limit : null }
     }),
 
   // Biblioteca: publicar al equipo / volver a personal. Solo coach; no toca updatedAt (no rompe la concurrencia optimista).

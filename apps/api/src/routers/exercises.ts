@@ -12,7 +12,7 @@ import {
   user,
 } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm"
+import { and, asc, eq, exists, ilike, inArray, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import OpenAI from "openai"
 import { protectedProcedure, router } from "../trpc"
@@ -599,6 +599,60 @@ Rules:
       } catch (err) {
         ctx.log.error({ err, userId: ctx.session.user.id }, "exercises.listPublic failed")
         throw err
+      }
+    }),
+
+  // Catálogo paginado (pestaña Ejercicios de la Biblioteca): públicos de otros autores o guardados,
+  // con búsqueda/filtros en servidor y cursor (offset) para no traer el catálogo entero.
+  catalogPage: protectedProcedure
+    .input(z.object({
+      scope: z.enum(["catalog", "saved"]).default("catalog"),
+      query: z.string().trim().max(100).optional(),
+      movementPattern: movementPatternSchema.optional(),
+      bodyZone: z.enum(["upper", "lower", "core"]).optional(),
+      equipmentId: z.string().uuid().optional(),
+      difficulty: difficultySchema.optional(),
+      limit: z.number().int().min(1).max(100).default(48),
+      cursor: z.number().int().min(0).optional(),
+    }))
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id
+      const offset = input.cursor ?? 0
+      const saves = await db.select({ exerciseId: exerciseSave.exerciseId }).from(exerciseSave).where(eq(exerciseSave.userId, userId))
+      const savedIds = new Set(saves.map((s) => s.exerciseId))
+      if (input.scope === "saved" && savedIds.size === 0) return { items: [], nextCursor: null as number | null }
+
+      const conditions = [
+        isNull(exercise.deletedAt),
+        input.scope === "saved"
+          ? inArray(exercise.id, [...savedIds])
+          : and(eq(exercise.isPublic, true), or(isNull(exercise.ownerUserId), sql`${exercise.ownerUserId} <> ${userId}`)),
+      ]
+      if (input.query) conditions.push(ilike(exercise.name, `%${input.query.replace(/[\\%_]/g, "\\$&")}%`))
+      if (input.difficulty) conditions.push(eq(exercise.difficulty, input.difficulty))
+      if (input.movementPattern) conditions.push(sql`${input.movementPattern} = ANY(${exercise.movementPatterns})`)
+      if (input.equipmentId) {
+        conditions.push(exists(
+          db.select({ one: sql`1` }).from(exerciseEquipment)
+            .where(and(eq(exerciseEquipment.exerciseId, exercise.id), eq(exerciseEquipment.equipmentId, input.equipmentId))),
+        ))
+      }
+      if (input.bodyZone) {
+        conditions.push(exists(
+          db.select({ one: sql`1` }).from(exerciseMuscle)
+            .innerJoin(muscle, eq(exerciseMuscle.muscleId, muscle.id))
+            .innerJoin(muscleGroup, eq(muscle.muscleGroupId, muscleGroup.id))
+            .where(and(eq(exerciseMuscle.exerciseId, exercise.id), eq(exerciseMuscle.role, "primary"), eq(muscleGroup.bodyZone, input.bodyZone))),
+        ))
+      }
+
+      const rows = await db.select().from(exercise).where(and(...conditions))
+        .orderBy(asc(exercise.name), asc(exercise.id)).limit(input.limit + 1).offset(offset)
+      const hasMore = rows.length > input.limit
+      const enriched = await attachDetails(hasMore ? rows.slice(0, input.limit) : rows)
+      return {
+        items: enriched.map((ex) => ({ ...ex, isSaved: savedIds.has(ex.id) })),
+        nextCursor: hasMore ? offset + input.limit : null,
       }
     }),
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { muscleSummary } from "../src/app/(app)/teams/[teamId]/coach/biblioteca/catalogo-logic"
 import { describe, it } from "node:test"
 import {
   activeFilterCount, countByLevel, curveMinutes, curvePoints, durationBucket, emptyFilters, filterItems, formatMinutes, formatWeeks,
@@ -78,7 +79,7 @@ import { coverGradient, defaultPlanLevel, filterRoutines, paginate, parseTab } f
 
 describe("biblioteca: pestañas y paginación", () => {
   it("parsea la pestaña y cae en Entrenamientos", () => {
-    assert.deepEqual(["planes", "explorar", "x", null, undefined].map(parseTab), ["planes", "explorar", "entrenamientos", "entrenamientos", "entrenamientos"])
+    assert.deepEqual(["planes", "explorar", "x", null, undefined].map(parseTab), ["planes", "ejercicios", "entrenamientos", "entrenamientos", "entrenamientos"])
   })
   it("pagina de a 24", () => {
     const xs = Array.from({ length: 50 }, (_, i) => i)
@@ -100,5 +101,13 @@ describe("biblioteca: pestañas y paginación", () => {
   it("degradado por disciplina", () => {
     assert.match(coverGradient("bike"), /--cu-bike/)
     assert.match(coverGradient(null), /--cu-strength/)
+  })
+})
+
+describe("muscleSummary", () => {
+  it("lista las zonas relevantes y omite las marginales", () => {
+    assert.equal(muscleSummary({ shares: [{ zone: "lower", share: 0.6 }, { zone: "core", share: 0.3 }, { zone: "upper", share: 0.1 }] }), "Pierna · Core")
+    assert.equal(muscleSummary({ shares: [] }), "")
+    assert.equal(muscleSummary(null), "")
   })
 })

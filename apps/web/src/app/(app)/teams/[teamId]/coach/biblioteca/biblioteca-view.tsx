@@ -1,6 +1,6 @@
 "use client"
 
-// Biblioteca única del coach: Entrenamientos (sesiones), Planes (semana/mesociclo), Ejercicios y Explorar.
+// Biblioteca única del coach: Entrenamientos (sesiones), Planes (semana/mesociclo), Ejercicios (Catálogo | Propios | Guardados).
 // La pestaña vive en `?tab=`; filtros compartidos en una sola fila (disciplina solo en multisport + "Filtros").
 
 import { Button, Tabs } from "@/components/coach-ui"
@@ -11,7 +11,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import "./biblioteca.css"
 import { EjerciciosView } from "../../ejercicios/ejercicios-view"
-import { ExplorarView } from "../../explorar/explorar-view"
+import { CatalogoView } from "./catalogo-view"
 import { EntrenamientosTab, type SessionView } from "./entrenamientos-tab"
 import {
   BIB_TABS, DISCIPLINES, DURATIONS, KINDS, PHASES, emptyFilters, parseTab, toggle, type BibTab, type Filters, type Kind, type Scope,
@@ -36,6 +36,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const [showFilters, setShowFilters] = useState(false)
   const [view, setView] = useState<SessionView>("grid")
   const [createNonce, setCreateNonce] = useState(0)
+  const [exView, setExView] = useState<"catalog" | "propios" | "saved">("catalog")
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
 
   const goTab = (t: BibTab, extra?: Record<string, string>) => {
@@ -43,10 +44,18 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
     router.replace(`${pathname}?${q.toString()}`, { scroll: false })
   }
 
+  // Enlaces viejos ?tab=explorar → Ejercicios
+  const rawTab = sp.get("tab")
+  useEffect(() => {
+    if (rawTab === "explorar") goTab("ejercicios")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawTab])
+
   // ?nuevo=1 (desde el menú Crear → Ejercicio) abre el alta de ejercicio una sola vez
   const nuevo = sp.get("nuevo")
   useEffect(() => {
     if (nuevo === "1" && tab === "ejercicios") {
+      setExView("propios")
       setCreateNonce((n) => n + 1)
       goTab("ejercicios")
     }
@@ -152,8 +161,18 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
           />
         )}
         {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} />}
-        {tab === "ejercicios" && <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} />}
-        {tab === "explorar" && <ExplorarView embedded />}
+        {tab === "ejercicios" && (
+          <>
+            <div className="bib-seg bib-segwrap" role="group" aria-label="Origen de ejercicios">
+              {([["catalog", "Catálogo"], ["propios", "Propios"], ["saved", "Guardados"]] as const).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={exView === k} onClick={() => setExView(k)}>{label}</button>
+              ))}
+            </div>
+            {exView === "propios"
+              ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" />
+              : <CatalogoView key={exView} scope={exView} />}
+          </>
+        )}
       </div>
     </div>
   )
