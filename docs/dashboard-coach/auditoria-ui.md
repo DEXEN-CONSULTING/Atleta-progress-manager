@@ -86,7 +86,7 @@
 
 ## 5. Referencias del dueño (2026-12-05)
 
-Sin revisar aún en detalle: el entorno no pudo abrir Dribbble. Lo que el dueño destaca de cada una:
+Capturas enviadas por el dueño (Dribbble no se pudo abrir desde el entorno). Lo que el dueño destaca de cada una:
 
 | Referencia | Qué tomar | Dónde aplicarlo |
 |---|---|---|
@@ -94,3 +94,43 @@ Sin revisar aún en detalle: el entorno no pudo abrir Dribbble. Lo que el dueño
 | [Corporate LMS Employee Dashboard](https://dribbble.com/shots/25810133-Corporate-LMS-Employee-Dashboard) | Organización y agrupación de tarjetas | Sistema de rejilla general |
 | [Training Finder Dashboard](https://dribbble.com/shots/14296759-Training-Finder-Dashboard) | Uso de imágenes | Más adelante: Biblioteca, sobre todo rutinas (y ejercicios) |
 | [SkillBuild LMS Compliance](https://dribbble.com/shots/27772709-SkillBuild-LMS-Compliance-Training-SaaS-Product) | KPIs y gráficas | Números héroe y gráficas; anticipa **gráficas complejas con filtros** (futuro) |
+
+### 5.1 Patrones concretos que se toman
+
+**R1 · Training Program (matriz atletas × días)**
+- Filas = atletas, columnas = L–D, con líneas finas (hairlines) en lugar de tarjetas redondeadas: denso, ordenado y nada genérico.
+- Primera columna fija: nombre + **próximas competencias** con su logo → en Atleta: eventos A/B/C de la temporada.
+- Cada sesión es una celda con **borde superior de color por tipo** → color de disciplina (V17). El día de descanso es celda gris vacía.
+- **Fila plegable:** plegada = solo el título de la sesión; desplegada = detalle (calentamiento, series, ritmo) y "Ver 20 más".
+- Cabecera: título grande, selector de semana con flechas en un solo control, acción secundaria con contorno y primaria rellena.
+- **Aplicar a:** modo Semana del Inicio y calendario de equipo de Planificación (sustituye la matriz de puntos actual).
+
+**R2 · Corporate LMS (agrupación de tarjetas)**
+- Rejilla de dos columnas: contenido principal a la izquierda y una **columna "Hoy" a la derecha** con tira de semana (puntos por día con sesiones) y **agenda con riel de horas**, cada bloque con borde izquierdo de color por tipo.
+- Fila de 4 KPIs pequeños con icono en círculo tintado.
+- Tabla con **anillo de progreso por fila** y fecha coloreada por urgencia (vencido rojo, hoy ámbar); contadores en chip ("1 vencido", "2 completados") que funcionan como filtro.
+- Una tarjeta que **rompe la rejilla** (se superpone con ilustración): ese es su detalle "wow".
+- **Aplicar a:** Inicio (columna "Hoy" con las sesiones del día de todo el equipo, cumplimiento como anillo por atleta, contadores de atención como filtros) y Expediente.
+
+**R3 · Training Finder (imágenes)**
+- Tarjetas con foto de portada redondeada, título, **barra de intensidad segmentada** y metadatos (duración).
+- Selector de días como control segmentado con el día elegido resaltado.
+- **Aplicar a (más adelante):** Biblioteca de rutinas y ejercicios, con portada e intensidad como mini barra de zonas. Pendiente decidir de dónde salen las imágenes.
+
+**R4 · SkillBuild (KPIs y gráficas)**
+- KPI: etiqueta arriba a la izquierda, icono en cuadro claro arriba a la derecha, número grande, **"periodo anterior: 236" + chip de delta** verde o rojo.
+- Chrome gris sobre gris y **un solo acento** para el CTA y el dato destacado.
+- **Barras apiladas:** hecho en negro, acento encima, gris para lo pendiente → igual a programado vs hecho.
+- **Medidor semicircular segmentado** (91 %) con leyenda → cumplimiento del equipo; se anima llenando segmento por segmento.
+- Barra lateral agrupada por secciones con encabezado pequeño y contador (badge); búsqueda con ⌘K.
+- **Aplicar a:** números héroe del Inicio y Expediente, gráfica de carga, menú lateral (secciones Equipo / Planificación / Biblioteca con contador de pendientes) y búsqueda global.
+
+### 5.2 Cómo esto corrige lo genérico (G4)
+
+| Hoy | Cambio |
+|---|---|
+| Todo es píldora | Píldora solo para chips de filtro y estado; botones rectangulares con radio de 8–10 px; navegación como lista con indicador; pestañas subrayadas |
+| Misma tarjeta para todo | Tres superficies: tarjeta (KPI, gráficas), tabla con hairlines (listas y matriz) y columna lateral "Hoy" |
+| Guiones gigantes | KPI con periodo anterior y delta; vacío con texto que guía y skeleton de la forma real |
+| Color sin función | Color solo en datos: borde por disciplina, delta, urgencia; el acento azul solo para el CTA y el dato destacado |
+| Sin "wow" | Medidor segmentado que se llena, barras que crecen escalonadas, tarjeta de foco que se superpone en el Inicio (la próxima competencia A) |
