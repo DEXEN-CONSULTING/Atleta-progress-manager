@@ -27,6 +27,12 @@ export function AtletaView({ teamId, athleteId }: { teamId: string; athleteId: s
   const homeQ = trpc.dashboard.home.useQuery({ teamId })
   const [offset, setOffset] = useState(0)
   const [tab, setTab] = useState<Tab>("Semana")
+  // Enlaces profundos (p. ej. desde Zonas del equipo): ?tab=Zonas abre esa pestaña
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab")
+    const found = TABS.find((x) => x === t)
+    if (found) setTab(found)
+  }, [])
   const home = homeQ.data as DashboardHome | undefined
   const base = home?.week.from
   const range = base ? weekRange(base, offset) : null

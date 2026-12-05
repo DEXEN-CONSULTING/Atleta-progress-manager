@@ -173,6 +173,37 @@ export function teamZonesSummary(total: number, stale: number, old = 0): string 
   return `${parts.join("; ")}.`
 }
 
+// ── Vista de equipo por antigüedad (V39): la vejez depende solo de la fecha de la última versión ──
+
+export type ZoneFilter = "all" | "old" | "none"
+
+/** "Actualizado hace 3 sem" / "Actualizado esta semana"; sin edad calculable, no inventa nada. */
+export function ageText(weeks: number | null): string {
+  if (weeks === null) return "Sin fecha de actualización"
+  return weeks < 1 ? "Actualizado esta semana" : `Actualizado hace ${weeks} sem`
+}
+
+/** Atleta con zonas viejas = alguna disciplina con la última versión de hace más de 8 semanas. */
+export const hasOldZones = (rows: ZoneRowData[]): boolean => rows.some((r) => r.old)
+
+export function matchesZoneFilter(rows: ZoneRowData[], f: ZoneFilter): boolean {
+  return f === "all" || (f === "old" ? hasOldZones(rows) : rows.length === 0)
+}
+
+/** Primero con zonas viejas, luego sin zonas, luego el resto (A–Z dentro de cada grupo). */
+export function sortByZoneUrgency<T extends { name: string; rows: ZoneRowData[] }>(items: T[]): T[] {
+  const rank = (x: T) => (hasOldZones(x.rows) ? 0 : x.rows.length === 0 ? 1 : 2)
+  return [...items].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "es"))
+}
+
+export function teamAgeSummary(total: number, old: number, none: number): string {
+  if (total === 0) return "Aún no hay atletas en el equipo."
+  const parts: string[] = []
+  if (old > 0) parts.push(`${old} con zonas viejas (más de ${OLD_ZONES_WEEKS} semanas sin actualizar)`)
+  if (none > 0) parts.push(`${none} sin zonas guardadas`)
+  return parts.length === 0 ? `Las zonas de los ${total} atletas están al día (actualizadas en las últimas ${OLD_ZONES_WEEKS} semanas).` : `${parts.join("; ")}.`
+}
+
 // ── Tests → zonas (T4.3, V27/V51/V61) ────────────────────────────────────────
 
 export type TestKind = "ftp" | "threshold_pace" | "css" | "hr_max" | "other"

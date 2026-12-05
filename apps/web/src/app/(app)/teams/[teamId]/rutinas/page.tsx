@@ -3,12 +3,15 @@
 import { EntrenamientosHeader } from "@/components/entrenamientos-header"
 import { ZoneLegend, ZoneStripe } from "@/components/zone-profile"
 import type { ZoneProfile } from "@/lib/body-zones"
+import { useCoachPortal } from "@/lib/coach-portal"
 import { useFeature } from "@/lib/features"
 import { compareByPosition, KindBadge } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronDownIcon, Link2Icon, PlusIcon, SearchIcon, UserIcon, XIcon } from "lucide-react"
 import Link from "next/link"
+import { CoachShell } from "../coach/coach-shell"
+import { AsignadosView } from "./asignados-view"
 import { use, useEffect, useMemo, useRef, useState, Suspense } from "react"
 
 const sc = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
@@ -446,6 +449,16 @@ function SesionesContent({ teamId }: { teamId: string }) {
 
 export default function RutinasPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
+  const portal = useCoachPortal(teamId)
+  if (portal.loading) return null
+  // Portal del coach: Asignados en el diseño nuevo; atletas y coaches sin portal conservan la vista clásica
+  if (portal.active) {
+    return (
+      <CoachShell teamId={teamId} title="Asignados">
+        <AsignadosView teamId={teamId} />
+      </CoachShell>
+    )
+  }
   return (
     <Suspense>
       <SesionesContent teamId={teamId} />

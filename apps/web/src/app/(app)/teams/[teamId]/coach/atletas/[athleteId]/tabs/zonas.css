@@ -43,3 +43,19 @@
 .coach-ui .zn-in { width: 76px; border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--cu-ink); }
 .coach-ui .zn-err { margin: 0; font-size: 13px; color: #b3261e; }
 .coach-ui .zn-foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* Vista de equipo en tabla (Zonas del equipo) */
+.coach-ui .zt-summary { margin: 8px 0 12px; font-size: 14px; color: var(--cu-ink2); }
+.coach-ui .zt-filters { margin-bottom: 14px; }
+.coach-ui .zt-skel { display: grid; gap: 10px; margin-top: 12px; }
+.coach-ui .zt-wrap { max-height: none; border-radius: 14px; }
+.coach-ui .zt-wrap .cu-table { min-width: 760px; }
+.coach-ui .zt-wrap tbody td { vertical-align: middle; }
+.coach-ui .zt-who { vertical-align: top; min-width: 170px; }
+.coach-ui .zt-ref { display: grid; gap: 0; line-height: 1.1; }
+.coach-ui .zt-ref b { font-size: 26px; font-weight: 700; }
+.coach-ui .zt-bar { min-width: 240px; width: 40%; }
+.coach-ui .zt-age { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.coach-ui .zt-chip { flex: none; white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.coach-ui .zt-chip-old { background: var(--cu-bad-bg); color: var(--cu-bad); }
+.coach-ui .zt-chip-none { background: var(--cu-soft); border: 1px solid var(--cu-line); color: var(--cu-ink2); }

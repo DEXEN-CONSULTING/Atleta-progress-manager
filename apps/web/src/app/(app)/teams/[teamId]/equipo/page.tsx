@@ -1,6 +1,7 @@
 "use client"
 
 import { useSession } from "@/lib/auth"
+import { useCoachPortal } from "@/lib/coach-portal"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
@@ -21,9 +22,21 @@ import Link from "next/link"
 import { use, useState } from "react"
 import { useRouter } from "next/navigation"
 import { NewTeamForm } from "../../../new-team-form"
+import { CoachShell } from "../coach/coach-shell"
+import { MiembrosView } from "./miembros-view"
 
 export default function EquipoPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
+  const portal = useCoachPortal(teamId)
+  if (portal.loading) return null
+  // Portal del coach: Miembros en el diseño nuevo; sin portal se conserva la vista clásica
+  if (portal.active) {
+    return (
+      <CoachShell teamId={teamId} title="Miembros">
+        <MiembrosView teamId={teamId} />
+      </CoachShell>
+    )
+  }
   return <EquipoView teamId={teamId} />
 }
 

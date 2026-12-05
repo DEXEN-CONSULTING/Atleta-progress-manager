@@ -33,8 +33,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   )
 
   if (teamId && portal.active && !fullscreen) {
-    // Las vistas antiguas (fuera de /coach) conservan su tema claro/oscuro dentro del cascarón
-    const legacy = !/^\/teams\/[^/]+\/coach(\/|$)/.test(pathname)
+    // Las vistas antiguas (fuera de /coach y de Atletas, Asignados y Miembros, ya rediseñadas) conservan su tema claro/oscuro dentro del cascarón
+    const legacy = !/^\/teams\/[^/]+\/(coach(\/|$)|(atletas|rutinas|equipo)\/?$)/.test(pathname)
     return (
       <>
         <CoachChrome teamId={teamId} legacy={legacy}>{children}</CoachChrome>

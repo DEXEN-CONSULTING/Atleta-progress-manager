@@ -1,0 +1,27 @@
+/* Asignados (coach): encabezado, filtros y tabla agrupada por día. Tokens de coach-ui.css. */
+.coach-ui .as-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
+.coach-ui .as-count { font-size: 14px; color: var(--cu-ink2); }
+.coach-ui .as-filters { display: grid; gap: 10px; margin-bottom: 14px; }
+.coach-ui .as-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.coach-ui .as-field { display: grid; gap: 3px; font-size: 12px; color: var(--cu-ink2); font-weight: 600; }
+.coach-ui .as-field select, .coach-ui .as-field input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--cu-line); border-radius: 10px; background: var(--cu-card); font: inherit; font-size: 14px; font-weight: 400; color: var(--cu-ink); }
+.coach-ui .as-skel { display: grid; gap: 8px; }
+.coach-ui .as-wrap { overflow: visible; max-height: none; border-radius: 14px; }
+.coach-ui .as-wrap .cu-table thead th { top: 0; }
+.coach-ui .as-day th { position: sticky; top: 38px; z-index: 1; background: var(--cu-soft); font-size: 12px; font-weight: 700; color: var(--cu-ink2); text-transform: capitalize; padding: 8px 14px; border-bottom: 1px solid var(--cu-line-hair); }
+.coach-ui .as-day th[data-today="true"] { color: var(--cu-accent); background: var(--cu-tint); }
+.coach-ui .as-train { display: grid; gap: 1px; min-width: 0; padding-left: 10px; border-left: 3px solid var(--cu-line); color: var(--cu-ink); text-decoration: none; }
+.coach-ui .as-train:hover b { text-decoration: underline; }
+.coach-ui .as-status { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; }
+.coach-ui .as-num { text-align: right; width: 56px; }
+.coach-ui .as-actions { text-align: right; white-space: nowrap; }
+.coach-ui .as-actions .cu-btn { padding: 4px 10px; font-size: 13px; }
+.coach-ui .as-err { margin: 10px 0 0; font-size: 13px; color: var(--cu-bad); }
+.coach-ui .as-shares { margin-top: 28px; }
+.coach-ui .as-h { margin: 0 0 6px; font-family: var(--cu-f-num); font-size: 20px; font-weight: 700; }
+.coach-ui .as-shares ul { list-style: none; margin: 0; padding: 0; background: var(--cu-card); border-radius: 14px; }
+.coach-ui .as-shares li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 12px 14px; border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .as-shares li:first-child { border-top: 0; }
+.coach-ui .as-shares a { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--cu-ink); text-decoration: none; }
+.coach-ui .as-shares a svg { width: 16px; height: 16px; }
+@media (max-width: 640px) { .coach-ui .as-train .ci-muted { font-size: 12px; } .coach-ui .as-actions { white-space: normal; } }

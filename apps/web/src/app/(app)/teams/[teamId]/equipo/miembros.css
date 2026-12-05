@@ -1,0 +1,37 @@
+/* Miembros (coach): secciones con tablas de líneas finas. Tokens de coach-ui.css. */
+.coach-ui .mi-skel { display: grid; gap: 10px; margin-top: 16px; }
+.coach-ui .mi-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
+.coach-ui .mi-count { font-size: 14px; color: var(--cu-ink2); }
+.coach-ui .mi-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-ui .mi-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.coach-ui .mi-warn { margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: #fff3e6; border: 1px solid var(--cu-z5); font-size: 14px; }
+.coach-ui .mi-warn a { color: var(--cu-accent); font-weight: 600; }
+.coach-ui .mi-sec { margin-top: 28px; display: grid; gap: 10px; }
+.coach-ui .mi-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.coach-ui .mi-h { margin: 0; font-family: var(--cu-f-num); font-size: 22px; font-weight: 700; line-height: 1.1; }
+.coach-ui .mi-wrap { overflow: visible; max-height: none; border-radius: 14px; }
+.coach-ui .mi-empty { padding: 20px; margin-top: 0; }
+.coach-ui .mi-card { margin-top: 0; padding: 18px; display: grid; gap: 10px; }
+.coach-ui .mi-role { font-size: 14px; }
+.coach-ui .mi-end { text-align: right; white-space: nowrap; }
+.coach-ui .mi-select, .coach-ui .mi-invite input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--cu-line); border-radius: 10px; background: var(--cu-card); font: inherit; font-size: 14px; color: var(--cu-ink); }
+.coach-ui .mi-invite { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-ui .mi-invite input { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .mi-invite-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.coach-ui .mi-self { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; background: var(--cu-card); border-radius: 14px; font-size: 14px; cursor: pointer; }
+.coach-ui .mi-switch { appearance: none; flex: none; position: relative; width: 40px; height: 24px; border-radius: 999px; background: #cfcfc9; cursor: pointer; transition: background-color 180ms var(--cu-ease); }
+.coach-ui .mi-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 180ms var(--cu-ease); }
+.coach-ui .mi-switch:checked { background: var(--cu-accent); }
+.coach-ui .mi-switch:checked::after { transform: translateX(16px); }
+.coach-ui .mi-switch:disabled { opacity: 0.5; cursor: default; }
+.coach-ui .mi-del, .coach-ui .mi-del:hover:not(:disabled) { color: var(--cu-bad); }
+.coach-ui .mi-del-go { background: var(--cu-bad); }
+.coach-ui .mi-toggle { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--cu-ink); cursor: pointer; }
+.coach-ui .mi-sub { background: var(--cu-soft); display: grid; gap: 8px; }
+.coach-ui .mi-gm { list-style: none; margin: 0 0 8px; padding: 0; }
+.coach-ui .mi-gm li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .mi-gm li:first-child { border-top: 0; }
+.coach-ui .mi-danger { padding-top: 18px; border-top: 1px solid var(--cu-line); }
+.coach-ui .mi-back { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 33, 0.45); display: grid; place-items: center; padding: 16px; }
+.coach-ui .mi-dlg { background: var(--cu-card); border-radius: var(--cu-r-card); width: min(420px, 100%); padding: 22px; display: grid; gap: 14px; }
+.coach-ui .mi-dlg .mi-actions { justify-content: flex-end; }

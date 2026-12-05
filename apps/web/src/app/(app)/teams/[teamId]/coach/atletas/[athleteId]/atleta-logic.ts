@@ -121,10 +121,13 @@ export type Heroes = {
  */
 export function heroes(week: AthleteWeek, eco?: { completed: number | null; planned: number | null } | null): Heroes {
   const useEco = !!eco && eco.completed !== null
+  const load = useEco ? Math.round(eco!.completed!) : week.totals.srpe.total
+  const nothingPlanned = week.totals.sessions.planned === 0 && week.totals.minutes.planned <= 0
   return {
     compliance: week.totals.compliancePct === null ? null : Math.round(week.totals.compliancePct),
     rpe: week.totals.rpe.mean,
-    load: useEco ? Math.round(eco!.completed!) : week.totals.srpe.total,
+    // Sin nada planificado ni hecho, un "0" gigante no dice nada: la tarjeta muestra su frase vacía
+    load: load === 0 && nothingPlanned ? null : load,
     loadLabel: useEco ? "Carga hecha (ECOs)" : "Carga hecha (sRPE)",
     loadSub: useEco && eco!.planned !== null ? `de ${Math.round(eco!.planned).toLocaleString("es-MX")} programados` : minutesText(week.totals.minutes),
   }

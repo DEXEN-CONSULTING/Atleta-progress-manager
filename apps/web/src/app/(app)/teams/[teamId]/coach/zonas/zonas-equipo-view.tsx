@@ -1,83 +1,125 @@
 "use client"
 
-// Vista de equipo de zonas (T1.5, V39): una fila por atleta con su barra por disciplina; resalta a los
-// "por actualizar" (nº de zonas distinto al del modelo del equipo, según loadModel.previewZoneChange).
+// Zonas del equipo (V36–V41): por atleta y disciplina, la referencia (FTP, ritmo umbral, CSS) en grande, la barra
+// de zonas a escala y la antigüedad. "Viejas" depende solo de la fecha de la última versión (más de 8 semanas),
+// no del modelo de carga. Clic en una fila abre la pestaña Zonas del expediente.
 
-import { Card, Pill } from "@/components/coach-ui"
+import { Button, Card, Pill, Reveal, Skeleton, Table, ZoneBar } from "@/components/coach-ui"
+import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
-import type { DashboardHome } from "../inicio/inicio-logic"
-import { ZoneRow } from "../atletas/[athleteId]/tabs/zonas-tab"
-import { OLD_ZONES_WEEKS, buildZoneRows, sortTeamZones, teamZonesSummary, type ZonesList } from "../atletas/[athleteId]/tabs/zonas-logic"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { initials, type DashboardHome } from "../inicio/inicio-logic"
+import "../inicio/inicio.css"
+import { asZoneCount, ageText, buildZoneRows, matchesZoneFilter, sortByZoneUrgency, teamAgeSummary, type ZoneFilter, type ZoneRowData, type ZonesList } from "../atletas/[athleteId]/tabs/zonas-logic"
 import "../atletas/[athleteId]/tabs/zonas.css"
 
+const FILTERS: { key: ZoneFilter; label: string }[] = [{ key: "all", label: "Todas" }, { key: "old", label: "Viejas" }, { key: "none", label: "Sin zonas" }]
+
 export function ZonasEquipoView({ teamId }: { teamId: string }) {
+  const router = useRouter()
+  const [filter, setFilter] = useState<ZoneFilter>("all")
   const homeQ = trpc.dashboard.home.useQuery({ teamId })
   const modelQ = trpc.loadModel.get.useQuery({ teamId })
+  const home = homeQ.data as DashboardHome | undefined
+  const athletes = (home?.athletes ?? []).map((a) => ({ athleteId: a.athleteId, name: a.name }))
+  const zoneQs = trpc.useQueries((t) => athletes.map((a) => t.zones.list({ teamId, athleteId: a.athleteId })))
   const modelCount = modelQ.data?.model?.zoneCount ?? null
-  const impactQ = trpc.loadModel.previewZoneChange.useQuery(
-    { teamId, zoneCount: (modelCount ?? 5) as 5 | 7 | 8 },
-    { enabled: modelCount !== null },
-  )
 
-  if (homeQ.isLoading || modelQ.isLoading) {
-    return <Card aria-label="Cargando zonas del equipo" className="zn-state"><div className="zn-skel" /><div className="zn-skel" /></Card>
-  }
-  if (homeQ.isError || modelQ.isError || !homeQ.data) {
+  if (homeQ.isLoading) return <TableSkeleton />
+  if (homeQ.isError || !home) {
     return (
       <Card className="zn-state" aria-label="Error al cargar zonas">
         <b>No se pudieron cargar las zonas del equipo</b>
-        <div><Pill onClick={() => { void homeQ.refetch(); void modelQ.refetch() }}>Reintentar</Pill></div>
+        <div><Button variant="secondary" onClick={() => { void homeQ.refetch(); void modelQ.refetch() }}>Reintentar</Button></div>
       </Card>
     )
   }
-  const athletes = (homeQ.data as DashboardHome).athletes.map((a) => ({ athleteId: a.athleteId, name: a.name }))
   if (athletes.length === 0) {
     return <Card className="zn-state"><b>Aún no hay atletas</b><p className="zn-muted">Cuando se unan atletas al equipo verás aquí sus zonas.</p></Card>
   }
-  const staleIds = new Set((impactQ.data?.affectedAthletes ?? []).map((a) => a.athleteId))
-  const sorted = sortTeamZones(athletes, staleIds)
+  if (zoneQs.some((q) => q.isLoading)) return <TableSkeleton />
+
+  const data = athletes.map((a, i) => {
+    const q = zoneQs[i]
+    return { ...a, failed: !!q?.isError, rows: q?.data ? buildZoneRows(q.data as unknown as ZonesList, modelCount, home.today) : [] }
+  })
+  const withCount = (f: ZoneFilter) => data.filter((d) => !d.failed && matchesZoneFilter(d.rows, f)).length
+  const sorted = sortByZoneUrgency(data).filter((d) => d.failed || matchesZoneFilter(d.rows, filter))
+  const open = (id: string) => router.push(`/teams/${teamId}/coach/atletas/${id}?tab=Zonas`)
+
   return (
-    <div className="zn-stack" style={{ marginTop: 16 }}>
-      <p className={staleIds.size > 0 ? "zn-warn" : "zn-muted"} role="status">
-        {modelCount === null ? "El equipo no tiene modelo de carga: no se puede saber qué zonas están viejas." : `${teamZonesSummary(athletes.length, staleIds.size)} Modelo del equipo: ${modelCount} zonas.`}
-      </p>
-      <Card>
-        <div className="zn-team">
+    <Reveal>
+      <p className="zt-summary" role="status">{teamAgeSummary(data.length, withCount("old"), withCount("none"))}</p>
+      <div className="ci-chips zt-filters" role="group" aria-label="Filtrar atletas">
+        {FILTERS.map((f) => (
+          <Pill key={f.key} variant={filter === f.key ? "active" : "neutral"} onClick={() => setFilter(f.key)}>{f.label} · {withCount(f.key)}</Pill>
+        ))}
+      </div>
+      {sorted.length === 0 ? (
+        <Card className="zn-state"><b>Ningún atleta coincide</b><div><Button variant="secondary" onClick={() => setFilter("all")}>Ver todas</Button></div></Card>
+      ) : (
+        <Table label="Zonas por atleta y disciplina" className="zt-wrap">
+          <thead>
+            <tr>
+              <th scope="col">Atleta</th><th scope="col">Disciplina</th><th scope="col">Referencia</th><th scope="col">Zonas</th><th scope="col">Antigüedad</th>
+            </tr>
+          </thead>
           {sorted.map((a) => (
-            <TeamRow key={a.athleteId} teamId={teamId} athleteId={a.athleteId} name={a.name} stale={staleIds.has(a.athleteId)} modelCount={modelCount} today={(homeQ.data as DashboardHome).today} />
+            <tbody key={a.athleteId}>
+              {a.failed || a.rows.length === 0 ? (
+                <tr className="ci-clickable" onClick={() => open(a.athleteId)}>
+                  <Who name={a.name} id={a.athleteId} teamId={teamId} />
+                  <td colSpan={4}>{a.failed ? <span className="zn-muted">No se pudieron cargar sus zonas.</span> : <span className="zt-chip zt-chip-none">Sin zonas</span>}</td>
+                </tr>
+              ) : a.rows.map((r, i) => (
+                <tr key={r.discipline} className="ci-clickable" onClick={() => open(a.athleteId)}>
+                  {i === 0 ? <Who name={a.name} id={a.athleteId} teamId={teamId} span={a.rows.length} /> : null}
+                  <td><span className="zn-disc"><i className="zn-dot" style={{ background: DISCIPLINE_VAR[r.discipline] }} />{r.label}</span></td>
+                  <td>{r.reference ? <span className="zt-ref"><b className="cu-num">{r.reference.value}</b><span className="zn-refname">{r.reference.name}</span></span> : <span className="zn-muted">Sin referencia</span>}</td>
+                  <td className="zt-bar"><Bar row={r} /></td>
+                  <td><Age row={r} /></td>
+                </tr>
+              ))}
+            </tbody>
           ))}
-        </div>
-      </Card>
-    </div>
+        </Table>
+      )}
+    </Reveal>
   )
 }
 
-function TeamRow({ teamId, athleteId, name, stale, modelCount, today }: { teamId: string; athleteId: string; name: string; stale: boolean; modelCount: number | null; today: string }) {
-  const q = trpc.zones.list.useQuery({ teamId, athleteId })
-  const rows = q.data ? buildZoneRows(q.data as unknown as ZonesList, modelCount, today) : []
+function Who({ name, id, teamId, span }: { name: string; id: string; teamId: string; span?: number }) {
   return (
-    <div className="zn-team-row" data-stale={stale}>
-      <a className="zn-team-name" href={`/teams/${teamId}/coach/atletas/${athleteId}`}>
-        {name}
-        {stale && <span className="zn-tag">Por actualizar</span>}
-        {rows.some((r) => r.old) && <span className="zn-tag">Zonas viejas · más de {OLD_ZONES_WEEKS} sem</span>}
-      </a>
-      <div className="zn-mini">
-        {q.isLoading ? (
-          <div className="zn-skel" style={{ height: 22 }} />
-        ) : q.isError ? (
-          <span className="zn-muted">No se pudieron cargar sus zonas.</span>
-        ) : rows.length === 0 ? (
-          <span className="zn-muted">Sin zonas guardadas</span>
-        ) : (
-          rows.map((r) => (
-            <div className="zn-mini-line" key={r.discipline}>
-              <span>{r.label}{r.stale ? ` · ${r.count}z` : ""}{r.old ? ` · ${r.ageWeeks ?? "8+"} sem` : ""}</span>
-              <ZoneRow row={r} compact />
-            </div>
-          ))
-        )}
-      </div>
+    <td rowSpan={span} className="zt-who">
+      <span className="ci-who">
+        <span className="ci-avatar" aria-hidden>{initials(name)}</span>
+        <span className="ci-who-text"><a href={`/teams/${teamId}/coach/atletas/${id}?tab=Zonas`} onClick={(e) => e.stopPropagation()}>{name}</a></span>
+      </span>
+    </td>
+  )
+}
+
+function Bar({ row }: { row: ZoneRowData }) {
+  const count = asZoneCount(row.count)
+  return count ? <ZoneBar count={count} limits={row.limits} unit={row.unit} label={`Zonas de ${row.label.toLowerCase()}`} height={24} /> : <span className="zn-muted">{row.count} zonas</span>
+}
+
+function Age({ row }: { row: ZoneRowData }) {
+  return (
+    <span className="zt-age">
+      <span className="zn-muted">{ageText(row.ageWeeks)}</span>
+      {row.old && <span className="zt-chip zt-chip-old">Viejas</span>}
+    </span>
+  )
+}
+
+function TableSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Cargando zonas del equipo" className="zt-skel">
+      <Skeleton width={320} height={20} />
+      <Skeleton width={260} height={32} radius={999} />
+      {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={52} />)}
     </div>
   )
 }
