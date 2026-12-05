@@ -109,3 +109,14 @@ export function athletePendings(a: {
   if (!a.hasZones && endurancePlanned) out.push({ kind: "no_zones", ...who })
   return out
 }
+
+/** Cumplimiento de la semana anterior del equipo, para deltas. */
+export type HomePreviousWeek = { completed: number; due: number; compliance: number | null }
+
+/** Conteo de `athlete_session` por estado de la semana anterior → hechas / exigibles (hechas + saltadas + sin terminar). */
+export function previousWeekSummary(rows: { status: string; n: number }[]): HomePreviousWeek {
+  const by = new Map(rows.map((r) => [r.status, r.n]))
+  const completed = by.get("completed") ?? 0
+  const due = completed + (by.get("cancelled") ?? 0) + (by.get("scheduled") ?? 0) + (by.get("active") ?? 0)
+  return { completed, due, compliance: due > 0 ? Math.round((completed / due) * 100) : null }
+}

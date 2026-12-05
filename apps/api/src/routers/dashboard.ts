@@ -1,10 +1,11 @@
 import { db } from "@atleta/db/client"
-import { athleteSession, athleteZoneSet, teamMember, trainingPlan, trainingPlanAssignment, trainingPlanWeek, trainingSession, user } from "@atleta/db/schema"
+import { athleteSession, athleteZoneSet, season, seasonEvent, teamEvent, teamMember, trainingPlan, trainingPlanAssignment, trainingPlanWeek, trainingSession, user } from "@atleta/db/schema"
 import { pickLoadModel, type LoadModel } from "@atleta/endurance"
-import { and, between, count, eq, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm"
+import { and, between, count, eq, gte, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { AthleteWeek } from "../services/athlete-week"
-import { athletePendings, mesoWeek, weekLoad, type HomeLoad, type HomePending, type MesoWeek } from "../services/dashboard-home"
+import type { HomePreviousWeek } from "../services/dashboard-home"
+import { athletePendings, mesoWeek, previousWeekSummary, weekLoad, type HomeLoad, type HomePending, type MesoWeek } from "../services/dashboard-home"
 import { listLoadModelVersions } from "../services/load-model"
 import { addDays, mondayOf } from "../services/plan-calendar"
 import { todayUtc } from "../services/session-assign"
@@ -22,7 +23,21 @@ export type HomeAthlete = {
   mesocycle: MesoWeek | null
   /** true si el atleta tiene algún pendiente (V14). */
   attention: boolean
+  /** Sesiones de la semana (sin las canceladas por el coach), por fecha y orden del día. Opcional: aditivo. */
+  weekSessions?: HomeWeekSession[]
+  /** Próxima competencia A/B de la temporada del atleta. Opcional: aditivo. */
+  nextEvent?: HomeNextEvent | null
 }
+
+export type HomeWeekSession = {
+  id: string
+  date: string
+  discipline: AthleteWeek["sessions"][number]["discipline"]
+  name: string | null
+  status: AthleteWeek["sessions"][number]["status"]
+}
+export type { HomePreviousWeek }
+export type HomeNextEvent = { name: string; date: string; priority: "A" | "B" }
 
 export type DashboardHome = {
   today: string
@@ -31,6 +46,8 @@ export type DashboardHome = {
   loadMethod: "eco" | "srpe"
   pendings: HomePending[]
   athletes: HomeAthlete[]
+  /** Semana anterior (aditivo, opcional). */
+  previousWeek?: HomePreviousWeek
 }
 
 const CONCURRENCY = 8
@@ -49,6 +66,8 @@ export const dashboardRouter = router({
       const to = addDays(from, 6)
       const nextFrom = addDays(from, 7)
       const nextTo = addDays(from, 13)
+      const prevFrom = addDays(from, -7)
+      const prevTo = addDays(from, -1)
 
       const athletes = await db
         .select({ athleteId: user.id, name: user.name, email: user.email })
@@ -72,7 +91,7 @@ export const dashboardRouter = router({
         )
       }
 
-      const [nextRows, zoneRows, planRows] = await Promise.all([
+      const [nextRows, zoneRows, planRows, prevRows, eventRows] = await Promise.all([
         // Sesiones programadas de la semana siguiente (no canceladas) por atleta
         db
           .select({ athleteId: athleteSession.athleteId, n: count() })
@@ -109,7 +128,37 @@ export const dashboardRouter = router({
             isNotNull(trainingSession.planAssignmentId),
             inArray(athleteSession.athleteId, ids),
           )),
+        // Semana anterior del equipo: una sola consulta agrupada por estado del atleta
+        db
+          .select({ status: athleteSession.status, n: count() })
+          .from(athleteSession)
+          .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
+          .where(and(
+            inArray(athleteSession.athleteId, ids),
+            eq(trainingSession.teamId, teamId),
+            between(trainingSession.scheduledDate, prevFrom, prevTo),
+            ne(trainingSession.status, "cancelled"),
+          ))
+          .groupBy(athleteSession.status),
+        // Próximas competencias A/B de la temporada de cada atleta
+        db
+          .select({ athleteId: season.athleteId, name: teamEvent.name, date: teamEvent.eventDate, priority: seasonEvent.priority })
+          .from(seasonEvent)
+          .innerJoin(season, eq(seasonEvent.seasonId, season.id))
+          .innerJoin(teamEvent, eq(seasonEvent.eventId, teamEvent.id))
+          .where(and(
+            eq(season.teamId, teamId),
+            inArray(season.athleteId, ids),
+            gte(teamEvent.eventDate, today),
+            inArray(seasonEvent.priority, ["A", "B"]),
+          )),
       ])
+      const previousWeek = previousWeekSummary(prevRows)
+      const eventBy = new Map<string, HomeNextEvent>()
+      for (const r of eventRows) {
+        const cur = eventBy.get(r.athleteId)
+        if (!cur || r.date < cur.date) eventBy.set(r.athleteId, { name: r.name, date: r.date, priority: r.priority as "A" | "B" })
+      }
       const nextBy = new Map(nextRows.map((r) => [r.athleteId, r.n]))
       const withZones = new Set(zoneRows.map((r) => r.athleteId))
       const mesoBy = new Map<string, MesoWeek & { startDate: string }>()
@@ -137,11 +186,15 @@ export const dashboardRouter = router({
             load: weekLoad(week, model),
             mesocycle: meso ? { planId: meso.planId, planName: meso.planName, week: meso.week, totalWeeks: meso.totalWeeks } : null,
             attention: mine.length > 0,
+            weekSessions: week.sessions
+              .filter((x) => x.status !== "cancelled")
+              .map((x) => ({ id: x.id, date: x.date, discipline: x.discipline, name: x.name, status: x.status })),
+            nextEvent: eventBy.get(a.athleteId) ?? null,
           }
         })
         .sort((x, y) => x.name.localeCompare(y.name, "es"))
       pendings.sort((x, y) => x.athleteName.localeCompare(y.athleteName, "es"))
 
-      return { today, week: { from, to }, loadMethod: model?.method === "eco" ? "eco" : "srpe", pendings, athletes: rows }
+      return { today, week: { from, to }, loadMethod: model?.method === "eco" ? "eco" : "srpe", pendings, athletes: rows, previousWeek }
     }),
 })

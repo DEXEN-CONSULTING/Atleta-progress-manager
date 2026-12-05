@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import type { LoadModel } from "@atleta/endurance"
 import { buildAthleteWeek, type WeekSessionInput } from "../../src/services/athlete-week"
-import { athletePendings, mesoWeek, weekLoad } from "../../src/services/dashboard-home"
+import { athletePendings, mesoWeek, previousWeekSummary, weekLoad } from "../../src/services/dashboard-home"
 import { mondayOf } from "../../src/services/plan-calendar"
 
 const est = (discipline: "run" | "bike" | "swim", byZone: Record<number, { seconds: number; meters: number }>) => ({
@@ -78,5 +78,15 @@ describe("athletePendings", () => {
   it("con zonas y plan próximo, sin pendientes", () => {
     const week = buildAthleteWeek([row({ athleteStatus: "completed", rpe: 5 })], range)
     assert.deepEqual(athletePendings({ ...who, week, nextWeekSessions: 2, hasZones: true }), [])
+  })
+})
+
+describe("previousWeekSummary", () => {
+  it("cumplimiento = hechas / (hechas + saltadas + sin terminar)", () => {
+    const r = previousWeekSummary([{ status: "completed", n: 6 }, { status: "cancelled", n: 1 }, { status: "scheduled", n: 1 }])
+    assert.deepEqual(r, { completed: 6, due: 8, compliance: 75 })
+  })
+  it("sin sesiones: cumplimiento null", () => {
+    assert.deepEqual(previousWeekSummary([]), { completed: 0, due: 0, compliance: null })
   })
 })

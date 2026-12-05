@@ -87,3 +87,28 @@ describe("acciones rápidas móviles (V9)", () => {
     assert.deepEqual(quickActions({ ...base, kind: "no_zones" }, "t1").map((x) => x.key), ["expediente"])
   })
 })
+
+import { agendaFor, athleteStates, attentionCounts, defaultAgendaDate, setupSummary, splitPendings, weekDays } from "../src/app/(app)/teams/[teamId]/coach/inicio/inicio-logic"
+
+describe("inicio rediseño", () => {
+  const p = (kind: any, athleteId = "a1") => ({ kind, athleteId, athleteName: athleteId }) as any
+  it("separa atención de configuración y cuenta por tipo", () => {
+    const s = splitPendings([p("no_plan_next_week"), p("missed_session"), p("high_rpe", "a2"), p("no_zones", "a2")])
+    assert.deepEqual(s.attention.map((x) => x.kind), ["missed_session", "high_rpe"])
+    assert.deepEqual(attentionCounts(s.attention).map((c) => c.count), [1, 1])
+    assert.equal(setupSummary(s.setup), "1 atleta sin plan la próxima semana · 1 atleta sin zonas")
+  })
+  it("estado del atleta: atención gana a configurar", () => {
+    const m = athleteStates([p("no_zones"), p("missed_session"), p("no_plan_next_week", "a2")])
+    assert.equal(m.get("a1"), "attention")
+    assert.equal(m.get("a2"), "setup")
+  })
+  it("agenda: hoy y, sin sesiones, mañana", () => {
+    const days = weekDays("2026-11-30")
+    const ath: any = [{ athleteId: "a", name: "Ana", weekSessions: [{ id: "s1", date: "2026-12-04", discipline: "run", name: null, status: "pending" }] }]
+    assert.equal(days.length, 7)
+    assert.equal(agendaFor(ath, "2026-12-04").length, 1)
+    assert.deepEqual(defaultAgendaDate(ath, "2026-12-03", days), { date: "2026-12-04", isTomorrow: true })
+    assert.deepEqual(defaultAgendaDate(ath, "2026-12-04", days), { date: "2026-12-04", isTomorrow: false })
+  })
+})
