@@ -1,0 +1,80 @@
+# Auditoría UI/UX — Portal del coach (entorno multideporte)
+
+> **Fecha:** 2026-12-05. **Rama:** `claude/affectionate-wright-kjej7k` (la que despliega Railway → `multideporte`).
+> **Cuenta usada:** `coach.resistencia@gmail.com` (equipo Demo Resistencia, 2 atletas, 3 entrenamientos).
+> **Estado:** solo notas. No se ha corregido nada.
+
+## 1. Diagnóstico general
+
+| # | Problema | Dónde se ve | Impacto |
+|---|---|---|---|
+| G1 | **Dos portales conviven.** Al iniciar sesión se cae en el portal viejo (`/plantillas`, menú Dashboard · Equipo · Entrenamientos · Ejercicios · Explorar · Atletas). "Dashboard" abre el portal nuevo, que esconde el menú viejo y muestra otro (Inicio · Atletas · Zonas · Planificación · Biblioteca · Equipo · Ajustes) | Login → `/plantillas` → `/coach` | El coach no sabe en qué app está ni cómo volver |
+| G2 | **Enlaces del portal nuevo regresan al viejo:** Equipo → `/equipo`, "Gestionar equipo", "Asignar sesión" → `/sesiones/new`, el texto vacío de Biblioteca manda a "Rutinas" (no existe en el menú nuevo) | Inicio, Biblioteca, Expediente | Cambia el estilo a medio flujo |
+| G3 | **Entrenamientos, Ejercicios, Explorar, Asignados y el editor de rutinas no existen en el portal nuevo** | Menú nuevo | No se puede crear ni asignar un entrenamiento sin salir del portal nuevo |
+| G4 | **Estética genérica:** todo es píldora (nav activa, filtros, botones, segmentados, etiquetas); misma tarjeta blanca de radio 24 para todo; Barlow en cada título; sin jerarquía de tamaños; sin iconografía propia | Todas | Se lee como plantilla de IA, sin marca |
+| G5 | **Vacíos que no guían:** guiones "—" como números héroe, tarjetas que solo dicen "Sin…", ningún CTA hacia la acción que llenaría la pantalla | Inicio, Expediente, Temporada, Biblioteca | La primera visita no explica qué hacer |
+| G6 | **Sin movimiento:** cambio de pantalla en seco, gráficas sin entrada, sin transición entre pestañas | Todas | Se siente lenta aunque cargue en ~1 s |
+| G7 | **Un 429 (rate limit) de la API manda al login** | Recorrido rápido de 6 pantallas | Sesión perdida por navegar rápido; con datos reales empeora |
+| G8 | Datos demo pobres: sin sesiones hechas, sin RPE, sin comentarios, sin mesociclos ni temporadas | Todo | No se puede evaluar el diseño lleno |
+
+## 2. Por pantalla
+
+### Inicio (`/coach`)
+- Números héroe en "—" a tamaño héroe: el guion pesa más que cualquier dato. Vacío debería ser una guía ("Asigna la primera semana para ver el cumplimiento"), no un guion gigante.
+- "Atletas con atención 2 de 2" solo porque no tienen plan: la alarma pierde valor. Distinguir *atención* (algo salió mal) de *pendiente de configurar* (sin plan, sin zonas).
+- Botón "Ver" negro circular desproporcionado junto a una fila de texto pequeño; en móvil dos botones grandes por pendiente.
+- Columna Carga con dos guiones apilados; columna Atención repite "▲ Atención" en cada fila.
+- "Gestionar equipo" como enlace subrayado suelto al pie.
+- La tabla de atletas duplica casi igual la página Atletas.
+
+### Atletas (`/atletas`, vista vieja dentro del menú nuevo)
+- Lista gris con correo y "0/0 · RPE —" alineados a la derecha sin encabezados: no se entiende qué es cada número.
+- Duplica la tabla del Inicio; debería ser el directorio completo (búsqueda, filtros por disciplina/grupo, estado de invitación).
+
+### Expediente (`/coach/atletas/[id]`)
+- Título de página "Atleta" + tarjeta con el nombre: doble encabezado.
+- Pestañas en píldora negra iguales a la nav y a los filtros: no se distingue navegación de filtro.
+- Vacío = 5 tarjetas "Sin…" apiladas. Debería ser un solo estado con la acción: "Asignar plan / Aplicar mesociclo".
+- "La voz de Atleta": usa el primer nombre, y el atleta demo se llama "Atleta …" → texto roto. Revisar el patrón.
+- Navegación de semana con "‹ Anterior / Siguiente ›" en píldoras sueltas, lejos del dato.
+
+### Zonas del equipo (`/coach/zonas`)
+- Mensaje contradictorio: "no se puede saber qué zonas están viejas" y aun así todos marcados "Zonas viejas · más de 8 sem".
+- Etiqueta naranja que se parte en dos líneas.
+- No muestra la referencia (FTP, ritmo umbral, CSS), que era el número clave según V36.
+- "48 sem" sin unidad clara (¿antigüedad?).
+
+### Planificación / Temporada (`/coach/temporada`)
+- Vacío con un solo botón "Aplicar plantilla" y ninguno para **crear** temporada o competencia.
+- No hay acceso al constructor de mesociclos desde el menú; solo se llega por la Biblioteca.
+
+### Biblioteca (`/coach/biblioteca`)
+- Abre en "Mesociclo · 0" aunque hay 3 sesiones: primera impresión vacía.
+- Tres filas de filtros en píldora antes de ver un solo resultado.
+- Panel derecho vacío ("Elige una plantilla…") ocupando espacio sin aportar.
+- No hay botón "Crear" visible.
+
+### Móvil (390 px)
+- Barra inferior con 7 destinos y etiquetas apretadas ("Planificación", "Biblioteca"): máximo recomendado 5.
+- Los tres héroes del Inicio apilados ocupan la primera pantalla completa sin dar información.
+
+## 3. Referencias revisadas
+
+- TrainingPeaks Coach: lista de atletas persistente al lado del calendario y dashboard de gráficas configurable ([guía](https://help.trainingpeaks.com/hc/en-us/articles/231470308-TrainingPeaks-Coach-User-Guide)).
+- Tendencias 2026: 84 % de dashboards SaaS con barra lateral con etiquetas; densidad alta con divulgación progresiva ([SaaSFrame](https://www.saasframe.io/blog/the-anatomy-of-high-performance-saas-dashboard-design-2026-trends-patterns), [925 Studios](https://925studios.co/blog/saas-dashboard-design-examples-2026)).
+- Linear y Attio como referencia de chrome silencioso y densidad ([AdminLTE 2026](https://adminlte.io/blog/25-best-dashboard-design-examples-for-2026-real-products-principles/)).
+- Pendiente: plantilla de dashboard que propondrá el dueño.
+
+## 4. Decisiones del dueño (2026-12-05)
+
+| # | Decisión |
+|---|---|
+| A1 | Un solo portal: el diseño viejo sale en todo lo posible; las vistas viejas se **reconstruyen** con el sistema nuevo |
+| A2 | Ejercicios, Explorar y Entrenamientos se funden en **Biblioteca** |
+| A3 | Se mantienen las decisiones visuales V1–V61 (azul `#2D62EE`, claro, Inter + Barlow…), pero se corrige lo genérico |
+| A4 | Movimiento: gráficas que se dibujan, contenido que aparece por partes, transiciones entre vistas sin "apagar y prender", skeletons; un detalle "wow" contenido. Nunca debe sentirse lento |
+| A5 | Rendimiento: paginar todo (lección de AIYM, que cargaba todas las rutinas) |
+| A6 | Vacíos de primera vez que expliquen a dónde ir (skeleton o plantilla de dónde irá la información) |
+| A7 | Datos demo ricos (macrociclos, mesociclos, sesiones hechas, comentarios) en el entorno multideporte |
+| A8 | **Dos modos de portal:** *completo* (fuerza + natación, ciclismo, carrera y combinados) y *clásico* (solo fuerza). Se activa en Ajustes, sin separar en BD. Macro y mesociclos son universales; lo exclusivo del completo es lo multideporte. Más adelante se limitará a usuarios de pago |
+| A9 | Se trabaja y se hace push directo a `claude/affectionate-wright-kjej7k` |
