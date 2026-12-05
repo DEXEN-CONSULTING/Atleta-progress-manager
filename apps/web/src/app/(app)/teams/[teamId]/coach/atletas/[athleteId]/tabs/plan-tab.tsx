@@ -3,7 +3,7 @@
 // Expediente del atleta · pestaña Plan (T1.4): plan activo, semana N de M, tira de semanas con carga
 // programada vs hecha (ECO con modelo vigente, si no minutos) y sesiones de la semana en curso.
 
-import { Card, Pill, StatusMark } from "@/components/coach-ui"
+import { Button, Card, PlannedDoneBars, Reveal, Skeleton as Skel, StatusMark } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
 import type { LoadModel } from "@atleta/endurance"
@@ -27,7 +27,7 @@ export function PlanTab({ teamId, athleteId }: { teamId: string; athleteId: stri
       <Card className="pl-state" aria-label="Sin plan activo">
         <h2 className="pl-h">Sin plan activo</h2>
         <p className="pl-muted">Este atleta no tiene un plan en curso esta semana.</p>
-        <div><Pill href={`/teams/${teamId}/coach/constructor`}>Ir al constructor</Pill></div>
+        <div><Button href={`/teams/${teamId}/coach/constructor`}>Ir al constructor</Button></div>
       </Card>
     )
   }
@@ -63,42 +63,32 @@ function PlanBody({ teamId, athleteId, home, meso }: {
 
   return (
     <div className="pl-stack">
-      <Card className="pl-head" aria-label="Plan activo">
+      <Reveal index={0}><Card className="pl-head" aria-label="Plan activo">
         <div>
           <h2 className="pl-title">{meso.planName}</h2>
           <p className="pl-muted">{headline(meso.planName, meso.week, meso.totalWeeks)}{phase ? ` · ${phase}` : ""}</p>
         </div>
         <div className="pl-grow" />
-        {href && <Pill href={href}>Editar plantilla</Pill>}
-      </Card>
+        {href && <Button variant="secondary" href={href}>Editar plantilla</Button>}
+      </Card></Reveal>
 
-      <Card aria-labelledby="pl-semanas">
+      <Reveal index={1}><Card aria-labelledby="pl-semanas">
         <h2 id="pl-semanas" className="pl-h">Semanas del mesociclo</h2>
-        <ol className="pl-strip">
-          {bars.map((b) => (
-            <li
-              key={b.n}
-              className={`pl-wk${b.state === "current" ? " pl-wk-cur" : ""}`}
-              aria-current={b.state === "current" ? "step" : undefined}
-              aria-label={`Semana ${b.n}${b.state === "current" ? " (actual)" : ""}: ${b.ready ? loadText(b, unit) : "sin datos"}`}
-            >
-              <div className="pl-bars" aria-hidden>
-                <span className="pl-bar pl-bar-plan" style={{ height: `${b.plannedPct}%` }} />
-                <span className="pl-bar pl-bar-done" style={{ height: `${b.donePct}%` }} />
-              </div>
-              <span className="pl-wk-n cu-num">S{b.n}</span>
-              <span className="pl-wk-v">{b.ready ? `${Math.round(b.done)} / ${Math.round(b.planned)}` : "—"}</span>
-            </li>
-          ))}
-        </ol>
+        <PlannedDoneBars
+          title="Carga programada y hecha por semana del mesociclo"
+          unit={unitLabel(unit)}
+          width={640}
+          height={180}
+          data={bars.map((b) => ({ label: `S${b.n}`, planned: Math.round(b.planned), done: Math.round(b.done), current: b.state === "current" }))}
+        />
         <div className="pl-legend">
           <span><i style={{ background: "var(--cu-phase-1)" }} />Programado</span>
           <span><i style={{ background: "var(--cu-ink)" }} />Hecho</span>
           <span>Unidad: {unitLabel(unit)}{unit === "eco" && anyEstimated ? " (estimado)" : ""}</span>
         </div>
-      </Card>
+      </Card></Reveal>
 
-      <Card aria-labelledby="pl-sesiones">
+      <Reveal index={2}><Card aria-labelledby="pl-sesiones">
         <h2 id="pl-sesiones" className="pl-h">Esta semana · {rangeLabel(refs[meso.week - 1]!.from, refs[meso.week - 1]!.to)}</h2>
         {sessions.length === 0 ? (
           <p className="pl-muted">Sin sesiones programadas esta semana.</p>
@@ -121,7 +111,7 @@ function PlanBody({ teamId, athleteId, home, meso }: {
             })}
           </ul>
         )}
-      </Card>
+      </Card></Reveal>
     </div>
   )
 }
@@ -129,8 +119,9 @@ function PlanBody({ teamId, athleteId, home, meso }: {
 function Skeleton() {
   return (
     <div className="pl-stack" aria-busy="true" aria-label="Cargando plan">
-      <div className="pl-skel" />
-      <div className="pl-skel" />
+      <Skel height={90} radius={24} />
+      <Skel height={240} radius={24} />
+      <Skel height={180} radius={24} />
     </div>
   )
 }
@@ -140,7 +131,7 @@ function ErrorCard({ onRetry }: { onRetry: () => void }) {
     <Card className="pl-state" aria-label="Error al cargar el plan">
       <h2 className="pl-h">No pudimos cargar el plan</h2>
       <p className="pl-muted">Revisa tu conexión e inténtalo de nuevo.</p>
-      <div><Pill onClick={onRetry}>Reintentar</Pill></div>
+      <div><Button variant="secondary" onClick={onRetry}>Reintentar</Button></div>
     </Card>
   )
 }

@@ -3,7 +3,7 @@
 // Expediente del atleta · pestaña Historial (T1.7, V42): opción A (línea de semanas: barras programado/hecho y
 // línea de cumplimiento) con el detalle de B al abrir una semana (cifras por disciplina y sesiones por día).
 
-import { Card, HeroNumber, LineChart, Pill, PlannedDoneBars, StatusMark } from "@/components/coach-ui"
+import { Button, Card, KpiCard, KpiSkeleton, LineChart, Pill, PlannedDoneBars, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
@@ -31,14 +31,15 @@ export function HistorialTab({ teamId, athleteId }: HistorialTabProps) {
       </div>
       {q.isLoading ? (
         <div className="hi-stack" aria-busy="true" aria-label="Cargando historial">
-          <div className="hi-skel" />
-          <div className="hi-skel" />
+          <div className="hi-heroes"><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /></div>
+          <Skeleton height={260} radius={24} />
+          <Skeleton height={180} radius={24} />
         </div>
       ) : q.isError || !q.data ? (
         <Card className="hi-state" aria-label="Error">
           <h2 className="hi-h">No se pudo cargar el historial</h2>
           <p className="hi-muted">Revisa tu conexión e inténtalo de nuevo.</p>
-          <div><Pill onClick={() => q.refetch()}>Reintentar</Pill></div>
+          <div><Button variant="secondary" onClick={() => q.refetch()}>Reintentar</Button></div>
         </Card>
       ) : isEmptyHistory(q.data as AthleteHistory) ? (
         <Card className="hi-state" aria-label="Sin historial">
@@ -63,20 +64,16 @@ function HistoryBody({ history }: { history: AthleteHistory }) {
 
   return (
     <>
-      <Card className="hi-heroes" aria-label="Resumen del rango">
-        <div>
-          <HeroNumber label="Cumplimiento" value={s.compliance} unit="%" />
-          <p className="hi-muted">{s.completed} de {s.planned} sesiones</p>
+      <Reveal index={0} className="hi-heroes">
+        <div className="hi-kpi-wrap">
+          <KpiCard label="Cumplimiento" value={s.compliance} unit="%" emptyHint="Sin sesiones exigibles en este rango." />
+          <p className="hi-kpi-note">{s.completed} de {s.planned} sesiones</p>
         </div>
-        <div>
-          <HeroNumber label="RPE medio" value={s.rpe} decimals={1} />
-        </div>
-        <div>
-          <HeroNumber label="Minutos hechos" value={s.minutes} />
-        </div>
-      </Card>
+        <KpiCard label="RPE medio" value={s.rpe} decimals={1} emptyHint="Sin RPE registrado en este rango." />
+        <KpiCard label="Minutos hechos" value={s.minutes} emptyHint="Sin minutos hechos en este rango." />
+      </Reveal>
 
-      <Card aria-labelledby="hi-carga">
+      <Reveal index={1}><Card aria-labelledby="hi-carga">
         <h2 id="hi-carga" className="hi-h">Carga por {per}</h2>
         <div className="hi-scroll">
           <div className="hi-chart">
@@ -89,9 +86,9 @@ function HistoryBody({ history }: { history: AthleteHistory }) {
           <span><span className="hi-swatch" style={{ background: "var(--cu-accent)" }} aria-hidden />{per === "semana" ? "Semana" : "Mes"} actual</span>
         </p>
         {metric === "minutes" && <p className="hi-muted">Sin modelo de carga ECO en todo el rango: las barras muestran minutos y el detalle usa sRPE.</p>}
-      </Card>
+      </Card></Reveal>
 
-      <Card aria-labelledby="hi-cumpl">
+      <Reveal index={2}><Card aria-labelledby="hi-cumpl">
         <h2 id="hi-cumpl" className="hi-h">Cumplimiento por {per}</h2>
         <div className="hi-scroll">
           <div className="hi-chart">
@@ -99,9 +96,9 @@ function HistoryBody({ history }: { history: AthleteHistory }) {
           </div>
         </div>
         <p className="hi-muted">Los {per === "semana" ? "semanas" : "meses"} sin nada exigible quedan sin punto.</p>
-      </Card>
+      </Card></Reveal>
 
-      <Card aria-labelledby="hi-detalle">
+      <Reveal index={3}><Card aria-labelledby="hi-detalle">
         <h2 id="hi-detalle" className="hi-h">Detalle por {per}</h2>
         <ul className="hi-list">
           {periods.map((p) => {
@@ -123,7 +120,7 @@ function HistoryBody({ history }: { history: AthleteHistory }) {
             )
           })}
         </ul>
-      </Card>
+      </Card></Reveal>
     </>
   )
 }
@@ -137,7 +134,7 @@ function PeriodDetail({ id, period: p }: { id: string; period: HistoryPeriod }) 
         {hasEstimated(p) ? " · con duraciones estimadas" : ""}
       </p>
       {p.disciplines.length > 0 && (
-        <table className="hi-table">
+        <Table label="Detalle por disciplina" className="hi-table">
           <thead><tr><th scope="col">Disciplina</th><th scope="col">Sesiones</th><th scope="col">Minutos</th><th scope="col">Zonas (min hechos)</th></tr></thead>
           <tbody>
             {p.disciplines.map((d) => (
@@ -149,7 +146,7 @@ function PeriodDetail({ id, period: p }: { id: string; period: HistoryPeriod }) 
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
       <ul className="hi-ses" aria-label="Sesiones">
         {p.sessionList.map((s) => {

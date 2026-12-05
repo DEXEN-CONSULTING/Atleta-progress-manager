@@ -4,7 +4,7 @@
 // a escala (solo lectura), umbrales, fecha/versión y aviso de "zonas viejas" si el nº de zonas del atleta
 // no coincide con el del modelo del equipo. Consume `zones.list` y `loadModel.get`; no escribe.
 
-import { Card, Pill, ZoneBar } from "@/components/coach-ui"
+import { Button, Card, Reveal, Skeleton, ZoneBar } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
@@ -23,7 +23,7 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
   if (listQ.isLoading || modelQ.isLoading) {
     return (
       <Card aria-label="Cargando zonas" className="zn-state">
-        <div className="zn-skel" /><div className="zn-skel" />
+        <Skeleton height={120} radius={16} /><Skeleton height={120} radius={16} />
       </Card>
     )
   }
@@ -32,7 +32,7 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
       <Card className="zn-state" aria-label="Error al cargar zonas">
         <b>No se pudieron cargar las zonas</b>
         <p className="zn-muted">Revisa tu conexión e inténtalo de nuevo.</p>
-        <div><Pill onClick={() => { void listQ.refetch(); void modelQ.refetch() }}>Reintentar</Pill></div>
+        <div><Button variant="secondary" onClick={() => { void listQ.refetch(); void modelQ.refetch() }}>Reintentar</Button></div>
       </Card>
     )
   }
@@ -56,12 +56,12 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
     <div className="zn-stack">
       {warn && <p className="zn-warn" role="status">{warn}</p>}
       {oldWarn && <p className="zn-warn" role="status">{oldWarn}</p>}
-      <Card>
+      <Reveal index={0}><Card>
         <div className="zn-table">
           {rows.map((r) => <ZoneRow key={r.discipline} row={r} />)}
         </div>
-      </Card>
-      <TestsSection teamId={teamId} athleteId={athleteId} />
+      </Card></Reveal>
+      <Reveal index={1}><TestsSection teamId={teamId} athleteId={athleteId} /></Reveal>
     </div>
   )
 }
@@ -112,7 +112,7 @@ function TestsSection({ teamId, athleteId }: { teamId: string; athleteId: string
               {r.value && <> · <span className="zn-ref-sm">{r.value}</span></>}
             </span>
             {r.confirmed ? <span className="zn-tag zn-tag-ok">Zonas confirmadas</span> : r.canPropose ? (
-              <Pill onClick={() => setOpenId(r.id)}>Proponer zonas</Pill>
+              <Button variant="secondary" onClick={() => setOpenId(r.id)}>Proponer zonas</Button>
             ) : <span className="zn-muted">Sin propuesta para este test</span>}
           </li>
         ))}
@@ -191,8 +191,8 @@ function ProposeDialog({ teamId, athleteId, test, onClose }: { teamId: string; a
         )}
         {(invalid || error) && <p className="zn-err" role="alert">{invalid ?? error}</p>}
         <div className="zn-foot">
-          <Pill onClick={onClose}>Cancelar</Pill>
-          <Pill variant="cta" disabled={!data || !!invalid || confirm.isPending} onClick={() => void submit()}>{confirm.isPending ? "Guardando…" : "Confirmar"}</Pill>
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!data || !!invalid || confirm.isPending} onClick={() => void submit()}>{confirm.isPending ? "Guardando…" : "Confirmar"}</Button>
         </div>
       </div>
     </div>

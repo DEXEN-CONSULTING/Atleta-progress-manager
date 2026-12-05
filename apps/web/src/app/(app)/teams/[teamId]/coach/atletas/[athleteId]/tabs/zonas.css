@@ -15,7 +15,6 @@
 .coach-ui .zn-thr b { color: var(--cu-ink); }
 .coach-ui .zn-muted { margin: 0; color: var(--cu-ink2); font-size: 13px; }
 .coach-ui .zn-state { display: grid; gap: 10px; }
-.coach-ui .zn-skel { height: 96px; border-radius: 16px; background: var(--cu-soft); }
 .coach-ui .zn-team { display: grid; gap: 0; }
 .coach-ui .zn-team-row { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center; padding: 12px 8px; border-top: 1px solid var(--cu-line); border-radius: 12px; }
 .coach-ui .zn-team-row:first-child { border-top: 0; }
