@@ -1,8 +1,7 @@
 /* Asignados (coach): encabezado, filtros y tabla agrupada por día. Tokens de coach-ui.css. */
 .coach-ui .as-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
 .coach-ui .as-count { font-size: 14px; color: var(--cu-ink2); }
-.coach-ui .as-filters { display: grid; gap: 10px; margin-bottom: 14px; }
-.coach-ui .as-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.coach-ui .as-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
 .coach-ui .as-field { display: grid; gap: 3px; font-size: 12px; color: var(--cu-ink2); font-weight: 600; }
 .coach-ui .as-field select, .coach-ui .as-field input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--cu-line); border-radius: 10px; background: var(--cu-card); font: inherit; font-size: 14px; font-weight: 400; color: var(--cu-ink); }
 .coach-ui .as-skel { display: grid; gap: 8px; }

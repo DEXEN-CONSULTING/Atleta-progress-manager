@@ -65,11 +65,13 @@
 /* Vista de equipo: tablero con carriles (la columna de atletas queda fija al hacer scroll horizontal) */
 .coach-ui .te-board-card { padding: 16px 0 16px 16px; overflow: hidden; }
 .coach-ui .te-scroll { overflow-x: auto; padding-right: 16px; }
-.coach-ui .te-board { --te-label: 150px; position: relative; display: grid; grid-template-columns: var(--te-label) minmax(760px, 1fr); align-items: center; row-gap: 0; }
+.coach-ui .te-board { --te-label: 168px; position: relative; display: grid; grid-template-columns: var(--te-label) minmax(760px, 1fr); align-items: center; row-gap: 0; }
 .coach-ui .te-label { position: sticky; left: 0; z-index: 3; background: var(--cu-card); align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 0 12px 0 0; font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coach-ui .te-label small { display: block; font-weight: 400; font-size: 11px; color: var(--cu-ink2); }
 .coach-ui .te-label-head { font-weight: 500; color: var(--cu-ink2); font-size: 12px; }
 .coach-ui a.te-name { color: var(--cu-ink); text-decoration: none; height: 48px; border-top: 1px solid var(--cu-line-hair); flex-direction: row; align-items: center; }
+.coach-ui a.te-name { padding-left: 12px; }
+.coach-ui .te-name-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coach-ui a.te-name:hover { text-decoration: underline; }
 .coach-ui .te-track { position: relative; min-width: 0; }
 .coach-ui .te-axis { height: 24px; }

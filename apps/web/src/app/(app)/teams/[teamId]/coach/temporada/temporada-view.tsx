@@ -9,6 +9,7 @@ import { Button, Card, KpiCard, KpiSkeleton, Reveal, Skeleton, Tabs } from "@/co
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { CalendarCheckIcon, FlagIcon, UsersIcon } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useMemo, useState, type CSSProperties } from "react"
 import { NuevaTemporadaButton } from "./nueva-temporada-dialog"
 import { AplicarPlantillaButton } from "./plantilla-dialogs"
@@ -24,7 +25,17 @@ type Tab = "temporada" | "semana"
 type Meso = { name: string; start: string; end: string; week: number; totalWeeks: number }
 
 export function TemporadaView({ teamId }: { teamId: string }) {
-  const [tab, setTab] = useState<Tab>("temporada")
+  const router = useRouter()
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const tab: Tab = params.get("tab") === "semana" ? "semana" : "temporada"
+  const setTab = (next: Tab) => {
+    const q = new URLSearchParams(params.toString())
+    if (next === "semana") q.set("tab", "semana")
+    else q.delete("tab")
+    const qs = q.toString()
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+  }
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   return (
     <div className="te-page">
@@ -145,7 +156,7 @@ function LaneRow({ lane, axis, href, meso }: { lane: Lane; axis: TimeAxis; href:
   const mesoSpan = meso ? spanOf(meso.start, meso.end, axis) : null
   return (
     <>
-      <a className="te-label te-name" href={href}>{lane.name}</a>
+      <a className="te-label te-name" href={href} title={lane.name}><span className="te-name-text">{lane.name}</span></a>
       <div className="te-track te-lane">
         {lane.spans.map((p) => (
           <span
@@ -154,7 +165,7 @@ function LaneRow({ lane, axis, href, meso }: { lane: Lane; axis: TimeAxis; href:
             style={{ left: `${p.left * 100}%`, width: `${p.width * 100}%`, background: PHASE_VAR[p.kind], color: phaseInkIsLight(p.kind) ? "#fff" : "var(--cu-ink)" }}
             title={`${PHASE_LABEL[p.kind]} · ${dayLabel(p.startDate)} – ${dayLabel(p.endDate)}`}
           >
-            <span className="te-phase-text">{PHASE_LABEL[p.kind]}</span>
+            {p.width >= 0.09 && <span className="te-phase-text">{PHASE_LABEL[p.kind]}</span>}
           </span>
         ))}
         {lane.spans.length === 0 && <span className="te-muted te-lane-empty">Sin fases</span>}

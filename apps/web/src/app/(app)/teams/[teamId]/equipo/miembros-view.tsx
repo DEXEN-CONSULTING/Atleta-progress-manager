@@ -7,9 +7,9 @@ import { Button, Card, Pill, Reveal, Skeleton, Table } from "@/components/coach-
 import { useSession } from "@/lib/auth"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
-import { CheckIcon, ClipboardIcon, RefreshCwIcon } from "lucide-react"
+import { CheckIcon, ClipboardIcon, MoreHorizontalIcon, RefreshCwIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { NewTeamForm } from "../../../new-team-form"
 import { initials } from "../coach/inicio/inicio-logic"
 import "../coach/inicio/inicio.css"
@@ -21,6 +21,7 @@ type Member = { id: string; userId: string; role: string; selfAthlete: boolean; 
 
 export function MiembrosView({ teamId }: { teamId: string }) {
   const router = useRouter()
+  const [creating, setCreating] = useState(false)
   const { data: session } = useSession()
   const hasGroups = useFeature("groups")
   const [deleteDialog, setDeleteDialog] = useState<null | "confirm" | "warn">(null)
@@ -104,10 +105,13 @@ export function MiembrosView({ teamId }: { teamId: string }) {
               <Button onClick={saveChanges} disabled={saving}>{saving ? "Guardando…" : "Guardar roles"}</Button>
             </div>
           ) : (
-            <Button variant="secondary" onClick={startEditing}>Editar roles</Button>
+            <div className="mi-actions">
+              <Button variant="secondary" onClick={startEditing}>Editar roles</Button>
+              <OverflowMenu label="Más acciones" items={[{ label: teams.length > 1 ? "Nuevo equipo" : "Crear otro equipo", onSelect: () => setCreating(true) }]} />
+            </div>
           ))}
         </div>
-        <TeamSwitcher teams={teams} activeTeamId={teamId} />
+        <TeamSwitcher teams={teams} activeTeamId={teamId} creating={creating} onCancelCreate={() => setCreating(false)} />
         {isCoach && overLimit && (
           <p className="mi-warn" role="status">
             <b>Este equipo supera el límite de tu plan actual.</b> No puedes invitar más miembros hasta ajustar el tamaño del equipo.{" "}
@@ -353,8 +357,8 @@ function GruposSection({ teamId, isCoach }: { teamId: string; isCoach: boolean }
 
 type TeamEntry = { team: { id: string; name: string }; role: string }
 
-function TeamSwitcher({ teams, activeTeamId }: { teams: TeamEntry[]; activeTeamId: string }) {
-  const [creating, setCreating] = useState(false)
+function TeamSwitcher({ teams, activeTeamId, creating, onCancelCreate }: { teams: TeamEntry[]; activeTeamId: string; creating: boolean; onCancelCreate: () => void }) {
+  if (teams.length <= 1 && !creating) return null
   return (
     <div className="mi-teams">
       {teams.length > 1 && (
@@ -364,7 +368,33 @@ function TeamSwitcher({ teams, activeTeamId }: { teams: TeamEntry[]; activeTeamI
           ))}
         </div>
       )}
-      {creating ? <NewTeamForm onCancel={() => setCreating(false)} className="space-y-2 max-w-xs" /> : <Button variant="ghost" onClick={() => setCreating(true)}>{teams.length > 1 ? "Nuevo equipo" : "Crear otro equipo"}</Button>}
+      {creating && <NewTeamForm onCancel={onCancelCreate} className="space-y-2 max-w-xs" />}
+    </div>
+  )
+}
+
+/** Menú "⋯" mínimo: botón + lista de acciones; cierra con clic fuera o Esc. */
+function OverflowMenu({ label, items }: { label: string; items: { label: string; onSelect: () => void }[] }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey) }
+  }, [open])
+  return (
+    <div className="cu-fs" ref={root}>
+      <Button variant="secondary" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><MoreHorizontalIcon aria-hidden /></Button>
+      {open && (
+        <ul className="cu-pop cu-fs-list" role="menu" style={{ left: "auto", right: 0 }}>
+          {items.map((it) => (
+            <li key={it.label} role="menuitem" tabIndex={0} onClick={() => { setOpen(false); it.onSelect() }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(false); it.onSelect() } }}>{it.label}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

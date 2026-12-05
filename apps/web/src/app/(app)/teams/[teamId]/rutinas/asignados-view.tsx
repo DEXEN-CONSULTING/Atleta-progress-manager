@@ -3,7 +3,7 @@
 // Asignados (coach): sesiones asignadas por día, con filtros de estado, atleta, disciplina y fechas.
 // Una fila por atleta y sesión; lo que hay detrás es `sessions.page` (cursor + filtros en el servidor) y `sessions.cancel`.
 
-import { Button, Card, Pill, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
+import { Button, Card, DateRangeField, FilterSelect, Pill, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { DISCIPLINE_NAME, type HomeDiscipline } from "../coach/inicio/inicio-logic"
 import "../coach/inicio/inicio.css"
 import {
-  AS_STATUSES, AS_STATUS_LABEL, PAGE_LIMIT, buildRows, dayLabel, defaultFilters, filterRows, groupByDay, localToday, rowsLabel, serverFilters, statusMark,
+  AS_STATUSES, AS_STATUS_LABEL, PAGE_LIMIT, buildRows, dayLabel, defaultFilters, formatDuration, filterRows, groupByDay, localToday, rowsLabel, serverFilters, statusMark,
   type AsRow, type Filters, type SessionLike,
 } from "./asignados-logic"
 import "../atletas/atletas.css"
@@ -66,7 +66,7 @@ export function AsignadosView({ teamId }: { teamId: string }) {
   return (
     <Reveal>
       <div className="as-head">
-        <span className="as-count" aria-live="polite">{loading ? "Cargando…" : rowsLabel(rows.length) + (q.hasNextPage ? "+" : "")}</span>
+        <span className="as-count" aria-live="polite">{loading ? "Cargando…" : rowsLabel(rows.length)}{!loading && q.hasNextPage && " · hay más"}</span>
         <Button href={`/teams/${teamId}/sesiones/new`}><PlusIcon aria-hidden />Asignar sesión</Button>
       </div>
 
@@ -76,17 +76,8 @@ export function AsignadosView({ teamId }: { teamId: string }) {
             <Pill key={s} variant={f.status === s ? "active" : "neutral"} onClick={() => set({ status: f.status === s ? null : s })}>{AS_STATUS_LABEL[s]}</Pill>
           ))}
         </div>
-        <div className="as-fields">
-          <label className="as-field">
-            <span>Atleta</span>
-            <select value={f.athleteId ?? ""} onChange={(e) => set({ athleteId: e.target.value || null })}>
-              <option value="">Todos</option>
-              {athletes.map((a) => <option key={a.userId} value={a.userId}>{a.userName || a.userEmail}</option>)}
-            </select>
-          </label>
-          <label className="as-field"><span>Desde</span><input type="date" value={f.from} max={f.to || undefined} onChange={(e) => set({ from: e.target.value })} /></label>
-          <label className="as-field"><span>Hasta</span><input type="date" value={f.to} min={f.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
-        </div>
+        <FilterSelect label="Atleta" value={f.athleteId} onChange={(v) => set({ athleteId: v })} options={athletes.map((a) => ({ value: a.userId, label: a.userName || a.userEmail || "Atleta" }))} />
+        <DateRangeField from={f.from} to={f.to} today={today} onChange={(r) => set(r)} />
         {isMultisport && (
           <div className="ci-chips" role="group" aria-label="Disciplina">
             {DISCIPLINES.map((d) => (
@@ -170,7 +161,7 @@ function Row({ r, teamId, busy, multisport, onCancel }: { r: AsRow; teamId: stri
       <td>
         <Link href={`/teams/${teamId}/sesiones/${r.sessionId}`} className="as-train" style={{ borderLeftColor: DISCIPLINE_VAR[r.discipline] }}>
           <b className="ci-clip">{r.title}</b>
-          <span className="ci-muted">{[multisport ? DISCIPLINE_NAME[r.discipline] : null, r.time ? `${r.time} h` : null].filter(Boolean).join(" · ") || " "}</span>
+          <span className="ci-muted">{[multisport ? DISCIPLINE_NAME[r.discipline] : null, r.durationMin ? formatDuration(r.durationMin) : null, r.time ? `a las ${r.time}` : null].filter(Boolean).join(" · ") || " "}</span>
         </Link>
       </td>
       <td><span className="as-status"><StatusMark status={statusMark(r.status)} size={18} label={AS_STATUS_LABEL[r.status]} />{AS_STATUS_LABEL[r.status]}</span></td>

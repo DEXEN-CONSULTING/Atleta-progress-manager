@@ -7,7 +7,7 @@ import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
 import { use, useState, type ReactNode } from "react"
 import { ActivityIcon, GaugeIcon } from "lucide-react"
-import { Button, Card, HeroNumber, KpiCard, KpiSkeleton, LineChart, Lollipops, Pill, PlannedDoneBars, Reveal, SegmentGauge, Skeleton, StatusMark, Table, Tabs, ZoneBar } from "@/components/coach-ui"
+import { Button, Card, DateRangeField, FilterSelect, HeroNumber, KpiCard, KpiSkeleton, LineChart, Lollipops, Pill, PlannedDoneBars, Reveal, SegmentGauge, Skeleton, StatusMark, Table, Tabs, ZoneBar } from "@/components/coach-ui"
 import type { BarDatum, LollipopDatum } from "@/components/coach-ui/logic"
 import "../coach-ui.css"
 
@@ -61,6 +61,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function Sheet() {
   const [tab, setTab] = useState("semana")
   const [replay, setReplay] = useState(0)
+  const [athlete, setAthlete] = useState<string | null>(null)
+  const [range, setRange] = useState({ from: "2026-11-28", to: "2026-12-26" })
   return (
     <div className="coach-ui" style={{ minHeight: "100dvh", padding: "24px 16px 48px" }}>
       <p className="cu-eyebrow">Interno · coach_dashboard</p>
@@ -92,6 +94,13 @@ function Sheet() {
             <Pill variant="cta">Ver atleta</Pill>
             <Pill disabled>Deshabilitada</Pill>
             <Pill href="#">Enlace</Pill>
+          </div>
+        </Block>
+
+        <Block title="FilterSelect y DateRangeField">
+          <div className="cu-row">
+            <FilterSelect label="Atleta" value={athlete} onChange={setAthlete} options={[{ value: "ana", label: "Ana" }, { value: "luis", label: "Luis" }, { value: "marta", label: "Marta" }]} />
+            <DateRangeField from={range.from} to={range.to} onChange={setRange} />
           </div>
         </Block>
 

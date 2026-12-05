@@ -74,9 +74,9 @@ export function ZonasEquipoView({ teamId }: { teamId: string }) {
                 </tr>
               ) : a.rows.map((r, i) => (
                 <tr key={r.discipline} className="ci-clickable" onClick={() => open(a.athleteId)}>
-                  {i === 0 ? <Who name={a.name} id={a.athleteId} teamId={teamId} span={a.rows.length} /> : null}
+                  {i === 0 ? <Who name={a.name} id={a.athleteId} teamId={teamId} /> : <td className="zt-who zt-who-cont" aria-hidden />}
                   <td><span className="zn-disc"><i className="zn-dot" style={{ background: DISCIPLINE_VAR[r.discipline] }} />{r.label}</span></td>
-                  <td>{r.reference ? <span className="zt-ref"><b className="cu-num">{r.reference.value}</b><span className="zn-refname">{r.reference.name}</span></span> : <span className="zn-muted">Sin referencia</span>}</td>
+                  <td>{r.reference ? <span className="zt-ref"><RefValue value={r.reference.value} /><span className="zn-refname">{r.reference.name}</span></span> : <span className="zn-muted">Sin referencia</span>}</td>
                   <td className="zt-bar"><Bar row={r} /></td>
                   <td><Age row={r} /></td>
                 </tr>
@@ -89,15 +89,21 @@ export function ZonasEquipoView({ teamId }: { teamId: string }) {
   )
 }
 
-function Who({ name, id, teamId, span }: { name: string; id: string; teamId: string; span?: number }) {
+function Who({ name, id, teamId }: { name: string; id: string; teamId: string }) {
   return (
-    <td rowSpan={span} className="zt-who">
+    <td className="zt-who">
       <span className="ci-who">
         <span className="ci-avatar" aria-hidden>{initials(name)}</span>
         <span className="ci-who-text"><a href={`/teams/${teamId}/coach/atletas/${id}?tab=Zonas`} onClick={(e) => e.stopPropagation()}>{name}</a></span>
       </span>
     </td>
   )
+}
+
+/** Valor de referencia sin saltos de línea; la unidad ("/100 m", "W"…) va más pequeña. */
+function RefValue({ value }: { value: string }) {
+  const m = /^(\S+?)(\s*\/.*|\s+\S.*)$/.exec(value)
+  return <b className="cu-num zt-refval">{m ? <>{m[1]}<small>{m[2]}</small></> : value}</b>
 }
 
 function Bar({ row }: { row: ZoneRowData }) {

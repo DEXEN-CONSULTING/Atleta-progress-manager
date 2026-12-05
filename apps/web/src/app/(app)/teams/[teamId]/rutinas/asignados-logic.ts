@@ -17,6 +17,7 @@ export type SessionLike = {
   startedAt: string | Date
   scheduledDate: string | null
   scheduledTime?: string | null
+  durationMin?: number | null
   routineName: string
   discipline?: string | null
   athletes?: { userId: string; name: string | null; status: string; rpe?: number | null }[]
@@ -32,6 +33,7 @@ export type AsRow = {
   /** YYYY-MM-DD */
   date: string
   time: string | null
+  durationMin: number | null
   status: AsStatus
   rpe: number | null
   /** Solo se puede cancelar lo que aún no se hizo. */
@@ -74,7 +76,7 @@ export function buildRows(sessions: SessionLike[], today: string): AsRow[] {
   for (const s of sessions) {
     if (s.status === "cancelled") continue
     const date = sessionDay(s)
-    const base = { sessionId: s.id, title: s.routineName?.trim() || "Entrenamiento", discipline: asDiscipline(s.discipline), date, time: s.scheduledTime ?? null }
+    const base = { sessionId: s.id, title: s.routineName?.trim() || "Entrenamiento", discipline: asDiscipline(s.discipline), date, time: s.scheduledTime ?? null, durationMin: s.durationMin ?? null }
     const athletes = s.athletes ?? []
     if (athletes.length === 0) {
       const done = s.status === "completed"
@@ -133,4 +135,14 @@ export function serverFilters(f: Filters, today: string): { athleteId?: string; 
   else if (f.status === "pending") from = max(from, today)
   else if (f.status === "missed") to = min(to, addDays(today, -1))
   return { athleteId: f.athleteId ?? undefined, discipline: f.discipline ?? undefined, from, to }
+}
+
+/** Duración en minutos como "2 h 30", "45 min" o "3 h". Entradas no válidas dan "". */
+export function formatDuration(minutes: number | null | undefined): string {
+  if (minutes == null || !Number.isFinite(minutes) || minutes <= 0) return ""
+  const total = Math.round(minutes)
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m}`
 }

@@ -3,7 +3,7 @@
 // Catálogo de ejercicios de la Biblioteca (públicos/sistema y guardados): paginado en servidor,
 // búsqueda y filtros en una fila, miniaturas de YouTube cargadas bajo demanda.
 
-import { Button, Skeleton, Table } from "@/components/coach-ui"
+import { Button, FilterSelect, Skeleton, Table } from "@/components/coach-ui"
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { trpc } from "@/lib/trpc/client"
 import { BookmarkIcon } from "lucide-react"
@@ -66,18 +66,9 @@ export function CatalogoView({ scope }: { scope: "catalog" | "saved" }) {
     <div className="bib-cat">
       <div className="bib-catbar">
         <input className="bib-search" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select className="bib-select" aria-label="Patrón de movimiento" value={pattern} onChange={(e) => setPattern(e.target.value)}>
-          <option value="">Patrón</option>
-          {PATTERN_KEYS.map((k) => <option key={k} value={k}>{PATTERN_LABELS[k]}</option>)}
-        </select>
-        <select className="bib-select" aria-label="Zona muscular" value={zone} onChange={(e) => setZone(e.target.value)}>
-          <option value="">Músculo</option>
-          {ZONE_OPTIONS.map((z) => <option key={z.key} value={z.key}>{z.label}</option>)}
-        </select>
-        <select className="bib-select" aria-label="Equipo" value={equipmentId} onChange={(e) => setEquipmentId(e.target.value)}>
-          <option value="">Equipo</option>
-          {(equipmentList ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </select>
+        <FilterSelect label="Patrón" value={pattern || null} onChange={(v) => setPattern(v ?? "")} options={PATTERN_KEYS.map((k) => ({ value: k, label: PATTERN_LABELS[k] }))} />
+        <FilterSelect label="Músculo" value={zone || null} onChange={(v) => setZone(v ?? "")} options={ZONE_OPTIONS.map((z) => ({ value: z.key, label: z.label }))} />
+        <FilterSelect label="Equipo" value={equipmentId || null} onChange={(v) => setEquipmentId(v ?? "")} options={(equipmentList ?? []).map((e) => ({ value: e.id, label: e.name }))} />
         {filtered && <button type="button" className="bib-clear" onClick={() => { setQuery(""); setPattern(""); setZone(""); setEquipmentId("") }}>Limpiar</button>}
       </div>
 

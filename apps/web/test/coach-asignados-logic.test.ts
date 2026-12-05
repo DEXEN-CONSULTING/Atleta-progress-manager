@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { buildRows, filterRows, groupByDay, statusOf, defaultFilters, addDays, serverFilters } from "../src/app/(app)/teams/[teamId]/rutinas/asignados-logic"
+import { buildRows, filterRows, groupByDay, statusOf, defaultFilters, addDays, serverFilters, formatDuration } from "../src/app/(app)/teams/[teamId]/rutinas/asignados-logic"
 import { ageText, matchesZoneFilter, sortByZoneUrgency, teamAgeSummary } from "../src/app/(app)/teams/[teamId]/coach/atletas/[athleteId]/tabs/zonas-logic"
 
 const today = "2026-12-05"
@@ -59,5 +59,19 @@ describe("serverFilters", () => {
     assert.equal(serverFilters({ ...base, status: "pending" }, today).from, today)
     assert.equal(serverFilters({ ...base, status: "missed" }, today).to, "2026-12-04")
     assert.equal(serverFilters({ ...base, status: "done" }, today).to, "2026-12-26")
+  })
+})
+
+describe("formatDuration", () => {
+  it("formatea horas y minutos", () => {
+    assert.equal(formatDuration(150), "2 h 30")
+    assert.equal(formatDuration(180), "3 h")
+    assert.equal(formatDuration(45), "45 min")
+    assert.equal(formatDuration(65), "1 h 5")
+  })
+  it("entradas no válidas", () => {
+    assert.equal(formatDuration(null), "")
+    assert.equal(formatDuration(0), "")
+    assert.equal(formatDuration(NaN), "")
   })
 })

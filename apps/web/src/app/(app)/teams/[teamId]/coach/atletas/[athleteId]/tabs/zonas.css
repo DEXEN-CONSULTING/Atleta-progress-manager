@@ -53,7 +53,9 @@
 .coach-ui .zt-wrap tbody td { vertical-align: middle; }
 .coach-ui .zt-who { vertical-align: top; min-width: 170px; }
 .coach-ui .zt-ref { display: grid; gap: 0; line-height: 1.1; }
-.coach-ui .zt-ref b { font-size: 26px; font-weight: 700; }
+.coach-ui .zt-ref b { font-size: 26px; font-weight: 700; white-space: nowrap; }
+.coach-ui .zt-ref b small { font-size: 12px; font-weight: 600; color: var(--cu-ink2); margin-left: 2px; }
+.coach-ui .zt-who-cont { border-top-color: transparent; }
 .coach-ui .zt-bar { min-width: 240px; width: 40%; }
 .coach-ui .zt-age { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .coach-ui .zt-chip { flex: none; white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
