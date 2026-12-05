@@ -3,6 +3,9 @@ import { user } from "./auth"
 
 export const teamRoleEnum = pgEnum("team_role", ["coach", "athlete"])
 
+// Modo del equipo: classic = solo fuerza; multisport = suma natación, ciclismo y carrera (zonas, tests)
+export const teamSportModeEnum = pgEnum("team_sport_mode", ["classic", "multisport"])
+
 export type BrandColor = { color: string }
 
 export const team = pgTable("team", {
@@ -12,6 +15,7 @@ export const team = pgTable("team", {
   maxCoaches: integer("max_coaches").notNull().default(1),
   logoDataUrl: text("logo_data_url"),
   brandPalette: jsonb("brand_palette").$type<BrandColor>(),
+  sportMode: teamSportModeEnum("sport_mode").notNull().default("classic"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 

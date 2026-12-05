@@ -5,6 +5,7 @@ import { and, eq, gt, or } from "drizzle-orm"
 import { randomBytes } from "node:crypto"
 import { z } from "zod"
 import { countAthletePlazas, createTeamWithCoach, ensureDefaultTeam } from "../services/team-setup"
+import { hasFeature } from "../lib/features"
 import { featureProcedure, protectedProcedure, router } from "../trpc"
 
 export const teamsRouter = router({
@@ -152,6 +153,18 @@ export const teamsRouter = router({
         .from(teamMember)
         .innerJoin(user, eq(teamMember.userId, user.id))
         .where(eq(teamMember.teamId, input.teamId))
+    }),
+
+  // Modo del equipo (solo UI por ahora): multideporte exige la función `endurance` del coach
+  setSportMode: protectedProcedure
+    .input(z.object({ teamId: z.string().uuid(), mode: z.enum(["classic", "multisport"]) }))
+    .mutation(async ({ ctx, input }) => {
+      await assertCoach(ctx.session.user.id, input.teamId)
+      if (input.mode === "multisport" && !hasFeature(ctx.session.user, "endurance")) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "El modo multideporte aún no está disponible para tu cuenta" })
+      }
+      await db.update(team).set({ sportMode: input.mode }).where(eq(team.id, input.teamId))
+      return { sportMode: input.mode }
     }),
 
   getBranding: protectedProcedure

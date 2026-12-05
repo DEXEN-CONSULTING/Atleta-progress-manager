@@ -53,7 +53,8 @@ La autorización de rol (coach/atleta) se verifica dentro de cada procedimiento.
 | Procedimiento | Tipo | Descripción | Autorización |
 |---|---|---|---|
 | `teams.create` | mutation | Crear equipo. El creador queda como coach automáticamente. | Cualquier usuario |
-| `teams.list` | query | Equipos del usuario autenticado con su rol. | Propio usuario |
+| `teams.list` | query | Equipos del usuario autenticado con su rol; `team.sportMode` (`classic`\|`multisport`). | Propio usuario |
+| `teams.setSportMode` | mutation | `{teamId, mode}`: modo del equipo (`classic` solo fuerza, `multisport` suma resistencia). Activar `multisport` exige la función `endurance`. Solo condiciona la UI. | Coach |
 | `teams.members` | query | Miembros de un equipo. | Miembro del equipo |
 | `teams.addMember` | mutation | Agregar usuario al equipo con rol. | Coach |
 | `teams.removeMember` | mutation | Eliminar miembro del equipo. | Coach |

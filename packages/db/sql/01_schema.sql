@@ -3,7 +3,7 @@
 -- Generado por packages/db/scripts/build-sql.ts — no editar a mano.
 -- Idempotente: seguro de re-ejecutar.
 -- ═══════════════════════════════════════════════════════════════════════════
--- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal
+-- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode
 -- La API también corre el migrador de Drizzle al arrancar; como aquí se registra el hash,
 -- no intentará volver a crear las tablas.
 
@@ -672,5 +672,186 @@ BEGIN
   EXECUTE $stmt$ALTER TABLE "athlete_session" ADD COLUMN "comment" text$stmt$;
   EXECUTE $stmt$ALTER TABLE "athlete_session" ADD CONSTRAINT "athlete_session_rpe_range" CHECK ("athlete_session"."rpe" IS NULL OR "athlete_session"."rpe" BETWEEN 1 AND 10)$stmt$;
   INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('2087e04fc80e2e2163144b4d60bb82f8ebaa46f21da70ca30de4d3932bcf1214', 1796178434481);
+END
+$migration$;
+
+-- Migración 0011_long_alex_wilder
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '0794facf43425fff4fbd11d5cbd99c891ab30bc3f6d821b42e198a5b7f74acad') THEN
+    RAISE NOTICE 'Migración 0011_long_alex_wilder ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."load_method" AS ENUM('eco', 'srpe')$stmt$;
+  EXECUTE $stmt$CREATE TABLE "team_load_model" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"method" "load_method" NOT NULL,
+	"zone_count" smallint NOT NULL,
+	"zone_scores" jsonb NOT NULL,
+	"discipline_factors" jsonb NOT NULL,
+	"effective_from" date NOT NULL,
+	"created_by" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "team_load_model_version_unq" UNIQUE("team_id","effective_from"),
+	CONSTRAINT "team_load_model_zone_count" CHECK ("team_load_model"."zone_count" IN (5, 7, 8)),
+	CONSTRAINT "team_load_model_scores_len" CHECK (jsonb_typeof("team_load_model"."zone_scores") = 'array' AND jsonb_array_length("team_load_model"."zone_scores") = "team_load_model"."zone_count")
+)$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team_load_model" ADD CONSTRAINT "team_load_model_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team_load_model" ADD CONSTRAINT "team_load_model_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('0794facf43425fff4fbd11d5cbd99c891ab30bc3f6d821b42e198a5b7f74acad', 1796315295241);
+END
+$migration$;
+
+-- Migración 0012_closed_tomas
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = 'c7f3bfb497e3ca5877ba926d0167e3abe00e51651fc5ece367a7c5f4128730f9') THEN
+    RAISE NOTICE 'Migración 0012_closed_tomas ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."season_phase_kind" AS ENUM('transition', 'base', 'build', 'specific', 'competition')$stmt$;
+  EXECUTE $stmt$CREATE TYPE "public"."training_plan_kind" AS ENUM('meso', 'week')$stmt$;
+  EXECUTE $stmt$CREATE TYPE "public"."template_visibility" AS ENUM('personal', 'team')$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD COLUMN "kind" "training_plan_kind" DEFAULT 'meso' NOT NULL$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD COLUMN "visibility" "template_visibility" DEFAULT 'personal' NOT NULL$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD COLUMN "published_at" timestamp$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD COLUMN "published_by" text$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD COLUMN "level" text$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD COLUMN "phase" "season_phase_kind"$stmt$;
+  EXECUTE $stmt$ALTER TABLE "routine" ADD COLUMN "visibility" "template_visibility" DEFAULT 'personal' NOT NULL$stmt$;
+  EXECUTE $stmt$ALTER TABLE "routine" ADD COLUMN "published_at" timestamp$stmt$;
+  EXECUTE $stmt$ALTER TABLE "routine" ADD COLUMN "published_by" text$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan" ADD CONSTRAINT "training_plan_published_by_user_id_fk" FOREIGN KEY ("published_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "routine" ADD CONSTRAINT "routine_published_by_user_id_fk" FOREIGN KEY ("published_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('c7f3bfb497e3ca5877ba926d0167e3abe00e51651fc5ece367a7c5f4128730f9', 1796316189836);
+END
+$migration$;
+
+-- Migración 0013_skinny_slipstream
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '6c7d16ce5573f30600921ea8d19a033fe615d7aa2d8766403c3504cd06a14211') THEN
+    RAISE NOTICE 'Migración 0013_skinny_slipstream ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."athlete_test_kind" AS ENUM('ftp', 'threshold_pace', 'css', 'hr_max', 'other')$stmt$;
+  EXECUTE $stmt$CREATE TYPE "public"."athlete_test_status" AS ENUM('planned', 'done', 'cancelled')$stmt$;
+  EXECUTE $stmt$CREATE TYPE "public"."event_modality" AS ENUM('triathlon', 'duathlon', 'aquathlon', 'swim', 'bike', 'run', 'other')$stmt$;
+  EXECUTE $stmt$CREATE TYPE "public"."event_priority" AS ENUM('A', 'B', 'C')$stmt$;
+  EXECUTE $stmt$CREATE TYPE "public"."season_status" AS ENUM('draft', 'active', 'archived')$stmt$;
+  EXECUTE $stmt$CREATE TABLE "athlete_test" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"athlete_id" text NOT NULL,
+	"season_id" uuid,
+	"discipline" "discipline" NOT NULL,
+	"kind" "athlete_test_kind" NOT NULL,
+	"test_date" date NOT NULL,
+	"status" "athlete_test_status" DEFAULT 'planned' NOT NULL,
+	"result" jsonb,
+	"zone_set_id" uuid,
+	"notes" text,
+	"created_by" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "athlete_test_not_strength" CHECK ("athlete_test"."discipline" <> 'strength')
+)$stmt$;
+  EXECUTE $stmt$CREATE TABLE "season" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"athlete_id" text NOT NULL,
+	"name" text NOT NULL,
+	"start_date" date NOT NULL,
+	"end_date" date NOT NULL,
+	"status" "season_status" DEFAULT 'draft' NOT NULL,
+	"template_id" uuid,
+	"created_by" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "season_dates_check" CHECK ("season"."end_date" >= "season"."start_date" AND "season"."end_date" - "season"."start_date" <= 380)
+)$stmt$;
+  EXECUTE $stmt$CREATE TABLE "season_event" (
+	"season_id" uuid NOT NULL,
+	"event_id" uuid NOT NULL,
+	"priority" "event_priority" NOT NULL,
+	CONSTRAINT "season_event_season_id_event_id_pk" PRIMARY KEY("season_id","event_id")
+)$stmt$;
+  EXECUTE $stmt$CREATE TABLE "season_phase" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"season_id" uuid NOT NULL,
+	"kind" "season_phase_kind" NOT NULL,
+	"start_date" date NOT NULL,
+	"end_date" date NOT NULL,
+	CONSTRAINT "season_phase_dates_check" CHECK ("season_phase"."end_date" >= "season_phase"."start_date")
+)$stmt$;
+  EXECUTE $stmt$CREATE TABLE "season_template" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"created_by" text NOT NULL,
+	"name" text NOT NULL,
+	"description" text,
+	"weeks_count" integer NOT NULL,
+	"visibility" "template_visibility" DEFAULT 'personal' NOT NULL,
+	"level" text,
+	"published_at" timestamp,
+	"structure" jsonb NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "season_template_weeks_check" CHECK ("season_template"."weeks_count" between 1 and 54)
+)$stmt$;
+  EXECUTE $stmt$CREATE TABLE "team_event" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"event_date" date NOT NULL,
+	"modality" "event_modality" NOT NULL,
+	"distance_label" text,
+	"location" text,
+	"notes" text,
+	"created_by" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL
+)$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan_assignment" ADD COLUMN "season_id" uuid$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan_assignment" ADD COLUMN "phase" "season_phase_kind"$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_test" ADD CONSTRAINT "athlete_test_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_test" ADD CONSTRAINT "athlete_test_athlete_id_user_id_fk" FOREIGN KEY ("athlete_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_test" ADD CONSTRAINT "athlete_test_season_id_season_id_fk" FOREIGN KEY ("season_id") REFERENCES "public"."season"("id") ON DELETE set null ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_test" ADD CONSTRAINT "athlete_test_zone_set_id_athlete_zone_set_id_fk" FOREIGN KEY ("zone_set_id") REFERENCES "public"."athlete_zone_set"("id") ON DELETE set null ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "athlete_test" ADD CONSTRAINT "athlete_test_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season" ADD CONSTRAINT "season_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season" ADD CONSTRAINT "season_athlete_id_user_id_fk" FOREIGN KEY ("athlete_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season" ADD CONSTRAINT "season_template_id_season_template_id_fk" FOREIGN KEY ("template_id") REFERENCES "public"."season_template"("id") ON DELETE set null ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season" ADD CONSTRAINT "season_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season_event" ADD CONSTRAINT "season_event_season_id_season_id_fk" FOREIGN KEY ("season_id") REFERENCES "public"."season"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season_event" ADD CONSTRAINT "season_event_event_id_team_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."team_event"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season_phase" ADD CONSTRAINT "season_phase_season_id_season_id_fk" FOREIGN KEY ("season_id") REFERENCES "public"."season"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season_template" ADD CONSTRAINT "season_template_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "season_template" ADD CONSTRAINT "season_template_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team_event" ADD CONSTRAINT "team_event_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team_event" ADD CONSTRAINT "team_event_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$CREATE INDEX "athlete_test_athlete_idx" ON "athlete_test" USING btree ("team_id","athlete_id","test_date")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "athlete_test_season_idx" ON "athlete_test" USING btree ("season_id")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "season_team_athlete_idx" ON "season" USING btree ("team_id","athlete_id","start_date")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "season_event_event_idx" ON "season_event" USING btree ("event_id")$stmt$;
+  EXECUTE $stmt$CREATE UNIQUE INDEX "season_event_single_a_idx" ON "season_event" USING btree ("season_id") WHERE "season_event"."priority" = 'A'$stmt$;
+  EXECUTE $stmt$CREATE INDEX "season_phase_season_idx" ON "season_phase" USING btree ("season_id","start_date")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "season_template_team_idx" ON "season_template" USING btree ("team_id")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "team_event_team_date_idx" ON "team_event" USING btree ("team_id","event_date")$stmt$;
+  EXECUTE $stmt$ALTER TABLE "training_plan_assignment" ADD CONSTRAINT "training_plan_assignment_season_id_season_id_fk" FOREIGN KEY ("season_id") REFERENCES "public"."season"("id") ON DELETE set null ON UPDATE no action$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('6c7d16ce5573f30600921ea8d19a033fe615d7aa2d8766403c3504cd06a14211', 1796319029841);
+END
+$migration$;
+
+-- Migración 0014_team_sport_mode
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = 'e382372101372c04304808d3fa98bbeb3836cccdb0dddc26ec882332a47bf028') THEN
+    RAISE NOTICE 'Migración 0014_team_sport_mode ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."team_sport_mode" AS ENUM('classic', 'multisport')$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "sport_mode" "team_sport_mode" DEFAULT 'classic' NOT NULL$stmt$;
+  EXECUTE $stmt$UPDATE "team" SET "sport_mode" = 'multisport' WHERE "id" IN (SELECT DISTINCT "team_id" FROM "routine" WHERE "discipline" <> 'strength')$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('e382372101372c04304808d3fa98bbeb3836cccdb0dddc26ec882332a47bf028', 1796501397559);
 END
 $migration$;

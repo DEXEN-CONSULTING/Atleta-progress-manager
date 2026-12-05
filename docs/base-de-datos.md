@@ -26,6 +26,7 @@ Agrupa entrenadores y atletas.
 |---|---|---|
 | `id` | uuid PK | `gen_random_uuid()` |
 | `name` | text | Nombre del equipo |
+| `sport_mode` | enum `team_sport_mode` | `classic` (solo fuerza, por defecto) o `multisport` (suma natación, ciclismo y carrera). La migración 0014 deja en `multisport` los equipos con rutinas no de fuerza |
 | `created_at` | timestamp | |
 
 ### `team_member`
