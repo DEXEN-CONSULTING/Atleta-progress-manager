@@ -20,20 +20,11 @@ import {
 import Link from "next/link"
 import { use, useState } from "react"
 import { useRouter } from "next/navigation"
-import { CoachShell } from "../coach/coach-shell"
 import { NewTeamForm } from "../../../new-team-form"
 
 export default function EquipoPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
-  const coachDashboard = useFeature("coach_dashboard")
-  if (!coachDashboard) return <EquipoView teamId={teamId} />
-  return (
-    <CoachShell teamId={teamId} active="equipo" title="Equipo">
-      <div className="cu-legacy">
-        <EquipoView teamId={teamId} />
-      </div>
-    </CoachShell>
-  )
+  return <EquipoView teamId={teamId} />
 }
 
 function EquipoView({ teamId }: { teamId: string }) {

@@ -1,0 +1,115 @@
+"use client"
+
+// Cascarón único del portal del coach: navegación agrupada (barra lateral en escritorio,
+// barra inferior + "Más" en móvil) y área de contenido. Lo monta AppShell para todas las
+// rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
+
+import { AtletaMark } from "@/components/atleta-mark"
+import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
+import { useFeature } from "@/lib/features"
+import { trpc } from "@/lib/trpc/client"
+import {
+  ActivityIcon, CalendarCheckIcon, CalendarRangeIcon, DumbbellIcon, EllipsisIcon, GaugeIcon, HouseIcon,
+  LibraryIcon, ListIcon, SettingsIcon, UsersIcon, XIcon,
+} from "lucide-react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { useEffect, useState, type ElementType, type ReactNode } from "react"
+import "./teams/[teamId]/coach/coach-ui.css"
+
+const ICONS: Record<CoachNavKey, ElementType> = {
+  inicio: HouseIcon,
+  atletas: ActivityIcon,
+  zonas: GaugeIcon,
+  temporada: CalendarRangeIcon,
+  asignados: CalendarCheckIcon,
+  biblioteca: LibraryIcon,
+  entrenamientos: DumbbellIcon,
+  ejercicios: ListIcon,
+  miembros: UsersIcon,
+  ajustes: SettingsIcon,
+}
+
+function NavLink({ item, active, onNavigate }: { item: CoachNavItem; active: boolean; onNavigate?: () => void }) {
+  const Icon = ICONS[item.key]
+  return (
+    <Link href={item.path} className="cu-nav" aria-current={active ? "page" : undefined} onClick={onNavigate}>
+      <Icon aria-hidden />
+      {item.label}
+    </Link>
+  )
+}
+
+export function CoachChrome({ teamId, legacy, children }: { teamId: string; legacy: boolean; children: ReactNode }) {
+  const pathname = usePathname()
+  // TODO team-mode: sustituir por el hook de modo del equipo (multideporte vs. fuerza) cuando exista
+  const multisport = useFeature("endurance")
+  const sections = coachNavSections(teamId, multisport)
+  const flat = sections.flatMap((s) => s.items)
+  const active = activeCoachNavKey(pathname)
+  const { data: teams } = trpc.teams.list.useQuery()
+  const teamName = teams?.find((t) => t.team.id === teamId)?.team.name
+  const [more, setMore] = useState(false)
+  useEffect(() => setMore(false), [pathname])
+
+  const primary = MOBILE_PRIMARY.map((k) => flat.find((i) => i.key === k)).filter((i): i is CoachNavItem => !!i)
+  const rest = flat.filter((i) => !MOBILE_PRIMARY.includes(i.key))
+  const moreActive = rest.some((i) => i.key === active)
+
+  return (
+    <div className="coach-ui cu-shell">
+      <aside className="cu-side" aria-label="Navegación del coach">
+        <div className="cu-brand">
+          <AtletaMark className="w-8 h-8 shrink-0" />
+          <div>
+            Atleta
+            {teamName && <small>{teamName}</small>}
+          </div>
+        </div>
+        <nav className="cu-nav-groups">
+          {sections.map((s) => (
+            <div key={s.title} className="cu-nav-group">
+              <p className="cu-nav-head">{s.title}</p>
+              {s.items.map((item) => (
+                <NavLink key={item.key} item={item} active={item.key === active} />
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      <main className={`cu-main${legacy ? " cu-main-legacy" : ""}`}>
+        <div key={pathname} className="cu-route">
+          {children}
+        </div>
+      </main>
+
+      <nav className="cu-bottom" aria-label="Navegación del coach">
+        {primary.map((item) => (
+          <NavLink key={item.key} item={item} active={item.key === active} />
+        ))}
+        <button type="button" className="cu-nav" aria-current={moreActive ? "page" : undefined} aria-expanded={more} onClick={() => setMore(true)}>
+          <EllipsisIcon aria-hidden />
+          Más
+        </button>
+      </nav>
+
+      {more && (
+        <div className="cu-sheet-wrap" role="dialog" aria-modal="true" aria-label="Más opciones">
+          <button type="button" className="cu-sheet-scrim" aria-label="Cerrar" onClick={() => setMore(false)} />
+          <div className="cu-sheet">
+            <div className="cu-sheet-top">
+              <strong>Más</strong>
+              <button type="button" className="cu-btn cu-btn-ghost cu-btn-icon" aria-label="Cerrar" onClick={() => setMore(false)}>
+                <XIcon aria-hidden />
+              </button>
+            </div>
+            {rest.map((item) => (
+              <NavLink key={item.key} item={item} active={item.key === active} onNavigate={() => setMore(false)} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -20,7 +20,7 @@ function CoachOnly({ teamId }: { teamId: string }) {
   const isCoach = useCoachGuard(teamId)
   if (!isCoach) return null
   return (
-    <CoachShell teamId={teamId} active="ajustes" title="Ajustes del equipo">
+    <CoachShell teamId={teamId} title="Ajustes del equipo">
       <AjustesView teamId={teamId} />
     </CoachShell>
   )

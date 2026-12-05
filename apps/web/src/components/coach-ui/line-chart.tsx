@@ -21,9 +21,9 @@ export function LineChart({ values, labels, title, unit = "", width = 320, heigh
       <g transform={`translate(${pad} ${pad})`}>
         {segments.map((s, i) => (
           <g key={i}>
-            {s.length > 1 && <polyline points={s.map((p) => p.join(",")).join(" ")} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" style={{ stroke: "var(--cu-ink)" }} />}
+            {s.length > 1 && <polyline pathLength={1} className="cu-line-draw" points={s.map((p) => p.join(",")).join(" ")} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" style={{ stroke: "var(--cu-ink)" }} />}
             {s.map(([x, yy], j) => (
-              <circle key={j} cx={x} cy={yy} r={3.5} style={{ fill: "var(--cu-card)", stroke: "var(--cu-ink)" }} strokeWidth={2} />
+              <circle key={j} className="cu-dot" cx={x} cy={yy} r={3.5} style={{ fill: "var(--cu-card)", stroke: "var(--cu-ink)" }} strokeWidth={2} />
             ))}
           </g>
         ))}

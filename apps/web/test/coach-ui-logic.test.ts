@@ -82,3 +82,30 @@ describe("coach-ui logic", () => {
     assert.equal(zoneInkIsLight(8, 3), false)
   })
 })
+
+import { countUpValue, gaugeFilled } from "../src/components/coach-ui/logic"
+import { activeCoachNavKey, coachNavSections } from "../src/lib/coach-nav"
+
+it("gaugeFilled acota y redondea a segmentos", () => {
+  assert.equal(gaugeFilled(50, 30), 15)
+  assert.equal(gaugeFilled(120, 30), 30)
+  assert.equal(gaugeFilled(-5, 30), 0)
+  assert.equal(gaugeFilled(null, 30), 0)
+})
+
+it("countUpValue llega al objetivo y es monótono", () => {
+  assert.equal(countUpValue(80, 0), 0)
+  assert.equal(countUpValue(80, 1), 80)
+  assert.ok(countUpValue(80, 0.3) > 80 * 0.3)
+})
+
+it("navegación del coach: secciones y activo por URL", () => {
+  assert.deepEqual(coachNavSections("t", false).map((s) => s.title), ["Equipo", "Planificación", "Biblioteca", "Cuenta"])
+  const keys = (m: boolean) => coachNavSections("t", m).flatMap((s) => s.items.map((i) => i.key))
+  assert.ok(keys(true).includes("zonas") && !keys(false).includes("zonas"))
+  assert.equal(activeCoachNavKey("/teams/t/coach"), "inicio")
+  assert.equal(activeCoachNavKey("/teams/t/coach/temporada/atleta/a"), "temporada")
+  assert.equal(activeCoachNavKey("/teams/t/plantillas/nueva"), "entrenamientos")
+  assert.equal(activeCoachNavKey("/teams/t/rutinas"), "asignados")
+  assert.equal(activeCoachNavKey("/teams/t/equipo"), "miembros")
+})

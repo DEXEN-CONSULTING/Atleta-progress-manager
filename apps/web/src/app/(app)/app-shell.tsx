@@ -2,8 +2,12 @@
 
 import { cn } from "@/lib/utils"
 import { Suspense } from "react"
+import { usePathname } from "next/navigation"
 import { useFullscreenMode } from "@/lib/fullscreen-mode"
+import { teamIdFromPath } from "@/lib/coach-nav"
+import { useCoachPortal } from "@/lib/coach-portal"
 import { OnboardingTour } from "@/components/onboarding"
+import { CoachChrome } from "./coach-chrome"
 import { Sidebar } from "./sidebar"
 
 /**
@@ -11,22 +15,47 @@ import { Sidebar } from "./sidebar"
  * quien lo necesite, como el entrenamiento en curso) se oculta todo el chrome de
  * navegación: sin sidebar, sin topbar móvil ni botón de hamburguesa, y la única forma
  * de salir queda en manos de la propia pantalla (su botón de salir).
+ *
+ * Portal único del coach: en rutas de equipo, si el usuario es coach y tiene
+ * `coach_dashboard`, el chrome es el del coach (CoachChrome) en lugar del sidebar clásico.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { fullscreen } = useFullscreenMode()
+  const pathname = usePathname()
+  const teamId = teamIdFromPath(pathname)
+  const portal = useCoachPortal(teamId)
+
+  const tour = (
+    // Suspense: el tutorial lee la URL con useSearchParams
+    <Suspense fallback={null}>
+      <OnboardingTour />
+    </Suspense>
+  )
+
+  if (teamId && portal.active && !fullscreen) {
+    // Las vistas antiguas (fuera de /coach) conservan su tema claro/oscuro dentro del cascarón
+    const legacy = !/^\/teams\/[^/]+\/coach(\/|$)/.test(pathname)
+    return (
+      <>
+        <CoachChrome teamId={teamId} legacy={legacy}>{children}</CoachChrome>
+        {tour}
+      </>
+    )
+  }
+
+  // Mientras se decide el portal en una ruta de equipo no se pinta el sidebar clásico (evita el parpadeo)
+  const deciding = !!teamId && portal.loading && !fullscreen
+
   return (
     <div className="flex h-dvh overflow-hidden">
-      {!fullscreen && <Sidebar />}
+      {!fullscreen && !deciding && <Sidebar />}
       {/* scrollbar-gutter: el hueco de la barra de scroll queda reservado siempre. Si no,
           al cambiar un esqueleto corto por el contenido real (más alto) aparecía la barra
           y todo lo centrado (max-w-* mx-auto) se corría unos píxeles a la izquierda. */}
-      <main className={cn("flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]", !fullscreen && "pt-14 lg:pt-0")}>
+      <main className={cn("flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]", !fullscreen && !deciding && "pt-14 lg:pt-0")}>
         {children}
       </main>
-      {/* Suspense: el tutorial lee la URL con useSearchParams */}
-      <Suspense fallback={null}>
-        <OnboardingTour />
-      </Suspense>
+      {tour}
     </div>
   )
 }

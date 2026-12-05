@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, type CSSProperties } from "react"
 import { barGeometry, formatHero, linearScale, type BarDatum } from "./logic"
 
 /** Barras de carga: programado en gris y hecho encima (tinta); la semana actual se resalta con el acento. */
@@ -30,10 +30,10 @@ export function PlannedDoneBars({ data, title, unit = "", width = 480, height = 
         {data.map((d, i) => {
           const b = bars[i]!
           return (
-            <g key={d.label}>
+            <g key={d.label} style={{ "--i": i } as CSSProperties}>
               <title>{`${d.label}: programado ${formatHero(d.planned)}${unit ? ` ${unit}` : ""}, hecho ${formatHero(d.done)}${unit ? ` ${unit}` : ""}`}</title>
-              <rect x={b.x} y={b.plannedY} width={b.width} height={Math.max(0, b.plannedH)} rx={4} style={{ fill: "var(--cu-phase-1)" }} />
-              <rect x={b.x} y={b.doneY} width={b.width} height={Math.max(0, b.doneH)} rx={4} style={{ fill: d.current ? "var(--cu-accent)" : "var(--cu-ink)" }} />
+              <rect className="cu-bar" x={b.x} y={b.plannedY} width={b.width} height={Math.max(0, b.plannedH)} rx={4} style={{ fill: "var(--cu-phase-1)" }} />
+              <rect className="cu-bar cu-bar-done" x={b.x} y={b.doneY} width={b.width} height={Math.max(0, b.doneH)} rx={4} style={{ fill: d.current ? "var(--cu-accent)" : "var(--cu-ink)" }} />
               <text x={b.x + b.width / 2} y={h + 16} textAnchor="middle" className={`cu-chart-tick${d.current ? " cu-chart-tick-strong" : ""}`}>{d.label}</text>
             </g>
           )

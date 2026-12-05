@@ -22,7 +22,7 @@ function CoachOnly({ teamId, athleteId }: { teamId: string; athleteId: string })
   const isCoach = useCoachGuard(teamId)
   if (!isCoach) return null
   return (
-    <CoachShell teamId={teamId} active="atletas" title="Atleta">
+    <CoachShell teamId={teamId} title="Atleta">
       <AtletaView teamId={teamId} athleteId={athleteId} />
     </CoachShell>
   )

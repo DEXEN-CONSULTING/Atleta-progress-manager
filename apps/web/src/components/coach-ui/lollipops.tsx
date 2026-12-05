@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, type CSSProperties } from "react"
 import { DISCIPLINE_LABEL, DISCIPLINE_VAR, formatHero, lollipopGeometry, type LollipopDatum } from "./logic"
 
 /** Carga diaria L–D: relleno = hecho, hueco = pendiente, color = disciplina (además se rotula en el título). */
@@ -22,10 +22,10 @@ export function Lollipops({ data, title, unit = "", width = 360, height = 120 }:
         const it = items[i]!
         const color = DISCIPLINE_VAR[d.discipline]
         return (
-          <g key={`${d.label}-${i}`}>
+          <g key={`${d.label}-${i}`} style={{ "--i": i } as CSSProperties}>
             <title>{text(d)}</title>
-            <line x1={it.cx} x2={it.cx} y1={it.cy} y2={it.base} strokeWidth={2} style={{ stroke: color }} />
-            <circle cx={it.cx} cy={it.cy} r={r} strokeWidth={2.5} style={{ stroke: color, fill: d.done ? color : "var(--cu-card)" }} />
+            <line className="cu-stem" x1={it.cx} x2={it.cx} y1={it.cy} y2={it.base} strokeWidth={2} style={{ stroke: color }} />
+            <circle className="cu-dot" cx={it.cx} cy={it.cy} r={r} strokeWidth={2.5} style={{ stroke: color, fill: d.done ? color : "var(--cu-card)" }} />
             <text x={it.cx} y={height - 3} textAnchor="middle" className="cu-chart-tick">{d.label}</text>
           </g>
         )

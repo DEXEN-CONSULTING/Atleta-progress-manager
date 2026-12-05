@@ -152,3 +152,18 @@ export function zoneFractions(count: number, limits?: ZoneLimit[]): number[] {
   const total = widths.reduce((a, b) => a + b, 0)
   return widths.map((w) => w / total)
 }
+
+// ---------- Indicador de segmentos y animación numérica ----------
+
+/** Segmentos encendidos de un medidor de `count` segmentos para un porcentaje (0–100, se acota). */
+export function gaugeFilled(pct: number | null | undefined, count = 30): number {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return 0
+  return Math.round((Math.min(100, Math.max(0, pct)) / 100) * count)
+}
+
+/** Interpolación ease-out cúbica del conteo numérico: progreso `t` en [0,1]. */
+export function countUpValue(target: number, t: number, decimals = 0): number {
+  const p = Math.min(1, Math.max(0, t))
+  const eased = 1 - Math.pow(1 - p, 3)
+  return roundTo(target * eased, decimals)
+}
