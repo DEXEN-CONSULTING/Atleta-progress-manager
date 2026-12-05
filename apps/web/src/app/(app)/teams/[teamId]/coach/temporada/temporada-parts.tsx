@@ -2,7 +2,7 @@
 
 // Piezas compartidas de la Línea de temporada (T4.4): leyenda, estados vacío/error/carga y marca de prioridad.
 
-import { Card, Pill } from "@/components/coach-ui"
+import { Button, Card, KpiSkeleton, Skeleton } from "@/components/coach-ui"
 import { PHASE_LABEL, PHASE_ORDER, PHASE_VAR, PRIORITY_LABEL, phaseInkIsLight, type Priority } from "./logic"
 
 /** Marca de prioridad por forma y letra (no solo color): A acento, B tinta, C hueca. */
@@ -43,7 +43,7 @@ export function StateCard({ title, children, action }: { title: string; children
 
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
-    <StateCard title="No se pudo cargar la temporada" action={<Pill onClick={onRetry}>Reintentar</Pill>}>
+    <StateCard title="No se pudo cargar la temporada" action={<Button variant="secondary" onClick={onRetry}>Reintentar</Button>}>
       Revisa tu conexión e inténtalo de nuevo.
     </StateCard>
   )
@@ -52,8 +52,9 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
 export function SeasonSkeleton() {
   return (
     <div className="te-stack" aria-busy="true" aria-label="Cargando temporada">
-      <div className="te-skel te-skel-hero" />
-      <div className="te-skel te-skel-tall" />
+      <Skeleton width={260} height={28} />
+      <div className="te-kpis">{[0, 1, 2, 3].map((i) => <KpiSkeleton key={i} />)}</div>
+      <Card className="te-board-card"><Skeleton height={220} /></Card>
     </div>
   )
 }

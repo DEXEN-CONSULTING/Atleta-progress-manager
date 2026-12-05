@@ -4,13 +4,13 @@
 // resumen de carga y panel lateral para editar la sesión. La carga solo informa (V21). Cada cambio se guarda al instante
 // con `plans.update` (concurrencia optimista con `updatedAt`).
 
-import { Card, Pill } from "@/components/coach-ui"
+import { Button, Card, Reveal, Skeleton } from "@/components/coach-ui"
 import { zoneColorVar, type ZoneCount } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { DEFAULT_ZONE_COUNT, ZONE_COUNTS, type LoadModel } from "@atleta/endurance"
 import { PlusIcon } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type CSSProperties } from "react"
 import "./constructor.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import { AddPanel, SessionPanel } from "./session-panel"
@@ -63,14 +63,14 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
     }
   }
 
-  if (planQ.isLoading) return <p className="cons-state" role="status">Cargando plan…</p>
+  if (planQ.isLoading) return <ConstructorSkeleton />
   if (planQ.isError || !plan) {
     const e = describeError(planQ.error)
     return (
       <div className="cons-state" role="alert">
         {e.code === "NOT_FOUND" || e.code === "FORBIDDEN" ? e.message : "No se pudo cargar el plan."}{" "}
-        {e.code !== "NOT_FOUND" && <Pill onClick={() => void planQ.refetch()}>Reintentar</Pill>}
-        <Pill href={`/teams/${teamId}/coach/biblioteca`}>Volver a la biblioteca</Pill>
+        {e.code !== "NOT_FOUND" && <Button variant="secondary" onClick={() => void planQ.refetch()}>Reintentar</Button>}
+        <Button variant="secondary" href={`/teams/${teamId}/coach/biblioteca`}>Volver a la biblioteca</Button>
       </div>
     )
   }
@@ -81,10 +81,10 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
   return (
     <div className="cons">
       <div className="cons-bar">
-        <Pill href={`/teams/${teamId}/coach/biblioteca`}>← Biblioteca</Pill>
+        <Button variant="ghost" href={`/teams/${teamId}/coach/biblioteca`}>← Biblioteca</Button>
         <PlanName key={plan.updatedAt + plan.name} name={plan.name} disabled={busy} onSave={(name) => void apply({ name })} />
         <span className="cons-muted">{weeks} {weeks === 1 ? "semana" : "semanas"}{busy ? " · Guardando…" : ""}</span>
-        <Pill onClick={() => setApplying(true)}>Aplicar a atletas</Pill>
+        <Button onClick={() => setApplying(true)}>Aplicar a atletas</Button>
         {applying && <AplicarDialog teamId={teamId} planId={planId} onClose={() => setApplying(false)} />}
       </div>
 
@@ -93,21 +93,21 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
       {error && (
         <div className="cons-err cons-banner" role="alert">
           {error}{" "}
-          <Pill onClick={() => { setError(null); void planQ.refetch() }}>Recargar plan</Pill>
+          <Button variant="secondary" onClick={() => { setError(null); void planQ.refetch() }}>Recargar plan</Button>
         </div>
       )}
 
       <div className={`cons-main${panel ? " has-panel" : ""}`}>
         <div className="cons-col">
-          <Card className="cons-card" aria-label="Curva de carga diaria">
+          <Reveal index={0}><Card className="cons-card" aria-label="Curva de carga diaria">
             <div className="cons-card-head">
               <h2 className="cons-h2">Carga diaria</h2>
               <span className="cons-muted">{unit === "eco" ? "ECOs por día" : "Minutos por día (sin modelo de ECOs)"} · línea: media de 7 días</span>
             </div>
             <LoadCurve points={points} week={week} weeks={weeks} unit={unit} onPick={setWeek} />
-          </Card>
+          </Card></Reveal>
 
-          <div className="cons-strip" role="group" aria-label="Semanas">
+          <Reveal index={1}><div className="cons-strip" role="group" aria-label="Semanas">
             {stats.map((s) => (
               <button key={s.week} type="button" className="cons-weekbtn" aria-pressed={s.week === week} onClick={() => setWeek(s.week)}>
                 <b>S{s.week}</b>
@@ -120,9 +120,9 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
                 <PlusIcon aria-hidden />
               </button>
             )}
-          </div>
+          </div></Reveal>
 
-          <Card className="cons-card" aria-label={`Semana ${week}`}>
+          <Reveal index={2}><Card className="cons-card" aria-label={`Semana ${week}`}>
             <div className="cons-card-head">
               <h2 className="cons-h2">Semana {week}</h2>
               <WeekFocus key={`${week}-${plan.updatedAt}`} focus={current?.focus ?? ""} disabled={busy} onSave={(f) => void apply(weekFocusInput(week, f))} />
@@ -161,9 +161,9 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
                 )
               })}
             </div>
-          </Card>
+          </Card></Reveal>
 
-          <WeekSummary stats={stats[week - 1]} unit={unit} zoneCount={zoneCount} hasModel={unit === "eco"} />
+          <Reveal index={3}><WeekSummary stats={stats[week - 1]} unit={unit} zoneCount={zoneCount} hasModel={unit === "eco"} /></Reveal>
         </div>
 
         {panel?.kind === "session" && selected && (
@@ -187,7 +187,7 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
         {panel?.kind === "session" && !selected && (
           <Card className="cons-panel" aria-label="Sesión">
             <p className="cons-muted">Esta sesión ya no está en el plan.</p>
-            <Pill onClick={() => setPanel(null)}>Cerrar</Pill>
+            <Button variant="secondary" onClick={() => setPanel(null)}>Cerrar</Button>
           </Card>
         )}
         {panel?.kind === "add" && (
@@ -214,6 +214,17 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
 }
 
 // ---------- Piezas ----------
+
+function ConstructorSkeleton() {
+  return (
+    <div className="cons" role="status" aria-busy="true" aria-label="Cargando plan">
+      <div className="cons-bar"><Skeleton width={110} height={38} radius={10} /><Skeleton width={260} height={36} radius={10} /></div>
+      <Card className="cons-card"><Skeleton width={140} height={22} /><Skeleton height={120} radius={10} /></Card>
+      <div className="cons-strip">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} width={112} height={64} radius={10} />)}</div>
+      <Card className="cons-card"><Skeleton width={120} height={22} /><div className="cons-days">{Array.from({ length: 7 }, (_, i) => <Skeleton key={i} height={150} radius={10} />)}</div></Card>
+    </div>
+  )
+}
 
 function PlanName({ name, disabled, onSave }: { name: string; disabled: boolean; onSave: (name: string) => void }) {
   const [text, setText] = useState(name)
@@ -249,7 +260,7 @@ function LoadCurve({ points, week, weeks, unit, onPick }: { points: ReturnType<t
         {g.bars.map((b) => {
           const p = points[b.index]!
           return b.h > 0 ? (
-            <rect key={b.index} x={b.x} y={b.y} width={b.w} height={b.h} rx={1.5} className={p.week === week ? "cons-bar-sel" : "cons-bar-off"} pointerEvents="none">
+            <rect key={b.index} x={b.x} y={b.y} width={b.w} height={b.h} rx={1.5} className={`cu-bar ${p.week === week ? "cons-bar-sel" : "cons-bar-off"}`} style={{ "--i": Math.min(Math.floor(b.index / 7), 24) } as CSSProperties} pointerEvents="none">
               <title>{`S${p.week} ${weekdayLong(p.weekday)}: ${formatLoad(p.value, unit)}`}</title>
             </rect>
           ) : null

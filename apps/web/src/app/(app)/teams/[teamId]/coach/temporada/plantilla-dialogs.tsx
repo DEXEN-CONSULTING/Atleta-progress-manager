@@ -3,7 +3,7 @@
 // Plantilla de temporada (T4.5, V50): guardar la temporada de un atleta como plantilla y aplicar una plantilla a atletas.
 // Cada atleta recibe su propia copia (V22); editar o borrar la plantilla no cambia lo ya aplicado (V33).
 
-import { Pill } from "@/components/coach-ui"
+import { Button, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useEffect, useMemo, useState } from "react"
 import { nextMonday } from "../aplicar/aplicar-logic"
@@ -14,7 +14,7 @@ import {
   suggestedTemplateName, type AnchorMode, type ApplyResult, type TemplateRow,
 } from "./plantilla-logic"
 
-function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
     window.addEventListener("keydown", onKey)
@@ -35,7 +35,7 @@ export function GuardarPlantillaButton({ teamId, seasonId, seasonName }: { teamI
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Pill onClick={() => setOpen(true)}>Guardar como plantilla</Pill>
+      <Button variant="secondary" onClick={() => setOpen(true)}>Guardar como plantilla</Button>
       {open && <GuardarDialog teamId={teamId} seasonId={seasonId} seasonName={seasonName} onClose={() => setOpen(false)} />}
     </>
   )
@@ -66,7 +66,7 @@ function GuardarDialog({ teamId, seasonId, seasonName, onClose }: { teamId: stri
         <>
           <p role="status">Plantilla guardada: {saved.name}</p>
           <p className="apl-muted">{structureSummary(saved)}. La plantilla es una copia: cambiar la temporada después no la modifica.</p>
-          <div className="apl-foot"><Pill variant="cta" onClick={onClose}>Cerrar</Pill></div>
+          <div className="apl-foot"><Button onClick={onClose}>Cerrar</Button></div>
         </>
       ) : (
         <>
@@ -87,8 +87,8 @@ function GuardarDialog({ teamId, seasonId, seasonName, onClose }: { teamId: stri
           </div>
           {error && <p className="apl-err" role="alert">{error}</p>}
           <div className="apl-foot">
-            <Pill onClick={onClose}>Cancelar</Pill>
-            <Pill variant="cta" disabled={!check.ok || create.isPending} onClick={() => void save()}>{create.isPending ? "Guardando…" : "Guardar"}</Pill>
+            <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+            <Button disabled={!check.ok || create.isPending} onClick={() => void save()}>{create.isPending ? "Guardando…" : "Guardar"}</Button>
           </div>
         </>
       )}
@@ -101,7 +101,7 @@ export function AplicarPlantillaButton({ teamId }: { teamId: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Pill onClick={() => setOpen(true)}>Aplicar plantilla</Pill>
+      <Button variant="secondary" onClick={() => setOpen(true)}>Aplicar plantilla</Button>
       {open && <AplicarDialog teamId={teamId} onClose={() => setOpen(false)} />}
     </>
   )
@@ -154,7 +154,7 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
             </li>
           ))}
         </ul>
-        <div className="apl-foot"><Pill variant="cta" onClick={onClose}>Cerrar</Pill></div>
+        <div className="apl-foot"><Button onClick={onClose}>Cerrar</Button></div>
       </Dialog>
     )
   }
@@ -165,7 +165,7 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
       <div className="tpl-field">
         <label className="apl-lbl" htmlFor="tpl-pick">Plantilla</label>
         {listQ.isLoading ? <p className="apl-muted" role="status">Cargando plantillas…</p> : listQ.isError ? (
-          <p className="apl-err" role="alert">No se pudieron cargar las plantillas. <Pill onClick={() => void listQ.refetch()}>Reintentar</Pill></p>
+          <p className="apl-err" role="alert">No se pudieron cargar las plantillas. <Button variant="secondary" onClick={() => void listQ.refetch()}>Reintentar</Button></p>
         ) : templates.length === 0 ? (
           <p className="apl-muted">Aún no hay plantillas. Abre la temporada de un atleta y usa “Guardar como plantilla”.</p>
         ) : (
@@ -215,8 +215,8 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
       {!check.ok && check.reason && template && ids.length > 0 && <p className="apl-err" role="alert">{check.reason}</p>}
       {error && <p className="apl-err" role="alert">{error}</p>}
       <div className="apl-foot">
-        <Pill onClick={onClose}>Cancelar</Pill>
-        <Pill variant="cta" disabled={!check.ok || apply.isPending} onClick={() => void run()}>{apply.isPending ? "Aplicando…" : "Aplicar"}</Pill>
+        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+        <Button disabled={!check.ok || apply.isPending} onClick={() => void run()}>{apply.isPending ? "Aplicando…" : "Aplicar"}</Button>
       </div>
     </Dialog>
   )

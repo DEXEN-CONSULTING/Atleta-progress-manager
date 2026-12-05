@@ -13,3 +13,4 @@
 .coach-ui .tpl-res li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
 .coach-ui .tpl-res small { color: var(--cu-ink2); font-size: 12.5px; }
 .coach-ui .tpl-res .tpl-bad { color: #b3261e; }
+.coach-ui .tpl-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

@@ -3,7 +3,7 @@
 // Panel lateral (V20): editar una sesión del plan o agregar una. Resistencia se edita aquí (editor manual);
 // fuerza se abre en su editor de siempre. Guardar usa `routines.updateContent` (con expectedUpdatedAt).
 
-import { Card, Pill } from "@/components/coach-ui"
+import { Button, Card } from "@/components/coach-ui"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent } from "@atleta/db/schema"
@@ -96,7 +96,7 @@ export function SessionPanel({ teamId, schedule, weeks, at, model, zoneCount, bu
         <p className="cons-muted" role="status">Cargando sesión…</p>
       ) : routineQ.isError ? (
         <div role="alert" className="cons-err">
-          No se pudo cargar la sesión. <Pill onClick={() => void routineQ.refetch()}>Reintentar</Pill>
+          No se pudo cargar la sesión. <Button variant="secondary" onClick={() => void routineQ.refetch()}>Reintentar</Button>
         </div>
       ) : (
         <>
@@ -110,7 +110,7 @@ export function SessionPanel({ teamId, schedule, weeks, at, model, zoneCount, bu
           ) : (
             <div className="cons-box">
               <p className="cons-muted">Las sesiones de fuerza se editan en su editor completo (ejercicios, series y pesos).</p>
-              {routineId && <Pill href={`/teams/${teamId}/plantillas/${routineId}`}>Abrir editor de fuerza</Pill>}
+              {routineId && <Button variant="secondary" href={`/teams/${teamId}/plantillas/${routineId}`}>Abrir editor de fuerza</Button>}
             </div>
           )}
 
@@ -131,11 +131,11 @@ export function SessionPanel({ teamId, schedule, weeks, at, model, zoneCount, bu
           {save.isError && (
             <p className="cons-err" role="alert">
               {describeError(save.error).message}
-              {describeError(save.error).code === "CONFLICT" && <> <Pill onClick={() => { void routineQ.refetch(); save.reset() }}>Recargar</Pill></>}
+              {describeError(save.error).code === "CONFLICT" && <> <Button variant="secondary" onClick={() => { void routineQ.refetch(); save.reset() }}>Recargar</Button></>}
             </p>
           )}
           <div className="cons-row">
-            <Pill variant="cta" disabled={!canSave} onClick={doSave}>{save.isPending ? "Guardando…" : "Guardar sesión"}</Pill>
+            <Button disabled={!canSave} onClick={doSave}>{save.isPending ? "Guardando…" : "Guardar sesión"}</Button>
             {saved && !dirty && <span className="cons-ok" role="status">Guardado</span>}
           </div>
         </>
@@ -158,8 +158,8 @@ export function SessionPanel({ teamId, schedule, weeks, at, model, zoneCount, bu
         </label>
       </div>
       <div className="cons-row">
-        <Pill disabled={busy || !routineId || (dest.week === at.week && dest.weekday === at.weekday)} onClick={() => onMove(dest)}>Mover</Pill>
-        <Pill disabled={busy} onClick={onRemove}>Quitar del plan</Pill>
+        <Button variant="secondary" disabled={busy || !routineId || (dest.week === at.week && dest.weekday === at.weekday)} onClick={() => onMove(dest)}>Mover</Button>
+        <Button variant="secondary" disabled={busy} onClick={onRemove}>Quitar del plan</Button>
       </div>
     </Card>
   )
@@ -207,7 +207,7 @@ export function AddPanel({ teamId, week, weekday, busy, onClose, onPick }: {
           <h3 className="cons-h3">Desde cero</h3>
           <div className="cons-row">
             {(["swim", "bike", "run"] as const).map((d) => (
-              <Pill key={d} disabled={busy || create.isPending} onClick={() => createBlank(d)}>{DISCIPLINE_NAMES[d]}</Pill>
+              <Button variant="secondary" key={d} disabled={busy || create.isPending} onClick={() => createBlank(d)}>{DISCIPLINE_NAMES[d]}</Button>
             ))}
           </div>
           {create.isError && <p className="cons-err" role="alert">{describeError(create.error).message}</p>}
@@ -219,7 +219,7 @@ export function AddPanel({ teamId, week, weekday, busy, onClose, onPick }: {
       {routinesQ.isLoading ? (
         <p className="cons-muted" role="status">Cargando sesiones…</p>
       ) : routinesQ.isError ? (
-        <div role="alert" className="cons-err">No se pudieron cargar las sesiones. <Pill onClick={() => void routinesQ.refetch()}>Reintentar</Pill></div>
+        <div role="alert" className="cons-err">No se pudieron cargar las sesiones. <Button variant="secondary" onClick={() => void routinesQ.refetch()}>Reintentar</Button></div>
       ) : shown.length === 0 ? (
         <p className="cons-muted">{(routinesQ.data ?? []).length === 0 ? "Aún no hay sesiones guardadas. Crea una desde cero." : "Sin resultados."}</p>
       ) : (

@@ -3,11 +3,12 @@
 // Temporada del atleta (T4.4, V30): B · carga protagonista en escritorio (carga semanal programada vs hecha al centro,
 // fases como bandas, competencias como banderas, tests como marcas) y C · vertical en móvil. Solo lectura.
 
-import { Card, HeroNumber, Pill } from "@/components/coach-ui"
+import { Button, Card, KpiCard, Reveal, Table } from "@/components/coach-ui"
 import { formatHero, linearScale, niceMax } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
-import { useMemo, useState } from "react"
+import { CalendarCheckIcon, FlagIcon, GaugeIcon, LayersIcon } from "lucide-react"
+import { useMemo, useState, type CSSProperties } from "react"
 import { GuardarPlantillaButton } from "./plantilla-dialogs"
 import { ErrorState, Legend, PriorityMark, SeasonSkeleton, StateCard } from "./temporada-parts"
 import {
@@ -26,7 +27,7 @@ export function AtletaTemporadaView({ teamId, athleteId }: { teamId: string; ath
   const detailQ = trpc.seasons.get.useQuery({ teamId, seasonId: picked?.id ?? "" }, { enabled: !!picked })
   const name = membersQ.data?.find((m) => m.userId === athleteId)?.userName ?? "Atleta"
   const back = (
-    <div><Pill href={`/teams/${teamId}/coach/temporada`}>← Temporada del equipo</Pill></div>
+    <div><Button variant="ghost" href={`/teams/${teamId}/coach/temporada`}>← Temporada del equipo</Button></div>
   )
 
   if (listQ.isLoading || (picked && detailQ.isLoading)) return <SeasonSkeleton />
@@ -75,56 +76,64 @@ function SeasonBody({ teamId, athleteId, name, today, season, back }: {
   return (
     <div className="te-stack">
       {back}
-      <Card className="te-head" aria-label="Temporada">
-        <div>
-          <h2 className="te-name-lg">{name}</h2>
-          <p className="te-muted">{season.name} · {rangeLabel(season.startDate, season.endDate)}</p>
-        </div>
-        {season.status === "draft" && <span className="te-chip te-chip-soft">Borrador</span>}
-        <GuardarPlantillaButton teamId={teamId} seasonId={season.id} seasonName={season.name} />
-      </Card>
+      <Reveal index={0}>
+        <Card className="te-head" aria-label="Temporada">
+          <div>
+            <h2 className="te-name-lg">{name}</h2>
+            <p className="te-muted">{season.name} · {rangeLabel(season.startDate, season.endDate)}</p>
+          </div>
+          {season.status === "draft" && <span className="te-chip te-chip-soft">Borrador</span>}
+          <GuardarPlantillaButton teamId={teamId} seasonId={season.id} seasonName={season.name} />
+        </Card>
+      </Reveal>
 
-      <Card className="te-heroes te-heroes-4" aria-label="Resumen de la temporada">
-        <div>
-          <HeroNumber label={anchor ? "Semanas a la competencia A" : "Competencia A"} value={weeksA} unit={weeksA === null ? undefined : "sem"} />
-          <p className="te-sub">{anchor ? `${anchor.name} · ${dayLabel(anchor.eventDate)}` : upcoming ? `Sin A · próxima: ${upcoming.name}` : "Sin competencia A"}</p>
-        </div>
-        <div>
-          <HeroNumber label="Carga hecha vs programada" value={summary.pct} unit="%" />
-          <p className="te-sub">{summary.pct === null ? (endurance ? "Aún sin semanas cerradas" : "Requiere multideporte") : `${formatHero(summary.done)} de ${formatHero(summary.planned)} ${unit}`}</p>
-        </div>
-        <div>
-          <p className="te-kicker">Fase actual</p>
-          <p className="te-phase-now">
-            {phase ? <span className="te-chip" style={{ background: PHASE_VAR[phase.kind], color: phaseInkIsLight(phase.kind) ? "#fff" : "var(--cu-ink)" }}>{PHASE_LABEL[phase.kind]}</span> : <span className="te-muted">Sin fase hoy</span>}
-          </p>
-          {phase && <p className="te-sub">hasta el {dayLabel(phase.endDate)}</p>}
-        </div>
-        <div>
-          <p className="te-kicker">Próximo test</p>
-          <p className="te-phase-now">{nextTest ? testTitle(nextTest) : <span className="te-muted">Ninguno programado</span>}</p>
-          {nextTest && <p className="te-sub">{dayLabel(nextTest.testDate)}</p>}
-        </div>
-      </Card>
+      <div className="te-kpis te-kpis-4" aria-label="Resumen de la temporada">
+        <Reveal index={1}>
+          <KpiCard label={anchor ? "Semanas a la competencia A" : "Competencia A"} icon={FlagIcon} value={weeksA} unit=" sem" emptyHint="Sin competencia A." />
+          <p className="te-kpi-note">{anchor ? `${anchor.name} · ${dayLabel(anchor.eventDate)}` : upcoming ? `Sin A · próxima: ${upcoming.name}` : "Sin competencia A"}</p>
+        </Reveal>
+        <Reveal index={2}>
+          <KpiCard label="Carga hecha vs programada" icon={GaugeIcon} value={summary.pct} unit="%" emptyHint={endurance ? "Aún sin semanas cerradas." : "Requiere multideporte."} />
+          {summary.pct !== null && <p className="te-kpi-note">{`${formatHero(summary.done)} de ${formatHero(summary.planned)} ${unit}`}</p>}
+        </Reveal>
+        <Reveal index={3}>
+          <section className="cu-kpi" aria-label="Fase actual">
+            <div className="cu-kpi-top"><p className="cu-kpi-label">Fase actual</p><span className="cu-kpi-icon" aria-hidden><LayersIcon /></span></div>
+            <p className="te-kpi-chip">
+              {phase ? <span className="te-chip" style={{ background: PHASE_VAR[phase.kind], color: phaseInkIsLight(phase.kind) ? "#fff" : "var(--cu-ink)" }}>{PHASE_LABEL[phase.kind]}</span> : <span className="te-muted">Sin fase hoy.</span>}
+            </p>
+            {phase && <p className="te-muted">hasta el {dayLabel(phase.endDate)}</p>}
+          </section>
+        </Reveal>
+        <Reveal index={4}>
+          <section className="cu-kpi" aria-label="Próximo test">
+            <div className="cu-kpi-top"><p className="cu-kpi-label">Próximo test</p><span className="cu-kpi-icon" aria-hidden><CalendarCheckIcon /></span></div>
+            <p className="te-kpi-chip">{nextTest ? <b>{testTitle(nextTest)}</b> : <span className="te-muted">Ninguno programado.</span>}</p>
+            {nextTest && <p className="te-muted">{dayLabel(nextTest.testDate)}</p>}
+          </section>
+        </Reveal>
+      </div>
 
       {season.phases.length === 0 && season.events.length === 0 && season.tests.length === 0 && (
         <StateCard title="La temporada aún no tiene contenido">Todavía no hay fases, competencias ni tests. Aparecerán aquí cuando se agreguen.</StateCard>
       )}
 
-      <Card className="te-desktop te-chart-card" aria-label="Línea de la temporada">
-        <TimelineB season={season} axis={axis} bars={bars} unit={unit} today={today} />
-        <LoadNote endurance={endurance} loading={endurance && histQ.isLoading} error={endurance && histQ.isError} bars={bars} unit={unit} granularity={(histQ.data as AthleteHistory | undefined)?.granularity} onRetry={() => histQ.refetch()} />
-        <Legend />
-      </Card>
+      <Reveal index={5} className="te-desktop">
+        <Card className="te-chart-card" aria-label="Línea de la temporada">
+          <TimelineB season={season} axis={axis} bars={bars} unit={unit} today={today} />
+          <LoadNote endurance={endurance} loading={endurance && histQ.isLoading} error={endurance && histQ.isError} bars={bars} unit={unit} granularity={(histQ.data as AthleteHistory | undefined)?.granularity} onRetry={() => histQ.refetch()} />
+          <Legend />
+        </Card>
+      </Reveal>
 
       <div className="te-mobile">
         <VerticalC season={season} bars={bars} unit={unit} today={today} />
         <LoadNote endurance={endurance} loading={endurance && histQ.isLoading} error={endurance && histQ.isError} bars={bars} unit={unit} granularity={(histQ.data as AthleteHistory | undefined)?.granularity} onRetry={() => histQ.refetch()} />
       </div>
 
-      <div className="te-desktop te-details">
+      <Reveal index={6} className="te-desktop te-details">
         <Details season={season} today={today} />
-      </div>
+      </Reveal>
     </div>
   )
 }
@@ -140,11 +149,11 @@ function LoadNote({ endurance, loading, error, bars, unit, granularity, onRetry 
 }) {
   if (!endurance) return <p className="te-muted">La carga semanal requiere el módulo multideporte.</p>
   if (loading) return <p className="te-muted">Cargando carga semanal…</p>
-  if (error) return <p className="te-muted">No se pudo cargar la carga. <button type="button" className="te-link" onClick={onRetry}>Reintentar</button></p>
+  if (error) return <p className="te-muted">No se pudo cargar la carga. <Button variant="ghost" onClick={onRetry}>Reintentar</Button></p>
   if (!hasLoad(bars)) return <p className="te-muted">Sin sesiones programadas en esta temporada: la carga aparecerá cuando haya entrenamientos asignados.</p>
   return (
     <p className="te-muted">
-      Carga en {unit}: barra clara = programada, oscura = hecha, azul = semana actual{granularity === "month" ? " · temporada larga: cada barra es un mes, en promedio por semana" : ""}.
+      Carga en {unit}: barra gris = programada, oscura = hecha, azul = semana actual{granularity === "month" ? " · temporada larga: cada barra es un mes, en promedio por semana" : ""}.
     </p>
   )
 }
@@ -174,12 +183,12 @@ function TimelineB({ season, axis, bars, unit, today }: { season: SeasonDetail; 
       ))}
       {[0, max / 2, max].map((t) => (
         <g key={t}>
-          <line x1={X0} x2={W} y1={y(t)} y2={y(t)} stroke="#fff" />
+          <line x1={X0} x2={W} y1={y(t)} y2={y(t)} stroke="#fff" strokeOpacity={0.9} />
           <text x={X0 - 6} y={y(t) + 4} textAnchor="end" className="cu-chart-tick">{formatHero(t)}</text>
         </g>
       ))}
       <text x={0} y={TOP - 8} className="cu-chart-tick">{unit}</text>
-      {bars.map((b) => {
+      {bars.map((b, i) => {
         const s = barSpan(b, axis)
         if (!s) return null
         const bw = Math.max(2, s.width * w)
@@ -188,10 +197,10 @@ function TimelineB({ season, axis, bars, unit, today }: { season: SeasonDetail; 
         const ph = Math.max(0, TOP + CH - y(b.planned))
         const dh = b.future ? 0 : Math.max(0, TOP + CH - y(b.done))
         return (
-          <g key={b.from}>
+          <g key={b.from} style={{ "--i": Math.min(i, 24) } as CSSProperties}>
             <title>{barText(b, unit)}</title>
-            <rect x={x} y={y(b.planned)} width={Math.max(1, bw - gap)} height={ph} rx={2} fill="#fff" stroke="var(--cu-phase-2)" />
-            {dh > 0 && <rect x={x + 1} y={y(b.done)} width={Math.max(1, bw - gap - 2)} height={dh} rx={2} style={{ fill: b.current ? "var(--cu-accent)" : "var(--cu-ink)" }} />}
+            <rect className="cu-bar" x={x} y={y(b.planned)} width={Math.max(1, bw - gap)} height={ph} rx={2} style={{ fill: "var(--cu-phase-1)" }} />
+            {dh > 0 && <rect className="cu-bar cu-bar-done" x={x + 1} y={y(b.done)} width={Math.max(1, bw - gap - 2)} height={dh} rx={2} style={{ fill: b.current ? "var(--cu-accent)" : "var(--cu-ink)" }} />}
           </g>
         )
       })}
@@ -245,33 +254,37 @@ function Details({ season, today }: { season: SeasonDetail; today: string }) {
       <Card aria-labelledby="te-ev-h">
         <h2 id="te-ev-h" className="te-h te-h-sm">Competencias</h2>
         {events.length === 0 ? <p className="te-muted">Sin competencias en esta temporada.</p> : (
-          <ul className="te-list">
-            {events.map((e) => (
-              <li key={e.eventId} className="te-item">
-                <PriorityMark priority={e.priority} />
-                <div>
-                  <b>{e.name}</b>
-                  <p className="te-muted">{dayLabel(e.eventDate)} · {MODALITY_LABEL[e.modality]} {e.distanceLabel}{e.location ? ` · ${e.location}` : ""}{e.eventDate >= today ? ` · en ${weeksUntil(e.eventDate, today)} sem` : " · ya pasó"}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Table label="Competencias de la temporada" className="te-tbl">
+            <thead><tr><th scope="col">Prioridad</th><th scope="col">Competencia</th><th scope="col">Fecha</th><th scope="col">Faltan</th></tr></thead>
+            <tbody>
+              {events.map((e) => (
+                <tr key={e.eventId}>
+                  <td><PriorityMark priority={e.priority} /></td>
+                  <td><b>{e.name}</b><span className="te-muted te-block">{MODALITY_LABEL[e.modality]} {e.distanceLabel}{e.location ? ` · ${e.location}` : ""}</span></td>
+                  <td>{dayLabel(e.eventDate)}</td>
+                  <td>{e.eventDate >= today ? `${weeksUntil(e.eventDate, today)} sem` : <span className="te-muted">ya pasó</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
       <Card aria-labelledby="te-test-h">
         <h2 id="te-test-h" className="te-h te-h-sm">Tests</h2>
         {tests.length === 0 ? <p className="te-muted">Sin tests en esta temporada.</p> : (
-          <ul className="te-list">
-            {tests.map((t) => (
-              <li key={t.id} className="te-item">
-                <i className={`te-diamond${t.status === "done" ? " te-diamond-on" : ""}`} aria-hidden />
-                <div>
-                  <b>{testTitle(t)}</b>
-                  <p className="te-muted">{dayLabel(t.testDate)} · {TEST_STATUS_LABEL[t.status]}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Table label="Tests de la temporada" className="te-tbl">
+            <thead><tr><th scope="col" aria-label="Estado" /><th scope="col">Test</th><th scope="col">Fecha</th><th scope="col">Estado</th></tr></thead>
+            <tbody>
+              {tests.map((t) => (
+                <tr key={t.id}>
+                  <td><i className={`te-diamond${t.status === "done" ? " te-diamond-on" : ""}`} aria-hidden /></td>
+                  <td><b>{testTitle(t)}</b></td>
+                  <td>{dayLabel(t.testDate)}</td>
+                  <td>{TEST_STATUS_LABEL[t.status]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
     </div>
