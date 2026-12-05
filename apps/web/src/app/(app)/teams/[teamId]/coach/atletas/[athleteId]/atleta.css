@@ -92,7 +92,7 @@
 .coach-ui .at-quote-meta { margin: 0 0 4px; font-size: 12px; color: var(--cu-ink2); font-weight: 600; }
 .coach-ui .at-quote-text { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 
-@media (prefers-reduced-motion: reduce) { 
+@media (prefers-reduced-motion: reduce) { .coach-ui .at-zfill, .coach-ui .at-selector { animation: none; } }
 .coach-ui .at-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 .coach-ui .at-table { margin-top: 12px; max-height: none; }
 .coach-ui .at-skel-gap { margin-top: 8px; }
