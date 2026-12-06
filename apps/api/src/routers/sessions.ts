@@ -16,7 +16,7 @@ import {
   user,
 } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, asc, desc, eq, gt, gte, inArray, lte, SQL, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, inArray, lte, or, SQL, sql } from "drizzle-orm"
 import { z } from "zod"
 import { zoneProfileFromContent } from "@atleta/db/body-zones"
 import { exerciseZones, withZoneProfiles } from "../services/body-zones"
@@ -27,6 +27,7 @@ import { computeSessionLocks, lockForSession, startRefusalError, type LockCandid
 import { triggerExerciseReport } from "../services/report-trigger"
 import { flattenContent } from "../services/routine-content"
 import { loadDayPlan } from "../services/day-plan"
+import { buildTeamRange, MAX_TEAM_RANGE_DAYS, rangeDays } from "../services/team-calendar"
 import { toSessionOutput } from "../services/routine-output"
 import { enduranceViewsFor } from "../services/session-endurance"
 import { assertAssignableAthletes, createAssignedSessions, resolveAthleteToday, todayUtc } from "../services/session-assign"
@@ -747,6 +748,121 @@ export const sessionsRouter = router({
         sessionIds: sessions.map((s) => s.id), dates, today, sequenceSteps: input.steps.length,
       })
       return sessions.map(toSessionOutput)
+    }),
+
+  // Calendario del equipo (coach, funciona con o sin `endurance`): atletas y sus sesiones en un rango de hasta
+  // 6 semanas, en dos consultas fijas (atletas + sesiones con su conteo de asignados), sin consultas por atleta.
+  // Sin el flag `endurance` solo salen las de fuerza; sin `evaluation`, solo entrenamientos. `athleteIds` acota los atletas.
+  teamRange: protectedProcedure
+    .input(z.object({
+      teamId: z.string().uuid(),
+      from: z.string().date(),
+      to: z.string().date(),
+      athleteIds: z.array(z.string()).max(200).optional(),
+      localDate: localDateInput,
+    }))
+    .query(async ({ ctx, input }) => {
+      const days = rangeDays(input.from, input.to)
+      if (days < 1) throw new TRPCError({ code: "BAD_REQUEST", message: "La fecha inicial debe ser anterior o igual a la final" })
+      if (days > MAX_TEAM_RANGE_DAYS) throw new TRPCError({ code: "BAD_REQUEST", message: `El rango máximo es de ${MAX_TEAM_RANGE_DAYS} días` })
+      await assertCoach(ctx.session.user.id, input.teamId)
+
+      const athleteFilter = input.athleteIds?.length ? inArray(user.id, input.athleteIds) : undefined
+      const athletes = await db
+        .select({ athleteId: user.id, name: user.name, email: user.email })
+        .from(teamMember)
+        .innerJoin(user, eq(teamMember.userId, user.id))
+        .where(and(eq(teamMember.teamId, input.teamId), or(eq(teamMember.role, "athlete"), eq(teamMember.selfAthlete, true)), athleteFilter))
+      const athleteList = athletes
+        .map((a) => ({ athleteId: a.athleteId, name: a.name || a.email }))
+        .sort((x, y) => x.name.localeCompare(y.name, "es"))
+      if (athleteList.length === 0) return { athletes: athleteList, sessions: [] }
+
+      const today = resolveAthleteToday(input.localDate)
+      const createdDay = sql`(${trainingSession.startedAt} at time zone 'UTC')::date`
+      const conditions: SQL[] = [
+        inArray(athleteSession.athleteId, athleteList.map((a) => a.athleteId)),
+        eq(trainingSession.teamId, input.teamId),
+        // Misma ventana de fechas que insights.teamWeek (una sin fecha y pendiente cae en hoy)
+        sql`(
+          (${trainingSession.scheduledDate} between ${input.from}::date and ${input.to}::date)
+          or (${trainingSession.scheduledDate} is null and (
+            (${athleteSession.status} in ('scheduled', 'active') and ${trainingSession.status} <> 'cancelled')
+            or ${createdDay} between ${input.from}::date and ${input.to}::date
+          ))
+        )`,
+      ]
+      if (!hasFeature(ctx.session.user, "endurance")) conditions.push(eq(trainingSession.discipline, "strength"))
+      if (!hasFeature(ctx.session.user, "evaluation")) conditions.push(sql`${routine.category} is distinct from 'evaluation'`)
+      const rows = await db
+        .select({
+          sessionId: trainingSession.id,
+          athleteId: athleteSession.athleteId,
+          routineId: trainingSession.routineId,
+          routineName: routine.name,
+          category: routine.category,
+          kind: trainingSession.kind,
+          discipline: trainingSession.discipline,
+          scheduledDate: trainingSession.scheduledDate,
+          scheduledTime: trainingSession.scheduledTime,
+          startedAt: trainingSession.startedAt,
+          position: trainingSession.position,
+          sessionStatus: trainingSession.status,
+          athleteStatus: athleteSession.status,
+          rpe: athleteSession.rpe,
+          athleteCount: sql<number>`(select count(*)::int from ${athleteSession} a2 where a2.session_id = ${trainingSession.id})`,
+        })
+        .from(athleteSession)
+        .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
+        .leftJoin(routine, eq(trainingSession.routineId, routine.id))
+        .where(and(...conditions))
+      const sessions = buildTeamRange(
+        rows.map((r) => ({ ...r, scheduledTime: toHHMM(r.scheduledTime) })),
+        { from: input.from, to: input.to, today },
+      )
+      return { athletes: athleteList, sessions }
+    }),
+
+  // Mover una sesión a otra fecha (y, opcional, otra hora). Solo coach. Rechaza las completadas, canceladas, ya
+  // iniciadas (entrenamiento en curso) o con algún atleta que ya la terminó. Afecta a todos los atletas de la sesión.
+  // Queda al final de la lista del día destino; fechas futuras exigen `scheduled_sessions`. `scheduledTime: null` borra la hora.
+  reschedule: protectedProcedure
+    .input(z.object({
+      sessionId: z.string().uuid(),
+      date: z.string().date(),
+      scheduledTime: scheduledTimeSchema.nullable().optional(),
+      localDate: localDateInput,
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const [session] = await db.select().from(trainingSession).where(eq(trainingSession.id, input.sessionId)).limit(1)
+      if (!session) throw new TRPCError({ code: "NOT_FOUND" })
+      await assertCoach(ctx.session.user.id, session.teamId)
+      const category = await assertSessionFeature(ctx.session.user, session)
+      if (session.status === "completed" || session.status === "cancelled") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Solo se pueden mover sesiones pendientes" })
+      }
+      const today = resolveAthleteToday(input.localDate)
+      if (input.date > today) assertFeature(ctx.session.user, "scheduled_sessions")
+
+      const updated = await db.transaction(async (tx) => {
+        const athletes = await tx.select({ athleteId: athleteSession.athleteId, status: athleteSession.status }).from(athleteSession).where(eq(athleteSession.sessionId, session.id))
+        if (athletes.some((a) => a.status === "completed")) throw new TRPCError({ code: "BAD_REQUEST", message: "Un atleta ya terminó esta sesión; no se puede mover" })
+        if (category === "training" && athletes.some((a) => a.status === "active")) throw new TRPCError({ code: "BAD_REQUEST", message: "La sesión ya está en curso; no se puede mover" })
+
+        const changes: Partial<typeof trainingSession.$inferInsert> = { scheduledDate: input.date }
+        if (input.scheduledTime !== undefined) changes.scheduledTime = input.scheduledTime
+        if (session.status === "scheduled" || session.status === "active") changes.status = input.date > today ? "scheduled" : "active"
+        // Al final del día destino (solo entrenamientos llevan orden)
+        if (category === "training" && session.scheduledDate !== input.date) {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${session.teamId}:${input.date}`}))`)
+          const plan = await loadDayPlan(tx, { teamId: session.teamId, athleteIds: athletes.map((a) => a.athleteId), date: input.date, today })
+          const others = plan.filter((p) => p.sessionId !== session.id)
+          changes.position = others.length === 0 ? 0 : Math.max(...others.map((p) => p.position)) + 1
+        }
+        const [row] = await tx.update(trainingSession).set(changes).where(eq(trainingSession.id, session.id)).returning()
+        return row!
+      })
+      return toSessionOutput({ ...updated, scheduledTime: toHHMM(updated.scheduledTime) })
     }),
 
   get: protectedProcedure
