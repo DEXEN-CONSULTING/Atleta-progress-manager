@@ -27,6 +27,9 @@ import { computeSessionLocks, lockForSession, startRefusalError, type LockCandid
 import { triggerExerciseReport } from "../services/report-trigger"
 import { flattenContent } from "../services/routine-content"
 import { loadDayPlan } from "../services/day-plan"
+import { buildAthleteRange, buildTimelineWeeks, daysBetween, MAX_ATHLETE_RANGE_DAYS, MAX_TIMELINE_DAYS, type AthleteRangeRow } from "../services/athlete-range"
+import { listSeasonsOverlapping } from "../services/seasons"
+import { addDays, mondayOf } from "../services/plan-calendar"
 import { buildTeamRange, MAX_TEAM_RANGE_DAYS, rangeDays } from "../services/team-calendar"
 import { toSessionOutput } from "../services/routine-output"
 import { enduranceViewsFor } from "../services/session-endurance"
@@ -36,6 +39,57 @@ import { protectedProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCoach, assertMember } from "./teams"
 
 
+
+/**
+ * Filas de un atleta en el rango (misma ventana de fechas que `teamRange`) para `athleteRange` y `athleteTimeline`.
+ * Sin `endurance` solo salen las de fuerza; sin `evaluation`, solo entrenamientos. La duración sale del estimate con las
+ * zonas vigentes (una consulta para todo el lote) solo en resistencia.
+ */
+async function loadAthleteRangeRows(u: Parameters<typeof hasFeature>[0], teamId: string, athleteId: string, from: string, to: string): Promise<AthleteRangeRow[]> {
+  const createdDay = sql`(${trainingSession.startedAt} at time zone 'UTC')::date`
+  const endurance = hasFeature(u, "endurance")
+  const conditions: SQL[] = [
+    eq(athleteSession.athleteId, athleteId),
+    eq(trainingSession.teamId, teamId),
+    sql`(
+      (${trainingSession.scheduledDate} between ${from}::date and ${to}::date)
+      or (${trainingSession.scheduledDate} is null and (
+        (${athleteSession.status} in ('scheduled', 'active') and ${trainingSession.status} <> 'cancelled')
+        or ${createdDay} between ${from}::date and ${to}::date
+      ))
+    )`,
+  ]
+  if (!endurance) conditions.push(eq(trainingSession.discipline, "strength"))
+  if (!hasFeature(u, "evaluation")) conditions.push(sql`${routine.category} is distinct from 'evaluation'`)
+  const rows = await db
+    .select({
+      sessionId: trainingSession.id,
+      athleteId: athleteSession.athleteId,
+      teamId: trainingSession.teamId,
+      routineId: trainingSession.routineId,
+      routineName: routine.name,
+      category: routine.category,
+      kind: trainingSession.kind,
+      discipline: trainingSession.discipline,
+      content: endurance ? trainingSession.content : sql<null>`null`,
+      scheduledDate: trainingSession.scheduledDate,
+      scheduledTime: trainingSession.scheduledTime,
+      startedAt: trainingSession.startedAt,
+      position: trainingSession.position,
+      sessionStatus: trainingSession.status,
+      athleteStatus: athleteSession.status,
+      athleteStartedAt: athleteSession.startedAt,
+      rpe: athleteSession.rpe,
+      hasComment: sql<boolean>`(${athleteSession.comment} is not null and ${athleteSession.comment} <> '')`,
+      athleteCount: sql<number>`(select count(*)::int from ${athleteSession} a2 where a2.session_id = ${trainingSession.id})`,
+    })
+    .from(athleteSession)
+    .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
+    .leftJoin(routine, eq(trainingSession.routineId, routine.id))
+    .where(and(...conditions))
+  const views = await enduranceViewsFor(rows, () => athleteId)
+  return rows.map(({ content: _c, teamId: _t, ...r }, i) => ({ ...r, scheduledTime: toHHMM(r.scheduledTime), durationSeconds: views[i]?.estimate.durationSeconds ?? null }))
+}
 
 async function getRoutineCategory(routineId: string | null): Promise<"evaluation" | "training" | null> {
   if (!routineId) return null
@@ -821,6 +875,42 @@ export const sessionsRouter = router({
         { from: input.from, to: input.to, today },
       )
       return { athletes: athleteList, sessions }
+    }),
+
+  // Calendario "zoom" del coach, un atleta (funciona con o sin `endurance`): sesiones del rango (hasta 62 días) con
+  // estado, `partial` (empezada sin terminar), RPE, `hasComment` y minutos estimados (solo resistencia con `endurance`).
+  athleteRange: protectedProcedure
+    .input(z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1), from: z.string().date(), to: z.string().date(), localDate: localDateInput }))
+    .query(async ({ ctx, input }) => {
+      const days = daysBetween(input.from, input.to)
+      if (days < 1) throw new TRPCError({ code: "BAD_REQUEST", message: "La fecha inicial debe ser anterior o igual a la final" })
+      if (days > MAX_ATHLETE_RANGE_DAYS) throw new TRPCError({ code: "BAD_REQUEST", message: `El rango máximo es de ${MAX_ATHLETE_RANGE_DAYS} días` })
+      await assertCoach(ctx.session.user.id, input.teamId)
+      await assertAthleteInTeam(input.athleteId, input.teamId)
+      const today = resolveAthleteToday(input.localDate)
+      const rows = await loadAthleteRangeRows(ctx.session.user, input.teamId, input.athleteId, input.from, input.to)
+      return { from: input.from, to: input.to, today, sessions: buildAthleteRange(rows, { from: input.from, to: input.to, today }) }
+    }),
+
+  // Línea de tiempo continua del atleta (coach): una fila por semana (lunes) entre `from` y `to` alineados a semanas
+  // completas, hasta 54 semanas, aunque no haya sesiones; no depende de ninguna temporada. `seasons` trae las
+  // temporadas que se traslapan (fases, competencias A/B/C y mesociclos) solo con el flag `seasons`; si no, `[]`.
+  athleteTimeline: protectedProcedure
+    .input(z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1), from: z.string().date(), to: z.string().date(), localDate: localDateInput }))
+    .query(async ({ ctx, input }) => {
+      const from = mondayOf(input.from)
+      const to = addDays(mondayOf(input.to), 6)
+      const days = daysBetween(from, to)
+      if (days < 7) throw new TRPCError({ code: "BAD_REQUEST", message: "La fecha inicial debe ser anterior o igual a la final" })
+      if (days > MAX_TIMELINE_DAYS) throw new TRPCError({ code: "BAD_REQUEST", message: `El rango máximo es de ${MAX_TIMELINE_DAYS / 7} semanas` })
+      await assertCoach(ctx.session.user.id, input.teamId)
+      await assertAthleteInTeam(input.athleteId, input.teamId)
+      const today = resolveAthleteToday(input.localDate)
+      const [rows, seasons] = await Promise.all([
+        loadAthleteRangeRows(ctx.session.user, input.teamId, input.athleteId, from, to),
+        hasFeature(ctx.session.user, "seasons") ? listSeasonsOverlapping(input.teamId, input.athleteId, from, to) : Promise.resolve([]),
+      ])
+      return { from, to, today, weeks: buildTimelineWeeks(rows, { from, to, today }), seasons }
     }),
 
   // Mover una sesión a otra fecha (y, opcional, otra hora). Solo coach. Rechaza las completadas, canceladas, ya

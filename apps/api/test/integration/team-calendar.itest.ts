@@ -1,4 +1,4 @@
-// sessions.teamRange (calendario del equipo) y sessions.reschedule.
+// sessions.teamRange (calendario del equipo), sessions.reschedule y el calendario por atleta (athleteRange, athleteTimeline).
 
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
@@ -63,5 +63,25 @@ describe("Calendario del equipo", { skip: integrationSkip }, () => {
     const [c] = await coach().sessions.createMany({ routineId, teamId: teamId(), athleteIds: [fx.users.athleteA.id], dates: [utcDate(2)] })
     await coach().sessions.cancel({ id: c!.id })
     await assert.rejects(coach().sessions.reschedule({ sessionId: c!.id, date: utcDate(3) }), /pendientes/)
+  })
+
+  it("athleteRange y athleteTimeline: solo coach, un atleta, semanas continuas y sin temporadas sin el flag", async () => {
+    const date = utcDate(2)
+    const [s] = await coach().sessions.createMany({ routineId, teamId: teamId(), athleteIds: [fx.users.athleteA.id], dates: [date], scheduledTime: "06:30" })
+    const range = await coach().sessions.athleteRange({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(0), to: utcDate(6) })
+    const mine = range.sessions.find((x) => x.id === s!.id)
+    assert.ok(mine)
+    assert.deepEqual([mine.date, mine.scheduledTime, mine.status, mine.partial, mine.hasComment, mine.durationMinutes], [date, "06:30", "pending", false, false, null])
+    await assert.rejects(athlete().sessions.athleteRange({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(0), to: utcDate(6) }))
+    await assert.rejects(coach().sessions.athleteRange({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(0), to: utcDate(62) }), /rango máximo/)
+    await assert.rejects(fx.callers.coachB.sessions.athleteRange({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(0), to: utcDate(6) }))
+
+    const tl = await coach().sessions.athleteTimeline({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(-70), to: utcDate(14) })
+    assert.equal(tl.weeks.length, new Set(tl.weeks.map((w) => w.weekStart)).size)
+    assert.ok(tl.weeks.length >= 12)
+    assert.ok(tl.weeks.some((w) => w.planned > 0))
+    assert.deepEqual(tl.seasons, [])
+    await assert.rejects(athlete().sessions.athleteTimeline({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(0), to: utcDate(6) }))
+    await assert.rejects(coach().sessions.athleteTimeline({ teamId: teamId(), athleteId: fx.users.athleteA.id, from: utcDate(-400), to: utcDate(0) }), /rango máximo/)
   })
 })
