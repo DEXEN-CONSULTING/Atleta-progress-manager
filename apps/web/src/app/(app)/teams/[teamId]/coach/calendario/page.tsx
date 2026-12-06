@@ -2,13 +2,12 @@
 
 import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
-import { use, useState } from "react"
+import { Suspense, use } from "react"
 import { CoachShell } from "../coach-shell"
-import { SemanaEquipo } from "../temporada/semana-equipo"
-import "../temporada/temporada.css"
+import { CalendarioView } from "./calendario-view"
 
-// Calendario del equipo (flag `coach_dashboard`). Provisional: muestra la "Semana del equipo";
-// la fase 2 lo reemplaza por el calendario completo.
+// Calendario del equipo (flag `coach_dashboard`): atletas × días de la semana, con foco por atleta y por día,
+// asignación desde las celdas y cajón de detalle. Estado en la URL (?semana=&atletas=&dia=).
 export default function CalendarioPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
   return (
@@ -20,13 +19,12 @@ export default function CalendarioPage({ params }: { params: Promise<{ teamId: s
 
 function CoachOnly({ teamId }: { teamId: string }) {
   const isCoach = useCoachGuard(teamId)
-  const [today] = useState(() => new Date().toISOString().slice(0, 10))
   if (!isCoach) return null
   return (
     <CoachShell teamId={teamId} title="Calendario">
-      <div className="te-page">
-        <SemanaEquipo teamId={teamId} today={today} />
-      </div>
+      <Suspense fallback={null}>
+        <CalendarioView teamId={teamId} />
+      </Suspense>
     </CoachShell>
   )
 }
