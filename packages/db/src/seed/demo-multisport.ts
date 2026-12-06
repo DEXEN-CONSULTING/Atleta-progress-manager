@@ -2,7 +2,7 @@
 // (ver run-migrations.ts). Idempotente y barato:
 //  - Capa estática (cuentas, equipos, rutinas, planes, modelo de carga): IDs deterministas (uuid v5) + ON CONFLICT DO NOTHING.
 //  - Capa fechada (sesiones, asignaciones, zonas, temporadas, eventos, tests): se genera RELATIVA A HOY. Si la
-//    sesión más nueva del equipo ya no cubre ≥ 7 días hacia adelante, se borra y regenera SOLO lo que pertenece
+//    sesión más nueva del equipo ya no cubre ≥ 4 semanas hacia adelante (el horizonte sembrado es +8 semanas), se borra y regenera SOLO lo que pertenece
 //    al equipo demo (por su id determinista). Si sigue vigente, el seed termina sin tocar nada.
 // Puede apoyarse en el catálogo de ejercicios de 04_exercises.sql; si está vacío, omite la fuerza.
 import { createHash } from "node:crypto"
@@ -92,6 +92,9 @@ type AthleteDef = {
   seasonDraft?: boolean
   noPlan?: boolean
 }
+
+/** Semanas hacia adelante con sesiones planificadas (pendientes, sin resultados). */
+const FUTURE_WEEKS = 8
 
 const ATHLETES: AthleteDef[] = [
   { n: 1, name: "Santiago Hernández Ruiz", profile: "tri", css: 98, ftp: 255, tp: 285, hr: 188, zones: { swim: 30, bike: 30, run: 45 } },
@@ -403,14 +406,15 @@ export function buildDemoData(today: string, catalog: ExRow[], now: Date = new D
   for (const p of PLANS) addPlan(p.key, p.name, "meso", p.weeks, p.level, p.phase, p.goal, p.published, p.map, allKeys)
   for (const w of WEEK_TEMPLATES) addPlan(w.key, w.name, "week", 1, w.level, null, "Plantilla de una semana", w.published, w.map, w.keys)
 
-  // Asignaciones de plan (semanas relativas a la semana actual: -10..+2)
+  // Asignaciones de plan (semanas relativas a la semana actual: -10..+9; sesiones hasta +8)
   const assignDefs = [
     { plan: PLANS[0]!, startWeek: -10 },
     { plan: PLANS[1]!, startWeek: -4 },
     { plan: PLANS[2]!, startWeek: 2 },
+    { plan: PLANS[2]!, startWeek: 6 }, // segundo bloque específico: llena el calendario hasta +8 semanas
   ]
   const assignmentRows: (typeof trainingPlanAssignment.$inferInsert)[] = assignDefs.map((a) => ({
-    id: id(`assign:${a.plan.key}:${mon0}`),
+    id: id(`assign:${a.plan.key}:${mon0}:${a.startWeek}`),
     planId: planId(a.plan.key),
     teamId,
     assignedBy: coachId,
@@ -437,7 +441,7 @@ export function buildDemoData(today: string, catalog: ExRow[], now: Date = new D
     const uid = userIdOf(a.n)
     const keys = [...SCHEDULE[a.profile]]
     if (a.profile === "tri" && a.n % 2 === 1) keys.push("strA") // triatletas impares suman fuerza (≈7 sesiones)
-    for (let w = a.firstWeek ?? -10; w <= (a.lastWeek ?? 2); w++) {
+    for (let w = a.firstWeek ?? -10; w <= (a.lastWeek ?? FUTURE_WEEKS); w++) {
       const at = planAt(w)
       if (!at) continue
       const todays = new Map<string, number>() // fecha → siguiente posición del día
@@ -450,7 +454,10 @@ export function buildDemoData(today: string, catalog: ExRow[], now: Date = new D
         const position = todays.get(date) ?? 0
         todays.set(date, position + 1)
         const sid = id(`ses:${uid}:${date}:${key}`)
-        const r = rand(`st:${uid}:${date}:${key}`)
+        const ago = Math.round((toDate(today).getTime() - toDate(date).getTime()) / 86_400_000)
+        let r = rand(`st:${uid}:${date}:${key}`)
+        // Señales de atención: atletas que dejan de entrenar (7: últimas 3 semanas; 3: lesión, últimas 2)
+        if (date < yesterday && ((a.n === 7 && ago <= 21 && rand(`att:${sid}`) < 0.6) || (a.n === 3 && ago <= 14 && rand(`att:${sid}`) < 0.75))) r = 0.8 + rand(`att2:${sid}`) * 0.2
 
         // Estado
         let ts: SessionRow["status"] = "scheduled"
@@ -473,12 +480,24 @@ export function buildDemoData(today: string, catalog: ExRow[], now: Date = new D
           rpe = def.kind === "recovery" ? 4 : Math.min(10, Math.max(4, RPES[Math.floor(rand(`rpe:${sid}`) * RPES.length)]! + def.intensity))
           const recent = date >= yesterday
           if (rand(`cm:${sid}`) < (recent ? 0.7 : 0.1)) comment = COMMENTS[Math.floor(rand(`cmi:${sid}`) * COMMENTS.length)]!
+          // Esfuerzo atípico: 2 muy exigida (RPE 9-10), 12 con carga creciente y molestia, 8 siempre muy suave
+          if (a.n === 2 && ago <= 14 && def.kind !== "recovery") {
+            rpe = rand(`hi:${sid}`) < 0.5 ? 9 : 10
+            if (rand(`hic:${sid}`) < 0.5) comment = "Muy cansada, no recupero entre sesiones."
+          } else if (a.n === 12 && ago <= 10 && def.kind !== "recovery") {
+            rpe = Math.min(10, (rpe ?? 6) + 2)
+            if (rand(`hic:${sid}`) < 0.4) comment = "Molestia en la rodilla al pedalear."
+          } else if (a.n === 8 && def.kind !== "recovery") {
+            rpe = Math.max(3, (rpe ?? 6) - 2)
+          }
         }
+        const skippedNote = a.n === 3 && ago <= 14 ? "Lesión leve, descanso indicado." : null
         if (date < today) {
           if (date === yesterday ? r < 0.9 : r < 0.8) complete()
           else if (r < 0.88) {
             ts = "cancelled" // saltada
             as = "cancelled"
+            comment = skippedNote
           } else {
             ts = "active" // vencida sin hacer
             as = "scheduled"
@@ -526,25 +545,72 @@ export function buildDemoData(today: string, catalog: ExRow[], now: Date = new D
   const phaseRows: (typeof seasonPhase.$inferInsert)[] = []
   const seasonEventRows: (typeof seasonEvent.$inferInsert)[] = []
 
+  // base = tiempo típico (s) de un atleta del club; solo las competencias pasadas llevan resultados (en `notes`,
+  // porque el esquema no tiene tabla de resultados).
+  type EventDef = { name: string; offset: number; modality: (typeof teamEvent.$inferInsert)["modality"]; distance: string; location: string; base: number }
   const EVENTS = {
-    sprint: { name: "Triatlón Sprint Valle de Bravo", offset: 70, modality: "triathlon" as const, distance: "750 m / 20 km / 5 km", location: "Valle de Bravo, Edo. Méx." },
-    k10: { name: "10K Ciudad de México", offset: 35, modality: "run" as const, distance: "10 km", location: "Ciudad de México" },
-    half: { name: "Medio Maratón de Guadalajara", offset: 119, modality: "run" as const, distance: "21.1 km", location: "Guadalajara, Jal." },
-    open: { name: "Travesía de aguas abiertas Chapala", offset: 56, modality: "swim" as const, distance: "1.5 km", location: "Chapala, Jal." },
-    fondo: { name: "Gran Fondo Puebla", offset: 91, modality: "bike" as const, distance: "100 km", location: "Puebla, Pue." },
-  }
+    // Próximas
+    sprint: { name: "Triatlón Sprint Valle de Bravo", offset: 70, modality: "triathlon", distance: "750 m / 20 km / 5 km", location: "Valle de Bravo, Edo. Méx.", base: 4500 },
+    k10: { name: "10K Ciudad de México", offset: 35, modality: "run", distance: "10 km", location: "Ciudad de México", base: 2700 },
+    half: { name: "Medio Maratón de Guadalajara", offset: 119, modality: "run", distance: "21.1 km", location: "Guadalajara, Jal.", base: 6000 },
+    open: { name: "Travesía de aguas abiertas Chapala", offset: 56, modality: "swim", distance: "1.5 km", location: "Chapala, Jal.", base: 1800 },
+    fondo: { name: "Gran Fondo Puebla", offset: 91, modality: "bike", distance: "100 km", location: "Puebla, Pue.", base: 11400 },
+    olyNext: { name: "Triatlón Olímpico Acapulco", offset: 105, modality: "triathlon", distance: "1.5 km / 40 km / 10 km", location: "Acapulco, Gro.", base: 8400 },
+    aquaNext: { name: "Acuatlón Playa Ventura", offset: 28, modality: "aquathlon", distance: "750 m / 5 km", location: "Acapulco, Gro.", base: 2400 },
+    duaNext: { name: "Duatlón Cross Valle de Bravo", offset: 21, modality: "duathlon", distance: "5 km / 20 km / 2.5 km", location: "Valle de Bravo, Edo. Méx.", base: 5100 },
+    fondoNext: { name: "Gran Fondo Sierra Gorda", offset: 42, modality: "bike", distance: "75 km", location: "Querétaro, Qro.", base: 8700 },
+    r15Next: { name: "Carrera 15K Toluca", offset: 49, modality: "run", distance: "15 km", location: "Toluca, Edo. Méx.", base: 4500 },
+    // Pasadas (con resultados)
+    aquaPast: { name: "Acuatlón Cuemanco", offset: -98, modality: "aquathlon", distance: "750 m / 5 km", location: "Ciudad de México", base: 2500 },
+    duaPast: { name: "Duatlón Sprint Querétaro", offset: -70, modality: "duathlon", distance: "5 km / 20 km / 2.5 km", location: "Querétaro, Qro.", base: 5300 },
+    olyPast: { name: "Triatlón Olímpico Cancún", offset: -49, modality: "triathlon", distance: "1.5 km / 40 km / 10 km", location: "Cancún, Q. Roo", base: 8700 },
+    sprintPast: { name: "Triatlón Sprint Ixtapa", offset: -42, modality: "triathlon", distance: "750 m / 20 km / 5 km", location: "Ixtapa, Gro.", base: 4700 },
+    swimPast1: { name: "Travesía Lago de Pátzcuaro", offset: -91, modality: "swim", distance: "2 km", location: "Pátzcuaro, Mich.", base: 2400 },
+    swimPast2: { name: "Travesía Isla de Mezcala", offset: -35, modality: "swim", distance: "3 km", location: "Chapala, Jal.", base: 3700 },
+    k10Past: { name: "10K Nocturno Reforma", offset: -84, modality: "run", distance: "10 km", location: "Ciudad de México", base: 2800 },
+    halfPast: { name: "Medio Maratón de Monterrey", offset: -42, modality: "run", distance: "21.1 km", location: "Monterrey, N.L.", base: 6200 },
+    r15Past: { name: "Carrera 15K San Miguel", offset: -63, modality: "run", distance: "15 km", location: "San Miguel de Allende, Gto.", base: 4600 },
+    fondoPast1: { name: "Vuelta Ciclista Michoacán", offset: -91, modality: "bike", distance: "120 km", location: "Morelia, Mich.", base: 15000 },
+    fondoPast2: { name: "Gran Fondo Valle de Bravo", offset: -63, modality: "bike", distance: "80 km", location: "Valle de Bravo, Edo. Méx.", base: 9300 },
+    crPast: { name: "Contrarreloj Tequisquiapan", offset: -28, modality: "bike", distance: "40 km", location: "Tequisquiapan, Qro.", base: 4300 },
+  } satisfies Record<string, EventDef>
+  type EventKey = keyof typeof EVENTS
   const sunday = (offset: number) => addDays(mondayOf(addDays(today, offset)), 6)
-  const eventDate = (k: keyof typeof EVENTS) => sunday(EVENTS[k].offset)
-  const eventRows: (typeof teamEvent.$inferInsert)[] = (Object.keys(EVENTS) as (keyof typeof EVENTS)[]).map((k) => ({
-    id: id(`event:${k}`), teamId, name: EVENTS[k].name, eventDate: eventDate(k), modality: EVENTS[k].modality, distanceLabel: EVENTS[k].distance, location: EVENTS[k].location, createdBy: coachId,
-  }))
-  const SEASON_EVENTS: Record<Profile, [keyof typeof EVENTS, "A" | "B" | "C"][]> = {
-    tri: [["sprint", "A"], ["k10", "B"], ["half", "C"]],
-    swim: [["open", "A"], ["sprint", "C"]],
-    run: [["half", "A"], ["k10", "B"]],
-    bike: [["fondo", "A"]],
+  const eventDate = (k: EventKey) => sunday(EVENTS[k].offset)
+  // Competencias por perfil (la A es la meta de la temporada; las pasadas son B/C). Algunas varían por paridad del atleta.
+  const SEASON_EVENTS: Record<Profile, [EventKey, "A" | "B" | "C"][]> = {
+    tri: [["aquaPast", "C"], ["duaPast", "C"], ["olyPast", "B"], ["duaNext", "C"], ["k10", "B"], ["sprint", "A"], ["half", "C"]],
+    swim: [["swimPast1", "B"], ["aquaPast", "C"], ["swimPast2", "C"], ["open", "A"], ["aquaNext", "C"]],
+    run: [["k10Past", "C"], ["r15Past", "C"], ["halfPast", "B"], ["k10", "B"], ["r15Next", "C"], ["half", "A"]],
+    bike: [["fondoPast1", "C"], ["fondoPast2", "B"], ["crPast", "C"], ["fondoNext", "B"], ["fondo", "A"]],
     str: [],
   }
+  const eventsOf = (a: AthleteDef): [EventKey, "A" | "B" | "C"][] => {
+    let evs = SEASON_EVENTS[a.profile]
+    // Triatletas pares: sprint de Ixtapa en vez del olímpico de Cancún y olímpico de Acapulco como próxima B
+    if (a.profile === "tri" && a.n % 2 === 0) evs = evs.map(([k, p]): [EventKey, "A" | "B" | "C"] => (k === "olyPast" ? ["sprintPast", "B"] : k === "duaNext" ? ["olyNext", "B"] : [k, p]))
+    return evs
+  }
+  // Quién participa en cada competencia (para armar las notas con resultados de las pasadas)
+  const attendees = new Map<EventKey, AthleteDef[]>()
+  for (const a of ATHLETES) {
+    if (a.noSeason || a.profile === "str") continue
+    for (const [k] of eventsOf(a)) attendees.set(k, [...(attendees.get(k) ?? []), a])
+  }
+  const fmtTime = (sec: number) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`
+  const resultNotes = (k: EventKey) => {
+    if (EVENTS[k].offset >= 0) return null
+    const field = 120 + Math.floor(rand(`field:${k}`) * 380)
+    const lines = (attendees.get(k) ?? []).map((a) => {
+      const time = Math.round(EVENTS[k].base * (0.86 + rand(`res:${k}:${a.n}`) * 0.34))
+      const place = 1 + Math.floor(rand(`pl:${k}:${a.n}`) ** 1.6 * field)
+      return `${a.name.split(" ").slice(0, 2).join(" ")} ${fmtTime(time)} (puesto ${place}/${field})`
+    })
+    return lines.length > 0 ? `Resultados del club: ${lines.join("; ")}.` : null
+  }
+  const eventRows: (typeof teamEvent.$inferInsert)[] = (Object.keys(EVENTS) as EventKey[]).map((k) => ({
+    id: id(`event:${k}`), teamId, name: EVENTS[k].name, eventDate: eventDate(k), modality: EVENTS[k].modality, distanceLabel: EVENTS[k].distance, location: EVENTS[k].location, notes: resultNotes(k), createdBy: coachId,
+  }))
 
   for (const a of ATHLETES) {
     const uid = userIdOf(a.n)
@@ -569,20 +635,31 @@ export function buildDemoData(today: string, catalog: ExRow[], now: Date = new D
       }
     }
     if (a.noSeason || a.profile === "str") continue
-    const evs = SEASON_EVENTS[a.profile]
+    const evs = eventsOf(a)
     const aEv = evs.find((e) => e[1] === "A")![0]
     const aDate = eventDate(aEv)
     const lastEvent = evs.map(([k]) => eventDate(k)).sort().at(-1)!
-    const start = addDays(mon0, -12 * 7)
-    const end = addDays(lastEvent, 7)
+    // Temporada completa: de -16 a +20 semanas (alcanza hasta la última competencia + 1 semana)
+    const wk = (k: number) => addDays(mon0, k * 7)
+    const start = wk(-16)
+    const end = [addDays(lastEvent, 7), addDays(wk(20), 6)].sort().at(-1)!
     const sid = id(`season:${uid}`)
     seasonRows.push({ id: sid, teamId, athleteId: uid, name: "Temporada 2027", startDate: start, endDate: end, status: a.seasonDraft ? "draft" : "active", createdBy: coachId })
-    const ph = (k: string, kind: (typeof seasonPhase.$inferInsert)["kind"], s: string, e: string) => phaseRows.push({ id: id(`phase:${sid}:${k}`), seasonId: sid, kind, startDate: s, endDate: e })
-    ph("base", "base", start, addDays(mon0, -4 * 7 - 1))
-    ph("build", "build", addDays(mon0, -4 * 7), addDays(mon0, 2 * 7 - 1))
-    ph("specific", "specific", addDays(mon0, 2 * 7), addDays(aDate, -8))
+    const ph = (k: string, kind: (typeof seasonPhase.$inferInsert)["kind"], s: string, e: string) => {
+      const e2 = e > end ? end : e
+      if (s <= e2) phaseRows.push({ id: id(`phase:${sid}:${k}`), seasonId: sid, kind, startDate: s, endDate: e2 })
+    }
+    // Fases distintas por perfil: inicio de construcción y de bloque específico; transición inicial de 1 o 2 semanas
+    const buildW = { tri: -4, swim: -5, run: -3, bike: -4, str: -4 }[a.profile]
+    const specW = { tri: 2, swim: 2, run: 4, bike: 3, str: 2 }[a.profile]
+    const transW = a.n % 2 === 1 ? 2 : 1
+    ph("trans0", "transition", start, addDays(wk(-16 + transW), -1))
+    ph("base", "base", wk(-16 + transW), addDays(wk(buildW), -1))
+    ph("build", "build", wk(buildW), addDays(wk(specW), -1))
+    ph("specific", "specific", wk(specW), addDays(aDate, -8))
     ph("comp", "competition", addDays(aDate, -7), addDays(aDate, 7))
-    if (end > addDays(aDate, 8)) ph("trans", "transition", addDays(aDate, 8), end)
+    ph("trans", "transition", addDays(aDate, 8), addDays(aDate, 14))
+    ph("base2", "base", addDays(aDate, 15), end) // inicio del siguiente ciclo
     for (const [k, prio] of evs) seasonEventRows.push({ seasonId: sid, eventId: id(`event:${k}`), priority: prio })
     // Tests extra sin disciplina de zonas faltante: un test planeado en la disciplina sin zonas
     if (a.n === 5) testRows.push({ id: id(`test:${uid}:bike:first`), teamId, athleteId: uid, seasonId: sid, discipline: "bike", kind: "ftp", testDate: addDays(today, 10), status: "planned", createdBy: coachId, notes: "Primer test de FTP: aún sin zonas de ciclismo" })
@@ -602,10 +679,11 @@ export async function seedDemoMultisport(db: Db, now: Date = new Date()): Promis
   const today = now.toISOString().slice(0, 10)
   const teamId = id("team:club")
 
-  // Salida temprana: equipo sembrado y datos fechados vigentes (cubren ≥ 7 días hacia adelante)
+  // Salida temprana: equipo sembrado y datos fechados vigentes (cubren ≥ 4 semanas hacia adelante; el seed
+  // anterior llegaba solo a +2 semanas, así que también se regenera para incorporar el contenido nuevo)
   const [existing] = await db.select({ id: team.id }).from(team).where(eq(team.id, teamId))
   const [newest] = await db.select({ d: max(trainingSession.scheduledDate) }).from(trainingSession).where(eq(trainingSession.teamId, teamId))
-  if (existing && newest?.d && newest.d >= addDays(today, 7)) {
+  if (existing && newest?.d && newest.d >= addDays(today, 28)) {
     console.log("ℹ️  Seed demo multideporte: datos vigentes, nada que hacer")
     return
   }
