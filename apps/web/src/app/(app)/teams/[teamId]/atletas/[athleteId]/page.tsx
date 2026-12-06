@@ -6,7 +6,9 @@ import { useCoachGuard } from "@/lib/use-coach-guard"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, ChevronLeftIcon } from "lucide-react"
 import Link from "next/link"
-import { use, useState } from "react"
+import { useCoachPortal } from "@/lib/coach-portal"
+import { useRouter } from "next/navigation"
+import { use, useEffect, useState } from "react"
 import { SemanaTab } from "./semana-tab"
 import { ZonasTab } from "./zonas-tab"
 
@@ -27,6 +29,12 @@ export default function AtletaExpedientePage({ params }: { params: Promise<{ tea
 }
 
 function Expediente({ teamId, athleteId }: { teamId: string; athleteId: string }) {
+  const router = useRouter()
+  const portal = useCoachPortal(teamId)
+  // Coaches con el portal nuevo: el expediente vive en /coach/atletas/[athleteId]
+  useEffect(() => {
+    if (portal.active) router.replace(`/teams/${teamId}/coach/atletas/${athleteId}`)
+  }, [portal.active, router, teamId, athleteId])
   const [tab, setTab] = useState<TabKey>("semana")
   const [pickerOpen, setPickerOpen] = useState(false)
   const isCoach = useCoachGuard(teamId)
@@ -34,7 +42,7 @@ function Expediente({ teamId, athleteId }: { teamId: string; athleteId: string }
   const athletes = (members ?? []).filter((m) => m.role === "athlete" || m.selfAthlete)
   const current = athletes.find((a) => a.userId === athleteId)
 
-  if (!isCoach) return null
+  if (!isCoach || portal.loading || portal.active) return null
   return (
     <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 space-y-5">
       <div className="space-y-2">

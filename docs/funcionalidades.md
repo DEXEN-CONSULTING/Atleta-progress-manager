@@ -2,7 +2,7 @@
 
 Registro de lo que tiene el producto y en qué estado está, para no perder el rastro. Cubre la web y menciona la app móvil.
 
-> **Última revisión:** 2026-12-05.
+> **Última revisión:** 2026-12-06.
 > **Cómo mantenerlo:** cuando una función cambie de estado, muévela de sección y actualiza la fecha. Las limitadas por usuario viven en `apps/api/src/lib/features.ts` (ver [feature-flags.md](feature-flags.md)); los nombres visibles, en [terminologia-ui.md](terminologia-ui.md).
 
 ## Estados
@@ -79,7 +79,8 @@ Un solo portal para los coaches con `coach_dashboard` (el diseño viejo sale; la
 | Expediente del atleta | Cabecera única, pestañas subrayadas (Semana, Plan, Zonas, Historial), KPIs con variación y semana en tarjetas. | Por pulir | Por confirmar |
 | Biblioteca | Pestañas Entrenamientos, Planes y Ejercicios (Explorar quedó absorbido: `?tab=explorar` y las rutas viejas redirigen). Ejercicios con segmentado Catálogo, Propios y Guardados; tarjetas con portada por disciplina; menú Crear. Paginación en servidor (`routines.page`, `exercises.catalogPage`, límite + cursor). | Por pulir | Por confirmar |
 | Planificación | Temporada (equipo y atleta, timeline con carriles, banderas A/B/C, línea de hoy, diálogo Nueva temporada), Semana del equipo (matriz L–D) y Constructor de mesociclos. | Por pulir | Por confirmar |
-| Asignados, Miembros y Zonas del equipo | Reconstruidos en el diseño nuevo (Asignados en `/rutinas`, Miembros en `/equipo`). | Por pulir | Por confirmar |
+| Navegación del coach (2026-12-06) | Barra plana: Inicio, Calendario, Atletas, Biblioteca y, en Cuenta, Miembros y Ajustes (móvil: Inicio, Calendario, Atletas, Biblioteca y Más). Calendario (`/coach/calendario`) muestra por ahora la "Semana del equipo" (provisional, fase 2). Temporada (`/coach/temporada`), Asignados (`/rutinas`) y la vista de equipo de Zonas ya no tienen entrada: Temporada y Asignados siguen funcionando por URL; `/coach/zonas` redirige al directorio de Atletas. Las zonas se ven y editan en la pestaña Zonas del Expediente (la alerta de zonas viejas del equipo quedó sin mostrar en Inicio). `/atletas/[id]` antiguo redirige al Expediente nuevo. | Por pulir | Por confirmar |
+| Miembros | Reconstruido en el diseño nuevo (`/equipo`). | Por pulir | Por confirmar |
 | Modo del equipo (Ajustes) | Clásico o multideporte por equipo (`team.sport_mode`, `teams.setSportMode`); multideporte solo para usuarios con el flag `endurance`. El menú del coach se adapta al modo. | Por pulir | Por confirmar |
 | Un 429 ya no cierra la sesión | El middleware solo redirige a login con 401/403 o sesión nula; `get-session` está exento del límite de tasa y tRPC reintenta con backoff ante 429/5xx. | Por pulir | Por confirmar |
 | Datos demo multideporte | `SEED_DEMO_MULTISPORT`: "Demo Club Triatlón" (15 atletas, 12 semanas de historial, temporada, zonas, modelo ECO) y un coach vacío; idempotente y nunca en producción ([deploy.md](deploy.md)). | Disponible (testing) | Por confirmar |

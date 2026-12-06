@@ -99,7 +99,7 @@ function Matrix({ teamId, today, days, rows }: { teamId: string; today: string; 
                       {expanded ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
                     </button>
                     <span className="te-wk-name">
-                      <Link href={`/teams/${teamId}/coach/temporada/atleta/${r.athleteId}`}>{r.name}</Link>
+                      <Link href={`/teams/${teamId}/coach/atletas/${r.athleteId}`}>{r.name}</Link>
                       <span className="te-muted">{tot.count === 0 ? "Sin sesiones" : `${tot.count} ${tot.count === 1 ? "sesión" : "sesiones"}${tot.minutes > 0 ? ` · ${durationText(tot.minutes * 60)}` : ""}`}</span>
                     </span>
                   </span>

@@ -30,9 +30,9 @@ export function TemporadaView({ teamId }: { teamId: string }) {
   const params = useSearchParams()
   const tab: Tab = params.get("tab") === "semana" ? "semana" : "temporada"
   const setTab = (next: Tab) => {
+    if (next === "semana") return router.push(`/teams/${teamId}/coach/calendario`)
     const q = new URLSearchParams(params.toString())
-    if (next === "semana") q.set("tab", "semana")
-    else q.delete("tab")
+    q.delete("tab")
     const qs = q.toString()
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }

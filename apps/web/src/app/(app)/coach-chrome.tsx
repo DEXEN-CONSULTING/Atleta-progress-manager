@@ -10,8 +10,8 @@ import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import {
-  ActivityIcon, CalendarCheckIcon, CalendarRangeIcon, DumbbellIcon, EllipsisIcon, GaugeIcon, HouseIcon,
-  LibraryIcon, ListIcon, SettingsIcon, UsersIcon, XIcon,
+  ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
+  LibraryIcon, SettingsIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -20,13 +20,9 @@ import "./teams/[teamId]/coach/coach-ui.css"
 
 const ICONS: Record<CoachNavKey, ElementType> = {
   inicio: HouseIcon,
+  calendario: CalendarRangeIcon,
   atletas: ActivityIcon,
-  zonas: GaugeIcon,
-  temporada: CalendarRangeIcon,
-  asignados: CalendarCheckIcon,
   biblioteca: LibraryIcon,
-  entrenamientos: DumbbellIcon,
-  ejercicios: ListIcon,
   miembros: UsersIcon,
   ajustes: SettingsIcon,
 }
@@ -71,8 +67,8 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
         </div>
         <nav className="cu-nav-groups">
           {sections.map((s) => (
-            <div key={s.title} className="cu-nav-group">
-              <p className="cu-nav-head">{s.title}</p>
+            <div key={s.title || "principal"} className="cu-nav-group">
+              {s.title && <p className="cu-nav-head">{s.title}</p>}
               {s.items.map((item) => (
                 <NavLink key={item.key} item={item} active={item.key === active} />
               ))}

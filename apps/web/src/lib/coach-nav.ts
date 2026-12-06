@@ -1,8 +1,6 @@
 // Navegación del portal del coach (lógica pura, sin React): secciones, ítems y ítem activo por URL.
 
-export type CoachNavKey =
-  | "inicio" | "atletas" | "zonas" | "temporada" | "asignados"
-  | "biblioteca" | "entrenamientos" | "ejercicios" | "miembros" | "ajustes"
+export type CoachNavKey = "inicio" | "calendario" | "atletas" | "biblioteca" | "miembros" | "ajustes"
 
 export type CoachNavItem = { key: CoachNavKey; label: string; path: string; multisportOnly?: boolean }
 export type CoachNavSection = { title: string; items: CoachNavItem[] }
@@ -11,16 +9,10 @@ export type CoachNavSection = { title: string; items: CoachNavItem[] }
 export function coachNavSections(teamId: string, multisport: boolean): CoachNavSection[] {
   const base = `/teams/${teamId}`
   const all: CoachNavSection[] = [
-    { title: "Equipo", items: [
+    { title: "", items: [
       { key: "inicio", label: "Inicio", path: `${base}/coach` },
+      { key: "calendario", label: "Calendario", path: `${base}/coach/calendario` },
       { key: "atletas", label: "Atletas", path: `${base}/atletas` },
-      { key: "zonas", label: "Zonas", path: `${base}/coach/zonas`, multisportOnly: true },
-    ] },
-    { title: "Planificación", items: [
-      { key: "temporada", label: "Temporada", path: `${base}/coach/temporada` },
-      { key: "asignados", label: "Asignados", path: `${base}/rutinas` },
-    ] },
-    { title: "Biblioteca", items: [
       { key: "biblioteca", label: "Biblioteca", path: `${base}/coach/biblioteca` },
     ] },
     { title: "Cuenta", items: [
@@ -32,12 +24,12 @@ export function coachNavSections(teamId: string, multisport: boolean): CoachNavS
 }
 
 // Ítems de la barra inferior móvil (el resto va en "Más")
-export const MOBILE_PRIMARY: CoachNavKey[] = ["inicio", "atletas", "temporada", "biblioteca"]
+export const MOBILE_PRIMARY: CoachNavKey[] = ["inicio", "calendario", "atletas", "biblioteca"]
 
 const BY_SECTION: Record<string, CoachNavKey | undefined> = {
   plantillas: "biblioteca",
-  rutinas: "asignados",
-  sesiones: "asignados",
+  rutinas: "calendario",
+  sesiones: "calendario",
   ejercicios: "biblioteca",
   explorar: "biblioteca",
   equipo: "miembros",
@@ -49,9 +41,10 @@ const BY_SECTION: Record<string, CoachNavKey | undefined> = {
 const BY_COACH_SECTION = new Map<string, CoachNavKey>(Object.entries({
   inicio: "inicio",
   atletas: "atletas",
-  zonas: "zonas",
-  temporada: "temporada",
-  aplicar: "temporada",
+  zonas: "atletas",
+  calendario: "calendario",
+  temporada: "calendario",
+  aplicar: "calendario",
   biblioteca: "biblioteca",
   constructor: "biblioteca",
   ajustes: "ajustes",
