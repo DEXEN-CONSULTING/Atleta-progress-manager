@@ -5,7 +5,7 @@
 
 import { addDays, mondayOf } from "@/lib/week"
 import { DISCIPLINE_COLORS } from "@/lib/endurance-format"
-import { isDate, weekDays, type CalDiscipline, type CalSession, type CalStatus } from "./logic"
+import { DISCIPLINE_NAME, dayTitle, isDate, weekDays, weekLabel, type CalAthlete, type CalDiscipline, type CalSession, type CalStatus } from "./logic"
 
 // ---------- Tipos de la API ----------
 
@@ -374,4 +374,211 @@ export function daySummaryText(sum: DaySummary): string {
   return `${sum.count} ${sum.count === 1 ? "entrenamiento" : "entrenamientos"}, ${sum.done} ${sum.done === 1 ? "hecho" : "hechos"}`
 }
 
+
+// ---------- Ventana de la línea de tiempo (carga por bloques de semanas) ----------
+
+/** Semanas por consulta de `athleteTimeline` (la API admite hasta 54). */
+export const CHUNK_WEEKS = 26
+const WEEK_MS = 7 * 86_400_000
+const EPOCH_MONDAY = "1970-01-05"
+
+/** Índice absoluto de una semana (lunes); consecutivo entre semanas. */
+export const weekIndex = (week: string): number => Math.round((Date.parse(`${week}T00:00:00Z`) - Date.parse(`${EPOCH_MONDAY}T00:00:00Z`)) / WEEK_MS)
+export const weekFromIndex = (i: number): string => addDays(EPOCH_MONDAY, i * 7)
+/** Bloque (de `CHUNK_WEEKS` semanas, alineado a una rejilla fija) al que pertenece una semana. */
+export const chunkOf = (week: string): number => Math.floor(weekIndex(week) / CHUNK_WEEKS)
+export const chunkRange = (c: number): { from: string; to: string } => ({ from: weekFromIndex(c * CHUNK_WEEKS), to: addDays(weekFromIndex(c * CHUNK_WEEKS + CHUNK_WEEKS - 1), 6) })
+
+export type ChunkWindow = { lo: number; hi: number }
+export const MAX_CHUNKS = 8
+
+/** Ventana de bloques cargados que incluye la semana: se conserva si ya la cubre, se amplía si queda cerca, se reinicia si salta lejos. */
+export function windowFor(prev: ChunkWindow | null, week: string): ChunkWindow {
+  const c = chunkOf(week)
+  if (!prev) return { lo: c - 1, hi: c + 1 }
+  if (c >= prev.lo && c <= prev.hi) return prev
+  if (c < prev.lo - 2 || c > prev.hi + 2) return { lo: c - 1, hi: c + 1 }
+  const next = { lo: Math.min(prev.lo, c - 1), hi: Math.max(prev.hi, c + 1) }
+  return next.hi - next.lo + 1 > MAX_CHUNKS ? { lo: c - 1, hi: c + 1 } : next
+}
+
+/** Un bloque más hacia atrás (-1) o adelante (1); sin cambio si ya hay `MAX_CHUNKS`. */
+export function extendWindow(w: ChunkWindow, dir: -1 | 1): ChunkWindow {
+  if (w.hi - w.lo + 1 >= MAX_CHUNKS) return w
+  return dir === -1 ? { lo: w.lo - 1, hi: w.hi } : { lo: w.lo, hi: w.hi + 1 }
+}
+
+export const windowChunks = (w: ChunkWindow): number[] => Array.from({ length: w.hi - w.lo + 1 }, (_, i) => w.lo + i)
+export const windowWeeks = (w: ChunkWindow): string[] => weekRange(chunkRange(w.lo).from, chunkRange(w.hi).to)
+
+/** Une las temporadas de varias consultas sin repetir (gana la primera). */
+export function mergeSeasons(lists: readonly (readonly ZoomSeason[])[]): ZoomSeason[] {
+  const seen = new Map<string, ZoomSeason>()
+  for (const l of lists) for (const s of l) if (!seen.has(s.id)) seen.set(s.id, s)
+  return [...seen.values()]
+}
+
+// ---------- Bloque del nivel meso ----------
+
+export const LOOSE_BLOCK_WEEKS = 4
+export const MAX_BLOCK_WEEKS = 12
+
+export type MesoBlock = {
+  key: string
+  label: string
+  phase: PhaseKind | null
+  /** `true` si no es un mesociclo (semanas sueltas o solo fase): las semanas se rotulan por fecha. */
+  loose: boolean
+  weeks: string[]
+}
+
+/**
+ * Semanas del nivel `meso` para una semana: el mesociclo que la contiene (máx. 12 semanas, centradas si es más largo) o,
+ * fuera de un mesociclo, un bloque estable de 4 semanas (rotulado con la fase o "Sin temporada").
+ */
+export function mesoBlock(week: string, seasons: readonly ZoomSeason[]): MesoBlock {
+  const info = weekSeasonInfo(week, seasons)
+  const season = seasons.find((s) => s.id === info.seasonId)
+  const meso = info.mesocycle ? season?.mesocycles.find((m) => m.assignmentId === info.mesocycle!.assignmentId) : undefined
+  if (meso) {
+    let weeks = weekRange(meso.startDate, meso.endDate)
+    if (weeks.length > MAX_BLOCK_WEEKS) {
+      const at = Math.max(0, Math.min(weeks.indexOf(week), weeks.length - 1))
+      const start = Math.max(0, Math.min(at - Math.floor(MAX_BLOCK_WEEKS / 2), weeks.length - MAX_BLOCK_WEEKS))
+      weeks = weeks.slice(start, start + MAX_BLOCK_WEEKS)
+    }
+    return { key: `m:${meso.assignmentId}`, label: meso.name, phase: info.phase ?? meso.phase, loose: false, weeks }
+  }
+  const idx = weekIndex(week)
+  const start = idx - (((idx % LOOSE_BLOCK_WEEKS) + LOOSE_BLOCK_WEEKS) % LOOSE_BLOCK_WEEKS)
+  const weeks = Array.from({ length: LOOSE_BLOCK_WEEKS }, (_, i) => weekFromIndex(start + i))
+  return { key: `l:${start}`, label: info.phase ? PHASE_LABEL[info.phase] : "Sin temporada", phase: info.phase, loose: true, weeks }
+}
+
+/** Como `stepState`, pero en `meso` salta al bloque vecino (mesociclo o bloque de 4 semanas), siempre disponible. */
+export function stepStateIn(s: ZoomState, dir: -1 | 1, seasons: readonly ZoomSeason[]): ZoomState {
+  if (s.level !== "meso") return stepState(s, dir)
+  const b = mesoBlock(s.week, seasons)
+  const edge = dir === 1 ? addWeeks(b.weeks[b.weeks.length - 1]!, 1) : addWeeks(b.weeks[0]!, -1)
+  return { ...s, week: mesoBlock(edge, seasons).weeks[0]! }
+}
+
+export type Crumb = { level: ZoomLevel; label: string; current: boolean }
+const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] as const
+/** "Jue 12" */
+export const dayShort = (date: string): string => `${DAY_SHORT[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]} ${Number(date.slice(8, 10))}`
+export const weekdayShort = (i: number): string => DAY_SHORT[i] ?? ""
+
+/** Ruta del nivel: "Construcción › Semana 3 › Jue 12" (semanas sueltas: por fecha). */
+export function crumbs(s: ZoomState, seasons: readonly ZoomSeason[]): Crumb[] {
+  const b = mesoBlock(s.week, seasons)
+  const out: Crumb[] = [{ level: "meso", label: b.label, current: s.level === "meso" }]
+  if (s.level !== "meso") out.push({ level: "semana", label: b.loose ? weekLabel(s.week) : `Semana ${b.weeks.indexOf(s.week) + 1}`, current: s.level === "semana" })
+  if (s.level === "dia" && s.day) out.push({ level: "dia", label: dayShort(s.day), current: true })
+  return out
+}
+
+// ---------- Movimiento ----------
+
+const LEVEL_RANK: Record<ZoomLevel, number> = { meso: 0, semana: 1, dia: 2 }
+/** Dirección del deslizamiento: 1 si se acerca o avanza (entra por la derecha), -1 si se aleja o retrocede. */
+export function slideDir(prev: ZoomState | null, next: ZoomState): 1 | -1 {
+  if (!prev) return 1
+  if (LEVEL_RANK[next.level] !== LEVEL_RANK[prev.level]) return LEVEL_RANK[next.level] > LEVEL_RANK[prev.level] ? 1 : -1
+  const at = (x: ZoomState) => x.day ?? x.week
+  return at(next) >= at(prev) ? 1 : -1
+}
+
+/** Atleta anterior/siguiente con vuelta al otro extremo; null si no hay a dónde ir. */
+export function siblingAthlete(athletes: readonly CalAthlete[], id: string | null, dir: -1 | 1): string | null {
+  if (athletes.length < 2) return null
+  const i = athletes.findIndex((a) => a.athleteId === id)
+  return athletes[(i === -1 ? (dir === 1 ? 0 : athletes.length - 1) : (i + dir + athletes.length) % athletes.length)]!.athleteId
+}
+
+/** Atleta efectivo: el de la URL si existe en el equipo; si no, el primero. */
+export const effectiveAthlete = (athletes: readonly CalAthlete[], id: string | null): string | null =>
+  athletes.find((a) => a.athleteId === id)?.athleteId ?? athletes[0]?.athleteId ?? null
+
+export const initials = (name: string): string => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?"
+
+// ---------- Anillos de semana y día ----------
+
+/** Fracciones 0..1 del anillo doble de una semana: exterior = cumplimiento, interior = volumen hecho / planificado. */
+export function ringFractions(w: { pct: number | null; plannedMinutes: number | null; doneMinutes: number | null; planned: number; completed: number }): { outer: number; inner: number } {
+  const outer = w.pct === null ? 0 : Math.min(1, Math.max(0, w.pct / 100))
+  const inner = w.plannedMinutes ? Math.min(1, (w.doneMinutes ?? 0) / w.plannedMinutes) : w.planned > 0 ? Math.min(1, w.completed / w.planned) : 0
+  return { outer, inner }
+}
+
+/** Texto accesible de un día: "jueves 12 dic, hoy. 2 entrenamientos: 1 hecha, 1 pendiente. RPE 7. Con comentario". */
+export function dayAriaLabel(date: string, sessions: readonly ZoomSession[], today: string): string {
+  const list = daySessions(sessions, date)
+  const parts: string[] = [dayTitle(date) + (date === today ? ", hoy" : "")]
+  if (list.length === 0) return `${parts[0]}. Sin entrenamientos, agregar`
+  const count: Partial<Record<SegmentFill, number>> = {}
+  for (const x of list) { const f = segmentFill(x); count[f] = (count[f] ?? 0) + 1 }
+  const detail = (Object.keys(count) as SegmentFill[]).map((f) => `${count[f]} ${SEGMENT_STATUS_TEXT[f].toLowerCase()}`).join(", ")
+  parts.push(`${list.length} ${list.length === 1 ? "entrenamiento" : "entrenamientos"}: ${detail}`)
+  const sum = daySummary(sessions, date, today)
+  if (sum.rpe) parts.push(`RPE ${sum.rpe}`)
+  if (sum.hasComment) parts.push("Con comentario")
+  return parts.join(". ")
+}
+
+const KIND_RANK: Record<string, number> = { warmup: 0, main: 1, recovery: 2 }
+export const KIND_LABEL: Record<string, string> = { warmup: "Calentamiento", main: "Principal", recovery: "Recuperación" }
+/** Orden del día: calentamiento → principal → recuperación (sin tipo = principal), luego posición y hora. */
+export function orderDaySessions<T extends Pick<ZoomSession, "kind" | "position" | "scheduledTime">>(list: readonly T[]): T[] {
+  const rank = (s: T) => KIND_RANK[s.kind ?? "main"] ?? 1
+  const time = (s: T) => s.scheduledTime ?? "99:99"
+  return [...list].sort((a, b) => rank(a) - rank(b) || a.position - b.position || (time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : 0))
+}
+
+/** Etiqueta accesible de una sesión del día (como `sessionLabel` del equipo, con "a medias"). */
+export function zoomSessionLabel(s: ZoomSession, athleteName: string): string {
+  return [DISCIPLINE_NAME[s.discipline], athleteName, dayTitle(s.date), s.scheduledTime ? `a las ${s.scheduledTime}` : "", SEGMENT_STATUS_TEXT[segmentFill(s)]].filter(Boolean).join(", ")
+}
+
+/** Sesión de la API → fila del calendario del equipo (para reutilizar cajón y diálogos). */
+export const toCalSession = (s: ZoomSession, athleteId: string): CalSession => ({ ...s, athleteId })
+
+// ---------- Cambios optimistas sobre `athleteRange` ----------
+
+export type RangeData = { from: string; to: string; today: string; sessions: ZoomSession[] }
+
+/** Mueve una sesión: fuera del rango desaparece; dentro, se agrega al final del día con el estado recalculado. */
+export function rangeMove(data: RangeData, source: readonly ZoomSession[], id: string, date: string, time: string | null | undefined): RangeData {
+  const rest = data.sessions.filter((s) => s.id !== id)
+  if (date < data.from || date > data.to) return { ...data, sessions: rest }
+  const moved = source.filter((s) => s.id === id).map((s): ZoomSession => ({
+    ...s, date, scheduledTime: time === undefined ? s.scheduledTime : time,
+    status: s.status === "pending" || s.status === "missed" ? (date < data.today ? "missed" : "pending") : s.status,
+    position: Math.max(-1, ...rest.filter((x) => x.date === date).map((x) => x.position)) + 1,
+  }))
+  const t = (x: ZoomSession) => x.scheduledTime ?? "99:99"
+  const sessions = [...rest, ...moved].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.position !== b.position ? a.position - b.position : t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0))
+  return { ...data, sessions }
+}
+
+export const rangeRemove = (data: RangeData, id: string): RangeData => ({ ...data, sessions: data.sessions.filter((s) => s.id !== id) })
+
+/** Parámetro `vista=equipo` del selector de modo: se agrega a un query string del calendario del equipo. */
+export const withEquipo = (query: string): string => (query ? `${query}&vista=equipo` : "?vista=equipo")
+
 export type { CalStatus }
+
+/** 80 → "1 h 20 min"; 45 → "45 min"; 120 → "2 h"; 0 → "". */
+export function formatMinutes(total: number): string {
+  const m = Math.round(total)
+  if (m <= 0) return ""
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  return h === 0 ? `${r} min` : r === 0 ? `${h} h` : `${h} h ${r} min`
+}
+
+const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] as const
+/** "30 nov" */
+export const shortDate = (date: string): string => `${Number(date.slice(8, 10))} ${MONTHS_SHORT[Number(date.slice(5, 7)) - 1]}`
+/** Rango de un conjunto de semanas: "30 nov – 3 ene" (del lunes de la primera al domingo de la última). */
+export const blockRange = (weeks: readonly string[]): string => (weeks.length === 0 ? "" : `${shortDate(weeks[0]!)} – ${shortDate(addDays(weeks[weeks.length - 1]!, 6))}`)

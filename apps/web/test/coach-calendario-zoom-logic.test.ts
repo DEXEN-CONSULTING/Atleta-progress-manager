@@ -1,12 +1,21 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
+  chunkOf, chunkRange, crumbs, formatMinutes, dayAriaLabel, effectiveAthlete, extendWindow, mergeSeasons, mesoBlock, orderDaySessions, rangeMove, rangeRemove, ringFractions, siblingAthlete,
+  slideDir, stepStateIn, weekFromIndex, weekIndex, windowFor, windowWeeks, withEquipo,
   arcPath, bandOf, complianceTone, daySummary, parseZoomState, ringSegments, segmentFill, sessionStats, siblingDay, siblingMeso, siblingWeek, stepState,
   timelineBands, timelineBars, timelineRange, topFlag, weekCompliance, weekRange, weekSeasonInfo, withLevel, zoomQuery,
   type TimelineWeek, type ZoomSeason, type ZoomSession,
 } from "../src/app/(app)/teams/[teamId]/coach/calendario/zoom-logic"
 
+import { addDays as addDaysStr } from "../src/lib/week"
+
 const TODAY = "2026-12-03" // jueves
+const season = (o: Partial<ZoomSeason> = {}): ZoomSeason => ({
+  id: "se1", name: "2027", startDate: "2026-12-01", endDate: "2027-03-31", status: "active",
+  phases: [{ id: "p1", kind: "base", startDate: "2026-12-01", endDate: "2026-12-31" }],
+  events: [], mesocycles: [{ assignmentId: "m1", planId: "pl1", name: "Base 1", startDate: "2026-12-07", endDate: "2027-01-03", phase: "base" }], ...o,
+})
 let n = 0
 const s = (o: Partial<ZoomSession>): ZoomSession => ({
   id: `s${++n}`, date: "2026-12-01", scheduledTime: null, discipline: "strength", routineId: "r", routineName: "Fuerza", category: "training", kind: "main",
@@ -155,5 +164,118 @@ describe("temporadas → semanas", () => {
     assert.equal(siblingMeso("2026-12-14", bands, -1), null)
     assert.equal(siblingMeso("2026-11-23", bands, 1), "2026-12-07") // desde una semana suelta: el más cercano
     assert.equal(stepState({ athleteId: "a", level: "meso", week: "2026-12-14", day: null }, 1, bands).week, "2027-01-04")
+  })
+})
+
+describe("ventana de la línea de tiempo", () => {
+  it("índices de semana y bloques alineados", () => {
+    assert.equal(weekIndex(weekFromIndex(2900)), 2900)
+    assert.equal(weekIndex("2026-12-07") - weekIndex("2026-11-30"), 1)
+    const c = chunkOf("2026-11-30")
+    const r = chunkRange(c)
+    assert.ok(r.from <= "2026-11-30" && "2026-11-30" <= r.to)
+    assert.equal(chunkRange(c + 1).from, addDaysStr(r.to, 1))
+  })
+  it("windowFor conserva, amplía o reinicia; extendWindow respeta el máximo", () => {
+    const c = chunkOf("2026-11-30")
+    const w = windowFor(null, "2026-11-30")
+    assert.deepEqual(w, { lo: c - 1, hi: c + 1 })
+    assert.equal(windowFor(w, "2026-11-30"), w)
+    assert.deepEqual(windowFor(w, chunkRange(c + 2).from), { lo: c - 1, hi: c + 3 })
+    assert.deepEqual(windowFor(w, "2030-01-07"), { lo: chunkOf("2030-01-07") - 1, hi: chunkOf("2030-01-07") + 1 })
+    assert.deepEqual(extendWindow(w, -1), { lo: c - 2, hi: c + 1 })
+    assert.equal(windowWeeks(w).length, 78)
+    let big = w
+    for (let i = 0; i < 20; i++) big = extendWindow(big, 1)
+    assert.equal(big.hi - big.lo + 1, 8)
+  })
+  it("mergeSeasons no repite", () => {
+    const a = season()
+    assert.equal(mergeSeasons([[a], [{ ...a, name: "otra" }]]).length, 1)
+    assert.equal(mergeSeasons([[a], [{ ...a, id: "x" }]])[0]!.name, a.name)
+  })
+})
+
+describe("bloque del nivel meso y ruta", () => {
+  it("dentro de un mesociclo: sus semanas y ruta por número", () => {
+    const seasons = [season()]
+    const b = mesoBlock("2026-12-14", seasons)
+    assert.equal(b.loose, false)
+    assert.deepEqual(b.weeks, ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"])
+    assert.equal(b.label, "Base 1")
+    const st = { athleteId: null, level: "dia" as const, week: "2026-12-14", day: "2026-12-17" }
+    assert.deepEqual(crumbs(st, seasons).map((c) => c.label), ["Base 1", "Semana 2", "Jue 17"])
+    assert.deepEqual(crumbs({ ...st, level: "meso", day: null }, seasons).map((c) => c.current), [true])
+  })
+  it("fuera de temporada: bloque suelto de 4 semanas, estable y con vecinos", () => {
+    const b = mesoBlock("2027-03-01", [])
+    assert.equal(b.label, "Sin temporada")
+    assert.equal(b.weeks.length, 4)
+    assert.ok(b.weeks.includes("2027-03-01"))
+    for (const w of b.weeks) assert.equal(mesoBlock(w, []).key, b.key)
+    const st = { athleteId: null, level: "meso" as const, week: "2027-03-01", day: null }
+    const next = stepStateIn(st, 1, [])
+    assert.equal(next.week, addDaysStr(b.weeks[3]!, 7))
+    assert.equal(stepStateIn(next, -1, []).week, b.weeks[0])
+    assert.equal(crumbs({ ...st, level: "semana" }, []).at(-1)!.label, "1 – 7 mar")
+  })
+  it("mesociclo largo se recorta a 12 semanas alrededor de la seleccionada", () => {
+    const long = season({ startDate: "2026-01-01", endDate: "2026-12-31", mesocycles: [{ assignmentId: "L", planId: "p", name: "Largo", startDate: "2026-01-05", endDate: "2026-12-27", phase: null }], phases: [] })
+    const b = mesoBlock("2026-06-15", [long])
+    assert.equal(b.weeks.length, 12)
+    assert.ok(b.weeks.includes("2026-06-15"))
+  })
+})
+
+describe("movimiento y atletas", () => {
+  it("slideDir: acercar o avanzar = 1; alejar o retroceder = -1", () => {
+    const a = { athleteId: null, level: "semana" as const, week: "2026-11-30", day: null }
+    assert.equal(slideDir(null, a), 1)
+    assert.equal(slideDir(a, { ...a, level: "dia", day: "2026-12-01" }), 1)
+    assert.equal(slideDir({ ...a, level: "dia", day: "2026-12-01" }, a), -1)
+    assert.equal(slideDir(a, { ...a, week: "2026-12-07" }), 1)
+    assert.equal(slideDir(a, { ...a, week: "2026-11-23" }), -1)
+  })
+  it("siblingAthlete da la vuelta; effectiveAthlete cae al primero", () => {
+    const list = [{ athleteId: "a", name: "A" }, { athleteId: "b", name: "B" }, { athleteId: "c", name: "C" }]
+    assert.equal(siblingAthlete(list, "c", 1), "a")
+    assert.equal(siblingAthlete(list, "a", -1), "c")
+    assert.equal(siblingAthlete(list.slice(0, 1), "a", 1), null)
+    assert.equal(effectiveAthlete(list, "zzz"), "a")
+    assert.equal(effectiveAthlete(list, "b"), "b")
+    assert.equal(effectiveAthlete([], null), null)
+  })
+})
+
+describe("anillo, orden y etiquetas del día", () => {
+  it("ringFractions: minutos si hay, si no conteo", () => {
+    assert.deepEqual(ringFractions({ pct: 50, plannedMinutes: 200, doneMinutes: 100, planned: 4, completed: 1 }), { outer: 0.5, inner: 0.5 })
+    assert.deepEqual(ringFractions({ pct: null, plannedMinutes: null, doneMinutes: null, planned: 4, completed: 1 }), { outer: 0, inner: 0.25 })
+    assert.deepEqual(ringFractions({ pct: 100, plannedMinutes: 60, doneMinutes: 90, planned: 1, completed: 1 }), { outer: 1, inner: 1 })
+  })
+  it("orderDaySessions: calentamiento → principal → recuperación", () => {
+    const list = [s({ kind: "recovery", position: 0 }), s({ kind: "main", position: 1 }), s({ kind: "warmup", position: 2 }), s({ kind: null, position: 0, scheduledTime: "08:00" })]
+    assert.deepEqual(orderDaySessions(list).map((x) => x.kind), ["warmup", null, "main", "recovery"])
+  })
+  it("formatMinutes", () => {
+    assert.deepEqual([80, 45, 120, 0, 59.6].map(formatMinutes), ["1 h 20 min", "45 min", "2 h", "", "1 h"])
+  })
+  it("dayAriaLabel", () => {
+    assert.equal(dayAriaLabel("2026-12-08", [], TODAY), "martes 8 dic. Sin entrenamientos, agregar")
+    const l = dayAriaLabel(TODAY, [s({ date: TODAY, status: "completed", rpe: 7, hasComment: true }), s({ date: TODAY, partial: true })], TODAY)
+    assert.equal(l, "jueves 3 dic, hoy. 2 entrenamientos: 1 hecha, 1 a medias. RPE 7. Con comentario")
+  })
+  it("rangeMove / rangeRemove", () => {
+    const a = s({ id: "m1", date: "2026-12-01", position: 0 })
+    const data = { from: "2026-11-30", to: "2026-12-06", today: TODAY, sessions: [a, s({ id: "m2", date: "2026-12-05", position: 0 })] }
+    const moved = rangeMove(data, data.sessions, "m1", "2026-12-05", "09:00")
+    assert.deepEqual(moved.sessions.map((x) => [x.id, x.date, x.position, x.scheduledTime]), [["m2", "2026-12-05", 0, null], ["m1", "2026-12-05", 1, "09:00"]])
+    assert.equal(moved.sessions[1]!.status, "pending")
+    assert.equal(rangeMove(data, data.sessions, "m1", "2026-12-20", undefined).sessions.length, 1)
+    assert.equal(rangeMove(data, data.sessions, "m1", "2026-12-05", undefined).sessions[1]!.scheduledTime, null)
+    assert.equal(rangeMove(data, data.sessions, "m1", "2026-12-02", undefined).sessions[0]!.status, "missed")
+    assert.equal(rangeRemove(data, "m2").sessions.length, 1)
+    assert.equal(withEquipo(""), "?vista=equipo")
+    assert.equal(withEquipo("?semana=2026-12-07"), "?semana=2026-12-07&vista=equipo")
   })
 })
