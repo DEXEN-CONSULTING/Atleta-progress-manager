@@ -3,6 +3,7 @@
 // Calendario por atleta ("Atleta"): línea de tiempo continua arriba y, debajo, tres niveles con deslizamiento:
 // mesociclo → semana → día. Estado en la URL (?atleta=&nivel=&semana=&dia=): cambiar de atleta conserva nivel y fecha.
 // Datos: `sessions.athleteRange` (una consulta por semana) y `sessions.athleteTimeline` (bloques de 26 semanas).
+// Sin temporada la vista funciona igual: las semanas fuera de una temporada se ven sin fases.
 
 import { Button, Card, Skeleton } from "@/components/coach-ui"
 import { mondayOf } from "@/lib/week"
