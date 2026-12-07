@@ -135,7 +135,9 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   const span = state.level === "meso" ? Math.max(1, inWin.length) : 1
   const path = crumbs(state, timeline.seasons)
 
-  const { sentinels, compact } = useCompactHeader()
+  // Por ahora solo la vista minimalista (siempre compacta); useCompactHeader queda para volver a alternar al hacer scroll
+  const { sentinels } = useCompactHeader()
+  const compact = true
   const top = (
     <div className="zm-top">
       <Link href={teamHref(state.week === mondayOf(today) ? null : state.week)} className="zm-back" title="Volver al calendario del equipo">
