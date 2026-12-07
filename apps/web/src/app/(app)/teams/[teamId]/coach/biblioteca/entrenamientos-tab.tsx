@@ -17,7 +17,7 @@ import { coverGradient, type Discipline, type Kind, type Scope } from "./logic"
 export type SessionFilters = { query: string; scope: Scope; disciplines: Discipline[]; kinds: Kind[] }
 export type SessionView = "grid" | "list"
 
-const sc = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+const sc = (s: string) => s.charAt(0).toUpperCase() + (s === s.toUpperCase() ? s.slice(1).toLowerCase() : s.slice(1))
 
 function DisciplineIcon({ d }: { d: string }) {
   // Iconos simples en SVG (sin dependencias): nadar, bici, correr, pesa
