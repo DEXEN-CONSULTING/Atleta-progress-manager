@@ -18,13 +18,15 @@ import {
   calQuery, canMove, cellSessions, DAY_LETTERS, DISCIPLINE_NAME, dayColumns, dayTitle, localToday, parseCalState, rowSize, sessionLabel, STATUS_TEXT, timeText, visibleAthletes, weekDays, weekLabel,
   type CalAthlete, type CalData, type CalSession, type CalState,
 } from "./logic"
-import { Dialog } from "./modal"
+import { ActionDialog, type Dlg } from "./action-dialog"
 import { SessionDrawer } from "./session-drawer"
+import { athleteCalendarHref } from "./zoom-logic"
 import { markOf } from "./session-bits"
 import { useCalendarActions } from "./use-actions"
+import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
 import "./calendario.css"
 
-type Dlg = { kind: "move" | "duplicate" | "delete"; session: CalSession }
+const MAX_CHIPS = 3
 type Toast = { text: string; error: boolean }
 
 export function CalendarioView({ teamId }: { teamId: string }) {
@@ -67,6 +69,11 @@ export function CalendarioView({ teamId }: { teamId: string }) {
     toastTimer.current = setTimeout(() => setToast(null), error ? 7000 : 4000)
   }, [])
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+
+  // Casi en vivo: sondeo de cambios externos + halo en lo nuevo (no en lo causado por una acción propia)
+  useLiveCalendar(teamId, { from: state.from, to })
+  const haloItems = useMemo(() => (data && !q.isPlaceholderData ? data.sessions.map((s) => ({ id: s.id, date: s.date, sig: haloSig(s) })) : undefined), [data, q.isPlaceholderData])
+  useChangeHalo(`${teamId}|${state.from}`, haloItems, say)
 
   // Esc contrae el día enfocado (si no hay cajón ni diálogo, que cierran con su propio Esc)
   const modalOpen = detail !== null || assign !== null || dlg !== null
@@ -151,8 +158,13 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                 return (
                   <div key={a.athleteId} className="cal-row" role="row">
                     <div className="cal-ath" role="rowheader">
-                      <Link href={`/teams/${teamId}/coach/atletas/${a.athleteId}`} className="cal-ath-name cal-clip">{a.name}</Link>
-                      <span className="cal-ath-sub cal-muted">{mine.length === 0 ? "Sin sesiones" : `${mine.length} ${mine.length === 1 ? "sesión" : "sesiones"}`}</span>
+                      <Link href={athleteCalendarHref(teamId, a.athleteId, state.from, today)} className="cal-ath-link" aria-label={`Ver el calendario de ${a.name}`}>
+                        <span className="cal-ath-text">
+                          <span className="cal-ath-name cal-clip">{a.name}</span>
+                          <span className="cal-ath-sub cal-muted">{mine.length === 0 ? "Sin sesiones" : `${mine.length} ${mine.length === 1 ? "sesión" : "sesiones"}`}</span>
+                        </span>
+                        <ChevronRightIcon className="cal-ath-arrow" aria-hidden />
+                      </Link>
                     </div>
                     {days.map((d) => {
                       const list = cellSessions(data.sessions, a.athleteId, d)
@@ -164,9 +176,12 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                           onDragOver={droppable ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== key) setOver(key) } : undefined}
                           onDragLeave={() => { if (over === key) setOver(null) }}
                           onDrop={droppable ? (e) => { e.preventDefault(); onDrop(a.athleteId, d) } : undefined}>
-                          {list.map((s) => focused
+                          {(focused ? list : list.slice(0, MAX_CHIPS - (list.length > MAX_CHIPS ? 1 : 0))).map((s) => focused
                             ? <DayCard key={`${s.id}-${s.athleteId}`} s={s} onView={() => setDetail(s)} onMove={() => setDlg({ kind: "move", session: s })} onDuplicate={() => setDlg({ kind: "duplicate", session: s })} onDelete={() => setDlg({ kind: "delete", session: s })} onDrag={setDrag} dragging={drag?.id === s.id} />
                             : <Strip key={`${s.id}-${s.athleteId}`} s={s} name={a.name} size={size} onOpen={() => setDetail(s)} onDrag={setDrag} dragging={drag?.id === s.id} />)}
+                          {!focused && list.length > MAX_CHIPS && (
+                            <button type="button" className="cal-more" aria-label={`Ver las ${list.length} sesiones de ${a.name} el ${dayTitle(d)}`} onClick={() => go({ day: d })}>+{list.length - (MAX_CHIPS - 1)}</button>
+                          )}
                           {list.length === 0 ? (
                             <button type="button" className="cal-add" aria-label={`Asignar a ${a.name} el ${dayTitle(d)}`} onClick={() => setAssign({ date: d, athleteIds: [a.athleteId], multi: false })}><PlusIcon aria-hidden /></button>
                           ) : focused ? (
@@ -214,16 +229,15 @@ export function CalendarioView({ teamId }: { teamId: string }) {
 }
 
 function Strip({ s, name, size, onOpen, onDrag, dragging }: { s: CalSession; name: string; size: string; onOpen: () => void; onDrag: (s: CalSession | null) => void; dragging: boolean }) {
-  const rich = size === "xl" || size === "lg"
+  const rich = true
   const draggable = canMove(s)
   return (
-    <div role="button" tabIndex={0} className={`cal-strip cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} aria-label={sessionLabel(s, name)} title={`${s.routineName ?? DISCIPLINE_NAME[s.discipline]} · ${STATUS_TEXT[s.status]}`}
+    <div role="button" tabIndex={0} data-sid={s.id} className={`cal-strip cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} aria-label={sessionLabel(s, name)} title={`${s.routineName ?? DISCIPLINE_NAME[s.discipline]} · ${STATUS_TEXT[s.status]}`}
       data-dragging={dragging} draggable={draggable} onDragStart={draggable ? (e) => { e.dataTransfer.setData("text/plain", s.id); e.dataTransfer.effectAllowed = "move"; onDrag(s) } : undefined} onDragEnd={() => onDrag(null)} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen() } }}>
       {rich && (
         <span className="cal-strip-body">
-          <span className="cal-strip-top"><span className="cal-clip">{DISCIPLINE_NAME[s.discipline]}</span><StatusGlyph status={s.status} /></span>
-          {s.scheduledTime && <span className="cal-strip-sub">{s.scheduledTime}</span>}
-          {size === "xl" && s.routineName && <span className="cal-strip-sub cal-clip">{s.routineName}</span>}
+          <span className="cal-strip-top"><span className="cal-clip">{s.routineName ?? DISCIPLINE_NAME[s.discipline]}</span><StatusGlyph status={s.status} /></span>
+          {size === "xl" && s.scheduledTime && <span className="cal-strip-sub">{s.scheduledTime}</span>}
         </span>
       )}
     </div>
@@ -237,7 +251,7 @@ function StatusGlyph({ status }: { status: CalSession["status"] }) {
 function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }: { s: CalSession; onView: () => void; onMove: () => void; onDuplicate: () => void; onDelete: () => void; onDrag: (s: CalSession | null) => void; dragging: boolean }) {
   const movable = canMove(s)
   return (
-    <article className={`cal-card cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-dragging={dragging} draggable={movable}
+    <article data-sid={s.id} className={`cal-card cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-dragging={dragging} draggable={movable}
       onDragStart={movable ? (e) => { e.dataTransfer.setData("text/plain", s.id); e.dataTransfer.effectAllowed = "move"; onDrag(s) } : undefined} onDragEnd={() => onDrag(null)}>
       <h3 className="cal-card-title cal-clip">{s.routineName ?? DISCIPLINE_NAME[s.discipline]}</h3>
       <p className="cal-card-meta">{[DISCIPLINE_NAME[s.discipline], timeText(s.scheduledTime)].filter(Boolean).join(" · ")}</p>
@@ -249,41 +263,6 @@ function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }:
         <button type="button" className="cal-act cal-act-danger" disabled={s.status === "completed"} title={s.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={onDelete}><Trash2Icon aria-hidden />Eliminar</button>
       </div>
     </article>
-  )
-}
-
-function ActionDialog({ dlg, athleteName, onClose, onConfirm }: { dlg: Dlg; athleteName: string; onClose: () => void; onConfirm: (date: string, time: string | null) => Promise<void> }) {
-  const s = dlg.session
-  const [date, setDate] = useState(dlg.kind === "duplicate" ? addDays(s.date, 7) : s.date)
-  const [time, setTime] = useState(s.scheduledTime ?? "")
-  const [busy, setBusy] = useState(false)
-  const name = s.routineName ?? DISCIPLINE_NAME[s.discipline]
-  const shared = s.athleteCount > 1
-  const submit = async () => { setBusy(true); await onConfirm(date, time || null) }
-  const titles = { move: "Mover sesión", duplicate: "Duplicar sesión", delete: "Eliminar sesión" } as const
-
-  return (
-    <Dialog title={titles[dlg.kind]} onClose={onClose}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          {dlg.kind === "delete"
-            ? <Button className="cal-danger-solid" disabled={busy} onClick={() => void submit()}>Eliminar</Button>
-            : <Button disabled={busy || !date || (dlg.kind === "move" && date === s.date && time === (s.scheduledTime ?? ""))} onClick={() => void submit()}>{dlg.kind === "move" ? "Mover" : "Duplicar"}</Button>}
-        </>
-      }>
-      <p><b>{name}</b> · {athleteName} · {dayTitle(s.date)}</p>
-      {dlg.kind === "delete" ? (
-        <p className="cal-muted">{shared ? `Esta sesión también está asignada a ${s.athleteCount - 1} ${s.athleteCount === 2 ? "atleta más" : "atletas más"}: se eliminará para todos. ` : ""}Esta acción no se puede deshacer.</p>
-      ) : (
-        <>
-          <label className="cal-field"><span className="cal-h3">{dlg.kind === "move" ? "Nueva fecha" : "Fecha de la copia"}</span><input data-autofocus type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="cal-field"><span className="cal-h3">Hora <span className="cal-muted">(opcional)</span></span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-          {dlg.kind === "move" && shared && <p className="cal-note">Se moverá también para los otros {s.athleteCount - 1} {s.athleteCount === 2 ? "atleta" : "atletas"} de la sesión.</p>}
-          {dlg.kind === "duplicate" && <p className="cal-muted">La copia usa la rutina original, con su contenido actual, solo para {athleteName}.</p>}
-        </>
-      )}
-    </Dialog>
   )
 }
 

@@ -268,6 +268,21 @@ export function ExerciseFinderBar({ finder, placeholder = "Busca por nombre, mú
   )
 }
 
+/** Botón "Filtros" + panel, para barras que ya traen su propio buscador (p. ej. la Biblioteca). */
+export function ExerciseFinderFilterButton({ finder }: { finder: ExerciseFinderState }) {
+  const [open, setOpen] = useState(false)
+  const active = finder.activeFilterCount
+  return (
+    <>
+      <button type="button" className="bib-chip" aria-haspopup="dialog" aria-pressed={active > 0} onClick={() => setOpen(true)}>
+        <SlidersHorizontalIcon width={14} height={14} aria-hidden />
+        Filtros{active > 0 ? ` · ${active}` : ""}
+      </button>
+      {open && <FilterSheet finder={finder} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 // ── Panel de filtros ──────────────────────────────────────────────────────────
 
 function FilterSheet({ finder, onClose }: { finder: ExerciseFinderState; onClose: () => void }) {

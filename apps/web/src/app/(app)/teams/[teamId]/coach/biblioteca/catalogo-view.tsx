@@ -7,12 +7,13 @@ import { Button, FilterSelect, Skeleton, Table } from "@/components/coach-ui"
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { trpc } from "@/lib/trpc/client"
 import { BookmarkIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { LibraryToolbar } from "./library-toolbar"
 import { PATTERN_LABELS, PATTERN_KEYS, DIFFICULTY_LABELS, ZONE_OPTIONS, primaryMuscleNames } from "./catalogo-logic"
 
 type Row = ExerciseDetail & { isSaved: boolean }
 
-export function CatalogoView({ scope }: { scope: "catalog" | "saved" }) {
+export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "saved"; leading: ReactNode; action: { label: string; onClick: () => void } }) {
   const [query, setQuery] = useState("")
   const [debounced, setDebounced] = useState("")
   const [pattern, setPattern] = useState("")
@@ -63,14 +64,20 @@ export function CatalogoView({ scope }: { scope: "catalog" | "saved" }) {
   const filtered = !!(debounced || pattern || zone || equipmentId)
 
   return (
-    <div className="bib-cat">
-      <div className="bib-catbar">
-        <input className="bib-search" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <FilterSelect label="Patrón" value={pattern || null} onChange={(v) => setPattern(v ?? "")} options={PATTERN_KEYS.map((k) => ({ value: k, label: PATTERN_LABELS[k] }))} />
-        <FilterSelect label="Músculo" value={zone || null} onChange={(v) => setZone(v ?? "")} options={ZONE_OPTIONS.map((z) => ({ value: z.key, label: z.label }))} />
-        <FilterSelect label="Equipo" value={equipmentId || null} onChange={(v) => setEquipmentId(v ?? "")} options={(equipmentList ?? []).map((e) => ({ value: e.id, label: e.name }))} />
-        {filtered && <button type="button" className="bib-clear" onClick={() => { setQuery(""); setPattern(""); setZone(""); setEquipmentId("") }}>Limpiar</button>}
-      </div>
+    <div className="bib-cat bib">
+      <LibraryToolbar
+        search={{ value: query, onChange: setQuery, placeholder: "Buscar ejercicio", label: "Buscar ejercicio" }}
+        filters={
+          <>
+            {leading}
+            <FilterSelect label="Patrón" value={pattern || null} onChange={(v) => setPattern(v ?? "")} options={PATTERN_KEYS.map((k) => ({ value: k, label: PATTERN_LABELS[k] }))} />
+            <FilterSelect label="Músculo" value={zone || null} onChange={(v) => setZone(v ?? "")} options={ZONE_OPTIONS.map((z) => ({ value: z.key, label: z.label }))} />
+            <FilterSelect label="Equipo" value={equipmentId || null} onChange={(v) => setEquipmentId(v ?? "")} options={(equipmentList ?? []).map((e) => ({ value: e.id, label: e.name }))} />
+            {filtered && <button type="button" className="bib-clear" onClick={() => { setQuery(""); setPattern(""); setZone(""); setEquipmentId("") }}>Limpiar</button>}
+          </>
+        }
+        action={action}
+      />
 
       {q.isLoading ? (
         <div aria-busy="true" aria-label="Cargando ejercicios">

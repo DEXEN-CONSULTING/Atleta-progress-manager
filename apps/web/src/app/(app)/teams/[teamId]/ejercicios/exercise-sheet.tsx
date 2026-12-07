@@ -1,11 +1,11 @@
 "use client"
 
-// Alta y edición de ejercicios en el diseño del coach: panel lateral (abajo en móvil) que se superpone con un
-// velo, entra y sale deslizándose y se cierra con la X, Cancelar, el velo, Esc o el botón "atrás" del navegador.
-// Al guardar o cancelar se vuelve a la lista desde la que se abrió (en la Biblioteca, la pestaña Ejercicios).
+// Alta y edición de ejercicios en el diseño del coach, sobre el `Sheet` compartido (se superpone con velo, entra y
+// sale deslizándose y se cierra con la X, Cancelar, el velo, Esc o el "atrás" del navegador). Al guardar o
+// cancelar se vuelve a la lista desde la que se abrió (en la Biblioteca, la pestaña Ejercicios).
 
+import { Sheet } from "@/components/coach-ui"
 import { YouTubePlayer } from "@/components/youtube-player"
-import { afterNextPaint } from "@/lib/after-paint"
 import { ZONE_CONFIG } from "@/lib/body-zones"
 import { trpc } from "@/lib/trpc/client"
 import { isShortsUrl, parseYoutubeId, youtubeWatchUrl } from "@atleta/db/youtube"
@@ -23,7 +23,6 @@ import {
   XIcon,
   ZapIcon,
 } from "lucide-react"
-import { useSearchParams } from "next/navigation"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import "@/app/(app)/teams/[teamId]/coach/coach-ui.css"
 import "@/components/workout-ui/workout-ui.css"
@@ -71,9 +70,6 @@ const DIFFICULTIES = [
   { value: "advanced", label: "Avanzado" },
 ] as const
 
-/** Duración de la salida del panel (coincide con la transición de exercise-sheet.css). */
-const EXIT_MS = 200
-
 function summarize(names: string[]) {
   if (names.length === 0) return null
   return names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "")
@@ -81,16 +77,14 @@ function summarize(names: string[]) {
 
 // ── Panel ─────────────────────────────────────────────────────────────────────
 
+/** El padre lo monta mientras haya formulario y lo desmonta al cerrar (el Sheet retira su entrada del historial). */
 export function ExerciseSheet({
-  form, setForm, onSubmit, onClosed, closeRef, isPending, isError, isCoach, currentTeamName, muscleGroups, equipmentList,
+  form, setForm, onSubmit, onClose, isPending, isError, isCoach, currentTeamName, muscleGroups, equipmentList,
 }: {
   form: FormState
   setForm: React.Dispatch<React.SetStateAction<FormState | null>>
   onSubmit: (e: React.FormEvent) => void
-  /** Se llama cuando el panel terminó de salir. */
-  onClosed: () => void
-  /** El padre lo usa para cerrar el panel (p. ej. al guardar) por el mismo camino que "atrás". */
-  closeRef: React.MutableRefObject<(() => void) | null>
+  onClose: () => void
   isPending: boolean
   isError: boolean
   isCoach: boolean
@@ -99,15 +93,10 @@ export function ExerciseSheet({
   equipmentList: { id: string; name: string }[]
 }) {
   const set = (patch: Partial<FormState>) => setForm((f) => f && { ...f, ...patch })
-  const [open, setOpen] = useState(false)
   const [aiHighlight, setAiHighlight] = useState(false)
   const [aiFilledSections, setAiFilledSections] = useState<string[]>([])
-  const panelRef = useRef<HTMLDivElement>(null)
-  const closing = useRef(false)
-  const pushed = useRef(false)
-  const onClosedRef = useRef(onClosed)
-  useEffect(() => { onClosedRef.current = onClosed })
   const titleId = useId()
+  const formId = `${titleId}-form`
 
   const autofillMutation = trpc.exercises.autofill.useMutation({
     onSuccess: (data) => {
@@ -130,49 +119,6 @@ export function ExerciseSheet({
     autofillMutation.mutate({ name: form.name, description: form.description || undefined })
   }
 
-  // ── Entrada, salida e historial ──
-  function leave() {
-    if (closing.current) return
-    closing.current = true
-    setOpen(false)
-    setTimeout(() => onClosedRef.current(), EXIT_MS)
-  }
-
-  // El "atrás" del navegador cierra el panel en vez de salir de la página. Si la URL aún tiene `?nuevo=1`
-  // (la Biblioteca lo quita con un replace al abrir), se espera a que lo quite para no perder la entrada.
-  const sp = useSearchParams()
-  const urlSettled = sp.get("nuevo") !== "1"
-  useEffect(() => {
-    if (!urlSettled || pushed.current || closing.current) return
-    pushed.current = true
-    window.history.pushState({ ...window.history.state, exerciseSheet: true }, "")
-  }, [urlSettled])
-
-  useEffect(() => {
-    const prevFocus = document.activeElement as HTMLElement | null
-    const cancelEnter = afterNextPaint(() => { setOpen(true); panelRef.current?.focus({ preventScroll: true }) })
-    // Si la marca sigue tras el "atrás", lo que se cerró fue una capa encima de este panel
-    const onPop = (e: PopStateEvent) => { if (!e.state?.exerciseSheet) leave() }
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) close() }
-    window.addEventListener("popstate", onPop)
-    document.addEventListener("keydown", onKey)
-    return () => {
-      cancelEnter()
-      window.removeEventListener("popstate", onPop)
-      document.removeEventListener("keydown", onKey)
-      prevFocus?.focus?.({ preventScroll: true })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Cerrar = retroceder la entrada propia del historial (el mismo camino que "atrás", sin entradas huérfanas)
-  function close() {
-    if (closing.current) return
-    if (pushed.current && window.history.state?.exerciseSheet) window.history.back()
-    else leave()
-  }
-  closeRef.current = close
-
   // ── Resúmenes de las secciones plegadas ──
   const muscleNameById = new Map(muscleGroups.flatMap((g) => g.muscles.map((m) => [m.id, m.name])))
   const equipmentNameById = new Map(equipmentList.map((e) => [e.id, e.name]))
@@ -185,24 +131,24 @@ export function ExerciseSheet({
   const aiFilled = (key: string) => aiFilledSections.includes(key)
 
   return (
-    <div className="coach-ui wu-light ex-wrap" data-state={open ? "open" : "closed"}>
-      <button type="button" className="ex-scrim" aria-label="Cerrar" tabIndex={-1} onClick={close} />
-      <div ref={panelRef} className="ex-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-        <form onSubmit={onSubmit} className="ex-form">
-          <header className="ex-head">
-            <div className="ex-grip" aria-hidden />
-            <div className="ex-head-row">
-              <div>
-                <p className="ex-eyebrow">Ejercicios</p>
-                <h2 id={titleId} className="ex-title">{form.id ? "Editar ejercicio" : "Nuevo ejercicio"}</h2>
-              </div>
-              <button type="button" className="wu-iconbtn" onClick={close} aria-label="Cerrar">
-                <XIcon />
-              </button>
-            </div>
-          </header>
-
-          <div className="ex-body">
+    <Sheet
+      title={form.id ? "Editar ejercicio" : "Nuevo ejercicio"}
+      subtitle="Ejercicios"
+      onClose={onClose}
+      width={520}
+      footer={
+        <>
+          {isError && <p className="ex-err" role="alert"><AlertTriangleIcon /> No se pudo guardar. Revisa tu conexión e intenta de nuevo.</p>}
+          <div className="ex-foot-row">
+            <button type="button" className="cu-btn cu-btn-secondary" onClick={onClose}>Cancelar</button>
+            <button type="submit" form={formId} className="cu-btn cu-btn-primary" disabled={isPending || !form.name.trim()}>
+              {isPending ? "Guardando…" : form.id ? "Guardar cambios" : "Crear ejercicio"}
+            </button>
+          </div>
+        </>
+      }
+    >
+        <form id={formId} onSubmit={onSubmit} className="ex-form">
             {/* Video primero: al pegarlo se sugiere el nombre */}
             <section className="ex-sec">
               <YoutubeField form={form} set={set} />
@@ -213,6 +159,7 @@ export function ExerciseSheet({
                 <label className="wu-label" htmlFor={`${titleId}-name`}>Nombre</label>
                 <input
                   id={`${titleId}-name`}
+                  data-autofocus={form.id ? undefined : true}
                   required
                   value={form.name}
                   onChange={(e) => set({ name: e.target.value })}
@@ -364,20 +311,8 @@ export function ExerciseSheet({
                 />
               </Collapsible>
             </div>
-          </div>
-
-          <footer className="ex-foot">
-            {isError && <p className="ex-err" role="alert"><AlertTriangleIcon /> No se pudo guardar. Revisa tu conexión e intenta de nuevo.</p>}
-            <div className="ex-foot-row">
-              <button type="button" className="cu-btn cu-btn-secondary" onClick={close}>Cancelar</button>
-              <button type="submit" className="cu-btn cu-btn-primary" disabled={isPending || !form.name.trim()}>
-                {isPending ? "Guardando…" : form.id ? "Guardar cambios" : "Crear ejercicio"}
-              </button>
-            </div>
-          </footer>
         </form>
-      </div>
-    </div>
+    </Sheet>
   )
 }
 

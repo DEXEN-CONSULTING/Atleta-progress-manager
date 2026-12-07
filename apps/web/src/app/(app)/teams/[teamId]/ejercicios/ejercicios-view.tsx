@@ -1,7 +1,7 @@
 "use client"
 
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
-import { ExerciseFinderBar, FinderEmptyResults, useExerciseFinder } from "@/components/exercise-finder"
+import { ExerciseFinderBar, ExerciseFinderFilterButton, FinderEmptyResults, useExerciseFinder } from "@/components/exercise-finder"
 import { Dialog } from "@/components/workout-ui/dialog"
 import { YouTubeThumb } from "@/components/youtube-player"
 import { trpc } from "@/lib/trpc/client"
@@ -19,7 +19,8 @@ import {
   VideoIcon,
   ZapIcon,
 } from "lucide-react"
-import { Suspense, useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState, type ReactNode } from "react"
 import { EMPTY_FORM, ExerciseSheet, PATTERN_LABELS, type FormState, type Orientation } from "./exercise-sheet"
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -61,7 +62,14 @@ type Exercise = {
 
 
 /** Vista de ejercicios. `embedded` quita el título y el botón propio (la Biblioteca los aporta); `openCreateNonce` abre el alta al cambiar. */
-export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, fixedView }: { teamId: string; embedded?: boolean; openCreateNonce?: number; fixedView?: CollectionView }) {
+export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, fixedView, renderToolbar }: {
+  teamId: string
+  embedded?: boolean
+  openCreateNonce?: number
+  fixedView?: CollectionView
+  /** Biblioteca: sustituye la barra propia por la barra única (recibe el buscador y el botón de filtros). */
+  renderToolbar?: (search: { value: string; onChange: (v: string) => void; placeholder: string; label: string }, filters: ReactNode) => ReactNode
+}) {
   // "Todos" por defecto: los guardados también cuentan para llegar a un ejercicio en ≤3 toques
   const [view, setView] = useState<CollectionView>(fixedView ?? "todos")
 
@@ -78,11 +86,9 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
   const currentTeam = teams?.find((t) => t.team.id === teamId)
   const isCoach = currentTeam?.role === "coach"
 
-  // Al guardar, el panel se cierra por el mismo camino que "Cancelar" (retrocede su entrada del historial)
-  const sheetCloseRef = useRef<(() => void) | null>(null)
-  const closeSheet = () => { if (sheetCloseRef.current) sheetCloseRef.current(); else setForm(null) }
-  const createMutation = trpc.exercises.create.useMutation({ onSuccess: () => { refetch(); closeSheet() } })
-  const updateMutation = trpc.exercises.update.useMutation({ onSuccess: () => { refetch(); closeSheet() } })
+  // Al guardar se desmonta el panel: el Sheet retira su entrada del historial y se queda en la lista
+  const createMutation = trpc.exercises.create.useMutation({ onSuccess: () => { refetch(); setForm(null) } })
+  const updateMutation = trpc.exercises.update.useMutation({ onSuccess: () => { refetch(); setForm(null) } })
   const deleteMutation = trpc.exercises.delete.useMutation({ onSuccess: () => { refetch(); setDeleteTarget(null) } })
   const unsaveMutation = trpc.exercises.unsaveExercise.useMutation({ onSuccess: () => refetchSaved() })
 
@@ -175,6 +181,11 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
     }
   }
 
+  const toolbar = renderToolbar?.(
+    { value: finder.filters.query, onChange: finder.setQuery, placeholder: "Buscar ejercicio propio", label: "Buscar ejercicio propio" },
+    <ExerciseFinderFilterButton finder={finder} />,
+  )
+
   const isPending = createMutation.isPending || updateMutation.isPending
 
   return (
@@ -202,6 +213,8 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
         }}
       />}
 
+      {toolbar}
+
       {pool.length === 0 ? (
         <div className="text-center py-12 space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -219,7 +232,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
         <div className="space-y-4">
           <div className="space-y-4 min-w-0">
             {/* Buscador + botón Filtros; los filtros se eligen en un panel aparte */}
-            <ExerciseFinderBar finder={finder} />
+            {!renderToolbar && <ExerciseFinderBar finder={finder} />}
 
             {results.length === 0 ? (
               <FinderEmptyResults finder={finder} />
@@ -260,20 +273,23 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
       {/* Alta / edición: panel superpuesto */}
       {form && (
         <Suspense fallback={null}>
-          <ExerciseSheet
-            key={form.id ?? "new"}
-            form={form}
-            setForm={setForm}
-            onSubmit={handleSubmit}
-            onClosed={() => { sheetCloseRef.current = null; setForm(null) }}
-            closeRef={sheetCloseRef}
-            isPending={isPending}
-            isError={createMutation.isError || updateMutation.isError}
-            isCoach={isCoach}
-            currentTeamName={currentTeam?.team.name}
-            muscleGroups={muscleGroups ?? []}
-            equipmentList={equipmentList ?? []}
-          />
+          <WhenUrlSettled>
+            <div className="coach-ui wu-light ex-host">
+              <ExerciseSheet
+                key={form.id ?? "new"}
+                form={form}
+                setForm={setForm}
+                onSubmit={handleSubmit}
+                onClose={() => setForm(null)}
+                isPending={isPending}
+                isError={createMutation.isError || updateMutation.isError}
+                isCoach={isCoach}
+                currentTeamName={currentTeam?.team.name}
+                muscleGroups={muscleGroups ?? []}
+                equipmentList={equipmentList ?? []}
+              />
+            </div>
+          </WhenUrlSettled>
         </Suspense>
       )}
 
@@ -310,6 +326,13 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
       </Dialog>
     </div>
   )
+}
+
+/** La Biblioteca abre el alta con `?nuevo=1` y lo quita con un replace: el panel se monta después, para que su
+ *  entrada de historial (la que cierra con "atrás") no quede debajo de ese replace. */
+function WhenUrlSettled({ children }: { children: ReactNode }) {
+  const sp = useSearchParams()
+  return sp.get("nuevo") === "1" ? null : <>{children}</>
 }
 
 // ── Section + Card ────────────────────────────────────────────────────────────

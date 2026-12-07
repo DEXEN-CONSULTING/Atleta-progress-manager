@@ -135,4 +135,18 @@ describe("temporada (seasons/events/tests)", { skip: integrationSkip }, () => {
     await assert.rejects(coachB.tests.list({ teamId }), isTrpc("FORBIDDEN"))
     await assert.rejects(coachB.seasons.update({ teamId: fx.teams.b.id, seasonId, name: "x" }), isTrpc("NOT_FOUND"))
   })
+
+  it("athleteTimeline trae temporadas traslapadas con fases y competencias; fuera de rango, ninguna", async () => {
+    const { coachA } = fx.callers
+    const s = await coachA.seasons.create({ ...base(), name: "Temporada timeline", startDate: "2031-01-04", endDate: "2031-06-30", phases: [{ kind: "base", startDate: "2031-01-04", endDate: "2031-03-01" }] })
+    const ev = await coachA.events.create({ teamId, name: "Meta 2031", eventDate: "2031-06-15", modality: "triathlon", distanceLabel: "70.3" })
+    await coachA.events.assign({ teamId, seasonId: s.id, eventId: ev.id, priority: "A" })
+    const tl = await coachA.sessions.athleteTimeline({ teamId, athleteId, from: "2030-12-01", to: "2031-02-01" })
+    const found = tl.seasons.find((x) => x.id === s.id)
+    assert.ok(found)
+    assert.deepEqual([found.phases.map((p) => p.kind), found.events.map((e) => [e.name, e.priority]), found.mesocycles.length], [["base"], [["Meta 2031", "A"]], 0])
+    assert.ok(tl.weeks.some((w) => w.weekStart === "2031-01-27"))
+    const none = await coachA.sessions.athleteTimeline({ teamId, athleteId, from: "2032-01-05", to: "2032-02-01" })
+    assert.ok(!none.seasons.some((x) => x.id === s.id))
+  })
 })

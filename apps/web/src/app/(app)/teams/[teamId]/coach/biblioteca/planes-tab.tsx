@@ -1,11 +1,14 @@
 "use client"
 
-// Pestaña "Planes" de la Biblioteca (T3.2): lista + panel (V35 B), cambio a jerarquía (C), filtros disciplina/fase/duración
-// con curva de carga mini (V34) y publicar/despublicar (V32). Sesiones = routines; semana/meso = training_plan.
+// Pestaña "Planes" de la Biblioteca: lista (clic = abre el constructor del plan), jerarquía, curva de carga mini
+// y acciones rápidas por fila (editar, duplicar, aplicar a atletas, publicar/despublicar). Semana/meso = training_plan.
 
 import { Button, Card, Pill, Skeleton } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
-import { useMemo, useState } from "react"
+import { MoreHorizontalIcon } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useEffect, useMemo, useRef, useState } from "react"
 import "./biblioteca.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
@@ -21,7 +24,7 @@ export function PlanesTab({ teamId, filters }: { teamId: string; filters: Filter
   const plansQ = trpc.plans.library.useQuery({ teamId })
   const [userLevel, setUserLevel] = useState<Level | null>(null)
   const [view, setView] = useState<View>("list")
-  const [selId, setSelId] = useState<string | null>(null)
+  const [applyingId, setApplyingId] = useState<string | null>(null)
   const [pages, setPages] = useState(1)
 
   const items = useMemo<TemplateItem[]>(() => (plansQ.data?.plans ?? []).map(planToItem), [plansQ.data])
@@ -30,7 +33,6 @@ export function PlanesTab({ teamId, filters }: { teamId: string; filters: Filter
   const f = useMemo(() => ({ ...filters, level }), [filters, level])
   const shown = useMemo(() => filterItems(items, f), [items, f])
   const page = paginate(shown, pages)
-  const selected = items.find((i) => i.id === selId) ?? null
   const loading = plansQ.isLoading
 
   return (
@@ -60,43 +62,40 @@ export function PlanesTab({ teamId, filters }: { teamId: string; filters: Filter
           <Pill onClick={() => { void plansQ.refetch() }}>Reintentar</Pill>
         </div>
       ) : view === "list" ? (
-        <div className={`bib-split${selected ? "" : " bib-split-solo"}`}>
-          <div>
-            <List items={page.shown} total={counts[level]} selId={selId} onSelect={setSelId} filtered={activeFilterCount(filters) > 0} teamId={teamId} />
-            {page.hasMore && (
-              <div className="bib-more"><Button variant="secondary" onClick={() => setPages((p) => p + 1)}>Cargar más ({shown.length - page.shown.length})</Button></div>
-            )}
-          </div>
-          {selected && <Detail teamId={teamId} item={selected} onClose={() => setSelId(null)} />}
+        <div>
+          <List items={page.shown} total={counts[level]} onApply={setApplyingId} filtered={activeFilterCount(filters) > 0} teamId={teamId} />
+          {page.hasMore && (
+            <div className="bib-more"><Button variant="secondary" onClick={() => setPages((p) => p + 1)}>Cargar más ({shown.length - page.shown.length})</Button></div>
+          )}
         </div>
       ) : (
         <Tree teamId={teamId} items={items} filters={filters} />
       )}
+      {applyingId && <AplicarDialog teamId={teamId} planId={applyingId} onClose={() => setApplyingId(null)} />}
     </div>
   )
 }
 
 // ---------- Lista ----------
 
-function List({ items, total, selId, onSelect, filtered, teamId }: { items: TemplateItem[]; total: number; selId: string | null; onSelect: (id: string) => void; filtered: boolean; teamId: string }) {
+function List({ items, total, onApply, filtered, teamId }: { items: TemplateItem[]; total: number; onApply: (id: string) => void; filtered: boolean; teamId: string }) {
   if (items.length === 0) {
     return (
       <Card className="bib-empty">
         <h2 className="bib-h">{total === 0 ? "Aún no hay planes de este nivel" : "Sin resultados"}</h2>
         <p className="bib-p">
           {total === 0
-            ? "Los planes son los mesociclos y semanas que guardas para reutilizar. Crea uno con el botón Crear."
+            ? "Los planes son los mesociclos y semanas que guardas para reutilizar. Crea uno con el botón Nuevo plan."
             : filtered ? "Ningún plan cumple los filtros. Prueba quitar alguno." : ""}
         </p>
-        {total === 0 && <Button href={`/teams/${teamId}/coach/constructor`} variant="secondary">Ir al constructor</Button>}
       </Card>
     )
   }
   return (
-    <ul className="bib-list" aria-label="Plantillas">
+    <ul className="bib-list" aria-label="Planes">
       {items.map((it) => (
-        <li key={it.id}>
-          <button type="button" className="bib-row" aria-current={selId === it.id ? "true" : undefined} onClick={() => onSelect(it.id)}>
+        <li key={it.id} className="bib-prow">
+          <Link href={`/teams/${teamId}/coach/constructor/${it.id}`} className="bib-row">
             <span className="bib-row-main">
               <b>{it.name}</b>
               <small>
@@ -107,10 +106,49 @@ function List({ items, total, selId, onSelect, filtered, teamId }: { items: Temp
             </span>
             {it.level !== "session" && <MiniCurve planId={it.id} />}
             <span className={`bib-badge${it.published ? " is-team" : ""}`}>{it.published ? "Equipo" : "Personal"}</span>
-          </button>
+          </Link>
+          <PlanMenu teamId={teamId} item={it} onApply={() => onApply(it.id)} />
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Acciones rápidas de una fila de plan. */
+function PlanMenu({ teamId, item, onApply }: { teamId: string; item: TemplateItem; onApply: () => void }) {
+  const router = useRouter()
+  const utils = trpc.useUtils()
+  const done = () => { void utils.plans.library.invalidate({ teamId }) }
+  const publish = trpc.plans.publish.useMutation({ onSuccess: done })
+  const unpublish = trpc.plans.unpublish.useMutation({ onSuccess: done })
+  const duplicate = trpc.plans.duplicate.useMutation({ onSuccess: done })
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
+    document.addEventListener("mousedown", off)
+    document.addEventListener("keydown", esc)
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc) }
+  }, [open])
+  const item_ = (label: string, fn: () => void) => (
+    <button type="button" role="menuitem" onClick={() => { setOpen(false); fn() }}>{label}</button>
+  )
+  return (
+    <div className="bib-menu" ref={ref}>
+      <button type="button" className="bib-menu-btn" aria-label={`Acciones de ${item.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <MoreHorizontalIcon width={18} height={18} aria-hidden />
+      </button>
+      {open && (
+        <div className="bib-menu-pop" role="menu">
+          {item_("Editar", () => router.push(`/teams/${teamId}/coach/constructor/${item.id}`))}
+          {item_("Duplicar", () => duplicate.mutate({ planId: item.id }))}
+          {item_("Aplicar a atletas", onApply)}
+          {item_(item.published ? "Despublicar" : "Publicar al equipo", () => (item.published ? unpublish : publish).mutate({ planId: item.id }))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -151,70 +189,6 @@ function Curve({ values, w, h, className }: { values: number[]; w: number; h: nu
         <line x1={4} x2={w - 4} y1={h / 2} y2={h / 2} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="3 3" />
       )}
     </svg>
-  )
-}
-
-// ---------- Panel de detalle ----------
-
-function Detail({ teamId, item, onClose }: { teamId: string; item: TemplateItem; onClose: () => void }) {
-  const utils = trpc.useUtils()
-  const done = () => { void utils.plans.library.invalidate({ teamId }); void utils.routines.list.invalidate({ teamId }) }
-  const pubPlan = trpc.plans.publish.useMutation({ onSuccess: done })
-  const unpubPlan = trpc.plans.unpublish.useMutation({ onSuccess: done })
-  const pubRoutine = trpc.routines.publish.useMutation({ onSuccess: done })
-  const unpubRoutine = trpc.routines.unpublish.useMutation({ onSuccess: done })
-  const [applying, setApplying] = useState(false)
-
-  const isSession = item.level === "session"
-  const mutation = isSession ? (item.published ? unpubRoutine : pubRoutine) : (item.published ? unpubPlan : pubPlan)
-  const toggleMut = () => {
-    if (isSession) (item.published ? unpubRoutine : pubRoutine).mutate({ id: item.id })
-    else (item.published ? unpubPlan : pubPlan).mutate({ planId: item.id })
-  }
-  const levelLabel = LEVELS.find((l) => l.key === item.level)?.label
-
-  return (
-    <Card className="bib-detail" aria-label={`Detalle de ${item.name}`}>
-      <div className="bib-detail-top">
-        <p className="bib-eyebrow">{levelLabel}</p>
-        <button type="button" className="bib-clear" onClick={onClose} aria-label="Cerrar detalle">Cerrar</button>
-      </div>
-      <h2 className="bib-title">{item.name}</h2>
-      <div className="bib-tags">
-        <span className={`bib-badge${item.published ? " is-team" : ""}`}>{item.published ? "Publicada al equipo" : "Personal"}</span>
-        {phaseLabel(item.phase) && <span className="bib-badge">{phaseLabel(item.phase)}</span>}
-        {item.levelText && <span className="bib-badge">Nivel {item.levelText}</span>}
-      </div>
-      <dl className="bib-stats">
-        <div><dt>Disciplinas</dt><dd>{item.disciplines.length ? item.disciplines.map(disciplineLabel).join(", ") : "—"}</dd></div>
-        <div><dt>{isSession ? "Duración" : "Semanas"}</dt><dd>{isSession ? formatMinutes(item.minutes) : formatWeeks(item.weeks)}</dd></div>
-      </dl>
-      {!isSession && <DetailCurve planId={item.id} />}
-      <div className="bib-actions">
-        <Pill variant={item.published ? "neutral" : "cta"} onClick={toggleMut} disabled={mutation.isPending}>
-          {mutation.isPending ? "Guardando…" : item.published ? "Despublicar" : "Publicar al equipo"}
-        </Pill>
-        {isSession ? <Pill href={`/teams/${teamId}/plantillas/${item.id}`}>Abrir</Pill> : <><Pill href={`/teams/${teamId}/coach/constructor/${item.id}`}>Editar</Pill><Pill onClick={() => setApplying(true)}>Aplicar a atletas</Pill></>}
-      </div>
-      {applying && <AplicarDialog teamId={teamId} planId={item.id} onClose={() => setApplying(false)} />}
-      {mutation.isError && <p className="bib-err" role="alert">No se pudo cambiar la publicación. Intenta de nuevo.</p>}
-      <p className="bib-note">Editar una plantilla no cambia lo que ya asignaste: cada asignación es una copia.</p>
-    </Card>
-  )
-}
-
-function DetailCurve({ planId }: { planId: string }) {
-  const { values, loading } = usePlanCurve(planId)
-  return (
-    <div className="bib-curve">
-      <p className="bib-curve-h">Carga semanal estimada (min)</p>
-      {loading ? <p className="bib-p" role="status">Calculando…</p> : values.some((v) => v > 0) ? (
-        <>
-          <Curve values={values} w={360} h={90} className="bib-big" />
-          <div className="bib-curve-x" aria-hidden><span>S1</span><span>S{values.length}</span></div>
-        </>
-      ) : <p className="bib-p">Sin curva: la plantilla no tiene sesiones de resistencia con duración.</p>}
-    </div>
   )
 }
 
