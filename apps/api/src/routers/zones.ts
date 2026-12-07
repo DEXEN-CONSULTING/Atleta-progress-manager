@@ -63,7 +63,7 @@ export const zonesRouter = router({
       z.object({
         discipline: zoneDisciplineSchema,
         reference: zoneReferenceSchema,
-        zoneCount: z.union([z.literal(8), z.literal(7), z.literal(5)]).default(DEFAULT_ZONE_COUNT),
+        zoneCount: z.union([z.literal(10), z.literal(8), z.literal(7), z.literal(5)]).default(DEFAULT_ZONE_COUNT),
       }),
     )
     .query(({ input }) => {

@@ -112,14 +112,15 @@ export function lollipopGeometry(data: LollipopDatum[], width: number, height: n
 
 // ---------- Zonas ----------
 
-export type ZoneCount = 5 | 7 | 8
-export const ZONE_VARS = ["--cu-z1", "--cu-z2", "--cu-z3", "--cu-z4", "--cu-z5", "--cu-z6", "--cu-z7", "--cu-z8"] as const
+export type ZoneCount = 5 | 7 | 8 | 10
+export const ZONE_VARS = ["--cu-z1", "--cu-z2", "--cu-z3", "--cu-z4", "--cu-z5", "--cu-z6", "--cu-z7", "--cu-z8", "--cu-z9", "--cu-z10"] as const
 
-/** Índices de la rampa Z1–Z8 usados según el número de zonas (5 y 7 conservan el recorrido frío → caliente). */
+/** Índices de la rampa Z1–Z10 usados según el número de zonas (5 y 7 conservan el recorrido frío → caliente). */
 const RAMP_INDEX: Record<ZoneCount, number[]> = {
   5: [0, 1, 3, 5, 7],
   7: [0, 1, 2, 3, 4, 5, 7],
   8: [0, 1, 2, 3, 4, 5, 6, 7],
+  10: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
 }
 
 export function zoneColorVar(count: ZoneCount, zone: number): string {

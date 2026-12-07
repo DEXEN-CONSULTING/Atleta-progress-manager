@@ -3,13 +3,13 @@ import { validateLoadModel, type LoadModel } from "@atleta/endurance"
 import { z } from "zod"
 import { effectiveFromSchema } from "./athlete-zones-schema"
 
-export const LOAD_ZONE_COUNTS = [5, 7, 8] as const
+export const LOAD_ZONE_COUNTS = [5, 7, 8, 10] as const
 export type LoadZoneCount = (typeof LOAD_ZONE_COUNTS)[number]
 /** Puntaje por zona: 0 < p ≤ 50. Factor por disciplina: 0 < f ≤ 2. */
 export const MAX_ZONE_SCORE = 50
 export const MAX_DISCIPLINE_FACTOR = 2
 
-export const zoneCountSchema = z.union([z.literal(5), z.literal(7), z.literal(8)])
+export const zoneCountSchema = z.union([z.literal(5), z.literal(7), z.literal(8), z.literal(10)])
 export const loadMethodSchema = z.enum(["eco", "srpe"])
 const factor = z.number().gt(0).lte(MAX_DISCIPLINE_FACTOR)
 export const disciplineFactorsSchema = z.object({ swim: factor, bike: factor, run: factor }).strict()
@@ -18,7 +18,7 @@ export const loadModelBaseSchema = z
   .object({
     method: loadMethodSchema,
     zoneCount: zoneCountSchema,
-    zoneScores: z.array(z.number().gt(0).lte(MAX_ZONE_SCORE)).min(1).max(8),
+    zoneScores: z.array(z.number().gt(0).lte(MAX_ZONE_SCORE)).min(1).max(10),
     disciplineFactors: disciplineFactorsSchema,
     effectiveFrom: effectiveFromSchema.optional(),
   })

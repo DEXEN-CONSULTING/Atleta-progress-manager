@@ -76,7 +76,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
     title: "Guardar zonas del atleta",
     description:
       "Guarda una versión nueva de las zonas de un atleta en una disciplina (solo coach del equipo). Es append-only: cada cambio es una versión con su fecha de vigencia (effectiveFrom, por defecto hoy UTC) y el historial se conserva; guardar otra vez el MISMO día reemplaza esa versión. " +
-      `Dos formas: \`zones\` (tú las defines) o \`fromTemplate: { zoneCount: 5|7|8, reference }\` (plantilla por defecto calculada con la referencia ${REFERENCE_HELP}; no inventes porcentajes). ` +
+      `Dos formas: \`zones\` (tú las defines) o \`fromTemplate: { zoneCount: 5|7|8|10, reference }\` (plantilla por defecto calculada con la referencia ${REFERENCE_HELP}; no inventes porcentajes). ` +
       "`reference` guarda además esos valores (el FTP convierte % FTP a vatios al mostrar). Confirma con el usuario atleta, disciplina, fecha de vigencia y zonas antes de guardar.",
     scope: "atleta:write",
     feature: FEATURE,
@@ -89,7 +89,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
       reference: referenceCompact.optional(),
       effectiveFrom: dateInput.optional().describe("Vigente desde (por defecto hoy UTC)"),
       fromTemplate: z
-        .object({ zoneCount: z.union([z.literal(5), z.literal(7), z.literal(8)]), reference: z.object({}).passthrough().describe("Igual que reference") })
+        .object({ zoneCount: z.union([z.literal(5), z.literal(7), z.literal(8), z.literal(10)]), reference: z.object({}).passthrough().describe("Igual que reference") })
         .optional()
         .describe("Plantilla por defecto: excluyente con zones"),
     },

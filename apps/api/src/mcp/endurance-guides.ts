@@ -276,7 +276,7 @@ Reglas por defecto para armar y ajustar mesociclos de natación, ciclismo y carr
 3. Pregunta (o toma de las instrucciones del usuario) objetivo, modalidad y distancia de la competencia, fecha, semanas disponibles, días por semana y nivel.
 
 ## Distribución de la intensidad
-- Orientativo: la mayor parte del volumen (~80 %) en intensidad baja (las primeras zonas, en un sistema de 5 a 8 zonas típicamente Z1–Z2) y el resto en zonas altas, ya sea **polarizado** (poco en el medio, más en lo muy intenso) o **piramidal** (decrece al subir de zona). Revisa qué significa "baja" en las zonas del atleta (¤get_athlete_zones¤ trae etiquetas y RPE por zona).
+- Orientativo: la mayor parte del volumen (~80 %) en intensidad baja (las primeras zonas, en un sistema de 5 a 10 zonas típicamente Z1–Z2) y el resto en zonas altas, ya sea **polarizado** (poco en el medio, más en lo muy intenso) o **piramidal** (decrece al subir de zona). Revisa qué significa "baja" en las zonas del atleta (¤get_athlete_zones¤ trae etiquetas y RPE por zona).
 - Comprueba la distribución con ¤estimate_plan¤ (minutos por zona por semana y disciplina) antes de guardar y muéstrasela al usuario; ajusta si se desvía sin motivo.
 
 ## Progresión y descarga

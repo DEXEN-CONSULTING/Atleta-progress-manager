@@ -745,10 +745,13 @@ export async function seedDemoMultisport(db: Db, now: Date = new Date()): Promis
       GROUPS.flatMap((g) => g.athletes.map((n) => ({ groupId: id(`group:club:${g.key}`), athleteId: data.userIdOf(n) }))),
     ).onConflictDoNothing()
 
-    // 2. Modelo de carga (ECO, 8 zonas), rutinas y planes (estático)
+    // 2. Modelo de carga (ECO, 8 zonas), rutinas y planes (estático).
+    // Factores por deporte y puntajes Z1–Z3 confirmados en el panel de AIYM (carrera 1.0, natación 0.75, ciclismo 0.5;
+    // Z1=1, Z2=2, Z3=3 por minuto). Z4 en adelante son PROVISIONALES (no decrecientes): pendiente la tabla de
+    // Cejuela y Esteve-Lanao. Con onConflictDoNothing, una base ya sembrada conserva el modelo anterior.
     await tx.insert(teamLoadModel).values({
       id: id("loadmodel:club"), teamId: data.teamId, method: "eco", zoneCount: 8,
-      zoneScores: [1, 2, 3, 4, 6, 8, 11, 15], disciplineFactors: { swim: 1.2, bike: 0.85, run: 1 },
+      zoneScores: [1, 2, 3, 4, 6, 8, 11, 15], disciplineFactors: { swim: 0.75, bike: 0.5, run: 1 },
       effectiveFrom: "2020-01-01", createdBy: coachId,
     }).onConflictDoNothing()
     for (const c of chunks(data.routineRows)) await tx.insert(routine).values(c).onConflictDoNothing()

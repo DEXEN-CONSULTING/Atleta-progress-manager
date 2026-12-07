@@ -3,7 +3,7 @@
 -- Generado por packages/db/scripts/build-sql.ts — no editar a mano.
 -- Idempotente: seguro de re-ejecutar.
 -- ═══════════════════════════════════════════════════════════════════════════
--- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode
+-- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus
 -- La API también corre el migrador de Drizzle al arrancar; como aquí se registra el hash,
 -- no intentará volver a crear las tablas.
 
@@ -853,5 +853,18 @@ BEGIN
   EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "sport_mode" "team_sport_mode" DEFAULT 'classic' NOT NULL$stmt$;
   EXECUTE $stmt$UPDATE "team" SET "sport_mode" = 'multisport' WHERE "id" IN (SELECT DISTINCT "team_id" FROM "routine" WHERE "discipline" <> 'strength')$stmt$;
   INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('e382372101372c04304808d3fa98bbeb3836cccdb0dddc26ec882332a47bf028', 1796501397559);
+END
+$migration$;
+
+-- Migración 0015_lame_doctor_faustus
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '1012748c940ee99128190cbcdafd4d193228715017bbc1230008b2f8d2bf7158') THEN
+    RAISE NOTICE 'Migración 0015_lame_doctor_faustus ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$ALTER TABLE "team_load_model" DROP CONSTRAINT "team_load_model_zone_count"$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team_load_model" ADD CONSTRAINT "team_load_model_zone_count" CHECK ("team_load_model"."zone_count" IN (5, 7, 8, 10))$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('1012748c940ee99128190cbcdafd4d193228715017bbc1230008b2f8d2bf7158', 1796671194013);
 END
 $migration$;

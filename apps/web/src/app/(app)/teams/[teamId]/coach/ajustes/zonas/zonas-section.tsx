@@ -1,12 +1,12 @@
 "use client"
 
-// Sección Zonas de Ajustes (T2.3, V46): nº de zonas del equipo (5/7/8). Cambiarlo muestra el impacto
+// Sección Zonas de Ajustes (T2.3, V46): nº de zonas del equipo (5/7/8/10). Cambiarlo muestra el impacto
 // (loadModel.previewZoneChange) y se confirma con loadModel.remap: versión nueva con puntajes reinterpolados.
 // El remap NO toca las zonas de los atletas: quedan "por actualizar" hasta que se recalculen.
 
 import { Button, Modal, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
-import { ZONE_COUNTS } from "@atleta/endurance"
+import { ZONE_COUNTS, type ZoneCount } from "@atleta/endurance"
 import { useState } from "react"
 import { formatEffectiveFrom } from "../status"
 import { type ImpactAthlete, describeVersions, formatScore, impactSummary, plural, scoreRows, zoneOptions } from "./logic"
@@ -21,11 +21,11 @@ export function ZonasSection({ teamId }: { teamId: string }) {
 
   // Atletas "por actualizar" hoy: los que tienen zonas con otro nº que el del modelo vigente.
   const stale = trpc.loadModel.previewZoneChange.useQuery(
-    { teamId, zoneCount: (model?.zoneCount ?? 5) as 5 | 7 | 8 },
+    { teamId, zoneCount: (model?.zoneCount ?? 5) as ZoneCount },
     { enabled: !!model },
   )
   const preview = trpc.loadModel.previewZoneChange.useQuery(
-    { teamId, zoneCount: (target ?? 5) as 5 | 7 | 8 },
+    { teamId, zoneCount: (target ?? 5) as ZoneCount },
     { enabled: !!model && target !== null },
   )
   const remap = trpc.loadModel.remap.useMutation({
@@ -127,7 +127,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
           footer={
             <>
               <Button variant="secondary" disabled={remap.isPending} onClick={closeDialog}>Cancelar</Button>
-              <Button disabled={!preview.data || remap.isPending} onClick={() => remap.mutate({ teamId, zoneCount: target as 5 | 7 | 8 })}>
+              <Button disabled={!preview.data || remap.isPending} onClick={() => remap.mutate({ teamId, zoneCount: target as ZoneCount })}>
                 {remap.isPending ? "Aplicando…" : `Confirmar cambio a ${target} zonas`}
               </Button>
             </>
