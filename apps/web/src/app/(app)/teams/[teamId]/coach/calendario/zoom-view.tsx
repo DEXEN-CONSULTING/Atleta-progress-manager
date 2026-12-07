@@ -158,7 +158,6 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
         </nav>
       </>}
       <span className="zm-spacer" />
-      {ready && <span className="zm-hint">← → mover · Esc alejar · [ ] atleta</span>}
       {ready && <Button variant="secondary" onClick={goToday}>Hoy</Button>}
       {athletes.length > 0 && <AthleteSelect athletes={athletes} value={athleteId} onChange={(id) => go({ athleteId: id }, "replace")} onStep={stepAthlete} />}
     </div>
