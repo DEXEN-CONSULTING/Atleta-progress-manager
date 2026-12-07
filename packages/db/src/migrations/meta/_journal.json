@@ -113,6 +113,13 @@
       "when": 1796671194013,
       "tag": "0015_lame_doctor_faustus",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796675697775,
+      "tag": "0016_template_attributes",
+      "breakpoints": true
     }
   ]
 }
