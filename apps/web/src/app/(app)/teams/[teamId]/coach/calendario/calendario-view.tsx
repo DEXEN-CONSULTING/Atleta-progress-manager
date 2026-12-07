@@ -25,10 +25,7 @@ import { markOf } from "./session-bits"
 import { useCalendarActions } from "./use-actions"
 import "./calendario.css"
 
-<<<<<<< HEAD
 const MAX_CHIPS = 3
-=======
->>>>>>> d22254673a1627d514185281e70ca6da28c6c3e6
 type Toast = { text: string; error: boolean }
 
 export function CalendarioView({ teamId }: { teamId: string }) {
