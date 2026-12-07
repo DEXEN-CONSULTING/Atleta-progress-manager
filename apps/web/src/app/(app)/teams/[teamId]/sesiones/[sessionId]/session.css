@@ -13,11 +13,11 @@
 }
 
 /* Atletas */
-.coach-ui .ss-athletes { display: grid; gap: 12px; }
+.coach-ui .ss-athletes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 960px) { .coach-ui .ss-athletes { position: sticky; top: 0; } }
 .coach-ui .ss-athletes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.coach-ui .ss-alist { list-style: none; margin: 0; padding: 0; display: grid; }
-.coach-ui .ss-alist > li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .ss-alist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.coach-ui .ss-alist > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; border-top: 1px solid var(--cu-line-hair); }
 .coach-ui .ss-alist > li:first-child { border-top: 0; padding-top: 0; }
 .coach-ui .ss-alist > li[data-cancelled] .ss-aname { color: var(--cu-ink2); }
 .coach-ui .ss-arow { display: flex; align-items: center; gap: 10px; min-height: 36px; }
@@ -25,7 +25,7 @@
   display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%;
   background: var(--cu-soft); color: var(--cu-ink2); font: 700 12px/1 var(--cu-f-ui);
 }
-.coach-ui .ss-aname { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coach-ui .ss-aname { min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coach-ui .ss-astatus { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cu-ink2); white-space: nowrap; }
 .coach-ui .ss-avoice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding-left: 42px; font-size: 13px; color: var(--cu-ink2); }
 .coach-ui .ss-rpe { padding: 2px 8px; border-radius: 999px; background: var(--cu-soft); color: var(--cu-ink); font-size: 12px; }

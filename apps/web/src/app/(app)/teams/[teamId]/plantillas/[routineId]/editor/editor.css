@@ -19,7 +19,7 @@
 .coach-ui .ed-head { display: grid; gap: 10px; }
 .coach-ui .ed-name {
   width: 100%; margin: 0; padding: 2px 6px; margin-left: -6px; border: 1px solid transparent; border-radius: 10px; background: transparent;
-  font: 700 34px/1.1 var(--cu-f-num); color: var(--cu-ink); text-transform: capitalize; transition: border-color 150ms var(--cu-ease), background-color 150ms var(--cu-ease);
+  font: 700 34px/1.1 var(--cu-f-num); color: var(--cu-ink); transition: border-color 150ms var(--cu-ease), background-color 150ms var(--cu-ease);
 }
 .coach-ui .ed-name:hover { border-color: var(--cu-line); }
 .coach-ui .ed-name:focus { outline: none; border-color: var(--cu-accent); background: var(--cu-card); box-shadow: 0 0 0 3px var(--cu-tint); }

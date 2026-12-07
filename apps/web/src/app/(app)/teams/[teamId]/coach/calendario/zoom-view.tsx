@@ -68,12 +68,13 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   const weekLoad = loads.get(state.week) ?? { sessions: undefined, loading: true, error: false }
   // Casi en vivo: sondeo de cambios externos + halo en lo nuevo (no en lo causado por una acción propia)
   useLiveCalendar(teamId, { from: loadWeeks[0]!, to: addDays(loadWeeks[loadWeeks.length - 1]!, 6) })
+  const haloKey = loadWeeks.map((w) => { const ss = loads.get(w)?.sessions; return ss ? ss.map((s) => `${s.id}@${s.date}@${haloSig(s)}`).join(";") : "?" }).join("|")
   const haloItems = useMemo(() => {
     const out: { id: string; date: string; sig: string }[] = []
     for (const w of loadWeeks) { const ss = loads.get(w)?.sessions; if (!ss) return undefined; for (const s of ss) out.push({ id: s.id, date: s.date, sig: haloSig(s) }) }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadWeeks.join(","), ...loadWeeks.map((w) => loads.get(w)?.sessions)])
+  }, [haloKey])
   useChangeHalo(`${teamId}|${athleteId}|${loadWeeks.join(",")}`, athleteId ? haloItems : undefined, say)
 
   // ---------- Navegación ----------

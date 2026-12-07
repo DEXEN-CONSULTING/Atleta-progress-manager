@@ -119,7 +119,7 @@ export function dayLabel(date: string, today: string): string {
   if (date === today) return `Hoy · ${text}`
   if (date === addDays(today, 1)) return `Mañana · ${text}`
   if (date === addDays(today, -1)) return `Ayer · ${text}`
-  return text
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 export const statusMark = (s: AsStatus): "done" | "pending" | "missed" => (s === "done" ? "done" : s === "missed" ? "missed" : "pending")
