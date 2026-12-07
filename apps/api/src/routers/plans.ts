@@ -15,6 +15,7 @@ import {
   planScheduleInputSchema,
   planUpdateInputSchema,
   schedulePlan,
+  setPlanArchived,
   setPlanPublished,
   updatePlan,
 } from "../services/training-plans"
@@ -61,6 +62,15 @@ export const plansRouter = router({
   unpublish: planProcedure
     .input(z.object({ planId: z.string().uuid() }))
     .mutation(({ ctx, input }) => setPlanPublished(ctx.session.user, input, false)),
+
+  // Archivar saca el plan de la biblioteca (no toca lo ya programado); restaurar lo devuelve a `restoreStatus` (por defecto activo)
+  archive: planProcedure
+    .input(z.object({ planId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => setPlanArchived(ctx.session.user, input, true)),
+
+  restore: planProcedure
+    .input(z.object({ planId: z.string().uuid(), restoreStatus: z.enum(["draft", "active"]).optional() }))
+    .mutation(({ ctx, input }) => setPlanArchived(ctx.session.user, input, false)),
 
   // Atletas con copia activa derivada de la plantilla (solo lectura, solo coach)
   usage: planProcedure
