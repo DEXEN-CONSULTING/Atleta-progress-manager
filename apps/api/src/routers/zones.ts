@@ -21,7 +21,7 @@ import { assertAthleteInTeam, assertCanReadAthlete, assertCoach } from "./teams"
 // Zonas por atleta (flag `endurance`). Escribe el coach; lee el coach del equipo o el propio atleta.
 const athleteScope = z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1) })
 
-/** Solo los equipos con método AIYM usan el generador por anclas (D59). */
+/** Solo los equipos con método AIYM usan el generador por anclas (D60). */
 async function assertAiymTeam(teamId: string) {
   const [row] = await db.select({ zoneMethod: team.zoneMethod }).from(team).where(eq(team.id, teamId)).limit(1)
   if (row?.zoneMethod !== "aiym") throw new TRPCError({ code: "BAD_REQUEST", message: "El equipo no usa el método AIYM de zonas: actívalo en Ajustes del equipo" })

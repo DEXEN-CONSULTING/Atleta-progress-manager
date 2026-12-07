@@ -9,7 +9,9 @@ import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
+import { useTeamZoneMethod } from "@/lib/team-zone-method"
 import { formatEffectiveFrom } from "../../../ajustes/status"
+import { AiymZonesCard } from "./aiym-zonas"
 import {
   asZoneCount, buildProposalRows, buildTestRows, buildZoneRows, describeZonesError, editZone, formatEditValue, oldZonesMessage, primaryKeys, staleMessage, todayIso,
   zonesChanged, zonesEditError, type ProposalLike, type ProposalZone, type TestLike, type TestRowData, type ZoneRowData, type ZonesList,
@@ -19,6 +21,7 @@ import "./zonas.css"
 export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: string }) {
   const listQ = trpc.zones.list.useQuery({ teamId, athleteId })
   const modelQ = trpc.loadModel.get.useQuery({ teamId })
+  const { isAiym } = useTeamZoneMethod(teamId)
 
   if (listQ.isLoading || modelQ.isLoading) {
     return (
@@ -42,6 +45,7 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
   if (rows.length === 0) {
     return (
       <div className="zn-stack">
+      {isAiym && <AiymZonesCard teamId={teamId} athleteId={athleteId} />}
       <Card className="zn-state">
         <b>Este atleta aún no tiene zonas</b>
         <p className="zn-muted">Se guardan desde la API al configurar sus referencias; aquí aparecerán por disciplina.</p>
@@ -56,6 +60,7 @@ export function ZonasTab({ teamId, athleteId }: { teamId: string; athleteId: str
     <div className="zn-stack">
       {warn && <p className="zn-warn" role="status">{warn}</p>}
       {oldWarn && <p className="zn-warn" role="status">{oldWarn}</p>}
+      {isAiym && <AiymZonesCard teamId={teamId} athleteId={athleteId} />}
       <Reveal index={0}><Card>
         <div className="zn-table">
           {rows.map((r) => <ZoneRow key={r.discipline} row={r} />)}

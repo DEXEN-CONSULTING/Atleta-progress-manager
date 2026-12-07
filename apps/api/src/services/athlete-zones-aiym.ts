@@ -1,4 +1,4 @@
-// Zonas por el método AIYM (decisión 59): esquema de entrada y puente entre `aiymZones` (paquete puro) y el
+// Zonas por el método AIYM (decisión 60): esquema de entrada y puente entre `aiymZones` (paquete puro) y el
 // formato de zonas del atleta. Sin base de datos.
 import { AIYM_Z78_CRITERIA, AIYM_Z910_CRITERIA, aiymZones, AiymZonesError, type AiymZonesResult } from "@atleta/endurance"
 import { TRPCError } from "@trpc/server"

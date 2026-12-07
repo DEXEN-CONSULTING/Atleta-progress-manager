@@ -1,4 +1,4 @@
-// Método AIYM de zonas (aiym.md §3.2, decisión 59): función pura que arma las 10 zonas de una disciplina a partir
+// Método AIYM de zonas (aiym.md §3.2, decisión 60): función pura que arma las 10 zonas de una disciplina a partir
 // de valores ANCLADOS de Z2, Z4 y Z6 y de un criterio para Z7–Z8 y otro para Z9–Z10. No reemplaza la plantilla
 // genérica (`zones.ts`): es un método que el coach activa por equipo.
 //

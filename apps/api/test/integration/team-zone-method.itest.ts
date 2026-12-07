@@ -1,4 +1,4 @@
-// Método de zonas del equipo (generic | aiym): teams.setZoneMethod y zones.aiymPropose / aiymSave (D59).
+// Método de zonas del equipo (generic | aiym): teams.setZoneMethod y zones.aiymPropose / aiymSave (D60).
 
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"

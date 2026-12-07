@@ -93,6 +93,8 @@ criterios que carrera, convertidos a ritmo.
 | % velocidad / potencia máxima | Máxima | — | 96 % / 99 % |
 | % marca / % potencia de 5 s | Marca o potencia | — | 96 % / 99 % |
 
+**Implementado (decisión 60, 2026-12-07):** el generador `aiymZones` (`packages/endurance/src/zones-aiym.ts`) aplica estos criterios como método de zonas por equipo (`team.zone_method = aiym`), tomando cada porcentaje como límite superior de la zona **[inferencia]**; ver [decisiones.md](decisiones.md) D60. El ECS (0–5) se calcula como RPE ÷ 2 (`ecsFromRpe`).
+
 Errores observados en AIYM (no copiarlos):
 
 - Ciclismo, % RPA en Z7 y Z8: devuelve solo el 30 % y 62 % de la zona 6 (ignora la potencia máxima).

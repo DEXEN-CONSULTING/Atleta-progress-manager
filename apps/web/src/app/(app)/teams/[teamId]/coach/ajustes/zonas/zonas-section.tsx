@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc/client"
 import { ZONE_COUNTS, type ZoneCount } from "@atleta/endurance"
 import { useState } from "react"
 import { formatEffectiveFrom } from "../status"
+import { MetodoZonas } from "./metodo-zonas"
 import { type ImpactAthlete, describeVersions, formatScore, impactSummary, plural, scoreRows, zoneOptions } from "./logic"
 import "./zonas.css"
 
@@ -43,6 +44,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
     return (
       <>
         <h2 className="cu-ajustes-h">Zonas</h2>
+        <MetodoZonas teamId={teamId} />
         <div className="cu-zonas-box">
           <b>Aún no hay modelo de carga</b>
           <p className="cu-ajustes-p">
@@ -90,6 +92,8 @@ export function ZonasSection({ teamId }: { teamId: string }) {
           Ahora el equipo usa {done} zonas. Los puntajes se reinterpolaron en una versión nueva.
         </p>
       )}
+
+      <MetodoZonas teamId={teamId} />
 
       <section className="cu-zonas-box" aria-label="Puntajes vigentes">
         <h3 className="cu-zonas-h3">Puntajes por zona vigentes</h3>

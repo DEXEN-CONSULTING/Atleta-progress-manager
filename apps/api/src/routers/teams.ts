@@ -174,7 +174,7 @@ export const teamsRouter = router({
       return { sportMode: input.mode }
     }),
 
-  // Método de zonas del equipo (D59): generic = plantilla genérica; aiym = anclas Z2/Z4/Z6 (exige `endurance`)
+  // Método de zonas del equipo (D60): generic = plantilla genérica; aiym = anclas Z2/Z4/Z6 (exige `endurance`)
   setZoneMethod: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), method: z.enum(["generic", "aiym"]) }))
     .mutation(async ({ ctx, input }) => {
