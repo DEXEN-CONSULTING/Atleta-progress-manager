@@ -7,7 +7,8 @@ Lo que ve la persona usa estos nombres. Los nombres internos no cambian.
 | Plantilla | **Entrenamiento** | Lo que el coach diseña: ejercicios, series, circuitos. |
 | Sesión | **Asignado** | Un entrenamiento puesto a atletas en una fecha. Se crea con el botón "Asignar". |
 | Mis rutinas | **Hoy** | Lo que me toca hacer (atleta, y coach con auto-entrenamiento). |
-| Rutinas (grupo del menú) | **Entrenamientos** | Una sola entrada del menú del coach, con dos pestañas: "Mis entrenamientos" y "Asignados". |
+| Rutinas (grupo del menú) | **Entrenamientos** | Una sola entrada del menú del coach (vista clásica), con dos pestañas: "Mis entrenamientos" e "Historial". |
+| Asignados (lista de lo asignado) | **Historial** | Registro de las sesiones de los atletas, de la más reciente a la más antigua, con filtros de atleta, estado, fechas y disciplina (`/rutinas`). Ya no se asigna desde ahí: se asigna desde Calendario o desde la Biblioteca (botón "Asignar"). |
 | Mis ejercicios | **Ejercicios** | Catálogo de ejercicios. |
 | — (nuevo) | **Plan de entrenamiento** | Varias semanas (1–16) de entrenamientos por día. Al programarlo a atletas desde una fecha se crea un asignado por entrenamiento. Interno: `training_plan`, `plans.*`. Hoy solo existe por el conector MCP (flag `training_plans`). En textos visibles se dice "plan" o "plan de entrenamiento". |
 
@@ -33,7 +34,7 @@ Español de México, igual en la web (`apps/web/src/lib/endurance-format.ts`) y 
 - Atleta: Hoy · Ejercicios · Explorar · Progreso (solo con el flag `progress`).
 - Coach con auto-entrenamiento: añade "Hoy" tras "Entrenamientos".
 
-"Entrenamientos" agrupa las rutas `plantillas` (pestaña Mis entrenamientos) y `rutinas`/`sesiones` (pestaña Asignados). El botón "Asignar" de cada entrenamiento abre `sesiones/new?routineId=<id>` con el entrenamiento preseleccionado.
+"Entrenamientos" agrupa las rutas `plantillas` (pestaña Mis entrenamientos) y `rutinas`/`sesiones` (pestaña Historial). El botón "Asignar" de cada entrenamiento abre `sesiones/new?routineId=<id>` con el entrenamiento preseleccionado.
 
 ## Regla
 

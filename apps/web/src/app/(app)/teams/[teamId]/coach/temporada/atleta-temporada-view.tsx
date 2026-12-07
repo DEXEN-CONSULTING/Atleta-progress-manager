@@ -1,13 +1,14 @@
 "use client"
 
 // Temporada del atleta (T4.4, V30): B · carga protagonista en escritorio (carga semanal programada vs hecha al centro,
-// fases como bandas, competencias como banderas, tests como marcas) y C · vertical en móvil. Solo lectura.
+// fases como bandas, competencias como banderas, tests como marcas) y C · vertical en móvil. Solo lectura salvo eliminar la temporada.
 
-import { Button, Card, KpiCard, Reveal, Table } from "@/components/coach-ui"
+import { Button, Card, KpiCard, MenuButton, Reveal, Table, toast, useConfirm } from "@/components/coach-ui"
 import { formatHero, linearScale, niceMax } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
-import { CalendarCheckIcon, FlagIcon, GaugeIcon, LayersIcon } from "lucide-react"
+import { CalendarCheckIcon, FlagIcon, GaugeIcon, LayersIcon, Trash2Icon } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useMemo, useState, type CSSProperties } from "react"
 import { GuardarPlantillaButton } from "./plantilla-dialogs"
 import { ErrorState, Legend, PriorityMark, SeasonSkeleton, StateCard } from "./temporada-parts"
@@ -18,6 +19,8 @@ import {
 } from "./logic"
 import type { AthleteHistory } from "../atletas/[athleteId]/tabs/historial-logic"
 import "./temporada.css"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import "@/components/workout-ui/workout-ui.css"
 
 export function AtletaTemporadaView({ teamId, athleteId }: { teamId: string; athleteId: string }) {
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
@@ -27,7 +30,7 @@ export function AtletaTemporadaView({ teamId, athleteId }: { teamId: string; ath
   const detailQ = trpc.seasons.get.useQuery({ teamId, seasonId: picked?.id ?? "" }, { enabled: !!picked })
   const name = membersQ.data?.find((m) => m.userId === athleteId)?.userName ?? "Atleta"
   const back = (
-    <div><Button variant="ghost" href={`/teams/${teamId}/coach/temporada`}>← Temporada del equipo</Button></div>
+    <div><BackLink fallback={`/teams/${teamId}/coach/temporada`} label="Temporada" /></div>
   )
 
   if (listQ.isLoading || (picked && detailQ.isLoading)) return <SeasonSkeleton />
@@ -43,6 +46,40 @@ export function AtletaTemporadaView({ teamId, athleteId }: { teamId: string; ath
     )
   }
   return <SeasonBody teamId={teamId} athleteId={athleteId} name={name} today={today} season={detailQ.data as SeasonDetail} back={back} />
+}
+
+/** Menú ⋯ de la temporada: eliminar (archivar) con confirmación y Deshacer. */
+function SeasonMenu({ teamId, athleteName, season }: { teamId: string; athleteName: string; season: SeasonDetail }) {
+  const router = useRouter()
+  const utils = trpc.useUtils()
+  const archive = trpc.seasons.archive.useMutation()
+  const update = trpc.seasons.update.useMutation()
+  const { confirm, node } = useConfirm()
+  const refresh = () => Promise.all([utils.seasons.list.invalidate(), utils.seasons.get.invalidate()])
+  const askDelete = async () => {
+    const ok = await confirm({
+      title: `¿Eliminar la temporada «${season.name}»?`,
+      body: `Deja de verse en el tablero de ${athleteName}: se ocultan sus fases, competencias y tests.`,
+      note: "Los planes ya aplicados y las sesiones del calendario no cambian.",
+      confirmLabel: "Eliminar temporada",
+    })
+    if (!ok) return
+    const previous = season.status === "draft" ? "draft" : "active"
+    try {
+      await archive.mutateAsync({ teamId, seasonId: season.id })
+      await refresh()
+      router.push(`/teams/${teamId}/coach/temporada`)
+      toast(`Temporada «${season.name}» eliminada`, {
+        action: { label: "Deshacer", onClick: () => { void update.mutateAsync({ teamId, seasonId: season.id, status: previous }).then(refresh).catch(() => toast("No se pudo deshacer", { tone: "error" })) } },
+      })
+    } catch { toast("No se pudo eliminar la temporada", { tone: "error" }) }
+  }
+  return (
+    <>
+      <MenuButton label={`Acciones de ${season.name}`} items={[{ label: "Eliminar temporada", icon: <Trash2Icon />, danger: true, onSelect: () => { void askDelete() } }]} />
+      {node}
+    </>
+  )
 }
 
 const W = 900
@@ -84,6 +121,7 @@ function SeasonBody({ teamId, athleteId, name, today, season, back }: {
           </div>
           {season.status === "draft" && <span className="te-chip te-chip-soft">Borrador</span>}
           <GuardarPlantillaButton teamId={teamId} seasonId={season.id} seasonName={season.name} />
+          <SeasonMenu teamId={teamId} athleteName={name} season={season} />
         </Card>
       </Reveal>
 

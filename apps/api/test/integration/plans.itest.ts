@@ -361,6 +361,54 @@ describe("planes de entrenamiento (MCP + plans.*)", { skip: integrationSkip }, (
     assert.equal(await count("routine"), routinesBefore + 1)
   })
 
+  it("constructor (plans.*): plantilla de semana (kind week), fase/nivel, archivar y eliminar semana con replaceWorkouts", async () => {
+    const caller = await callerFor(fx.users.coachA)
+    const client = await connect(fx.users.coachA)
+    const teamId = fx.teams.a.id
+    const routineW = (await call(client, "create_plan", { name: "Rutinas", weeks: 1, routines: [routineInput("W", exerciseIds[0]!)], workouts: [{ week: 1, weekday: 1, routineKey: "W" }] }))
+      .createdRoutines[0].routineId as string
+    const tpl = await caller.plans.create({ teamId, name: "Semana tipo", weeks: 1, kind: "week", phase: "base", workouts: [{ week: 1, weekday: 2, routineId: routineW, notes: "Suave" }] })
+    const read = await caller.plans.get({ planId: tpl.planId })
+    assert.equal(read.kind, "week")
+    assert.equal(read.phase, "base")
+    assert.equal(read.level, null)
+    assert.equal(read.visibility, "personal")
+    assert.equal((await caller.plans.library({ teamId, kind: "week" })).plans.some((p) => p.planId === tpl.planId), true)
+
+    // Una plantilla de semana no admite más semanas; convertirla en mesociclo sí
+    await assert.rejects(caller.plans.update({ planId: tpl.planId, expectedUpdatedAt: read.updatedAt, weeks: 2 }), (e: unknown) => isTrpc("BAD_REQUEST")(e) && /una sola semana/.test((e as Error).message))
+    const meso = await caller.plans.update({ planId: tpl.planId, expectedUpdatedAt: read.updatedAt, kind: "meso", weeks: 3, phase: null, level: "Avanzado" })
+    const converted = await caller.plans.get({ planId: tpl.planId })
+    assert.equal(converted.kind, "meso")
+    assert.equal(converted.weeks, 3)
+    assert.equal(converted.phase, null)
+    assert.equal(converted.level, "Avanzado")
+
+    // Duplicar conserva el tipo
+    const other = await caller.plans.create({ teamId, name: "Otra semana", weeks: 1, kind: "week", workouts: [] })
+    const dupWeek = await caller.plans.duplicate({ planId: other.planId })
+    assert.equal((await caller.plans.get({ planId: dupWeek.planId })).kind, "week")
+
+    // Eliminar la semana 1 en una sola llamada: los huecos bajan una posición y conservan sus notas
+    const shifted = await caller.plans.update({
+      planId: tpl.planId,
+      expectedUpdatedAt: meso.updatedAt,
+      weeks: 2,
+      replaceWorkouts: [{ week: 2, weekday: 2, routineId: routineW, notes: "Suave" }],
+      weekMeta: [{ week: 1, focus: null }, { week: 2, focus: "Carga" }],
+    })
+    const afterShift = await caller.plans.get({ planId: tpl.planId })
+    assert.equal(afterShift.weeks, 2)
+    assert.equal(afterShift.schedule[1]!.days[0]!.workouts[0]!.notes, "Suave")
+    assert.equal(afterShift.schedule[1]!.focus, "Carga")
+
+    // Eliminar el plan = archivarlo: sale de la biblioteca y se puede deshacer
+    const archived = await caller.plans.update({ planId: tpl.planId, expectedUpdatedAt: shifted.updatedAt, status: "archived" })
+    assert.equal((await caller.plans.library({ teamId })).plans.some((p) => p.planId === tpl.planId), false)
+    await caller.plans.update({ planId: tpl.planId, expectedUpdatedAt: archived.updatedAt, status: "draft" })
+    assert.equal((await caller.plans.library({ teamId })).plans.some((p) => p.planId === tpl.planId), true)
+  })
+
   it("servidor completo: search encuentra planes, fetch lee plan:<uuid> y el resource atleta://planes/{planId}", async () => {
     const a = await mcpClientFor(fx.users.coachA)
     const b = await mcpClientFor(fx.users.coachB)

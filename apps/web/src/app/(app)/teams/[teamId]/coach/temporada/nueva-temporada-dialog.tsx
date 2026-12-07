@@ -3,7 +3,7 @@
 // Nueva temporada (T4.4): crea una temporada activa para un atleta con `seasons.create`. Las fases y competencias
 // se agregan después; para partir de una estructura completa está "Aplicar plantilla".
 
-import { Button } from "@/components/coach-ui"
+import { Button, useUnsavedGuard } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useMemo, useState } from "react"
 import { Dialog } from "./plantilla-dialogs"
@@ -36,19 +36,25 @@ function NuevaTemporadaDialog({ teamId, onClose }: { teamId: string; onClose: ()
   const chosen = athleteId || athletes[0]?.userId || ""
   const valid = !!chosen && name.trim().length > 0 && !!start && !!end && end >= start
 
-  const save = async () => {
+  const dirty = name.trim().length > 0
+  const save = async (): Promise<boolean> => {
     setError(null)
     try {
       await create.mutateAsync({ teamId, athleteId: chosen, name: name.trim(), startDate: start, endDate: end, status: "active", phases: [] })
       await Promise.all([utils.seasons.list.invalidate(), utils.seasons.get.invalidate()])
       onClose()
+      return true
     } catch (e) {
       setError(describeTemplateError(e))
+      return false
     }
   }
+  const { guard, node: guardNode } = useUnsavedGuard(dirty, { label: name.trim() || "la nueva temporada", onSave: save, canSave: valid })
 
   return (
-    <Dialog label="Nueva temporada" onClose={onClose}>
+    <Dialog label="Nueva temporada" onClose={() => guard(onClose)}
+      footer={<><Button variant="secondary" onClick={() => guard(onClose)}>Cancelar</Button><Button disabled={!valid || create.isPending} onClick={() => void save()}>{create.isPending ? "Creando…" : "Crear temporada"}</Button></>}>
+      {guardNode}
       <p className="apl-muted">Crea la temporada de un atleta. Después puedes agregar fases y competencias desde su vista.</p>
       <div className="tpl-field">
         <label className="apl-lbl" htmlFor="nt-athlete">Atleta</label>
@@ -73,10 +79,6 @@ function NuevaTemporadaDialog({ teamId, onClose }: { teamId: string; onClose: ()
       </div>
       {end < start && <p className="apl-err" role="alert">La temporada no puede terminar antes de empezar.</p>}
       {error && <p className="apl-err" role="alert">{error}</p>}
-      <div className="apl-foot">
-        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-        <Button disabled={!valid || create.isPending} onClick={() => void save()}>{create.isPending ? "Creando…" : "Crear temporada"}</Button>
-      </div>
     </Dialog>
   )
 }

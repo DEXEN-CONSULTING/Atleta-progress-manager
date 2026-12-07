@@ -23,6 +23,27 @@ export type DirectoryRow = {
 export type Filters = { query: string; discipline: HomeDiscipline | null; status: "active" | "no_plan" | null; attention: boolean }
 export const NO_FILTERS: Filters = { query: "", discipline: null, status: null, attention: false }
 
+/** Filtros del directorio en la URL (`?q=&disc=&estado=&atencion=1`): al volver de un expediente quedan como estaban. */
+export function filtersFromParams(get: (k: string) => string | null): Filters {
+  const disc = get("disc")
+  const estado = get("estado")
+  return {
+    query: get("q") ?? "",
+    discipline: disc === "strength" || disc === "swim" || disc === "bike" || disc === "run" ? disc : null,
+    status: estado === "active" || estado === "no_plan" ? estado : null,
+    attention: get("atencion") === "1",
+  }
+}
+
+export function filtersToParams(f: Filters): URLSearchParams {
+  const q = new URLSearchParams()
+  if (f.query.trim()) q.set("q", f.query)
+  if (f.discipline) q.set("disc", f.discipline)
+  if (f.status) q.set("estado", f.status)
+  if (f.attention) q.set("atencion", "1")
+  return q
+}
+
 export function buildRows(members: Member[], home: DashboardHome | null | undefined): DirectoryRow[] {
   const byId = new Map((home?.athletes ?? []).map((a) => [a.athleteId, a]))
   const states = athleteStates(home?.pendings ?? [])

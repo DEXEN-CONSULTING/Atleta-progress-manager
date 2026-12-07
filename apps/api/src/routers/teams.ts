@@ -1,7 +1,7 @@
 import { db } from "@atleta/db/client"
-import { team, teamInvite, teamMember, user } from "@atleta/db/schema"
+import { team, teamGroup, teamGroupMember, teamInvite, teamMember, user } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, eq, gt, or } from "drizzle-orm"
+import { and, eq, gt, inArray, or } from "drizzle-orm"
 import { randomBytes } from "node:crypto"
 import { z } from "zod"
 import { countAthletePlazas, createTeamWithCoach, ensureDefaultTeam } from "../services/team-setup"
@@ -132,9 +132,16 @@ export const teamsRouter = router({
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
       if (input.userId === ctx.session.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "No puedes eliminarte del equipo" })
-      await db
-        .delete(teamMember)
-        .where(and(eq(teamMember.teamId, input.teamId), eq(teamMember.userId, input.userId)))
+      // Al salir del equipo, también sale de los grupos de ese equipo (si no, quedaba como miembro fantasma)
+      await db.transaction(async (tx) => {
+        const groupIds = (await tx.select({ id: teamGroup.id }).from(teamGroup).where(eq(teamGroup.teamId, input.teamId))).map((g) => g.id)
+        if (groupIds.length > 0) {
+          await tx.delete(teamGroupMember).where(and(inArray(teamGroupMember.groupId, groupIds), eq(teamGroupMember.athleteId, input.userId)))
+        }
+        await tx
+          .delete(teamMember)
+          .where(and(eq(teamMember.teamId, input.teamId), eq(teamMember.userId, input.userId)))
+      })
     }),
 
   members: protectedProcedure

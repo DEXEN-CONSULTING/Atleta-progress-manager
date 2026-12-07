@@ -80,4 +80,23 @@ describe("biblioteca: publicar/despublicar", { skip: integrationSkip }, () => {
     assert.equal(un.publishedAt, null)
     assert.deepEqual((await coachA.plans.library({ teamId, published: true })).plans, [])
   })
+
+  it("plans.archive/restore: solo coach, saca el plan de la biblioteca y lo devuelve", async () => {
+    const { coachA, athleteA, coachB } = fx.callers
+    const base = await coachA.routines.create({ teamId, name: "Rutina arch", content: { v: 1, items: [] } })
+    const created = await coachA.plans.create({ teamId, name: "Meso archivable", weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: base.id }] } as never)
+    const planId = created.planId
+
+    await assert.rejects(athleteA.plans.archive({ planId }), isTrpc("FORBIDDEN"))
+    await assert.rejects(coachB.plans.archive({ planId }), isTrpc("FORBIDDEN"))
+    await assert.rejects(coachA.plans.archive({ planId: crypto.randomUUID() }), isTrpc("NOT_FOUND"))
+
+    const arch = await coachA.plans.archive({ planId })
+    assert.equal(arch.status, "archived")
+    assert.ok(!(await coachA.plans.library({ teamId })).plans.some((p) => p.planId === planId))
+
+    const back = await coachA.plans.restore({ planId, restoreStatus: arch.previousStatus === "draft" ? "draft" : "active" })
+    assert.equal(back.status, arch.previousStatus === "draft" ? "draft" : "active")
+    assert.ok((await coachA.plans.library({ teamId })).plans.some((p) => p.planId === planId))
+  })
 })

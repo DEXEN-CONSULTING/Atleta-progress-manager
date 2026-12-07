@@ -25,13 +25,9 @@
 .coach-ui .mi-switch:checked::after { transform: translateX(16px); }
 .coach-ui .mi-switch:disabled { opacity: 0.5; cursor: default; }
 .coach-ui .mi-del, .coach-ui .mi-del:hover:not(:disabled) { color: var(--cu-bad); }
-.coach-ui .mi-del-go { background: var(--cu-bad); }
 .coach-ui .mi-toggle { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--cu-ink); cursor: pointer; }
 .coach-ui .mi-sub { background: var(--cu-soft); display: grid; gap: 8px; }
 .coach-ui .mi-gm { list-style: none; margin: 0 0 8px; padding: 0; }
 .coach-ui .mi-gm li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--cu-line-hair); }
 .coach-ui .mi-gm li:first-child { border-top: 0; }
 .coach-ui .mi-danger { padding-top: 18px; border-top: 1px solid var(--cu-line); }
-.coach-ui .mi-back { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 33, 0.45); display: grid; place-items: center; padding: 16px; }
-.coach-ui .mi-dlg { background: var(--cu-card); border-radius: var(--cu-r-card); width: min(420px, 100%); padding: 22px; display: grid; gap: 14px; }
-.coach-ui .mi-dlg .mi-actions { justify-content: flex-end; }

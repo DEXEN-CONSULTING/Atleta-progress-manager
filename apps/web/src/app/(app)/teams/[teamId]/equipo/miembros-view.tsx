@@ -3,13 +3,13 @@
 // Miembros (coach) en el diseño nuevo: Coaches, Atletas, Invitaciones y Grupos. Mismas consultas y acciones
 // que la vista clásica de Equipo (roles, quitar, auto-entrenamiento, enlace de invitación, grupos, eliminar equipo).
 
-import { Button, Card, Pill, Reveal, Skeleton, Table } from "@/components/coach-ui"
+import { Button, Card, MenuButton, Pill, Reveal, Skeleton, Table, toast, useConfirm, useUnsavedGuard } from "@/components/coach-ui"
 import { useSession } from "@/lib/auth"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
-import { CheckIcon, ClipboardIcon, MoreHorizontalIcon, RefreshCwIcon } from "lucide-react"
+import { CheckIcon, ClipboardIcon, RefreshCwIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { NewTeamForm } from "../../../new-team-form"
 import { initials } from "../coach/inicio/inicio-logic"
 import "../coach/inicio/inicio.css"
@@ -24,7 +24,7 @@ export function MiembrosView({ teamId }: { teamId: string }) {
   const [creating, setCreating] = useState(false)
   const { data: session } = useSession()
   const hasGroups = useFeature("groups")
-  const [deleteDialog, setDeleteDialog] = useState<null | "confirm" | "warn">(null)
+  const { confirm, node: confirmNode } = useConfirm()
   const [editing, setEditing] = useState(false)
   const [pendingRoles, setPendingRoles] = useState<Record<string, Role>>({})
   const [saving, setSaving] = useState(false)
@@ -36,6 +36,23 @@ export function MiembrosView({ teamId }: { teamId: string }) {
   const removeMember = trpc.teams.removeMember.useMutation({ onSuccess: () => { void refetchMembers() } })
   const toggleSelfTraining = trpc.teams.toggleSelfTraining.useMutation({ onSuccess: () => { void refetchMembers() } })
   const deleteTeam = trpc.teams.deleteTeam.useMutation({ onSuccess: () => router.push("/dashboard") })
+
+  const rolesDirty = editing && (membersQ.data ?? []).some((m) => pendingRoles[m.userId] && pendingRoles[m.userId] !== m.role)
+  const saveRoles = async () => {
+    setSaving(true)
+    try {
+      const changed = (membersQ.data ?? []).filter((m) => pendingRoles[m.userId] && pendingRoles[m.userId] !== m.role)
+      await Promise.all(changed.map((m) => updateRole.mutateAsync({ teamId, userId: m.userId, role: pendingRoles[m.userId]! })))
+      setEditing(false)
+      return true
+    } catch {
+      toast("No se pudieron guardar los roles", { tone: "error" })
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+  const { node: guardNode } = useUnsavedGuard(rolesDirty, { label: "los roles del equipo", onSave: saveRoles })
 
   if (teamsQ.isLoading || membersQ.isLoading) {
     return (
@@ -76,12 +93,24 @@ export function MiembrosView({ teamId }: { teamId: string }) {
     setPendingRoles(initial)
     setEditing(true)
   }
-  const saveChanges = async () => {
-    setSaving(true)
-    const changed = members.filter((m) => pendingRoles[m.userId] && pendingRoles[m.userId] !== m.role)
-    await Promise.all(changed.map((m) => updateRole.mutateAsync({ teamId, userId: m.userId, role: pendingRoles[m.userId]! })))
-    setSaving(false)
-    setEditing(false)
+  const saveChanges = () => { void saveRoles() }
+  const askRemove = async (m: Member) => {
+    const ok = await confirm({
+      title: `¿Quitar a «${m.userName}» del equipo?`,
+      body: "Perderá el acceso al equipo y ya no aparecerá en tus listas. No se puede deshacer: tendrías que invitarle de nuevo.",
+      confirmLabel: "Quitar del equipo",
+    })
+    if (!ok) return
+    try { await removeMember.mutateAsync({ teamId, userId: m.userId }); toast(`${m.userName} salió del equipo`) } catch { toast("No se pudo quitar al miembro", { tone: "error" }) }
+  }
+  const askDeleteTeam = async () => {
+    const ok = await confirm({
+      title: `¿Eliminar el equipo «${currentTeam?.team.name ?? "equipo"}»?`,
+      body: "Se borran todos los datos del equipo: entrenamientos, planes, sesiones y temporadas. Los miembros pierden el acceso. No se puede deshacer.",
+      warning: otherMembersCount > 0 ? `El equipo tiene ${otherMembersCount} ${otherMembersCount === 1 ? "miembro adicional" : "miembros adicionales"} que perderán el acceso.` : undefined,
+      confirmLabel: "Eliminar equipo",
+    })
+    if (ok) deleteTeam.mutate({ teamId })
   }
   const rowProps = (m: Member) => ({
     member: m,
@@ -89,7 +118,7 @@ export function MiembrosView({ teamId }: { teamId: string }) {
     editing,
     pendingRole: pendingRoles[m.userId] ?? (m.role as Role),
     onRoleChange: (role: Role) => setPendingRoles((prev) => ({ ...prev, [m.userId]: role })),
-    onRemove: () => { if (confirm(`¿Eliminar a ${m.userName} del equipo?`)) removeMember.mutate({ teamId, userId: m.userId }) },
+    onRemove: () => { void askRemove(m) },
   })
 
   return (
@@ -107,7 +136,7 @@ export function MiembrosView({ teamId }: { teamId: string }) {
           ) : (
             <div className="mi-actions">
               <Button variant="secondary" onClick={startEditing}>Editar roles</Button>
-              <OverflowMenu label="Más acciones" items={[{ label: teams.length > 1 ? "Nuevo equipo" : "Crear otro equipo", onSelect: () => setCreating(true) }]} />
+              <MenuButton label="Más acciones" items={[{ label: teams.length > 1 ? "Nuevo equipo" : "Crear otro equipo", onSelect: () => setCreating(true) }]} />
             </div>
           ))}
         </div>
@@ -163,26 +192,12 @@ export function MiembrosView({ teamId }: { teamId: string }) {
         <Reveal index={5} as="section" className="mi-sec mi-danger">
           <h2 className="mi-h">Zona de peligro</h2>
           <p className="ci-muted">Eliminar el equipo borra sus datos y los miembros pierden el acceso.</p>
-          <div><Button variant="secondary" className="mi-del" onClick={() => setDeleteDialog(otherMembersCount > 0 ? "warn" : "confirm")}>Eliminar equipo</Button></div>
+          <div><Button variant="secondary" className="mi-del" onClick={() => void askDeleteTeam()} disabled={deleteTeam.isPending}>Eliminar equipo</Button></div>
         </Reveal>
       )}
 
-      {deleteDialog && (
-        <div className="mi-back" role="dialog" aria-modal="true" aria-label="Eliminar equipo">
-          <div className="mi-dlg">
-            <h2 className="mi-h">Eliminar equipo</h2>
-            <p className="ci-muted">
-              {deleteDialog === "warn"
-                ? `Este equipo tiene ${otherMembersCount} ${otherMembersCount === 1 ? "miembro adicional" : "miembros adicionales"}. Al eliminarlo se perderán todos los datos del equipo y sus miembros perderán el acceso.`
-                : "¿Seguro que quieres eliminar este equipo? Esta acción no se puede deshacer."}
-            </p>
-            <div className="mi-actions">
-              <Button variant="secondary" onClick={() => setDeleteDialog(null)} disabled={deleteTeam.isPending}>Cancelar</Button>
-              <Button className="mi-del-go" onClick={() => deleteTeam.mutate({ teamId })} disabled={deleteTeam.isPending}>{deleteTeam.isPending ? "Eliminando…" : "Eliminar"}</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {confirmNode}
+      {guardNode}
     </>
   )
 }
@@ -234,6 +249,7 @@ function MemberRow({ member, isSelf, editing, pendingRole, onRoleChange, onRemov
 // ─── Invitaciones ─────────────────────────────────────────────────────────────
 
 function InvitePanel({ teamId, canInvite }: { teamId: string; canInvite: boolean }) {
+  const { confirm, node: confirmNode } = useConfirm()
   const [copied, setCopied] = useState(false)
   const { data: existing, isLoading: loadingExisting } = trpc.teams.getInviteLink.useQuery({ teamId })
   const generate = trpc.teams.generateInviteLink.useMutation()
@@ -249,6 +265,12 @@ function InvitePanel({ teamId, canInvite }: { teamId: string; canInvite: boolean
     setTimeout(() => setCopied(false), 2000)
   }
   async function handleRegenerate() {
+    const ok = await confirm({
+      title: "¿Regenerar el enlace de invitación?",
+      body: "El enlace actual dejará de funcionar y se crea uno nuevo. Quien ya se unió no se ve afectado.",
+      confirmLabel: "Regenerar enlace",
+    })
+    if (!ok) return
     await generate.mutateAsync({ teamId })
     await utils.teams.getInviteLink.invalidate({ teamId })
     setCopied(false)
@@ -277,6 +299,7 @@ function InvitePanel({ teamId, canInvite }: { teamId: string; canInvite: boolean
           <Button onClick={() => generate.mutate({ teamId })} disabled={generate.isPending}>{generate.isPending ? "Generando…" : "Generar enlace"}</Button>
         </div>
       )}
+      {confirmNode}
     </Card>
   )
 }
@@ -284,6 +307,7 @@ function InvitePanel({ teamId, canInvite }: { teamId: string; canInvite: boolean
 // ─── Grupos ───────────────────────────────────────────────────────────────────
 
 function GruposSection({ teamId, isCoach }: { teamId: string; isCoach: boolean }) {
+  const { confirm, node: confirmNode } = useConfirm()
   const [creating, setCreating] = useState(false)
   const [newGroupName, setNewGroupName] = useState("")
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -295,6 +319,18 @@ function GruposSection({ teamId, isCoach }: { teamId: string; isCoach: boolean }
   const addMember = trpc.groups.addMember.useMutation({ onSuccess: () => { void refetch() } })
   const removeMember = trpc.groups.removeMember.useMutation({ onSuccess: () => { void refetch() } })
   const athletes = members?.filter((m) => m.role === "athlete" || m.selfAthlete) ?? []
+  const { node: guardNode } = useUnsavedGuard(creating && newGroupName.trim().length > 0, { label: "el nuevo grupo", onSave: () => { createGroup.mutate({ teamId, name: newGroupName.trim() }); return true } })
+  const askDelete = async (g: { id: string; name: string; members: unknown[] }) => {
+    const n = g.members.length
+    const ok = await confirm({
+      title: `¿Eliminar el grupo «${g.name}»?`,
+      body: n > 0 ? `Se elimina el grupo y su lista de ${n} ${n === 1 ? "atleta" : "atletas"}. No se puede deshacer.` : "Se elimina el grupo. No se puede deshacer.",
+      note: "Los atletas siguen en el equipo y lo ya asignado no cambia.",
+      confirmLabel: "Eliminar grupo",
+    })
+    if (!ok) return
+    try { await deleteGroup.mutateAsync({ groupId: g.id }); toast(`Grupo «${g.name}» eliminado`) } catch { toast("No se pudo eliminar el grupo", { tone: "error" }) }
+  }
 
   return (
     <>
@@ -323,7 +359,7 @@ function GruposSection({ teamId, isCoach }: { teamId: string; isCoach: boolean }
                 <tr className="ci-clickable" onClick={() => setExpanded(open ? null : g.id)}>
                   <td><button type="button" className="mi-toggle" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setExpanded(open ? null : g.id) }}>{open ? "▾" : "▸"} {g.name}</button></td>
                   <td className="ci-muted">{g.members.length} {g.members.length === 1 ? "atleta" : "atletas"}</td>
-                  <td className="mi-end">{isCoach && <Button variant="ghost" className="mi-del" onClick={(e) => { e.stopPropagation(); if (confirm(`¿Eliminar el grupo "${g.name}"?`)) deleteGroup.mutate({ groupId: g.id }) }}>Eliminar</Button>}</td>
+                  <td className="mi-end">{isCoach && <Button variant="ghost" className="mi-del" onClick={(e) => { e.stopPropagation(); void askDelete(g) }}>Eliminar</Button>}</td>
                 </tr>
                 {open && (
                   <tr><td colSpan={3} className="mi-sub">
@@ -349,6 +385,8 @@ function GruposSection({ teamId, isCoach }: { teamId: string; isCoach: boolean }
           })}
         </Table>
       )}
+      {confirmNode}
+      {guardNode}
     </>
   )
 }
@@ -369,32 +407,6 @@ function TeamSwitcher({ teams, activeTeamId, creating, onCancelCreate }: { teams
         </div>
       )}
       {creating && <NewTeamForm onCancel={onCancelCreate} className="space-y-2 max-w-xs" />}
-    </div>
-  )
-}
-
-/** Menú "⋯" mínimo: botón + lista de acciones; cierra con clic fuera o Esc. */
-function OverflowMenu({ label, items }: { label: string; items: { label: string; onSelect: () => void }[] }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
-    document.addEventListener("mousedown", onDown)
-    document.addEventListener("keydown", onKey)
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey) }
-  }, [open])
-  return (
-    <div className="cu-fs" ref={root}>
-      <Button variant="secondary" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><MoreHorizontalIcon aria-hidden /></Button>
-      {open && (
-        <ul className="cu-pop cu-fs-list" role="menu" style={{ left: "auto", right: 0 }}>
-          {items.map((it) => (
-            <li key={it.label} role="menuitem" tabIndex={0} onClick={() => { setOpen(false); it.onSelect() }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(false); it.onSelect() } }}>{it.label}</li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }

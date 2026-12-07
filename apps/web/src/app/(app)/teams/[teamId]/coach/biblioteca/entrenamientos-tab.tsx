@@ -2,23 +2,22 @@
 
 // Pestaña "Entrenamientos" de la Biblioteca: sesiones/rutinas como tarjetas (o lista) con acciones de fila.
 
-import { Button, Reveal, Skeleton } from "@/components/coach-ui"
-import { ConfirmDialog } from "@/components/routine-row-actions"
+import { Button, MenuButton, Reveal, Skeleton, toast, useConfirm } from "@/components/coach-ui"
 import { ZoneBar } from "@/components/zone-profile"
 import { DISCIPLINE_LABELS, formatEstimateInline } from "@/lib/endurance-format"
 import { kindLabel } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
-import { MoreHorizontalIcon } from "lucide-react"
+import { CopyIcon, PencilIcon, SendIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { muscleSummary } from "./catalogo-logic"
 import { coverGradient, type Discipline, type Kind, type Scope } from "./logic"
 
 export type SessionFilters = { query: string; scope: Scope; disciplines: Discipline[]; kinds: Kind[] }
 export type SessionView = "grid" | "list"
 
-const sc = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+const sc = (s: string) => s.charAt(0).toUpperCase() + (s === s.toUpperCase() ? s.slice(1).toLowerCase() : s.slice(1))
 
 function DisciplineIcon({ d }: { d: string }) {
   // Iconos simples en SVG (sin dependencias): nadar, bici, correr, pesa
@@ -52,8 +51,22 @@ export function EntrenamientosTab({ teamId, filters, view, onCreate }: { teamId:
   )
   const refresh = () => { void utils.routines.page.invalidate({ teamId }) }
   const duplicate = trpc.routines.duplicate.useMutation({ onSuccess: refresh })
-  const archive = trpc.routines.archive.useMutation({ onSuccess: () => { refresh(); setArchiving(null) } })
-  const [archiving, setArchiving] = useState<{ id: string; name: string } | null>(null)
+  const archive = trpc.routines.archive.useMutation({ onSuccess: refresh })
+  const { confirm, node: confirmNode } = useConfirm()
+  // Eliminar = archivar (sale de la biblioteca y no se puede asignar); Deshacer lo restaura
+  const askDelete = async (r: { id: string; name: string }) => {
+    const ok = await confirm({
+      title: `¿Eliminar «${sc(r.name)}»?`,
+      body: "Sale de tu biblioteca y ya no se podrá asignar.",
+      note: "Lo ya asignado a atletas no cambia.",
+      confirmLabel: "Eliminar entrenamiento",
+    })
+    if (!ok) return
+    try {
+      await archive.mutateAsync({ id: r.id })
+      toast(`«${sc(r.name)}» eliminado`, { action: { label: "Deshacer", onClick: () => { archive.mutate({ id: r.id, archived: false }) } } })
+    } catch { toast("No se pudo eliminar el entrenamiento", { tone: "error" }) }
+  }
 
   const filtered = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
   const hasFilters = !!(debouncedQuery || filters.scope !== "all" || filters.disciplines.length || filters.kinds.length)
@@ -89,7 +102,7 @@ export function EntrenamientosTab({ teamId, filters, view, onCreate }: { teamId:
     edit: () => router.push(`/teams/${teamId}/plantillas/${r.id}`),
     duplicate: () => duplicate.mutate({ id: r.id }),
     assign: () => router.push(`/teams/${teamId}/sesiones/new?routineId=${r.id}`),
-    archive: () => setArchiving({ id: r.id, name: r.name }),
+    remove: () => { void askDelete(r) },
   })
 
   return (
@@ -134,17 +147,7 @@ export function EntrenamientosTab({ teamId, filters, view, onCreate }: { teamId:
       {q.hasNextPage && (
         <div className="bib-more"><Button variant="secondary" disabled={q.isFetchingNextPage} onClick={() => { void q.fetchNextPage() }}>{q.isFetchingNextPage ? "Cargando…" : "Cargar más"}</Button></div>
       )}
-      {archiving && (
-        <ConfirmDialog
-          title="Archivar entrenamiento"
-          description={`${sc(archiving.name)} saldrá de la biblioteca y no se podrá asignar. Lo ya asignado se conserva.`}
-          confirmLabel="Archivar"
-          pendingLabel="Archivando…"
-          pending={archive.isPending}
-          onCancel={() => setArchiving(null)}
-          onConfirm={() => archive.mutate({ id: archiving.id })}
-        />
-      )}
+      {confirmNode}
     </>
   )
 }
@@ -159,33 +162,14 @@ function Intensity({ profile, discipline }: { profile: Parameters<typeof ZoneBar
   return <ZoneBar profile={profile} />
 }
 
-function RowMenu({ edit, duplicate, assign, archive }: { edit: () => void; duplicate: () => void; assign: () => void; archive: () => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
-    document.addEventListener("mousedown", off)
-    document.addEventListener("keydown", esc)
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc) }
-  }, [open])
-  const item = (label: string, fn: () => void) => (
-    <button type="button" role="menuitem" onClick={() => { setOpen(false); fn() }}>{label}</button>
-  )
+function RowMenu({ edit, duplicate, assign, remove }: { edit: () => void; duplicate: () => void; assign: () => void; remove: () => void }) {
   return (
-    <div className="bib-menu" ref={ref}>
-      <button type="button" className="bib-menu-btn" aria-label="Acciones" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <MoreHorizontalIcon width={18} height={18} aria-hidden />
-      </button>
-      {open && (
-        <div className="bib-menu-pop" role="menu">
-          {item("Editar", edit)}
-          {item("Duplicar", duplicate)}
-          {item("Asignar", assign)}
-          {item("Archivar", archive)}
-        </div>
-      )}
-    </div>
+    <MenuButton label="Acciones" className="bib-menu-btn" items={[
+      { label: "Editar", icon: <PencilIcon />, onSelect: edit },
+      { label: "Duplicar", icon: <CopyIcon />, onSelect: duplicate },
+      { label: "Asignar", icon: <SendIcon />, onSelect: assign },
+      "sep",
+      { label: "Eliminar", icon: <Trash2Icon />, danger: true, onSelect: remove },
+    ]} />
   )
 }

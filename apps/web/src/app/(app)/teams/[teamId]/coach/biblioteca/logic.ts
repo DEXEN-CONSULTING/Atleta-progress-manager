@@ -210,6 +210,52 @@ export const parseTab = (v: string | null | undefined): BibTab =>
   // "Explorar" se fundió en Ejercicios (Catálogo): los enlaces viejos siguen funcionando
   BIB_TABS.find((t) => t.key === (v === "explorar" ? "ejercicios" : v))?.key ?? "entrenamientos"
 
+// ---------- Estado de la Biblioteca en la URL (volver desde un detalle deja todo como estaba) ----------
+
+export type ExerciseSource = "catalog" | "propios" | "saved"
+export type LibraryUrlState = { filters: Filters; kinds: Kind[]; source: ExerciseSource; level: Level | null }
+
+const pickIn = <T extends string>(v: string | null, valid: readonly T[]): T | null => (valid as readonly string[]).includes(v ?? "") ? (v as T) : null
+const csv = <T extends string>(v: string | null, valid: readonly T[]): T[] => (v ?? "").split(",").filter((x): x is T => (valid as readonly string[]).includes(x))
+
+/** Lee filtros, búsqueda, nivel de planes y origen de ejercicios de `?q=&d=&ambito=&tipo=&fase=&dur=&nivel=&ver=`. */
+export function parseLibraryParams(get: (k: string) => string | null): LibraryUrlState {
+  const level = pickIn(get("nivel"), ["week", "meso"] as const)
+  return {
+    filters: {
+      level: "meso",
+      scope: pickIn(get("ambito"), ["mine", "team"] as const) ?? "all",
+      disciplines: csv(get("d"), ["strength", "swim", "bike", "run"] as const),
+      phases: csv(get("fase"), ["transition", "base", "build", "specific", "competition"] as const),
+      durations: csv(get("dur"), ["1", "2-4", "5-8", "9+"] as const),
+      query: get("q") ?? "",
+    },
+    kinds: csv(get("tipo"), ["warmup", "main", "recovery"] as const),
+    source: pickIn(get("ver"), ["propios", "saved"] as const) ?? "catalog",
+    level,
+  }
+}
+
+/** Parámetros (sin `tab`) del estado actual; solo los que se apartan del valor por defecto. */
+export function libraryParams(tab: BibTab, st: LibraryUrlState): URLSearchParams {
+  const q = new URLSearchParams({ tab })
+  if (tab === "ejercicios") {
+    if (st.source !== "catalog") q.set("ver", st.source)
+    return q
+  }
+  const f = st.filters
+  if (f.query.trim()) q.set("q", f.query)
+  if (f.disciplines.length) q.set("d", f.disciplines.join(","))
+  if (f.scope !== "all") q.set("ambito", f.scope)
+  if (tab === "entrenamientos" && st.kinds.length) q.set("tipo", st.kinds.join(","))
+  if (tab === "planes") {
+    if (f.phases.length) q.set("fase", f.phases.join(","))
+    if (f.durations.length) q.set("dur", f.durations.join(","))
+    if (st.level) q.set("nivel", st.level)
+  }
+  return q
+}
+
 export const PAGE_SIZE = 24
 /** Primeros `pages * 24` elementos y si quedan más ("Cargar más"). */
 export function paginate<T>(items: T[], pages: number, size = PAGE_SIZE): { shown: T[]; hasMore: boolean } {

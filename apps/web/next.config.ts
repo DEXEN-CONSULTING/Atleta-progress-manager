@@ -2,6 +2,8 @@ import type { NextConfig } from "next"
 
 const config: NextConfig = {
   transpilePackages: ["@atleta/api", "@atleta/db", "@atleta/endurance"],
+  // El explorador de segmentos de las devtools de Next 15.5 revienta en /constructor/[planId] (solo en dev)
+  experimental: { devtoolSegmentExplorer: false },
   async rewrites() {
     return [
       {

@@ -1,7 +1,7 @@
 import { db } from "@atleta/db/client"
 import { teamGroup, teamGroupMember, user, teamMember } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, eq } from "drizzle-orm"
+import { and, asc, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { featureProcedure, router } from "../trpc"
 import { assertCoach, assertMember } from "./teams"
@@ -23,18 +23,19 @@ export const groupsRouter = router({
     .input(z.object({ teamId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
-      const groups = await db.select().from(teamGroup).where(eq(teamGroup.teamId, input.teamId))
-      const groupsWithMembers = await Promise.all(
-        groups.map(async (g) => {
-          const members = await db
-            .select({ athleteId: teamGroupMember.athleteId, name: user.name, email: user.email })
-            .from(teamGroupMember)
-            .innerJoin(user, eq(teamGroupMember.athleteId, user.id))
-            .where(eq(teamGroupMember.groupId, g.id))
-          return { ...g, members }
-        }),
-      )
-      return groupsWithMembers
+      const groups = await db.select().from(teamGroup).where(eq(teamGroup.teamId, input.teamId)).orderBy(asc(teamGroup.name))
+      if (groups.length === 0) return []
+      // Una sola consulta para todos los miembros (antes: una por grupo)
+      const rows = await db
+        .select({ groupId: teamGroupMember.groupId, athleteId: teamGroupMember.athleteId, name: user.name, email: user.email })
+        .from(teamGroupMember)
+        .innerJoin(user, eq(teamGroupMember.athleteId, user.id))
+        .where(inArray(teamGroupMember.groupId, groups.map((g) => g.id)))
+        .orderBy(asc(user.name))
+      return groups.map((g) => ({
+        ...g,
+        members: rows.filter((r) => r.groupId === g.id).map(({ athleteId, name, email }) => ({ athleteId, name, email })),
+      }))
     }),
 
   addMember: featureProcedure("groups")

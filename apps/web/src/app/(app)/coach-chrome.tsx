@@ -5,6 +5,7 @@
 // rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
 
 import { AtletaMark } from "@/components/atleta-mark"
+import { ToastHost } from "@/components/coach-ui/toast"
 import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
@@ -32,7 +33,7 @@ function NavLink({ item, active, onNavigate }: { item: CoachNavItem; active: boo
   return (
     <Link href={item.path} className="cu-nav" aria-current={active ? "page" : undefined} onClick={onNavigate}>
       <Icon aria-hidden />
-      {item.label}
+      <span className="cu-label">{item.label}</span>
     </Link>
   )
 }
@@ -57,10 +58,11 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
 
   return (
     <div className="coach-ui cu-shell">
+      <div className="cu-side-slot">
       <aside className="cu-side" aria-label="Navegación del coach">
         <div className="cu-brand">
           <AtletaMark className="w-8 h-8 shrink-0" />
-          <div>
+          <div className="cu-brand-text">
             Atleta
             {teamName && <small>{teamName}</small>}
           </div>
@@ -76,6 +78,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
           ))}
         </nav>
       </aside>
+      </div>
 
       <main className={`cu-main${legacy ? " cu-main-legacy" : ""}`}>
         <div key={pathname} className="cu-route">
@@ -109,6 +112,8 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
           </div>
         </div>
       )}
+      {/* Aviso global (toast) del portal: sobrevive a la navegación entre vistas */}
+      <ToastHost />
     </div>
   )
 }
