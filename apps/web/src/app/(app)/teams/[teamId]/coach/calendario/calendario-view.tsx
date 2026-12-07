@@ -23,6 +23,7 @@ import { SessionDrawer } from "./session-drawer"
 import { athleteCalendarHref } from "./zoom-logic"
 import { markOf } from "./session-bits"
 import { useCalendarActions } from "./use-actions"
+import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
 import "./calendario.css"
 
 const MAX_CHIPS = 3
@@ -68,6 +69,11 @@ export function CalendarioView({ teamId }: { teamId: string }) {
     toastTimer.current = setTimeout(() => setToast(null), error ? 7000 : 4000)
   }, [])
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+
+  // Casi en vivo: sondeo de cambios externos + halo en lo nuevo (no en lo causado por una acción propia)
+  useLiveCalendar(teamId, { from: state.from, to })
+  const haloItems = useMemo(() => (data && !q.isPlaceholderData ? data.sessions.map((s) => ({ id: s.id, date: s.date, sig: haloSig(s) })) : undefined), [data, q.isPlaceholderData])
+  useChangeHalo(`${teamId}|${state.from}`, haloItems, say)
 
   // Esc contrae el día enfocado (si no hay cajón ni diálogo, que cierran con su propio Esc)
   const modalOpen = detail !== null || assign !== null || dlg !== null
@@ -226,7 +232,7 @@ function Strip({ s, name, size, onOpen, onDrag, dragging }: { s: CalSession; nam
   const rich = true
   const draggable = canMove(s)
   return (
-    <div role="button" tabIndex={0} className={`cal-strip cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} aria-label={sessionLabel(s, name)} title={`${s.routineName ?? DISCIPLINE_NAME[s.discipline]} · ${STATUS_TEXT[s.status]}`}
+    <div role="button" tabIndex={0} data-sid={s.id} className={`cal-strip cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} aria-label={sessionLabel(s, name)} title={`${s.routineName ?? DISCIPLINE_NAME[s.discipline]} · ${STATUS_TEXT[s.status]}`}
       data-dragging={dragging} draggable={draggable} onDragStart={draggable ? (e) => { e.dataTransfer.setData("text/plain", s.id); e.dataTransfer.effectAllowed = "move"; onDrag(s) } : undefined} onDragEnd={() => onDrag(null)} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen() } }}>
       {rich && (
         <span className="cal-strip-body">
@@ -245,7 +251,7 @@ function StatusGlyph({ status }: { status: CalSession["status"] }) {
 function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }: { s: CalSession; onView: () => void; onMove: () => void; onDuplicate: () => void; onDelete: () => void; onDrag: (s: CalSession | null) => void; dragging: boolean }) {
   const movable = canMove(s)
   return (
-    <article className={`cal-card cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-dragging={dragging} draggable={movable}
+    <article data-sid={s.id} className={`cal-card cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-dragging={dragging} draggable={movable}
       onDragStart={movable ? (e) => { e.dataTransfer.setData("text/plain", s.id); e.dataTransfer.effectAllowed = "move"; onDrag(s) } : undefined} onDragEnd={() => onDrag(null)}>
       <h3 className="cal-card-title cal-clip">{s.routineName ?? DISCIPLINE_NAME[s.discipline]}</h3>
       <p className="cal-card-meta">{[DISCIPLINE_NAME[s.discipline], timeText(s.scheduledTime)].filter(Boolean).join(" · ")}</p>

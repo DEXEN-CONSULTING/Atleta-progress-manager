@@ -8,7 +8,7 @@
 // Sin temporada la vista funciona igual: las semanas fuera de una temporada se ven sin fases.
 
 import { Button, Card, Skeleton } from "@/components/coach-ui"
-import { mondayOf } from "@/lib/week"
+import { addDays, mondayOf } from "@/lib/week"
 import { ArrowLeftIcon, ArrowUpIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -17,6 +17,7 @@ import { AthleteSelect } from "./zoom-athlete"
 import { localToday, type CalAthlete } from "./logic"
 import { useCalendarActions } from "./use-actions"
 import { useToast } from "./use-toast"
+import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
 import { useTeamAthletes, usePrefetchWeeks, useTimeline, useWeekLoads } from "./zoom-data"
 import { DayLevel } from "./zoom-day"
 import { NO_UI, ZoomDialogs, type ZoomUi } from "./zoom-dialogs"
@@ -66,6 +67,15 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   usePrefetchWeeks(teamId, athleteId, near, today, loads.get(state.week)?.sessions !== undefined)
   const actions = useCalendarActions({ teamId, from: state.week, today, athleteId })
   const weekLoad = loads.get(state.week) ?? { sessions: undefined, loading: true, error: false }
+  // Casi en vivo: sondeo de cambios externos + halo en lo nuevo (no en lo causado por una acción propia)
+  useLiveCalendar(teamId, { from: loadWeeks[0]!, to: addDays(loadWeeks[loadWeeks.length - 1]!, 6) })
+  const haloItems = useMemo(() => {
+    const out: { id: string; date: string; sig: string }[] = []
+    for (const w of loadWeeks) { const ss = loads.get(w)?.sessions; if (!ss) return undefined; for (const s of ss) out.push({ id: s.id, date: s.date, sig: haloSig(s) }) }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadWeeks.join(","), ...loadWeeks.map((w) => loads.get(w)?.sessions)])
+  useChangeHalo(`${teamId}|${athleteId}|${loadWeeks.join(",")}`, athleteId ? haloItems : undefined, toast.say)
 
   // ---------- Navegación ----------
   const go = useCallback((patch: Partial<ZoomState>, mode: "push" | "replace" = "push") => {

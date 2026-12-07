@@ -30,7 +30,7 @@ export function DayCell({ date, index, sessions, today, size, flag, onOpen, onAd
   const label = dayAriaLabel(date, sessions, today) + (flag ? `. Competencia ${flag.priority}: ${flag.name}` : "")
   const foot = empty ? "Sin entrenamientos" : `${list.length} ${list.length === 1 ? "entrenamiento" : "entrenamientos"}${sum.minutes > 0 ? ` · ${formatMinutes(sum.minutes)}` : ""}`
   return (
-    <button type="button" className="zm-dc" data-size={size} data-tone={tone} data-today={sum.today} aria-label={label} onClick={() => (empty ? onAdd(date) : onOpen(date))}>
+    <button type="button" className="zm-dc" data-halo-day={date} data-size={size} data-tone={tone} data-today={sum.today} aria-label={label} onClick={() => (empty ? onAdd(date) : onOpen(date))}>
       <span className="zm-dc-top">
         <span className="zm-dc-n">{size === "lg" ? <><em>{weekdayShort(index)}</em> {Number(date.slice(8, 10))}</> : null}</span>
         <span className="zm-dc-corner" aria-hidden>

@@ -177,6 +177,12 @@
   box-shadow: -12px 0 36px rgba(17, 17, 17, 0.18); animation: cal-slide 240ms var(--cu-ease) backwards;
 }
 @keyframes cal-slide { from { transform: translateX(32px); opacity: 0; } }
+/* Halo breve en sesiones nuevas o cambiadas desde otro lado (use-live-calendar). Con movimiento reducido: anillo fijo. */
+@keyframes cal-halo { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cu-accent, #2563eb) 45%, transparent); } }
+.coach-ui [data-fresh="true"] { animation: cal-halo 900ms ease-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .coach-ui [data-fresh="true"] { animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--cu-accent, #2563eb) 55%, transparent); }
+}
 .coach-ui .cal-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; border-bottom: 1px solid var(--cu-line-hair); }
 .coach-ui .cal-drawer-titles { min-width: 0; }
 .coach-ui .cal-drawer-title { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }

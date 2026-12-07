@@ -804,6 +804,26 @@ export const sessionsRouter = router({
       return sessions.map(toSessionOutput)
     }),
 
+  // Token de versión de las sesiones del equipo en un rango (para que el calendario detecte cambios hechos desde otro
+  // lado, p. ej. MCP, con un sondeo barato). No hay `updatedAt`: se hashea el estado visible de cada sesión y asignación
+  // (fecha, hora, orden, estados); altas, bajas (incluso borrados duros) y cancelaciones cambian el token.
+  teamVersion: protectedProcedure
+    .input(z.object({ teamId: z.string().uuid(), from: z.string().date().optional(), to: z.string().date().optional() }))
+    .query(async ({ ctx, input }) => {
+      await assertMember(ctx.session.user.id, input.teamId)
+      const conds: SQL[] = [eq(trainingSession.teamId, input.teamId)]
+      if (input.from && input.to) conds.push(sql`(${trainingSession.scheduledDate} is null or ${trainingSession.scheduledDate} between ${input.from}::date and ${input.to}::date)`)
+      const [row] = await db
+        .select({
+          count: sql<number>`count(distinct ${trainingSession.id})::int`,
+          hash: sql<string | null>`md5(coalesce(string_agg(concat_ws('|', ${trainingSession.id}, ${trainingSession.scheduledDate}, ${trainingSession.scheduledTime}, ${trainingSession.position}, ${trainingSession.status}, ${athleteSession.id}, ${athleteSession.athleteId}, ${athleteSession.status}), ',' order by ${trainingSession.id}, ${athleteSession.id}), ''))`,
+        })
+        .from(trainingSession)
+        .leftJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id))
+        .where(and(...conds))
+      return { version: `${row?.count ?? 0}:${row?.hash ?? ""}`, count: row?.count ?? 0 }
+    }),
+
   // Calendario del equipo (coach, funciona con o sin `endurance`): atletas y sus sesiones en un rango de hasta
   // 6 semanas, en dos consultas fijas (atletas + sesiones con su conteo de asignados), sin consultas por atleta.
   // Sin el flag `endurance` solo salen las de fuerza; sin `evaluation`, solo entrenamientos. `athleteIds` acota los atletas.

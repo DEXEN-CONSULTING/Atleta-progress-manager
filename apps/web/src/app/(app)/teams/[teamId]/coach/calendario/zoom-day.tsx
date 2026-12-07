@@ -77,7 +77,7 @@ function RoutineCard({ s, index, athleteName, actions }: { s: ZoomSession; index
   const movable = canMove(s)
   const name = s.routineName ?? DISCIPLINE_NAME[s.discipline]
   return (
-    <li className="zm-rc" style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-fill={fill} aria-label={zoomSessionLabel(s, athleteName)}>
+    <li className="zm-rc" data-sid={s.id} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-fill={fill} aria-label={zoomSessionLabel(s, athleteName)}>
       <span className="zm-rc-bar" aria-hidden />
       <div className="zm-rc-main">
         <div className="zm-rc-top">

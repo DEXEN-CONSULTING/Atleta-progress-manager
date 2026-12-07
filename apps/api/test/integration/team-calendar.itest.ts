@@ -43,6 +43,22 @@ describe("Calendario del equipo", { skip: integrationSkip }, () => {
     assert.ok(!after.sessions.some((x) => x.id === s!.id))
   })
 
+  it("teamVersion: el token cambia al crear, mover y cancelar; miembros sí, ajenos no", async () => {
+    const range = { teamId: teamId(), from: utcDate(0), to: utcDate(6) }
+    const v0 = await coach().sessions.teamVersion(range)
+    assert.equal((await coach().sessions.teamVersion(range)).version, v0.version)
+    const [s] = await coach().sessions.createMany({ routineId, teamId: teamId(), athleteIds: [fx.users.athleteA.id], dates: [utcDate(2)] })
+    const v1 = await coach().sessions.teamVersion(range)
+    assert.notEqual(v1.version, v0.version)
+    await coach().sessions.reschedule({ sessionId: s!.id, date: utcDate(4) })
+    const v2 = await coach().sessions.teamVersion(range)
+    assert.notEqual(v2.version, v1.version)
+    await coach().sessions.cancel({ id: s!.id })
+    assert.notEqual((await coach().sessions.teamVersion(range)).version, v2.version)
+    await athlete().sessions.teamVersion(range)
+    await assert.rejects(fx.callers.coachB.sessions.teamVersion(range))
+  })
+
   it("reschedule: mueve fecha y hora; solo coach; no mueve completadas ni canceladas", async () => {
     const [s] = await coach().sessions.createMany({ routineId, teamId: teamId(), athleteIds: [fx.users.athleteA.id], dates: [utcDate(2)], scheduledTime: "07:30" })
     await assert.rejects(athlete().sessions.reschedule({ sessionId: s!.id, date: utcDate(4) }))
