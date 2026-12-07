@@ -6,17 +6,18 @@
 
 import { AtletaMark } from "@/components/atleta-mark"
 import { ToastHost } from "@/components/coach-ui/toast"
+import { signOut } from "@/lib/auth"
 import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
-  LibraryIcon, SettingsIcon, UsersIcon, XIcon,
+  LibraryIcon, LogOutIcon, SettingsIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { useEffect, useState, type ElementType, type ReactNode } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState, type CSSProperties, type ElementType, type ReactNode } from "react"
 import "./teams/[teamId]/coach/coach-ui.css"
 
 const ICONS: Record<CoachNavKey, ElementType> = {
@@ -35,6 +36,20 @@ function NavLink({ item, active, onNavigate }: { item: CoachNavItem; active: boo
       <Icon aria-hidden />
       <span className="cu-label">{item.label}</span>
     </Link>
+  )
+}
+
+function SignOutButton({ style }: { style?: CSSProperties }) {
+  const router = useRouter()
+  async function handleSignOut() {
+    await signOut()
+    router.push("/login")
+  }
+  return (
+    <button type="button" className="cu-nav" style={style} onClick={handleSignOut}>
+      <LogOutIcon aria-hidden />
+      <span className="cu-label">Cerrar sesión</span>
+    </button>
   )
 }
 
@@ -77,6 +92,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             </div>
           ))}
         </nav>
+        <SignOutButton style={{ marginTop: "auto" }} />
       </aside>
       </div>
 
@@ -109,6 +125,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             {rest.map((item) => (
               <NavLink key={item.key} item={item} active={item.key === active} onNavigate={() => setMore(false)} />
             ))}
+            <SignOutButton />
           </div>
         </div>
       )}
