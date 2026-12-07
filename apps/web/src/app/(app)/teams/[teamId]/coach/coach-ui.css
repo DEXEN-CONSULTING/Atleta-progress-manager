@@ -318,7 +318,7 @@
 .coach-ui .cu-btn-icon { padding: 8px; min-width: 38px; }
 
 /* ---------- Pestañas con subrayado ---------- */
-.coach-ui .cu-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--cu-line-hair); overflow-x: auto; }
+.coach-ui .cu-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--cu-line-hair); overflow-x: auto; overflow-y: hidden; }
 .coach-ui .cu-tab {
   position: relative; padding: 10px 2px; background: none; border: 0; cursor: pointer;
   font: 600 14px/1.2 var(--cu-f-ui); color: var(--cu-ink2); white-space: nowrap;
