@@ -10,11 +10,16 @@
 
 /* Rejilla: KPIs | Hoy (340 px) | resto. Móvil: KPIs, Hoy, resto. */
 .coach-ui .ci-grid { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "side" "rest"; }
-.coach-ui .ci-area-kpis { grid-area: kpis; display: grid; gap: 16px; min-width: 0; }
+.coach-ui .ci-area-kpis { grid-area: kpis; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .coach-ui .ci-area-side { grid-area: side; min-width: 0; }
-.coach-ui .ci-area-rest { grid-area: rest; display: grid; gap: 16px; min-width: 0; align-content: start; }
-@media (min-width: 1200px) {
-  .coach-ui .ci-grid { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "kpis side" "rest side"; align-items: start; }
+.coach-ui .ci-area-rest { grid-area: rest; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; align-content: start; }
+/* Los hijos de la rejilla pueden encogerse: la tabla hace scroll dentro de su tarjeta, no desborda */
+.coach-ui .ci-area-rest > *, .coach-ui .ci-area-kpis > * { min-width: 0; }
+.coach-ui .ci-area-rest .cu-card-base { min-width: 0; overflow: hidden; }
+.coach-ui .ci-area-rest .cu-table-wrap { overflow-x: auto; max-width: 100%; }
+.coach-ui .ci-area-rest .ci-tbl:not(.ci-matrix) .cu-table { min-width: 720px; }
+@media (min-width: 1280px) {
+  .coach-ui .ci-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); grid-template-areas: "kpis side" "rest side"; align-items: start; }
   .coach-ui .ci-area-side { position: sticky; top: 16px; }
 }
 
