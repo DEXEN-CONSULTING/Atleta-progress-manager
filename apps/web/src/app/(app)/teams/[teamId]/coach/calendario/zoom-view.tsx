@@ -138,12 +138,28 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   // Por ahora solo la vista minimalista (siempre compacta); useCompactHeader queda para volver a alternar al hacer scroll
   const { sentinels } = useCompactHeader()
   const compact = true
+  const ready = !!athleteId && athletes.length > 0 && !athletesQ.isLoading && !athletesQ.isError
   const top = (
     <div className="zm-top">
       <Link href={teamHref(state.week === mondayOf(today) ? null : state.week)} className="zm-back" title="Volver al calendario del equipo">
         <ArrowLeftIcon aria-hidden />Equipo
       </Link>
+      {ready && <>
+        <button type="button" className="zm-icon-btn zm-icon-btn-line" aria-label="Alejar (Esc)" title="Alejar (Esc)" disabled={state.level === "meso"} onClick={zoomOut}><ArrowUpIcon aria-hidden /></button>
+        <nav aria-label="Ruta">
+          <ol className="zm-crumbs">
+            {path.map((c, i) => (
+              <li key={c.level}>
+                {i > 0 && <span className="zm-csep" aria-hidden>›</span>}
+                <button type="button" className="zm-crumb" aria-current={c.current ? "page" : undefined} onClick={() => !c.current && zoomTo(c.level)}>{c.label}</button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </>}
       <span className="zm-spacer" />
+      {ready && <span className="zm-hint">← → mover · Esc alejar · [ ] atleta</span>}
+      {ready && <Button variant="secondary" onClick={goToday}>Hoy</Button>}
       {athletes.length > 0 && <AthleteSelect athletes={athletes} value={athleteId} onChange={(id) => go({ athleteId: id }, "replace")} onStep={stepAthlete} />}
     </div>
   )
@@ -162,22 +178,6 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
         <ZoomStrip weeks={weeks} data={timeline.weeks} seasons={timeline.seasons} today={today} selected={selected} span={span} loadingEdge={timeline.loading} compact={compact} onPick={pickWeek} onNeedMore={needMore} />
       </div>
       {timeline.error && <p className="zm-muted" role="alert">No se pudo cargar la línea de tiempo. <button type="button" className="cal-link" onClick={timeline.refetch}>Reintentar</button></p>}
-      <div className="zm-tools">
-        <button type="button" className="zm-icon-btn zm-icon-btn-line" aria-label="Alejar (Esc)" title="Alejar (Esc)" disabled={state.level === "meso"} onClick={zoomOut}><ArrowUpIcon aria-hidden /></button>
-        <nav aria-label="Ruta">
-          <ol className="zm-crumbs">
-            {path.map((c, i) => (
-              <li key={c.level}>
-                {i > 0 && <span className="zm-csep" aria-hidden>›</span>}
-                <button type="button" className="zm-crumb" aria-current={c.current ? "page" : undefined} onClick={() => !c.current && zoomTo(c.level)}>{c.label}</button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <span className="zm-spacer" />
-        <span className="zm-hint">← → mover · Esc alejar · [ ] atleta</span>
-        <Button variant="secondary" onClick={goToday}>Hoy</Button>
-      </div>
       <div className="zm-stage-wrap" aria-busy={stale} data-stale={stale}>
         <SlideStage viewKey={viewKey} dir={dir}>{level}</SlideStage>
       </div>
