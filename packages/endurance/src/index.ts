@@ -37,3 +37,16 @@ export {
   type ZoneTemplateDiscipline,
 } from "./zones"
 export * from "./template-attributes"
+export {
+  aiymZones,
+  AiymZonesError,
+  AIYM_Z78_CRITERIA,
+  AIYM_Z910_CRITERIA,
+  type AiymAnchors,
+  type AiymDiscipline,
+  type AiymZ78Criterion,
+  type AiymZ910Criterion,
+  type AiymZonesInput,
+  type AiymZonesResult,
+} from "./zones-aiym"
+export { ecsFromRpe } from "./ecs"
