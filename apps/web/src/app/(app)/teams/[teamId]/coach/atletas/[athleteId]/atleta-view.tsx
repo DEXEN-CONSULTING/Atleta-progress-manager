@@ -236,7 +236,7 @@ function WeekBody({ teamId, week, prev, range, offset, setOffset, eco, name }: {
             goodWhen="down"
             emptyHint="Aún no hay RPE registrado esta semana."
           />
-          <p className="at-kpi-note">{week.totals.rpe.count > 0 ? `en ${week.totals.rpe.count} sesiones` : "Se llena al registrar sesiones"}</p>
+          <p className="at-kpi-note">{week.totals.rpe.count > 0 ? `${week.totals.rpe.ecs != null ? `ECS ${week.totals.rpe.ecs.toLocaleString("es-MX")} de 5 · ` : ""}en ${week.totals.rpe.count} sesiones` : "Se llena al registrar sesiones"}</p>
         </div>
         <div className="at-kpi-wrap">
           <KpiCard
@@ -284,7 +284,7 @@ function WeekBody({ teamId, week, prev, range, offset, setOffset, eco, name }: {
                             <p className="at-ses-foot">
                               <StatusMark status={mark} size={16} label={STATUS_TEXT[s.status]} />
                               <span className="at-muted">{STATUS_TEXT[s.status]}</span>
-                              {s.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {s.rpe}</span>}
+                              {s.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {s.rpe}{s.ecs != null ? ` · ECS ${s.ecs}` : ""}</span>}
                             </p>
                           </div>
                         )
@@ -370,7 +370,7 @@ function WeekBody({ teamId, week, prev, range, offset, setOffset, eco, name }: {
                 <li key={`${c.sessionId}-${c.date}`} className="at-quote">
                   <p className="at-quote-meta">
                     {shortDate(c.date)} · {c.name ?? DISC_LABEL[c.discipline]}
-                    {c.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {c.rpe}</span>}
+                    {c.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {c.rpe}{c.ecs != null ? ` · ECS ${c.ecs}` : ""}</span>}
                   </p>
                   <p className="at-quote-text">“{c.comment}”</p>
                 </li>

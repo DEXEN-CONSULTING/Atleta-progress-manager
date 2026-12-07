@@ -174,6 +174,18 @@ export const teamsRouter = router({
       return { sportMode: input.mode }
     }),
 
+  // Método de zonas del equipo (D59): generic = plantilla genérica; aiym = anclas Z2/Z4/Z6 (exige `endurance`)
+  setZoneMethod: protectedProcedure
+    .input(z.object({ teamId: z.string().uuid(), method: z.enum(["generic", "aiym"]) }))
+    .mutation(async ({ ctx, input }) => {
+      await assertCoach(ctx.session.user.id, input.teamId)
+      if (!hasFeature(ctx.session.user, "endurance")) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "El método de zonas aún no está disponible para tu cuenta" })
+      }
+      await db.update(team).set({ zoneMethod: input.method }).where(eq(team.id, input.teamId))
+      return { zoneMethod: input.method }
+    }),
+
   getBranding: protectedProcedure
     .input(z.object({ teamId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {

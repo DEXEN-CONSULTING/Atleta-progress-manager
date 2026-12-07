@@ -158,7 +158,8 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     const team = await coachA.insights.teamWeek({ teamId, from: FROM, to: TO })
     const mine = team.find((r) => r.athleteId === athleteId)!
     const w = await week(coachA)
-    assert.deepEqual(mine, {
+    assert.deepEqual({ ...mine, sessions: undefined }, {
+      sessions: undefined,
       athleteId,
       name: mine.name,
       sessionsPlanned: 8,
@@ -225,11 +226,11 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     const e1 = estimate(runContent, zonesV1)
     const e2 = estimate(runContent, zonesV2)
     const run = dis(w, "run")
-    assert.deepEqual(run.rpe, { count: 2, mean: 5.5 })
+    assert.deepEqual(run.rpe, { count: 2, mean: 5.5, ecs: 2.8 })
     assert.deepEqual(run.srpe, { sessions: 2, total: Math.round((7 * e1.durationSeconds + 4 * e2.durationSeconds) / 60) })
-    assert.deepEqual(dis(w, "strength").rpe, { count: 1, mean: 5 })
+    assert.deepEqual(dis(w, "strength").rpe, { count: 1, mean: 5, ecs: 2.5 })
     assert.deepEqual(dis(w, "strength").srpe, { sessions: 0, total: null })
-    assert.deepEqual(w.totals.rpe, { count: 5, mean: round1((6 + 8 + 7 + 5 + 4) / 5) })
+    assert.deepEqual(w.totals.rpe, { count: 5, mean: round1((6 + 8 + 7 + 5 + 4) / 5), ecs: 3 })
     const swimMin = estimate(swimContent).durationSeconds / 60
     const bikeMin = estimate(bikeContent, undefined, { ftp: 240 }).durationSeconds / 60
     assert.equal(w.totals.srpe.total, Math.round(6 * swimMin + 8 * bikeMin + (7 * e1.durationSeconds + 4 * e2.durationSeconds) / 60))
@@ -239,10 +240,10 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
   it("comentarios de las completadas, con fecha, sesión, nombre, disciplina y RPE, en orden", async () => {
     const w = await week(fx.callers.coachA)
     assert.deepEqual(w.comments, [
-      { date: addDays(T, -10), sessionId: sessionIds.swim, name: "Nado", discipline: "swim", rpe: 6, comment: "Brazada fluida" },
-      { date: addDays(T, -9), sessionId: sessionIds.bike, name: "Bici", discipline: "bike", rpe: 8, comment: "Viento en contra" },
-      { date: addDays(T, -7), sessionId: sessionIds.strength, name: "Fuerza", discipline: "strength", rpe: 5, comment: "Piernas cargadas" },
-      { date: addDays(T, -3), sessionId: sessionIds.run2, name: "Carrera", discipline: "run", rpe: 4, comment: "Suave" },
+      { date: addDays(T, -10), sessionId: sessionIds.swim, name: "Nado", discipline: "swim", rpe: 6, ecs: 3, comment: "Brazada fluida" },
+      { date: addDays(T, -9), sessionId: sessionIds.bike, name: "Bici", discipline: "bike", rpe: 8, ecs: 4, comment: "Viento en contra" },
+      { date: addDays(T, -7), sessionId: sessionIds.strength, name: "Fuerza", discipline: "strength", rpe: 5, ecs: 2.5, comment: "Piernas cargadas" },
+      { date: addDays(T, -3), sessionId: sessionIds.run2, name: "Carrera", discipline: "run", rpe: 4, ecs: 2, comment: "Suave" },
     ])
   })
 

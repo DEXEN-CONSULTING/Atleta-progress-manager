@@ -9,13 +9,23 @@ import {
   zoneReferenceSchema,
   ZONE_DISCIPLINES,
 } from "../services/athlete-zones-schema"
+import { aiymInputBaseSchema, buildAiymZoneSet } from "../services/athlete-zones-aiym"
 import { getEffectiveZones, listZoneVersions, saveZoneSet } from "../services/athlete-zones"
 import { todayUtc } from "../services/session-assign"
 import { featureProcedure, router } from "../trpc"
+import { db } from "@atleta/db/client"
+import { team } from "@atleta/db/schema"
+import { eq } from "drizzle-orm"
 import { assertAthleteInTeam, assertCanReadAthlete, assertCoach } from "./teams"
 
 // Zonas por atleta (flag `endurance`). Escribe el coach; lee el coach del equipo o el propio atleta.
 const athleteScope = z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1) })
+
+/** Solo los equipos con método AIYM usan el generador por anclas (D59). */
+async function assertAiymTeam(teamId: string) {
+  const [row] = await db.select({ zoneMethod: team.zoneMethod }).from(team).where(eq(team.id, teamId)).limit(1)
+  if (row?.zoneMethod !== "aiym") throw new TRPCError({ code: "BAD_REQUEST", message: "El equipo no usa el método AIYM de zonas: actívalo en Ajustes del equipo" })
+}
 
 export const zonesRouter = router({
   get: featureProcedure("endurance")
@@ -73,5 +83,29 @@ export const zonesRouter = router({
         if (e instanceof ZoneTemplateError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message })
         throw e
       }
+    }),
+
+  // Método AIYM (equipos con `zoneMethod = aiym`): propone las zonas desde las anclas Z2/Z4/Z6 sin guardar
+  aiymPropose: featureProcedure("endurance")
+    .input(aiymInputBaseSchema.extend({ teamId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      await assertCoach(ctx.session.user.id, input.teamId)
+      await assertAiymTeam(input.teamId)
+      const { teamId: _t, ...aiym } = input
+      const { zones, zoneCount, warnings } = buildAiymZoneSet(aiym)
+      return { zones, zoneCount, warnings }
+    }),
+
+  // Genera con el método AIYM y guarda como versión nueva (append-only, D25; el mismo día reemplaza)
+  aiymSave: featureProcedure("endurance")
+    .input(aiymInputBaseSchema.extend({ teamId: z.string().uuid(), athleteId: z.string().min(1), effectiveFrom: effectiveFromSchema.optional() }))
+    .mutation(async ({ ctx, input }) => {
+      await assertCoach(ctx.session.user.id, input.teamId)
+      await assertAiymTeam(input.teamId)
+      await assertAthleteInTeam(input.athleteId, input.teamId)
+      const { teamId, athleteId, effectiveFrom, ...aiym } = input
+      const { zones, warnings, reference } = buildAiymZoneSet(aiym)
+      const saved = await saveZoneSet({ teamId, athleteId, discipline: aiym.discipline, zones, reference, effectiveFrom: effectiveFrom ?? todayUtc(), createdBy: ctx.session.user.id })
+      return { ...saved, warnings }
     }),
 })

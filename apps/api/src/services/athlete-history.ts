@@ -47,7 +47,7 @@ export type HistoryPeriod = {
   compliancePct: number | null
   load: HistoryLoad
   minutes: WeekVolume
-  rpe: { count: number; mean: number | null }
+  rpe: { count: number; mean: number | null; ecs: number | null }
   /** Solo las disciplinas con sesiones en el periodo. */
   disciplines: HistoryDiscipline[]
   /** Desglose (opción B): todas las sesiones del periodo, por fecha. */
