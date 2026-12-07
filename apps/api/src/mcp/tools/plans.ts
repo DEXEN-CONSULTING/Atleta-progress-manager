@@ -29,6 +29,7 @@ import { toResourceError } from "../resources"
 import { isToolAvailable, registerAtletaTool } from "../tool"
 import type { McpToolContext } from "../types"
 import { enduranceCompactSchema } from "./routines"
+import { attributeFiltersInput, attributesInput } from "./template-attributes"
 import { addSearchFetchProvider, webUrl, type FetchResult, type SearchResult } from "./search-fetch"
 
 const FEATURE = "training_plans" as const
@@ -92,13 +93,14 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     title: "Listar planes",
     description:
       "Lista los planes de entrenamiento de varias semanas del equipo (sin archivados salvo includeArchived). " +
-      "Devuelve planId, nombre, objetivo, semanas, estado, número de entrenamientos y asignaciones activas.",
+      "Devuelve planId, nombre, objetivo, semanas, estado, número de entrenamientos y asignaciones activas." +
+      (ctx.features.has("endurance") ? " Con attributeFilters filtra por attributes (deporte, distancia, nivel, contenido)." : ""),
     scope: "atleta:read",
     feature: FEATURE,
-    input: { teamId: teamIdInput, includeArchived: z.boolean().optional() },
+    input: { teamId: teamIdInput, includeArchived: z.boolean().optional(), ...attributeFiltersInput(ctx) },
     run: async (args, c) => {
       const teamId = await resolveTeamId(c, args.teamId, "member")
-      return c.caller.plans.list({ teamId, includeArchived: args.includeArchived ?? false })
+      return c.caller.plans.list({ teamId, includeArchived: args.includeArchived ?? false, ...args.attributeFilters })
     },
   })
 
@@ -127,7 +129,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     scope: "atleta:write",
     feature: FEATURE,
     annotations: { destructiveHint: false },
-    input: { teamId: teamIdInput, ...planCreateShape },
+    input: { teamId: teamIdInput, ...planCreateShape, ...attributesInput(ctx) },
     run: async (args, c) => {
       const teamId = await resolveTeamId(c, args.teamId, "coach")
       return c.caller.plans.create({ ...args, teamId } as Parameters<typeof c.caller.plans.create>[0])
@@ -145,7 +147,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     scope: "atleta:write",
     feature: FEATURE,
     annotations: { destructiveHint: true },
-    input: planUpdateShape,
+    input: { ...planUpdateShape, ...attributesInput(ctx) },
     run: (args, c) => c.caller.plans.update(args as Parameters<typeof c.caller.plans.update>[0]),
   })
 

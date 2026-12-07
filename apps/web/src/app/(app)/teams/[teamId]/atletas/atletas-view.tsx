@@ -7,10 +7,10 @@ import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { DISCIPLINE_NAME, initials, mesoText, nextEventText, type HomeDiscipline } from "../coach/inicio/inicio-logic"
 import "../coach/inicio/inicio.css"
-import { NO_FILTERS, PAGE_SIZE, buildRows, countLabel, filterRows, lastActivityText, type DirectoryRow, type Filters } from "./atletas-logic"
+import { NO_FILTERS, PAGE_SIZE, buildRows, countLabel, filterRows, filtersFromParams, filtersToParams, lastActivityText, type DirectoryRow, type Filters } from "./atletas-logic"
 import "./atletas.css"
 
 const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
@@ -22,7 +22,12 @@ export function AtletasView({ teamId }: { teamId: string }) {
   const rich = isMultisport && hasEndurance
   const members = trpc.teams.members.useQuery({ teamId })
   const home = trpc.dashboard.home.useQuery({ teamId }, { enabled: rich, staleTime: 60_000 })
-  const [f, setF] = useState<Filters>(NO_FILTERS)
+  const [f, setF] = useState<Filters>(() => (typeof window === "undefined" ? filtersFromParams(() => null) : filtersFromParams((k) => new URLSearchParams(window.location.search).get(k))))
+  useEffect(() => {
+    const qs = filtersToParams(f).toString()
+    const next = `${window.location.pathname}${qs ? `?${qs}` : ""}`
+    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next)
+  }, [f])
   const [shown, setShown] = useState(PAGE_SIZE)
   const invite = `/teams/${teamId}/equipo`
 

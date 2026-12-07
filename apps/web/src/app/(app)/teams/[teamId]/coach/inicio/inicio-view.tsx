@@ -99,11 +99,13 @@ function SkeletonBody({ ghost, steps }: { ghost?: boolean; steps?: React.ReactNo
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={48} />)}
         </div>
       </aside>
-      <div className={`ci-area-rest${cls ? ` ${cls}` : ""}`} aria-hidden={ghost || undefined}>
+      <div className={`ci-area-needs${cls ? ` ${cls}` : ""}`} aria-hidden={ghost || undefined}>
         <div className="cu-card-base ci-stack">
           <Skeleton width={220} height={24} />
           {[0, 1, 2].map((i) => <Skeleton key={i} height={40} />)}
         </div>
+      </div>
+      <div className={`ci-area-ath${cls ? ` ${cls}` : ""}`} aria-hidden={ghost || undefined}>
         <div className="cu-card-base ci-stack">
           <Skeleton width={120} height={24} />
           {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={44} />)}
@@ -128,10 +130,8 @@ function InicioContent({ teamId, home }: { teamId: string; home: DashboardHome }
       <Reveal as="aside" className="ci-area-side" index={1}>
         <TodayColumn teamId={teamId} home={home} />
       </Reveal>
-      <div className="ci-area-rest">
-        <Reveal index={2}><Needs teamId={teamId} attention={split.attention} setup={split.setup} /></Reveal>
-        <Reveal index={3}><AthletesCard teamId={teamId} home={home} states={states} /></Reveal>
-      </div>
+      <Reveal className="ci-area-needs" index={2}><Needs teamId={teamId} attention={split.attention} setup={split.setup} /></Reveal>
+      <Reveal className="ci-area-ath" index={3}><AthletesCard teamId={teamId} home={home} states={states} /></Reveal>
     </Layout>
   )
 }
@@ -431,11 +431,12 @@ function TodayColumn({ teamId, home }: { teamId: string; home: DashboardHome }) 
           )
         })}
       </div>
-      <div>
+      <div className="ci-agenda-col">
         <p className="ci-agenda-h">
           {date === home.today ? "Sesiones de hoy" : `Sesiones de ${date === auto.date && auto.isTomorrow ? "mañana" : shortDate(date)}`}
           {" "}<span className="ci-muted">({items.length})</span>
         </p>
+        <div className="ci-agenda-scroll">
         {!picked && auto.isTomorrow && <p className="ci-muted ci-tomorrow">Hoy no hay sesiones. Esto es lo de mañana.</p>}
         {items.length === 0 ? (
           <p className="ci-muted">{date === home.today ? "No hay sesiones programadas para hoy." : "No hay sesiones este día."}</p>
@@ -447,6 +448,7 @@ function TodayColumn({ teamId, home }: { teamId: string; home: DashboardHome }) 
             {items.length > MAX_AGENDA && <p className="ci-muted">y {items.length - MAX_AGENDA} más</p>}
           </>
         )}
+        </div>
       </div>
     </Card>
   )

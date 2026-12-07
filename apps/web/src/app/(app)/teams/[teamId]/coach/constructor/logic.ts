@@ -68,6 +68,15 @@ export function formatMinutes(minutes: number): string {
   return r === 0 ? `${h} h` : `${h} h ${r} min`
 }
 
+/** Formato compacto para totales: "45 min", "1 h", "7 h 45". */
+export function formatHM(minutes: number): string {
+  const m = Math.round(minutes)
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  return r === 0 ? `${h} h` : `${h} h ${String(r).padStart(2, "0")}`
+}
+
 export const allWorkouts = (week: PlanWeek): (PlanWorkout & { weekday: number })[] =>
   week.days.flatMap((d) => d.workouts.map((w) => ({ ...w, weekday: d.weekday })))
 
@@ -176,13 +185,13 @@ export type ChartGeometry = {
 }
 
 /** Geometría del SVG de la curva diaria: barras por día y línea de la media de 7 días. */
-export function chartGeometry(points: DayPoint[], width: number, height: number, pad = 4): ChartGeometry {
+export function chartGeometry(points: DayPoint[], width: number, height: number, pad = 4, barRatio = 0.7): ChartGeometry {
   const n = points.length
   const values = points.map((p) => p.value)
   const avg = movingAverage(values, 7)
   const max = Math.max(1, ...values, ...avg)
   const slot = n > 0 ? width / n : width
-  const barW = Math.max(1, slot * 0.7)
+  const barW = Math.max(1, slot * barRatio)
   const y = (v: number) => height - pad - (v / max) * (height - pad * 2)
   const bars = points.map((p, i) => {
     const top = y(p.value)
@@ -232,3 +241,114 @@ export function describeError(e: unknown): { code: string; message: string } {
 }
 
 export const isEmptyPlan = (schedule: PlanWeek[]) => schedule.every((w) => w.days.every((d) => d.workouts.length === 0))
+
+// ---------- Semanas: insertar, duplicar, mover, vaciar, eliminar (reglas-ui §9.10) ----------
+// Reordenar semanas = una sola llamada a plans.update con `replaceWorkouts` (huecos desplazados), `weeks` y
+// `weekMeta` también desplazado. Sin rutina (borrada o de resistencia sin acceso) un hueco no se puede
+// reescribir: esas funciones devuelven null y la UI avisa en vez de perder el hueco.
+
+export type WeekMetaInput = { week: number; name: string | null; focus: string | null; notes: string | null }
+export type RewriteInput = { weeks: number; replaceWorkouts: WorkoutInput[]; weekMeta: WeekMetaInput[] }
+
+export const sessionCount = (week: PlanWeek | undefined) => (week ? allWorkouts(week).length : 0)
+export const weekOf = (schedule: PlanWeek[], n: number) => schedule.find((w) => w.week === n)
+
+/** Huecos de una semana como entradas de plans (en orden de día y posición); null si alguno no tiene rutina. */
+function slotsAs(week: PlanWeek | undefined, as: number): WorkoutInput[] | null {
+  const out: WorkoutInput[] = []
+  for (const d of [...(week?.days ?? [])].sort((a, b) => a.weekday - b.weekday)) {
+    for (const w of [...d.workouts].sort((a, b) => a.position - b.position)) {
+      if (!w.routineId) return null
+      const notes = w.notes?.trim()
+      out.push({ week: as, weekday: d.weekday, routineId: w.routineId, ...(notes ? { notes: notes.slice(0, 300) } : {}) })
+    }
+  }
+  return out
+}
+
+const metaOf = (week: PlanWeek | undefined, as: number): WeekMetaInput => ({ week: as, name: week?.name ?? null, focus: week?.focus ?? null, notes: week?.notes ?? null })
+
+/** Reescribe el plan con `weeks` semanas; `source(k)` da la semana (vieja o externa) que ocupa la posición k. */
+function rewrite(weeks: number, source: (k: number) => PlanWeek | undefined): RewriteInput | null {
+  const replaceWorkouts: WorkoutInput[] = []
+  const weekMeta: WeekMetaInput[] = []
+  for (let k = 1; k <= weeks; k++) {
+    const src = source(k)
+    const slots = slotsAs(src, k)
+    if (!slots) return null
+    replaceWorkouts.push(...slots)
+    weekMeta.push(metaOf(src, k))
+  }
+  return { weeks, replaceWorkouts, weekMeta }
+}
+
+/** Eliminar la semana n: las siguientes bajan una posición. Null si es la única o hay huecos sin rutina. */
+export function deleteWeekInput(schedule: PlanWeek[], weeks: number, n: number): RewriteInput | null {
+  if (weeks <= 1 || n < 1 || n > weeks) return null
+  return rewrite(weeks - 1, (k) => weekOf(schedule, k < n ? k : k + 1))
+}
+
+/**
+ * Insertar una semana en la posición `at` (1..weeks+1) con el contenido de `source` (copia de otra semana o una
+ * plantilla de semana) o vacía. Al final no reescribe nada: `weeks` + `addWorkouts`.
+ */
+export function insertWeekInput(schedule: PlanWeek[], weeks: number, at: number, source: PlanWeek | null):
+  | { weeks: number; addWorkouts?: WorkoutInput[]; weekMeta?: WeekMetaInput[] }
+  | RewriteInput
+  | null {
+  if (!canAddWeek(weeks) || at < 1 || at > weeks + 1) return null
+  if (at === weeks + 1) {
+    if (!source) return { weeks: weeks + 1 }
+    const slots = slotsAs(source, at)
+    if (!slots) return null
+    return { weeks: weeks + 1, ...(slots.length > 0 ? { addWorkouts: slots } : {}), weekMeta: [{ ...metaOf(source, at), name: null }] }
+  }
+  return rewrite(weeks + 1, (k) => (k < at ? weekOf(schedule, k) : k === at ? (source ? { ...source, name: null } : undefined) : weekOf(schedule, k - 1)))
+}
+
+/** Intercambiar la semana `from` con `to` (mover a la izquierda/derecha). */
+export function swapWeeksInput(schedule: PlanWeek[], weeks: number, from: number, to: number): RewriteInput | null {
+  if (from === to || from < 1 || to < 1 || from > weeks || to > weeks) return null
+  return rewrite(weeks, (k) => weekOf(schedule, k === from ? to : k === to ? from : k))
+}
+
+/** Poner los huecos de `source` (p. ej. una plantilla de semana) en la semana `target`, que está vacía. */
+export function fillWeekInput(target: number, current: PlanWeek | undefined, source: PlanWeek): { addWorkouts: WorkoutInput[]; weekMeta?: WeekMetaInput[] } | null {
+  const slots = slotsAs(source, target)
+  if (!slots || slots.length === 0) return null
+  const focus = current?.focus ?? source.focus
+  return { addWorkouts: slots, ...(focus && !current?.focus ? { weekMeta: [{ ...metaOf(current, target), focus }] } : {}) }
+}
+
+/** Vaciar una semana: quita todos sus huecos (la semana y su enfoque se conservan). */
+export const clearWeekInput = (week: PlanWeek | undefined) => ({ removeWorkoutIds: week ? allWorkouts(week).map((w) => w.workoutId) : [] })
+
+/** Deshacer: vuelve al estado anterior (schedule + weeks + weekMeta). Null si hay huecos sin rutina. */
+export const restoreInput = (snapshot: { schedule: PlanWeek[]; weeks: number }) => rewrite(snapshot.weeks, (k) => weekOf(snapshot.schedule, k))
+
+/** Entrada de plans.create para "Guardar como plantilla de semana". */
+export function weekTemplateInput(teamId: string, name: string, week: PlanWeek): {
+  teamId: string; name: string; weeks: 1; kind: "week"; weekMeta: WeekMetaInput[]; workouts: WorkoutInput[]
+} | null {
+  const slots = slotsAs(week, 1)
+  if (!slots) return null
+  return { teamId, name: name.trim().slice(0, 120), weeks: 1, kind: "week", weekMeta: [{ ...metaOf(week, 1), name: null }], workouts: slots }
+}
+
+// ---------- Fases (etiqueta y menú del encabezado) ----------
+
+export type Phase = "transition" | "base" | "build" | "specific" | "competition"
+export const PHASES: { key: Phase; label: string; color: string }[] = [
+  { key: "transition", label: "Transición", color: "var(--cu-phase-1)" },
+  { key: "base", label: "Base", color: "var(--cu-phase-2)" },
+  { key: "build", label: "Construcción", color: "var(--cu-phase-3)" },
+  { key: "specific", label: "Específica", color: "var(--cu-phase-4)" },
+  { key: "competition", label: "Competición", color: "var(--cu-phase-5)" },
+]
+export const phaseOf = (p: string | null | undefined) => PHASES.find((x) => x.key === p) ?? null
+
+/** "el miércoles" para los textos de confirmación. */
+export const dayPhrase = (weekday: number) => `${weekdayLong(weekday).toLowerCase()}`
+
+/** "1 semana" / "4 semanas". */
+export const weeksLabel = (n: number) => `${n} ${n === 1 ? "semana" : "semanas"}`

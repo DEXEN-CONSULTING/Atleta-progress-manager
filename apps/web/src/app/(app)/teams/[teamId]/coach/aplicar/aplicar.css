@@ -1,17 +1,15 @@
 /* Aplicar plantilla a atletas (T3.4). Vive bajo `.coach-ui`; solo variables --cu-*. */
-.coach-ui .apl-back { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 33, .45); display: grid; place-items: center; padding: 16px; }
-.coach-ui .apl { background: var(--cu-card); color: var(--cu-ink); border-radius: var(--cu-r-card); width: min(640px, 100%); max-height: min(90vh, 760px); overflow: auto; padding: 20px; display: grid; gap: 14px; }
-.coach-ui .apl-h { margin: 0; font-size: 18px; font-weight: 600; }
+/* Se pinta dentro del Sheet compartido (cu-sh-*): aquí solo el contenido. */
 .coach-ui .apl-muted { margin: 0; font-size: 12.5px; color: var(--cu-ink2); }
 .coach-ui .apl-sec { display: grid; gap: 6px; }
 .coach-ui .apl-lbl { font-size: 12px; font-weight: 600; color: var(--cu-ink2); }
 .coach-ui .apl-date { border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; color: var(--cu-ink); width: fit-content; }
-.coach-ui .apl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--cu-line); border-radius: 12px; max-height: 220px; overflow: auto; }
+.coach-ui .apl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--cu-line); border-radius: 12px; max-height: 360px; overflow: auto; }
 .coach-ui .apl-list li + li { border-top: 1px solid var(--cu-line); }
 .coach-ui .apl-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13.5px; cursor: pointer; }
 .coach-ui .apl-row small { color: var(--cu-ink2); font-size: 12px; margin-left: auto; text-align: right; }
 .coach-ui .apl-warn { font-size: 12.5px; color: var(--cu-ink); background: var(--cu-soft); border-radius: 10px; padding: 6px 10px; }
-.coach-ui .apl-err { font-size: 13px; color: #b3261e; margin: 0; }
+.coach-ui .apl-err { font-size: 13px; color: var(--cu-bad); margin: 0; }
 .coach-ui .apl-weeks { display: grid; gap: 8px; }
 .coach-ui .apl-week { border: 1px solid var(--cu-line); border-radius: 12px; padding: 8px 12px; display: grid; gap: 3px; }
 .coach-ui .apl-week b { font-size: 13px; }

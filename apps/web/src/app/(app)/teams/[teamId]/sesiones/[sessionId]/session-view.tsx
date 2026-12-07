@@ -1,311 +1,326 @@
 "use client"
 
+// Detalle de una sesión asignada (coach) en el diseño del coach: cabecera con estado y acciones, atletas con su
+// avance (RPE y comentario al terminar) y el plan de ejercicios; en curso o terminada, el registro por atleta.
+// "Volver" regresa a donde estaba la persona (Inicio, Calendario, Historial…), no a una lista fija.
+
+import { Button, Skeleton, StatusMark } from "@/components/coach-ui"
 import { FichaSesion } from "@/components/coach-ui/ficha-sesion/ficha-sesion"
 import { EnduranceReadOnly } from "@/components/endurance-readonly"
-import { isEndurance } from "@/lib/discipline"
+import { Dialog } from "@/components/workout-ui/dialog"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import { SessionStatus, WorkoutPage } from "@/components/workout-ui/workout-page"
+import { GOAL_LABEL, initials, localToday, relativeDay, secondsText, sentence, setsLine, setText } from "@/components/workout-ui/workout-logic"
 import { YouTubePlayer, YouTubeThumb } from "@/components/youtube-player"
 import { ZoneBar, ZoneLegend } from "@/components/zone-profile"
+import { useSession } from "@/lib/auth"
+import { useCoachPortal } from "@/lib/coach-portal"
+import { isEndurance } from "@/lib/discipline"
+import { disciplineLabel } from "@/lib/endurance-format"
 import { useFeature } from "@/lib/features"
-import type { EnduranceContent } from "@atleta/db/schema"
+import { kindLabel } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
-import { cn } from "@/lib/utils"
-import {
-  AlertTriangleIcon,
-  ArrowLeftIcon,
-  BanIcon,
-  CalendarIcon,
-  CheckIcon,
-  PencilIcon,
-  PlayIcon,
-  PlusIcon,
-  RepeatIcon,
-  RotateCcwIcon,
-  XIcon,
-} from "lucide-react"
-import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import type { EnduranceContent, RoutineContent, RoutineExerciseContent } from "@atleta/db/schema"
+import { BanIcon, CheckIcon, PencilIcon, PlayIcon, PlusIcon, RepeatIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import { useParams } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
+import "./session.css"
 
-// ─── Status config ─────────────────────────────────────────────────────────────
+type Athlete = {
+  athleteId: string
+  athleteName: string | null
+  status: string
+  rpe?: number | null
+  comment?: string | null
+}
 
-const STATUS_CONFIG = {
-  scheduled: { label: "Programada", dot: "bg-amber-400",   badge: "bg-amber-500/10 text-amber-400 border-amber-500/20" },
-  active:    { label: "En curso",   dot: "bg-green-400 animate-pulse", badge: "bg-green-500/10 text-green-400 border-green-500/20" },
-  completed: { label: "Completada", dot: "bg-emerald-400", badge: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
-  cancelled: { label: "Cancelada",  dot: "bg-rose-400",    badge: "bg-rose-500/10 text-rose-400 border-rose-500/20" },
-} as const
+const ATHLETE_STATUS: Record<string, { label: string; mark: "done" | "pending" | "skipped" | "missed" }> = {
+  scheduled: { label: "Pendiente", mark: "pending" },
+  active: { label: "En curso", mark: "pending" },
+  completed: { label: "Completada", mark: "done" },
+  cancelled: { label: "Saltada", mark: "skipped" },
+}
 
-type Props = { sessionId: string }
+const START_ERROR: Record<string, string> = {
+  FUTURE_SESSION: "Todavía no es el día de esta sesión.",
+  FUTURE: "Todavía no es el día de esta sesión.",
+  PREVIOUS_STEP_PENDING: "Antes hay que terminar o saltar la sesión anterior del día.",
+  ANOTHER_ACTIVE: "Hay otra sesión en curso.",
+}
 
-export function SessionView({ sessionId }: Props) {
-  const [selectedAthleteId, setSelectedAthleteId] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<"complete" | "cancel" | null>(null)
-  const router = useRouter()
-  const { teamId } = useParams<{ teamId: string }>()
-  const hasEvaluation = useFeature("evaluation")
-  const fichaOn = useFeature("coach_dashboard")
-
-  const { data: session, refetch: refetchSession, isError } = trpc.sessions.get.useQuery({ id: sessionId }, { refetchInterval: 4000, retry: false })
-  // Una sesión de evaluación sin el flag no existe para este usuario
-  useEffect(() => { if (isError) router.replace(`/teams/${teamId}/rutinas`) }, [isError, router, teamId])
-  const completeSession  = trpc.sessions.complete.useMutation({ onSuccess: () => { setConfirming(null); if (session) router.push(`/teams/${session.teamId}/rutinas`) } })
-  const cancelSession    = trpc.sessions.cancel.useMutation({ onSuccess: () => { refetchSession(); setConfirming(null) } })
-  const activateSession  = trpc.sessions.activate.useMutation({ onSuccess: () => refetchSession() })
-  const cancelAthlete    = trpc.sessions.cancelAthlete.useMutation({ onSuccess: () => refetchSession() })
-  const reactivateAthlete = trpc.sessions.reactivateAthlete.useMutation({ onSuccess: () => refetchSession() })
-
-  if (!session) return <div className="p-8 text-muted-foreground">Cargando...</div>
-
-  // Resistencia: sin registro de series ni ejecución en la web; solo lectura (el atleta cierra desde la app)
-  if (isEndurance(session)) {
-    return (
-      <div className="max-w-2xl mx-auto w-full px-4 py-6 space-y-4">
-        <Link href={`/teams/${session.teamId}/rutinas`} className="text-sm text-muted-foreground hover:text-foreground">← Entrenamientos</Link>
-        {fichaOn ? (
-          <FichaSesion name={session.routineName ?? "Entrenamiento"} discipline={session.discipline} endurance={session.endurance as EnduranceContent | null} estimate={session.estimate} />
-        ) : <EnduranceReadOnly
-          name={session.routineName ?? "Entrenamiento"}
-          discipline={session.discipline}
-          lines={session.lines}
-          estimate={session.estimate}
-          environment={session.endurance?.environment}
-        />}
-      </div>
-    )
-  }
-
-  const statusCfg    = STATUS_CONFIG[session.status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.active
-  const isActive     = session.status === "active"
-  const isScheduled  = session.status === "scheduled"
-  const canRecord    = isActive && hasEvaluation && session.routineCategory === "evaluation"
-  const backHref     = `/teams/${session.teamId}/rutinas`
-
-  const activeAthleteId = selectedAthleteId ?? session.athletes.find((a) => a.status === "active")?.athleteId ?? null
-
+export function SessionView({ sessionId }: { sessionId: string }) {
   return (
-    // h-full = alto de <main> (que ya descuenta la barra superior y sigue a h-dvh). Con
-    // 100vh la vista medía el viewport "grande" (sin barra del navegador) y desbordaba
-    // <main>: le daba un scroll extra que el foco/teclado movía junto con la cabecera.
-    <div className="flex flex-col h-full">
-      {/* ── Header ── */}
-      <div className="border-b px-4 lg:px-6 py-3 flex items-center gap-3 shrink-0">
-        <Link href={backHref} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-lg shrink-0">
-          <ArrowLeftIcon className="w-4 h-4" />
-        </Link>
-
-        <div className="flex-1 min-w-0">
-          <h2 className="font-semibold text-sm truncate">
-            {session.routineName ?? "Entrenamiento"}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {isScheduled && session.scheduledDate
-              ? new Date(session.scheduledDate + "T12:00:00").toLocaleDateString("es", { dateStyle: "medium" })
-              : new Date(session.startedAt).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}
-          </p>
-          <ZoneBar profile={session.zoneProfile} className="mt-1.5 max-w-60" />
-          <ZoneLegend profile={session.zoneProfile} className="mt-1" />
-        </div>
-
-        <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 flex items-center gap-1.5", statusCfg.badge)}>
-          <span className={cn("w-1.5 h-1.5 rounded-full", statusCfg.dot)} />
-          {statusCfg.label}
-        </span>
-
-        {isActive && (
-          <div className="hidden lg:flex gap-2 shrink-0">
-            <button onClick={() => setConfirming("complete")}
-              className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-primary text-primary-foreground cursor-pointer">
-              <CheckIcon className="w-4 h-4" /> Completar
-            </button>
-            <button onClick={() => setConfirming("cancel")}
-              className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg border text-destructive hover:bg-destructive/10 cursor-pointer">
-              <XIcon className="w-4 h-4" /> Cancelar
-            </button>
-          </div>
-        )}
-
-        {isScheduled && (
-          <button
-            onClick={() => activateSession.mutate({ id: sessionId })}
-            disabled={activateSession.isPending}
-            className="hidden lg:flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-primary text-primary-foreground cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            <PlayIcon className="w-4 h-4" />
-            {activateSession.isPending ? "Iniciando..." : "Iniciar ahora"}
-          </button>
-        )}
-      </div>
-
-      {/* ── Confirmation modal ── */}
-      {confirming && (
-        <div className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={() => setConfirming(null)}>
-          <div className="bg-popover border border-border rounded-t-2xl lg:rounded-xl shadow-2xl p-6 w-full lg:max-w-sm"
-            onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start gap-3 mb-5">
-              <AlertTriangleIcon className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">{confirming === "complete" ? "¿Completar entrenamiento?" : "¿Cancelar entrenamiento?"}</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {confirming === "complete" && session.routineCategory === "training"
-                    ? "Se guardará el progreso de todos los atletas hasta este punto. No se calcularán PRs."
-                    : "Una vez cerrada, el entrenamiento no podrá modificarse."}
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setConfirming(null)}
-                className="flex-1 py-3 rounded-xl border text-sm font-medium cursor-pointer">
-                Volver
-              </button>
-              <button
-                onClick={() => confirming === "complete" ? completeSession.mutate({ id: sessionId }) : cancelSession.mutate({ id: sessionId })}
-                disabled={completeSession.isPending || cancelSession.isPending}
-                className={cn("flex-1 py-3 rounded-xl text-sm font-medium disabled:opacity-50 cursor-pointer",
-                  confirming === "complete" ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground")}>
-                {completeSession.isPending || cancelSession.isPending ? "..." : "Confirmar"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Body ── */}
-      {isScheduled ? (
-        /* Scheduled view */
-        <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
-          <div className="flex flex-col items-center justify-center py-10 gap-4 text-center">
-            <div className="w-14 h-14 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-              <CalendarIcon className="w-7 h-7 text-amber-400" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">
-                Entrenamiento asignado para el{" "}
-                <span className="font-medium text-foreground">
-                  {session.scheduledDate
-                    ? new Date(session.scheduledDate + "T12:00:00").toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })
-                    : "—"}
-                </span>
-              </p>
-            </div>
-            <button
-              onClick={() => activateSession.mutate({ id: sessionId })}
-              disabled={activateSession.isPending}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground text-sm font-semibold rounded-xl cursor-pointer disabled:opacity-50"
-            >
-              <PlayIcon className="w-4 h-4" />
-              {activateSession.isPending ? "Iniciando..." : "Iniciar ahora"}
-            </button>
-          </div>
-
-          {session.exercises.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Ejercicios planificados</p>
-              {session.exercises.map((ex) => (
-                <div key={ex.id} className="border border-border rounded-xl overflow-hidden bg-card/60">
-                  <div className="px-4 py-3 flex items-center justify-between">
-                    <p className="font-medium text-sm">{ex.exerciseName}</p>
-                    <span className="text-xs text-muted-foreground">{ex.targets.length} series</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        /* Active / completed / cancelled view */
-        <div className="flex flex-1 overflow-hidden flex-col lg:flex-row">
-          {/* Athlete strip */}
-          <aside className="lg:w-48 lg:border-r lg:flex-col lg:overflow-y-auto lg:shrink-0 flex flex-row overflow-x-auto border-b lg:border-b-0 shrink-0">
-            {session.athletes.map((a) => (
-              <div key={a.athleteId}
-                className={cn("shrink-0 flex items-center border-r lg:border-r-0 lg:border-b last:border-0",
-                  a.status === "cancelled" && "opacity-40")}>
-                <button
-                  onClick={() => setSelectedAthleteId(a.athleteId)}
-                  className={cn("flex-1 px-4 py-2.5 lg:py-3 text-sm hover:bg-muted/50 transition-colors whitespace-nowrap text-left cursor-pointer",
-                    a.athleteId === activeAthleteId && "bg-muted font-medium",
-                    a.status === "cancelled" && "line-through")}>
-                  {a.athleteName}
-                </button>
-                {isActive && a.status === "active" && session.routineCategory === "evaluation" && (
-                  <button onClick={() => cancelAthlete.mutate({ sessionId, athleteId: a.athleteId })}
-                    className="p-2 mr-1 text-muted-foreground hover:text-destructive rounded shrink-0 cursor-pointer">
-                    <XIcon className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {isActive && a.status === "cancelled" && session.routineCategory === "evaluation" && (
-                  <button onClick={() => reactivateAthlete.mutate({ sessionId, athleteId: a.athleteId })}
-                    className="p-2 mr-1 text-muted-foreground hover:text-primary rounded shrink-0 cursor-pointer">
-                    <RotateCcwIcon className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </aside>
-
-          {/* Main area */}
-          {/* scroll-pb: al enfocar un input (y abrirse el teclado) el navegador lo
-              desplaza a la vista sin contar la barra fija de abajo; así no queda tapado. */}
-          <div className={cn("flex-1 overflow-y-auto p-4 lg:p-6", isActive && "pb-24 scroll-pb-24 lg:pb-6 lg:scroll-pb-0")}>
-            {(() => {
-              if (!activeAthleteId) return <p className="text-muted-foreground text-sm">Selecciona un atleta</p>
-              const activeAthlete = session.athletes.find((a) => a.athleteId === activeAthleteId)
-              if (activeAthlete?.status === "cancelled") {
-                return (
-                  <div className="flex flex-col items-center justify-center h-40 gap-2 text-center">
-                    <p className="text-muted-foreground text-sm">Entrenamiento cancelado para este atleta</p>
-                  </div>
-                )
-              }
-              return (
-                <AthleteExercises
-                  sessionId={sessionId}
-                  athleteId={activeAthleteId}
-                  exercises={session.exercises}
-                  isActive={isActive}
-                  canRecord={canRecord}
-                  onSessionUpdate={refetchSession}
-                />
-              )
-            })()}
-          </div>
-        </div>
-      )}
-
-      {/* ── Mobile sticky bottom bar ── */}
-      {isActive && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 flex gap-3 px-4 py-3 bg-background/95 backdrop-blur-sm border-t border-border">
-          <button onClick={() => setConfirming("cancel")}
-            className="flex items-center justify-center gap-1.5 flex-1 py-3 rounded-xl border text-sm font-medium text-destructive hover:bg-destructive/10 cursor-pointer">
-            <XIcon className="w-4 h-4" /> Cancelar
-          </button>
-          <button onClick={() => setConfirming("complete")}
-            className="flex items-center justify-center gap-1.5 flex-[2] py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold cursor-pointer">
-            <CheckIcon className="w-4 h-4" /> Completar entrenamiento
-          </button>
-        </div>
-      )}
-
-      {isScheduled && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 px-4 py-3 bg-background/95 backdrop-blur-sm border-t border-border">
-          <button
-            onClick={() => activateSession.mutate({ id: sessionId })}
-            disabled={activateSession.isPending}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold cursor-pointer disabled:opacity-50"
-          >
-            <PlayIcon className="w-4 h-4" />
-            {activateSession.isPending ? "Iniciando..." : "Iniciar ahora"}
-          </button>
-        </div>
-      )}
-    </div>
+    <Suspense fallback={null}>
+      <SessionViewInner sessionId={sessionId} />
+    </Suspense>
   )
 }
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+function SessionViewInner({ sessionId }: { sessionId: string }) {
+  const { teamId } = useParams<{ teamId: string }>()
+  const portal = useCoachPortal(teamId)
+  const fallback = portal.active ? `/teams/${teamId}/coach` : `/teams/${teamId}/rutinas`
+  const hasEvaluation = useFeature("evaluation")
+  const fichaOn = useFeature("coach_dashboard")
+  const { data: auth } = useSession()
+  const today = localToday()
 
-type SessionSetTarget = { id: string; setNumber: number; targetReps: number | null; targetPercent: string | null }
+  const [selectedAthleteId, setSelectedAthleteId] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<"complete" | "cancel" | null>(null)
+
+  const q = trpc.sessions.get.useQuery({ id: sessionId, localDate: today }, { refetchInterval: 4000, retry: false })
+  const session = q.data
+  const refetch = () => { void q.refetch() }
+  const completeSession = trpc.sessions.complete.useMutation({ onSuccess: () => { setConfirming(null); refetch() } })
+  const cancelSession = trpc.sessions.cancel.useMutation({ onSuccess: () => { setConfirming(null); refetch() } })
+  const activateSession = trpc.sessions.activate.useMutation({ onSuccess: refetch })
+  const cancelAthlete = trpc.sessions.cancelAthlete.useMutation({ onSuccess: refetch })
+  const reactivateAthlete = trpc.sessions.reactivateAthlete.useMutation({ onSuccess: refetch })
+
+  if (q.isError) {
+    return (
+      <WorkoutPage narrow>
+        <BackLink fallback={fallback} />
+        <div className="wu-empty">
+          <strong>No encontramos esta sesión</strong>
+          <span>Puede que se haya eliminado o que no tengas acceso a ella.</span>
+          <Button variant="secondary" href={fallback}>Ir al inicio</Button>
+        </div>
+      </WorkoutPage>
+    )
+  }
+
+  if (!session) {
+    return (
+      <WorkoutPage>
+        <BackLink fallback={fallback} />
+        <div className="wu-stack" aria-busy="true" aria-label="Cargando sesión">
+          <Skeleton width={180} height={14} />
+          <Skeleton width="60%" height={34} />
+          <Skeleton height={220} radius={20} />
+        </div>
+      </WorkoutPage>
+    )
+  }
+
+  const athletes = session.athletes as Athlete[]
+  const name = sentence(session.routineName) || "Entrenamiento"
+  const dayIso = session.scheduledDate ?? new Date(session.startedAt).toISOString().slice(0, 10)
+  const meta = [
+    relativeDay(dayIso, today),
+    session.scheduledTime ? `a las ${session.scheduledTime}` : null,
+    isEndurance(session) ? disciplineLabel(session.discipline) : kindLabel(session.kind, session.routineCategory),
+    athletes.length === 1 ? athletes[0]!.athleteName : athletes.length > 1 ? `${athletes.length} atletas` : null,
+  ].filter(Boolean) as string[]
+
+  const isScheduled = session.status === "scheduled"
+  const isActive = session.status === "active"
+  const isEvaluation = session.routineCategory === "evaluation"
+  const canRecord = isActive && hasEvaluation && isEvaluation
+  // Entrenamiento: cada atleta inicia la suya (el coach solo si está asignado); evaluación: la inicia el coach
+  const canStart = isScheduled && (isEvaluation || athletes.some((a) => a.athleteId === auth?.user.id && a.status === "scheduled"))
+  const startError = activateSession.error
+    ? START_ERROR[(activateSession.error.data as { reason?: string } | undefined)?.reason ?? ""] ?? activateSession.error.message
+    : null
+  const routineHref = session.routineId ? `/teams/${teamId}/plantillas/${session.routineId}` : null
+
+  const header = (
+    <header className="wu-head ss-head">
+      <div className="wu-head-text">
+        <p className="wu-meta">
+          {meta.map((m, i) => <span key={i} className="ss-meta-item">{i > 0 && <span className="wu-dot" aria-hidden />}{m}</span>)}
+        </p>
+        <h1 className="cu-title">{name}</h1>
+        <div className="wu-row"><SessionStatus status={session.status} /></div>
+      </div>
+      <div className="wu-head-actions">
+        {routineHref && !isEndurance(session) && <Button variant="ghost" href={routineHref}>Ver entrenamiento</Button>}
+        {canStart && (
+          <Button className="wu-desk-only" disabled={activateSession.isPending} onClick={() => activateSession.mutate({ id: sessionId, localDate: today })}>
+            <PlayIcon aria-hidden />{activateSession.isPending ? "Iniciando…" : "Iniciar ahora"}
+          </Button>
+        )}
+        {(isScheduled || isActive) && !isEndurance(session) && (
+          <Button variant="secondary" className="wu-desk-only" onClick={() => setConfirming("cancel")}><XIcon aria-hidden />Cancelar</Button>
+        )}
+        {isActive && (
+          <Button className="wu-desk-only" onClick={() => setConfirming("complete")}><CheckIcon aria-hidden />Completar</Button>
+        )}
+      </div>
+    </header>
+  )
+
+  // Resistencia: solo lectura (el atleta la cierra desde la app con RPE y comentario)
+  if (isEndurance(session)) {
+    return (
+      <WorkoutPage>
+        <BackLink fallback={fallback} />
+        {header}
+        <div className="ss-grid">
+          <div className="ss-main">
+            {fichaOn ? (
+              <FichaSesion discipline={session.discipline} endurance={session.endurance as EnduranceContent | null} estimate={session.estimate} />
+            ) : (
+              <div className="wu-card">
+                <EnduranceReadOnly name={name} discipline={session.discipline} lines={session.lines} estimate={session.estimate} environment={session.endurance?.environment} />
+              </div>
+            )}
+          </div>
+          <AthletesCard athletes={athletes} />
+        </div>
+      </WorkoutPage>
+    )
+  }
+
+  const activeAthleteId = selectedAthleteId
+    ?? athletes.find((a) => a.status === "active")?.athleteId
+    ?? athletes.find((a) => a.status !== "cancelled")?.athleteId
+    ?? athletes[0]?.athleteId
+    ?? null
+  const activeAthlete = athletes.find((a) => a.athleteId === activeAthleteId) ?? null
+  const showLog = !isScheduled && athletes.length > 0
+
+  return (
+    <WorkoutPage>
+      <BackLink fallback={fallback} />
+      {header}
+      {startError && <p className="wu-err" role="alert">{startError}</p>}
+      {(session.zoneProfile?.totalSets ?? 0) > 0 && (
+        <div className="ss-zones">
+          <ZoneBar profile={session.zoneProfile} className="h-1.5" />
+          <ZoneLegend profile={session.zoneProfile} className="mt-1.5" />
+        </div>
+      )}
+
+      <div className="ss-grid">
+        <div className="ss-main">
+          {showLog ? (
+            <section className="wu-card ss-log" aria-label="Registro por atleta">
+              <div className="ss-log-head">
+                <h2 className="wu-h">Registro</h2>
+                {athletes.length > 1 && (
+                  <div className="wu-seg" role="radiogroup" aria-label="Atleta">
+                    {athletes.map((a) => (
+                      <button key={a.athleteId} type="button" role="radio" aria-checked={a.athleteId === activeAthleteId} onClick={() => setSelectedAthleteId(a.athleteId)} data-cancelled={a.status === "cancelled" || undefined}>
+                        {a.athleteName ?? "Atleta"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {activeAthlete?.status === "cancelled" ? (
+                <p className="wu-muted ss-pad">{activeAthlete.athleteName ?? "Este atleta"} no hizo esta sesión.</p>
+              ) : activeAthleteId ? (
+                <AthleteExercises sessionId={sessionId} athleteId={activeAthleteId} exercises={session.exercises as Exercise[]} isActive={isActive} canRecord={canRecord} />
+              ) : null}
+            </section>
+          ) : (
+            <PlannedCard content={session.content as RoutineContent | null} exercises={session.exercises as Exercise[]} />
+          )}
+          {showLog && <PlannedCard content={session.content as RoutineContent | null} exercises={session.exercises as Exercise[]} collapsed />}
+        </div>
+        <AthletesCard
+          athletes={athletes}
+          evaluationControls={isActive && isEvaluation ? {
+            onCancel: (id) => cancelAthlete.mutate({ sessionId, athleteId: id }),
+            onReactivate: (id) => reactivateAthlete.mutate({ sessionId, athleteId: id }),
+            busy: cancelAthlete.isPending || reactivateAthlete.isPending,
+          } : undefined}
+        />
+      </div>
+
+      {(canStart || isActive || isScheduled) && (
+        <div className="wu-mobilebar">
+          {(isScheduled || isActive) && <Button variant="secondary" onClick={() => setConfirming("cancel")}>Cancelar</Button>}
+          {canStart && (
+            <Button disabled={activateSession.isPending} onClick={() => activateSession.mutate({ id: sessionId, localDate: today })}>
+              <PlayIcon aria-hidden />{activateSession.isPending ? "Iniciando…" : "Iniciar ahora"}
+            </Button>
+          )}
+          {isActive && <Button onClick={() => setConfirming("complete")}><CheckIcon aria-hidden />Completar</Button>}
+        </div>
+      )}
+
+      <Dialog
+        open={confirming !== null}
+        onClose={() => setConfirming(null)}
+        tone={confirming === "cancel" ? "danger" : "default"}
+        title={confirming === "complete" ? "¿Completar la sesión?" : "¿Cancelar la sesión?"}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setConfirming(null)}>Volver</Button>
+            <Button
+              className={confirming === "cancel" ? "cu-btn-danger" : undefined}
+              disabled={completeSession.isPending || cancelSession.isPending}
+              onClick={() => (confirming === "complete" ? completeSession.mutate({ id: sessionId }) : cancelSession.mutate({ id: sessionId }))}
+            >
+              {completeSession.isPending || cancelSession.isPending ? "Guardando…" : confirming === "complete" ? "Completar" : "Cancelar sesión"}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {confirming === "complete"
+            ? isEvaluation ? "Se cierra la evaluación con lo registrado hasta ahora." : "Se guarda el progreso de todos los atletas hasta este punto. No se calculan récords."
+            : athletes.length > 1 ? `Se cancela para los ${athletes.length} atletas asignados.` : "Una vez cancelada, la sesión no se puede retomar."}
+        </p>
+        {(completeSession.isError || cancelSession.isError) && <p className="wu-err" role="alert">No se pudo guardar. Inténtalo de nuevo.</p>}
+      </Dialog>
+    </WorkoutPage>
+  )
+}
+
+// ─── Atletas ─────────────────────────────────────────────────────────────────
+
+function AthletesCard({ athletes, evaluationControls }: {
+  athletes: Athlete[]
+  evaluationControls?: { onCancel: (id: string) => void; onReactivate: (id: string) => void; busy: boolean }
+}) {
+  const done = athletes.filter((a) => a.status === "completed").length
+  return (
+    <aside className="wu-card ss-athletes" aria-label="Atletas">
+      <div className="ss-athletes-head">
+        <h2 className="wu-h">Atletas</h2>
+        {athletes.length > 0 && <span className="wu-small">{done}/{athletes.length} completaron</span>}
+      </div>
+      {athletes.length === 0 ? (
+        <p className="wu-muted">Sin atletas asignados.</p>
+      ) : (
+        <ul className="ss-alist">
+          {athletes.map((a) => {
+            const st = ATHLETE_STATUS[a.status] ?? ATHLETE_STATUS.scheduled!
+            const nm = a.athleteName ?? "Atleta"
+            return (
+              <li key={a.athleteId} data-cancelled={a.status === "cancelled" || undefined}>
+                <div className="ss-arow">
+                  <span className="ss-avatar" aria-hidden>{initials(nm)}</span>
+                  <span className="wu-grow ss-aname">{nm}</span>
+                  <span className="ss-astatus"><StatusMark status={st.mark} size={16} label={st.label} />{st.label}</span>
+                  {evaluationControls && a.status === "active" && (
+                    <button type="button" className="wu-iconbtn" data-danger aria-label={`Quitar a ${nm} de la evaluación`} disabled={evaluationControls.busy} onClick={() => evaluationControls.onCancel(a.athleteId)}><XIcon /></button>
+                  )}
+                  {evaluationControls && a.status === "cancelled" && (
+                    <button type="button" className="wu-iconbtn" aria-label={`Volver a incluir a ${nm}`} disabled={evaluationControls.busy} onClick={() => evaluationControls.onReactivate(a.athleteId)}><RotateCcwIcon /></button>
+                  )}
+                </div>
+                {(a.rpe != null || a.comment) && (
+                  <div className="ss-avoice">
+                    {a.rpe != null && <span className="ss-rpe">RPE <b className="cu-num">{a.rpe}</b></span>}
+                    {a.comment && <q>{a.comment}</q>}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </aside>
+  )
+}
+
+// ─── Plan de ejercicios (desde la copia del entrenamiento) ───────────────────
+
+type SessionSetTarget = { id: string; setNumber: number; setType?: string; targetReps: number | null; targetDurationSeconds?: number | null; targetPercent: string | null }
 type Exercise = {
   id: string
   exerciseId: string
@@ -319,360 +334,328 @@ type Exercise = {
   perSide?: boolean
   targets: SessionSetTarget[]
 }
-type SetRecord = { id: string; setNumber: number; sessionSetTargetId: string | null; reps: number; weightLbs: string; status: "valid" | "invalid" }
 
-// ─── Athlete exercises ────────────────────────────────────────────────────────
-
-function AthleteExercises({ sessionId, athleteId, exercises, isActive, canRecord, onSessionUpdate }:
-  { sessionId: string; athleteId: string; exercises: Exercise[]; isActive: boolean; canRecord: boolean; onSessionUpdate: () => void }) {
-  const { data: sets, refetch } = trpc.sessions.athleteSets.useQuery({ sessionId, athleteId }, { refetchInterval: isActive ? 4000 : false })
-  const { data: athleteRms } = trpc.sessions.athleteRms.useQuery({ sessionId, athleteId })
-  const { data: cancelledExerciseIds, refetch: refetchCancelled } = trpc.sessions.athleteCancelledExercises.useQuery({ sessionId, athleteId }, { refetchInterval: isActive ? 4000 : false })
-
-  function refetchAll() { refetch(); refetchCancelled() }
+function PlannedCard({ content, exercises, collapsed = false }: { content: RoutineContent | null; exercises: Exercise[]; collapsed?: boolean }) {
+  const [open, setOpen] = useState(!collapsed)
+  const byId = new Map(exercises.map((e) => [e.exerciseId, e]))
+  const items = [...(content?.items ?? [])].sort((a, b) => a.order - b.order)
+  const count = items.reduce((n, i) => n + (i.type === "exercise" ? 1 : i.exercises.length), 0) || exercises.length
 
   return (
-    <div className="space-y-4">
-      {exercises.map((ex) => {
-        const exSets = (sets ?? []).filter((s) => s.sessionExerciseId === ex.id) as SetRecord[]
-        const rmLbs = athleteRms?.[ex.exerciseId] ?? null
-        const isCancelled = (cancelledExerciseIds ?? []).includes(ex.id)
-        return (
-          <ExerciseCard key={ex.id} sessionId={sessionId} athleteId={athleteId} exercise={ex}
-            sets={exSets} isActive={isActive} canRecord={canRecord} isCancelled={isCancelled} rmLbs={rmLbs}
-            onUpdate={refetch} onToggleCancel={refetchAll} />
-        )
-      })}
-    </div>
+    <section className="wu-card ss-plan" aria-labelledby="ss-plan-h">
+      <div className="ss-plan-head">
+        <h2 id="ss-plan-h" className="wu-h">Ejercicios planificados</h2>
+        <span className="wu-small">{count} {count === 1 ? "ejercicio" : "ejercicios"}</span>
+        {collapsed && (
+          <button type="button" className="wu-linkbtn ss-plan-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Ocultar" : "Ver"}</button>
+        )}
+      </div>
+      {open && (items.length > 0 ? (
+        <ol className="ss-plist">
+          {items.map((it, i) => it.type === "exercise" ? (
+            <PlannedExercise key={it.id} n={String(i + 1)} ex={it} info={byId.get(it.exerciseId)} />
+          ) : (
+            <li key={it.id} className="ss-block">
+              <div className="ss-block-head">
+                <span className="ss-n">{i + 1}</span>
+                <RepeatIcon aria-hidden />
+                <b>{it.name || "Circuito"}</b>
+                <span className="wu-small">{it.rounds} vueltas{it.restBetweenRoundsSeconds ? ` · ${secondsText(it.restBetweenRoundsSeconds)} entre vueltas` : ""}</span>
+              </div>
+              <ol className="ss-plist ss-plist-nested">
+                {[...it.exercises].sort((a, b) => a.order - b.order).map((ex, j) => (
+                  <PlannedExercise key={ex.id} n={`${i + 1}.${j + 1}`} ex={ex} info={byId.get(ex.exerciseId)} />
+                ))}
+              </ol>
+            </li>
+          ))}
+        </ol>
+      ) : exercises.length > 0 ? (
+        <ol className="ss-plist">
+          {exercises.map((ex, i) => (
+            <li key={ex.id} className="ss-pex">
+              <span className="ss-n">{i + 1}</span>
+              <div className="wu-grow"><b>{sentence(ex.exerciseName)}</b><span className="wu-small">{ex.targets.length} series</span></div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="wu-muted">Esta sesión no tiene ejercicios.</p>
+      ))}
+    </section>
   )
 }
 
-// ─── Exercise card ────────────────────────────────────────────────────────────
+function PlannedExercise({ n, ex, info }: { n: string; ex: RoutineExerciseContent; info?: Exercise }) {
+  const [video, setVideo] = useState(false)
+  const name = sentence(info?.exerciseName) || "Ejercicio"
+  const varied = new Set(ex.sets.map((s) => setText(s, ex.perSide))).size > 1
+  const extras = [
+    ex.restSeconds ? `Descanso ${secondsText(ex.restSeconds)}` : null,
+    ex.tempo ? `Tempo ${ex.tempo}` : null,
+    ex.goal ? GOAL_LABEL[ex.goal] : null,
+  ].filter(Boolean)
+  return (
+    <li className="ss-pex">
+      <span className="ss-n">{n}</span>
+      {info?.youtubeVideoId && (
+        <button type="button" className="ss-thumb" onClick={() => setVideo((v) => !v)} aria-label={video ? "Ocultar video" : `Ver video de ${name}`} aria-expanded={video}>
+          <YouTubeThumb videoId={info.youtubeVideoId} alt="" showPlay className="w-full h-full" />
+        </button>
+      )}
+      <div className="wu-grow ss-pex-body">
+        <b>{name}</b>
+        <span className="ss-sets">{setsLine(ex.sets, ex.perSide)}</span>
+        {varied && (
+          <ol className="ss-setlist">
+            {ex.sets.map((s) => <li key={s.setNumber}><span>Serie {s.setNumber}</span>{setText(s, ex.perSide)}</li>)}
+          </ol>
+        )}
+        {extras.length > 0 && <span className="wu-small">{extras.join(" · ")}</span>}
+        {ex.notes && <span className="ss-note">{ex.notes}</span>}
+        {video && info?.youtubeVideoId && (
+          <div className="ss-video"><YouTubePlayer videoId={info.youtubeVideoId} title={name} orientation={info.videoOrientation} autoStart /></div>
+        )}
+      </div>
+    </li>
+  )
+}
 
-function ExerciseCard({ sessionId, athleteId, exercise, sets, isActive, canRecord, isCancelled, rmLbs, onUpdate, onToggleCancel }:
-  { sessionId: string; athleteId: string; exercise: Exercise; sets: SetRecord[]; isActive: boolean; canRecord: boolean; isCancelled: boolean; rmLbs: string | null; onUpdate: () => void; onToggleCancel: () => void }) {
+// ─── Registro por atleta ─────────────────────────────────────────────────────
+
+type SetRecord = { id: string; setNumber: number; sessionSetTargetId: string | null; reps: number; weightLbs: string; status: "valid" | "invalid" }
+
+function AthleteExercises({ sessionId, athleteId, exercises, isActive, canRecord }: {
+  sessionId: string; athleteId: string; exercises: Exercise[]; isActive: boolean; canRecord: boolean
+}) {
+  const setsQ = trpc.sessions.athleteSets.useQuery({ sessionId, athleteId }, { refetchInterval: isActive ? 4000 : false })
+  const rmsQ = trpc.sessions.athleteRms.useQuery({ sessionId, athleteId })
+  const cancelledQ = trpc.sessions.athleteCancelledExercises.useQuery({ sessionId, athleteId }, { refetchInterval: isActive ? 4000 : false })
+  const refetchSets = () => { void setsQ.refetch() }
+  const refetchAll = () => { void setsQ.refetch(); void cancelledQ.refetch() }
+
+  if (setsQ.isLoading) return <div className="ss-pad wu-stack">{[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={14} />)}</div>
+  if (exercises.length === 0) return <p className="wu-muted ss-pad">Esta sesión no tiene ejercicios.</p>
+
+  return (
+    <ol className="ss-xlist">
+      {exercises.map((ex, i) => (
+        <ExerciseLog
+          key={ex.id}
+          n={i + 1}
+          sessionId={sessionId}
+          athleteId={athleteId}
+          exercise={ex}
+          sets={(setsQ.data ?? []).filter((s) => s.sessionExerciseId === ex.id) as SetRecord[]}
+          isActive={isActive}
+          canRecord={canRecord}
+          isCancelled={(cancelledQ.data ?? []).includes(ex.id)}
+          rmLbs={rmsQ.data?.[ex.exerciseId] ?? null}
+          onUpdate={refetchSets}
+          onToggleCancel={refetchAll}
+        />
+      ))}
+    </ol>
+  )
+}
+
+function ExerciseLog({ n, sessionId, athleteId, exercise, sets, isActive, canRecord, isCancelled, rmLbs, onUpdate, onToggleCancel }: {
+  n: number; sessionId: string; athleteId: string; exercise: Exercise; sets: SetRecord[]; isActive: boolean; canRecord: boolean
+  isCancelled: boolean; rmLbs: string | null; onUpdate: () => void; onToggleCancel: () => void
+}) {
   const [addingExtra, setAddingExtra] = useState(false)
-  const [showVideo, setShowVideo]     = useState(false)
-  const cancelExercise    =trpc.sessions.cancelAthleteExercise.useMutation({ onSuccess: onToggleCancel })
+  const [video, setVideo] = useState(false)
+  const cancelExercise = trpc.sessions.cancelAthleteExercise.useMutation({ onSuccess: onToggleCancel })
   const reactivateExercise = trpc.sessions.reactivateAthleteExercise.useMutation({ onSuccess: onToggleCancel })
+  const name = sentence(exercise.exerciseName)
 
   const nextSetNumber = (sets.at(-1)?.setNumber ?? 0) + 1
-  const extraCount    = sets.filter((s) => s.sessionSetTargetId === null).length
-  const nextTargetId  = exercise.targets.find((t) => !sets.find((s) => s.sessionSetTargetId === t.id))?.id ?? null
+  const extras = sets.filter((s) => s.sessionSetTargetId === null)
+  const nextTargetId = exercise.targets.find((t) => !sets.some((s) => s.sessionSetTargetId === t.id))?.id ?? null
+  const doneCount = sets.filter((s) => s.sessionSetTargetId !== null).length
+  const editable = isActive && canRecord
 
   if (isCancelled) {
     return (
-      <div className="border rounded-xl overflow-hidden opacity-50">
-        <div className="px-4 py-3 bg-muted/20 flex items-center justify-between">
-          <div>
-            <p className="font-medium text-sm line-through">{exercise.exerciseName}</p>
-            <p className="text-xs text-muted-foreground">Cancelado</p>
-          </div>
-          {isActive && canRecord && (
-            <button onClick={() => reactivateExercise.mutate({ sessionId, athleteId, sessionExerciseId: exercise.id })}
-              disabled={reactivateExercise.isPending}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary px-2 py-1.5 rounded cursor-pointer">
-              <RotateCcwIcon className="w-3.5 h-3.5" /> Reactivar
-            </button>
+      <li className="ss-x" data-cancelled>
+        <div className="ss-x-head">
+          <span className="ss-n">{n}</span>
+          <div className="wu-grow"><b className="ss-strike">{name}</b><span className="wu-small">Cancelado para este atleta</span></div>
+          {editable && (
+            <Button variant="ghost" disabled={reactivateExercise.isPending} onClick={() => reactivateExercise.mutate({ sessionId, athleteId, sessionExerciseId: exercise.id })}>
+              <RotateCcwIcon aria-hidden />Reactivar
+            </Button>
           )}
         </div>
-      </div>
+      </li>
     )
   }
 
-  const doneCount   = sets.filter((s) => s.sessionSetTargetId !== null).length
-  const totalTargets = exercise.targets.length
-
   return (
-    <div className="border border-border rounded-xl overflow-hidden">
-      <div className="px-4 py-3 bg-muted/20 flex items-center gap-3">
+    <li className="ss-x">
+      <div className="ss-x-head">
+        <span className="ss-n">{n}</span>
         {exercise.youtubeVideoId && (
-          <button
-            type="button"
-            onClick={() => setShowVideo((v) => !v)}
-            className="shrink-0 rounded-md overflow-hidden cursor-pointer"
-            aria-label={showVideo ? "Ocultar video" : `Ver video de ${exercise.exerciseName}`}
-          >
-            <YouTubeThumb videoId={exercise.youtubeVideoId} alt={exercise.exerciseName} showPlay className="w-20 aspect-video" />
+          <button type="button" className="ss-thumb" onClick={() => setVideo((v) => !v)} aria-label={video ? "Ocultar video" : `Ver video de ${name}`} aria-expanded={video}>
+            <YouTubeThumb videoId={exercise.youtubeVideoId} alt="" showPlay className="w-full h-full" />
           </button>
         )}
-        <div className="flex-1 min-w-0">
+        <div className="wu-grow">
           {exercise.blockName && (
-            <p className="text-xs text-primary flex items-center gap-1">
-              <RepeatIcon className="w-3 h-3" /> {exercise.blockName}
-              {exercise.roundNumber && ` · ronda ${exercise.roundNumber} de ${exercise.rounds}`}
-            </p>
+            <span className="ss-blocktag"><RepeatIcon aria-hidden />{exercise.blockName}{exercise.roundNumber ? ` · vuelta ${exercise.roundNumber} de ${exercise.rounds}` : ""}</span>
           )}
-          <p className="font-semibold text-sm truncate">{exercise.exerciseName}</p>
-          <p className="text-xs text-muted-foreground">{doneCount}/{totalTargets} series</p>
+          <b>{name}</b>
+          <span className="wu-small">{doneCount}/{exercise.targets.length} series</span>
         </div>
-        {isActive && canRecord && (
-          <button onClick={() => cancelExercise.mutate({ sessionId, athleteId, sessionExerciseId: exercise.id })}
-            disabled={cancelExercise.isPending}
-            className="p-2 text-muted-foreground hover:text-destructive rounded-lg cursor-pointer">
-            <XIcon className="w-4 h-4" />
+        {editable && (
+          <button type="button" className="wu-iconbtn" data-danger aria-label={`Cancelar ${name} para este atleta`} disabled={cancelExercise.isPending} onClick={() => cancelExercise.mutate({ sessionId, athleteId, sessionExerciseId: exercise.id })}>
+            <XIcon />
           </button>
         )}
       </div>
-
-      {showVideo && exercise.youtubeVideoId && (
-        <div className="p-3 border-b border-border bg-black/40">
-          <YouTubePlayer
-            videoId={exercise.youtubeVideoId}
-            title={exercise.exerciseName}
-            orientation={exercise.videoOrientation}
-            autoStart
-          />
-        </div>
+      {video && exercise.youtubeVideoId && (
+        <div className="ss-video"><YouTubePlayer videoId={exercise.youtubeVideoId} title={name} orientation={exercise.videoOrientation} autoStart /></div>
       )}
-
-      <div className="divide-y divide-border">
-        {exercise.targets.map((target) => {
-          const recorded = sets.find((s) => s.sessionSetTargetId === target.id) ?? null
-          const isNext   = isActive && canRecord && !recorded && target.id === nextTargetId
-          const isPending = !recorded && !isNext
+      <ul className="ss-sets-log">
+        {exercise.targets.map((t) => {
+          const recorded = sets.find((s) => s.sessionSetTargetId === t.id) ?? null
           return (
-            <TargetSetRow key={target.id} sessionId={sessionId} athleteId={athleteId}
-              sessionExerciseId={exercise.id} target={target} recorded={recorded}
-              isActive={isActive} canRecord={canRecord} isNext={isNext} isPending={isPending}
-              rmLbs={rmLbs} perSide={!!exercise.perSide} onUpdate={onUpdate} />
+            <TargetSetRow
+              key={t.id} sessionId={sessionId} athleteId={athleteId} sessionExerciseId={exercise.id} target={t} recorded={recorded}
+              editable={editable} isNext={editable && !recorded && t.id === nextTargetId} rmLbs={rmLbs} perSide={!!exercise.perSide} onUpdate={onUpdate}
+            />
           )
         })}
-
-        {sets.filter((s) => s.sessionSetTargetId === null).map((set) => (
-          <SetRow key={set.id} set={set} isActive={isActive} canRecord={canRecord} onUpdate={onUpdate} />
-        ))}
-
-        {isActive && canRecord && (
-          <div className="px-4 py-3">
+        {extras.map((s) => <RecordedRow key={s.id} set={s} label={`Serie ${s.setNumber}`} extra editable={editable} onUpdate={onUpdate} />)}
+        {editable && (
+          <li className="ss-set">
             {addingExtra ? (
-              <RecordSetForm sessionId={sessionId} athleteId={athleteId} sessionExerciseId={exercise.id}
-                sessionSetTargetId={null} setNumber={nextSetNumber} defaultReps="" defaultWeight=""
-                label={`Serie extra ${extraCount + 1}`}
-                onSave={() => { onUpdate(); setAddingExtra(false) }} onCancel={() => setAddingExtra(false)} />
+              <RecordSetForm
+                sessionId={sessionId} athleteId={athleteId} sessionExerciseId={exercise.id} sessionSetTargetId={null} setNumber={nextSetNumber}
+                defaultReps="" defaultWeight="" label="Guardar" onSave={() => { onUpdate(); setAddingExtra(false) }} onCancel={() => setAddingExtra(false)}
+              />
             ) : (
-              <button onClick={() => setAddingExtra(true)}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer min-h-[44px]">
-                <PlusIcon className="w-3.5 h-3.5" /> Agregar serie
-              </button>
+              <button type="button" className="wu-linkbtn" onClick={() => setAddingExtra(true)}><PlusIcon aria-hidden />Agregar serie</button>
             )}
-          </div>
+          </li>
         )}
-      </div>
-    </div>
+      </ul>
+    </li>
   )
 }
 
-// ─── Edit set fields (shared by TargetSetRow + SetRow) ───────────────────────
-
-function EditSetFields({ setId, defaultReps, defaultWeight, onSave, onCancel }:
-  { setId: string; defaultReps: string; defaultWeight: string; onSave: () => void; onCancel: () => void }) {
-  const [reps, setReps]           = useState(defaultReps)
-  const [weightLbs, setWeightLbs] = useState(defaultWeight)
-  const updateSet = trpc.sessions.updateSet.useMutation({ onSuccess: onSave })
-
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); updateSet.mutate({ setId, reps: Number(reps), weightLbs: weightLbs || "0" }) }}
-      className="flex items-center gap-2">
-      <div className="flex items-center gap-1.5 flex-1">
-        <input type="number" inputMode="numeric" min={0} value={reps}
-          onChange={(e) => setReps(e.target.value)} placeholder="Reps"
-          className="w-full min-w-0 h-11 border rounded-xl px-3 text-base bg-background focus:outline-none focus:ring-1 focus:ring-border text-center font-medium" />
-        <span className="text-xs text-muted-foreground shrink-0">reps</span>
-      </div>
-      <div className="flex items-center gap-1.5 flex-1">
-        <input type="number" inputMode="numeric" min={0} step={0.5} value={weightLbs}
-          onChange={(e) => setWeightLbs(e.target.value)} placeholder="0"
-          className="w-full min-w-0 h-11 border rounded-xl px-3 text-base bg-background focus:outline-none focus:ring-1 focus:ring-border text-center font-medium" />
-        <span className="text-xs text-muted-foreground shrink-0">lbs</span>
-      </div>
-      <button type="submit" disabled={updateSet.isPending || reps === ""}
-        className="h-11 px-4 bg-primary text-primary-foreground text-sm font-semibold rounded-xl disabled:opacity-50 active:scale-95 transition-transform cursor-pointer shrink-0">
-        {updateSet.isPending ? "..." : "OK"}
-      </button>
-      <button type="button" onClick={onCancel}
-        className="h-11 px-3 border border-border rounded-xl text-muted-foreground hover:text-foreground cursor-pointer shrink-0">
-        <XIcon className="w-4 h-4" />
-      </button>
-    </form>
-  )
+function targetText(t: SessionSetTarget, perSide: boolean): string {
+  const side = perSide ? " por lado" : ""
+  const effort = t.setType === "time"
+    ? (t.targetDurationSeconds ? `${secondsText(t.targetDurationSeconds)}${side}` : "tiempo libre")
+    : t.targetReps != null ? `${t.targetReps} reps${side}` : `reps libres${side}`
+  return t.targetPercent != null ? `${effort} · ${Number(t.targetPercent)} % RM` : effort
 }
 
-// ─── Target set row ───────────────────────────────────────────────────────────
-
-function TargetSetRow({ sessionId, athleteId, sessionExerciseId, target, recorded, isActive, canRecord, isNext, isPending, rmLbs, perSide = false, onUpdate }:
-  { sessionId: string; athleteId: string; sessionExerciseId: string; target: SessionSetTarget; recorded: SetRecord | null; isActive: boolean; canRecord: boolean; isNext: boolean; isPending: boolean; rmLbs: string | null; perSide?: boolean; onUpdate: () => void }) {
-  const [editing, setEditing] = useState(false)
-  const repsLabel = (target.targetReps != null ? `${target.targetReps} reps` : "libre") + (perSide ? " por lado" : "")
-  const pctLabel  = target.targetPercent != null ? `${target.targetPercent}% RM` : null
+function TargetSetRow({ sessionId, athleteId, sessionExerciseId, target, recorded, editable, isNext, rmLbs, perSide, onUpdate }: {
+  sessionId: string; athleteId: string; sessionExerciseId: string; target: SessionSetTarget; recorded: SetRecord | null
+  editable: boolean; isNext: boolean; rmLbs: string | null; perSide: boolean; onUpdate: () => void
+}) {
   const defaultWeight = target.targetPercent != null && rmLbs != null
-    ? (Math.ceil(Number(rmLbs) * Number(target.targetPercent) / 100 * 2) / 2).toFixed(1)
+    ? (Math.ceil((Number(rmLbs) * Number(target.targetPercent)) / 100 * 2) / 2).toFixed(1)
     : ""
-
-  if (recorded) {
-    if (editing) {
-      return (
-        <div className={cn("px-4 py-3 space-y-2.5", recorded.status === "invalid" && "opacity-40")}>
-          <div className="flex items-center gap-2">
-            <CheckIcon className="w-4 h-4 text-primary shrink-0" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
-              style={{ fontFamily: "var(--font-barlow-condensed, 'Barlow Condensed', sans-serif)" }}>
-              Serie {target.setNumber}
-            </span>
-          </div>
-          <EditSetFields setId={recorded.id}
-            defaultReps={String(recorded.reps)} defaultWeight={recorded.weightLbs}
-            onSave={() => { onUpdate(); setEditing(false) }} onCancel={() => setEditing(false)} />
-        </div>
-      )
-    }
-    return (
-      <div className={cn("flex items-center gap-3 px-4 py-3 transition-opacity", recorded.status === "invalid" && "opacity-40")}>
-        <CheckIcon className="w-4 h-4 text-primary shrink-0" />
-        <span className="text-xs text-muted-foreground w-12 shrink-0">Serie {target.setNumber}</span>
-        <span className="text-sm flex-1 font-medium">{recorded.reps} reps · {recorded.weightLbs} lbs</span>
-        {isActive && canRecord && <SetActions set={recorded} onEdit={() => setEditing(true)} onUpdate={onUpdate} />}
-      </div>
-    )
-  }
-
+  if (recorded) return <RecordedRow set={recorded} label={`Serie ${target.setNumber}`} editable={editable} onUpdate={onUpdate} />
   if (isNext) {
     return (
-      <div className="border-l-2 border-primary bg-primary/5 px-4 py-3 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-primary"
-            style={{ fontFamily: "var(--font-barlow-condensed, 'Barlow Condensed', sans-serif)" }}>
-            Serie {target.setNumber}
-          </span>
-          <span className="text-xs text-muted-foreground">{repsLabel}{pctLabel ? ` · ${pctLabel}` : ""}</span>
-        </div>
-        <RecordSetForm sessionId={sessionId} athleteId={athleteId} sessionExerciseId={sessionExerciseId}
-          sessionSetTargetId={target.id} setNumber={target.setNumber}
-          defaultReps={target.targetReps?.toString() ?? ""} defaultWeight={defaultWeight}
-          label="Registrar" onSave={onUpdate} />
-      </div>
+      <li className="ss-set" data-next>
+        <div className="ss-set-line"><span className="ss-set-n">Serie {target.setNumber}</span><span className="wu-small">{targetText(target, perSide)}</span></div>
+        <RecordSetForm
+          sessionId={sessionId} athleteId={athleteId} sessionExerciseId={sessionExerciseId} sessionSetTargetId={target.id} setNumber={target.setNumber}
+          defaultReps={target.targetReps?.toString() ?? ""} defaultWeight={defaultWeight} label="Registrar" onSave={onUpdate}
+        />
+      </li>
     )
   }
-
   return (
-    <div className={cn("flex items-center gap-3 px-4 py-3", isPending && "opacity-40")}>
-      <span className="text-xs text-muted-foreground w-12 shrink-0">Serie {target.setNumber}</span>
-      <span className="text-xs text-muted-foreground">{repsLabel}</span>
-      {pctLabel && <span className="text-xs text-muted-foreground">{pctLabel}</span>}
-    </div>
+    <li className="ss-set" data-pending>
+      <div className="ss-set-line"><span className="ss-set-n">Serie {target.setNumber}</span><span className="wu-small">{targetText(target, perSide)}</span></div>
+    </li>
   )
 }
 
-// ─── Set row (extra) ──────────────────────────────────────────────────────────
-
-function SetRow({ set, isActive, canRecord, onUpdate }: { set: SetRecord; isActive: boolean; canRecord: boolean; onUpdate: () => void }) {
+function RecordedRow({ set, label, extra = false, editable, onUpdate }: { set: SetRecord; label: string; extra?: boolean; editable: boolean; onUpdate: () => void }) {
   const [editing, setEditing] = useState(false)
-
-  if (editing) {
-    return (
-      <div className={cn("px-4 py-3 space-y-2.5", set.status === "invalid" && "opacity-40")}>
-        <div className="flex items-center gap-2">
-          <CheckIcon className="w-4 h-4 text-primary/60 shrink-0" />
-          <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
-            style={{ fontFamily: "var(--font-barlow-condensed, 'Barlow Condensed', sans-serif)" }}>
-            Serie {set.setNumber}
-          </span>
-        </div>
-        <EditSetFields setId={set.id}
-          defaultReps={String(set.reps)} defaultWeight={set.weightLbs}
-          onSave={() => { onUpdate(); setEditing(false) }} onCancel={() => setEditing(false)} />
-      </div>
-    )
-  }
-
-  return (
-    <div className={cn("flex items-center gap-3 px-4 py-3", set.status === "invalid" && "opacity-40")}>
-      <CheckIcon className="w-4 h-4 text-primary/60 shrink-0" />
-      <span className="text-xs text-muted-foreground w-12 shrink-0">Serie {set.setNumber}</span>
-      <span className="text-sm flex-1 font-medium">{set.reps} reps · {set.weightLbs} lbs</span>
-      {isActive && canRecord && <SetActions set={set} onEdit={() => setEditing(true)} onUpdate={onUpdate} />}
-    </div>
-  )
-}
-
-// ─── Set actions ──────────────────────────────────────────────────────────────
-
-function SetActions({ set, onEdit, onUpdate }: { set: SetRecord; onEdit: () => void; onUpdate: () => void }) {
   const updateStatus = trpc.sessions.updateSetStatus.useMutation({ onSuccess: onUpdate })
-
+  const invalid = set.status === "invalid"
   return (
-    <div className="flex items-center gap-1">
-      <button onClick={onEdit}
-        className="p-2 text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
-        aria-label="Corregir">
-        <PencilIcon className="w-3.5 h-3.5" />
-      </button>
-      <button
-        onClick={() => updateStatus.mutate({ setId: set.id, status: set.status === "valid" ? "invalid" : "valid" })}
-        className={cn("p-2 rounded-lg cursor-pointer",
-          set.status === "valid" ? "text-muted-foreground hover:text-destructive" : "text-primary hover:text-primary/70")}
-        aria-label={set.status === "valid" ? "Invalidar" : "Validar"}>
-        <BanIcon className="w-3.5 h-3.5" />
-      </button>
-    </div>
+    <li className="ss-set" data-invalid={invalid || undefined}>
+      {editing ? (
+        <>
+          <div className="ss-set-line"><span className="ss-set-n">{label}</span></div>
+          <EditSetForm setId={set.id} defaultReps={String(set.reps)} defaultWeight={set.weightLbs} onSave={() => { onUpdate(); setEditing(false) }} onCancel={() => setEditing(false)} />
+        </>
+      ) : (
+        <div className="ss-set-line">
+          <CheckIcon className="ss-check" aria-hidden />
+          <span className="ss-set-n">{label}{extra ? " · extra" : ""}</span>
+          <span className="wu-grow ss-set-val">{set.reps} reps · {set.weightLbs} lbs{invalid ? " · inválida" : ""}</span>
+          {editable && (
+            <>
+              <button type="button" className="wu-iconbtn" aria-label={`Corregir ${label}`} onClick={() => setEditing(true)}><PencilIcon /></button>
+              <button
+                type="button" className="wu-iconbtn" data-danger={!invalid || undefined}
+                aria-label={invalid ? `Validar ${label}` : `Invalidar ${label}`}
+                disabled={updateStatus.isPending}
+                onClick={() => updateStatus.mutate({ setId: set.id, status: invalid ? "valid" : "invalid" })}
+              >
+                {invalid ? <RotateCcwIcon /> : <BanIcon />}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </li>
   )
 }
 
-// ─── Record set form ──────────────────────────────────────────────────────────
-
-function RecordSetForm({ sessionId, athleteId, sessionExerciseId, sessionSetTargetId, setNumber,
-  defaultReps, defaultWeight, label, onSave, onCancel }:
-  { sessionId: string; athleteId: string; sessionExerciseId: string; sessionSetTargetId: string | null;
-    setNumber: number; defaultReps: string; defaultWeight: string; label: string; onSave: () => void; onCancel?: () => void }) {
-  const [reps, setReps]           = useState(defaultReps)
-  const [weightLbs, setWeightLbs] = useState(defaultWeight)
-
-  useEffect(() => {
-    if (defaultWeight && weightLbs === "") setWeightLbs(defaultWeight)
-  }, [defaultWeight])
-
-  const recordSet = trpc.sessions.recordSet.useMutation({
-    onSuccess: () => { onSave(); setReps(defaultReps); setWeightLbs(defaultWeight) },
-  })
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    recordSet.mutate({ sessionId, athleteId, sessionExerciseId, sessionSetTargetId, setNumber, reps: Number(reps), weightLbs: weightLbs || "0" })
-  }
-
-  function handleInvalidate() {
-    recordSet.mutate({ sessionId, athleteId, sessionExerciseId, sessionSetTargetId, setNumber, reps: Number(reps) || 0, weightLbs: weightLbs || "0", status: "invalid" })
-  }
-
+function SetFields({ reps, weight, onReps, onWeight }: { reps: string; weight: string; onReps: (v: string) => void; onWeight: (v: string) => void }) {
   return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-2">
-      <div className="flex items-center gap-1.5 flex-1">
-        <input type="number" inputMode="numeric" min={0} value={reps}
-          onChange={(e) => setReps(e.target.value)} placeholder="Reps"
-          className="w-full min-w-0 h-11 border rounded-xl px-3 text-base bg-background focus:outline-none focus:ring-2 focus:ring-primary text-center font-medium" />
-        <span className="text-xs text-muted-foreground shrink-0">reps</span>
-      </div>
-      <div className="flex items-center gap-1.5 flex-1">
-        <input type="number" inputMode="numeric" min={0} step={0.5} value={weightLbs}
-          onChange={(e) => setWeightLbs(e.target.value)} placeholder="0"
-          className="w-full min-w-0 h-11 border rounded-xl px-3 text-base bg-background focus:outline-none focus:ring-2 focus:ring-primary text-center font-medium" />
-        <span className="text-xs text-muted-foreground shrink-0">lbs</span>
-      </div>
-      <button type="submit" disabled={recordSet.isPending || reps === ""}
-        className="h-11 px-4 bg-primary text-primary-foreground text-sm font-semibold rounded-xl disabled:opacity-50 active:scale-95 transition-transform cursor-pointer shrink-0">
-        {recordSet.isPending ? "..." : label}
-      </button>
-      <button type="button" onClick={handleInvalidate} disabled={recordSet.isPending}
-        aria-label="Registrar como inválido"
-        className="h-11 w-11 flex items-center justify-center border rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive disabled:opacity-50 shrink-0 cursor-pointer">
-        <BanIcon className="w-4 h-4" />
-      </button>
-      {onCancel && (
-        <button type="button" onClick={onCancel}
-          className="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 cursor-pointer">
-          <XIcon className="w-4 h-4" />
-        </button>
-      )}
+    <>
+      <label className="ss-numfield"><input className="wu-input" type="number" inputMode="numeric" min={0} value={reps} onChange={(e) => onReps(e.target.value)} placeholder="0" aria-label="Repeticiones" /><span>reps</span></label>
+      <label className="ss-numfield"><input className="wu-input" type="number" inputMode="decimal" min={0} step={0.5} value={weight} onChange={(e) => onWeight(e.target.value)} placeholder="0" aria-label="Peso en libras" /><span>lbs</span></label>
+    </>
+  )
+}
+
+function EditSetForm({ setId, defaultReps, defaultWeight, onSave, onCancel }: { setId: string; defaultReps: string; defaultWeight: string; onSave: () => void; onCancel: () => void }) {
+  const [reps, setReps] = useState(defaultReps)
+  const [weight, setWeight] = useState(defaultWeight)
+  const updateSet = trpc.sessions.updateSet.useMutation({ onSuccess: onSave })
+  return (
+    <form className="ss-setform" onSubmit={(e) => { e.preventDefault(); updateSet.mutate({ setId, reps: Number(reps), weightLbs: weight || "0" }) }}>
+      <SetFields reps={reps} weight={weight} onReps={setReps} onWeight={setWeight} />
+      <Button type="submit" disabled={updateSet.isPending || reps === ""}>{updateSet.isPending ? "…" : "Guardar"}</Button>
+      <button type="button" className="wu-iconbtn" aria-label="Cancelar" onClick={onCancel}><XIcon /></button>
     </form>
   )
 }
+
+function RecordSetForm({ sessionId, athleteId, sessionExerciseId, sessionSetTargetId, setNumber, defaultReps, defaultWeight, label, onSave, onCancel }: {
+  sessionId: string; athleteId: string; sessionExerciseId: string; sessionSetTargetId: string | null; setNumber: number
+  defaultReps: string; defaultWeight: string; label: string; onSave: () => void; onCancel?: () => void
+}) {
+  const [reps, setReps] = useState(defaultReps)
+  const [weight, setWeight] = useState(defaultWeight)
+  useEffect(() => { if (defaultWeight && weight === "") setWeight(defaultWeight) }, [defaultWeight]) // eslint-disable-line react-hooks/exhaustive-deps
+  const recordSet = trpc.sessions.recordSet.useMutation({ onSuccess: () => { onSave(); setReps(defaultReps); setWeight(defaultWeight) } })
+  const base = { sessionId, athleteId, sessionExerciseId, sessionSetTargetId, setNumber }
+  return (
+    <form className="ss-setform" onSubmit={(e) => { e.preventDefault(); recordSet.mutate({ ...base, reps: Number(reps), weightLbs: weight || "0" }) }}>
+      <SetFields reps={reps} weight={weight} onReps={setReps} onWeight={setWeight} />
+      <Button type="submit" disabled={recordSet.isPending || reps === ""}>{recordSet.isPending ? "…" : label}</Button>
+      <button
+        type="button" className="wu-iconbtn" data-danger aria-label="Registrar como inválida" disabled={recordSet.isPending}
+        onClick={() => recordSet.mutate({ ...base, reps: Number(reps) || 0, weightLbs: weight || "0", status: "invalid" })}
+      >
+        <BanIcon />
+      </button>
+      {onCancel && <button type="button" className="wu-iconbtn" aria-label="Cancelar" onClick={onCancel}><XIcon /></button>}
+    </form>
+  )
+}
+

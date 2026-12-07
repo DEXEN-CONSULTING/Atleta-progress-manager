@@ -21,14 +21,15 @@ describe("asignados", () => {
     ], today)
     assert.equal(rows.length, 3)
     assert.equal(rows.find((r) => r.athleteId === "a")!.rpe, 7)
-    assert.deepEqual(groupByDay(rows).map((g) => g.date), ["2026-12-03", today])
+    assert.deepEqual(groupByDay(rows).map((g) => g.date), [today, "2026-12-03"])
+    assert.deepEqual(groupByDay(rows, "asc").map((g) => g.date), ["2026-12-03", today])
     assert.equal(filterRows(rows, { ...defaultFilters(today), status: "done" }).length, 1)
     assert.equal(filterRows(rows, { ...defaultFilters(today), athleteId: "b" }).length, 1)
   })
-  it("rango por defecto", () => {
+  it("rango por defecto del Historial: últimos 30 días hasta hoy", () => {
     const f = defaultFilters(today)
-    assert.equal(f.from, addDays(today, -7))
-    assert.equal(f.to, addDays(today, 21))
+    assert.equal(f.from, addDays(today, -30))
+    assert.equal(f.to, today)
   })
 })
 

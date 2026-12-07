@@ -5,8 +5,8 @@ import type { Discipline } from "@atleta/db/schema"
 import type { AthleteZone, AthleteZones } from "./types"
 
 export type ZoneTemplateDiscipline = Exclude<Discipline, "strength">
-export type ZoneCount = 8 | 7 | 5
-export const ZONE_COUNTS: readonly ZoneCount[] = [8, 7, 5]
+export type ZoneCount = 10 | 8 | 7 | 5
+export const ZONE_COUNTS: readonly ZoneCount[] = [10, 8, 7, 5]
 export const DEFAULT_ZONE_COUNT: ZoneCount = 8
 
 /** Datos de origen: FC (lpm), FTP (W), ritmo de umbral (s/km) y CSS (s por 100 m). */
@@ -30,9 +30,13 @@ export const HR_THRESHOLD_FRACTION_OF_MAX = 0.9
 // Cada tabla lista los LÍMITES entre zonas (n zonas → n + 1 valores), como fracción del umbral:
 // FC y potencia, de la FC de umbral y del FTP; ritmo, de la VELOCIDAD de umbral (ritmo = umbral ÷ fracción).
 // El primer valor es el piso de la zona 1 y el último, el techo de la última zona.
+// 10 zonas (AIYM usa hasta Z10): Z1–Z7 como en 8 zonas y las zonas 8–10 son supramáximas/sprint. FC y potencia
+// tienen techo en los validadores (260 lpm, 3000 W), así que ahí las zonas 8–10 reparten la banda alta de las 8
+// zonas; en ritmo (carrera y natación) no hay ese techo y las zonas 9 y 10 extienden por encima de la Z8.
 
 /** FC como fracción de la FC de umbral. La última zona termina en la FC máx. si se conoce. */
 export const HR_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
+  10: [0.5, 0.68, 0.78, 0.85, 0.92, 0.98, 1.02, 1.05, 1.07, 1.09, 1.1],
   8: [0.5, 0.68, 0.78, 0.85, 0.92, 0.98, 1.03, 1.07, 1.1],
   7: [0.5, 0.68, 0.82, 0.89, 0.95, 1.0, 1.05, 1.1],
   5: [0.5, 0.85, 0.9, 0.95, 1.0, 1.1],
@@ -40,6 +44,7 @@ export const HR_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
 
 /** Potencia como fracción del FTP (7 zonas = Coggan). */
 export const POWER_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
+  10: [0, 0.55, 0.75, 0.87, 0.95, 1.05, 1.2, 1.5, 1.7, 1.85, 2.0],
   8: [0, 0.55, 0.75, 0.87, 0.95, 1.05, 1.2, 1.5, 2.0],
   7: [0, 0.55, 0.75, 0.9, 1.05, 1.2, 1.5, 2.0],
   5: [0, 0.55, 0.75, 0.9, 1.05, 1.5],
@@ -47,6 +52,7 @@ export const POWER_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
 
 /** Ritmo de carrera como fracción de la velocidad de umbral. */
 export const RUN_SPEED_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
+  10: [0.6, 0.72, 0.8, 0.87, 0.93, 0.98, 1.03, 1.08, 1.15, 1.25, 1.4],
   8: [0.6, 0.72, 0.8, 0.87, 0.93, 0.98, 1.03, 1.08, 1.15],
   7: [0.6, 0.72, 0.82, 0.9, 0.97, 1.03, 1.1, 1.2],
   5: [0.6, 0.78, 0.89, 0.97, 1.03, 1.12],
@@ -54,12 +60,14 @@ export const RUN_SPEED_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
 
 /** Ritmo de natación como fracción de la velocidad de CSS (rangos más estrechos que en carrera). */
 export const SWIM_SPEED_BOUNDARIES: Record<ZoneCount, readonly number[]> = {
+  10: [0.75, 0.82, 0.88, 0.93, 0.97, 1.0, 1.04, 1.08, 1.15, 1.22, 1.3],
   8: [0.75, 0.82, 0.88, 0.93, 0.97, 1.0, 1.04, 1.08, 1.15],
   7: [0.75, 0.82, 0.89, 0.95, 1.0, 1.05, 1.1, 1.2],
   5: [0.75, 0.85, 0.93, 1.0, 1.06, 1.15],
 }
 
 export const ZONE_LABELS: Record<ZoneCount, readonly string[]> = {
+  10: ["Recuperación", "Fondo", "Aeróbica", "Tempo", "Umbral", "VO2 máx", "Anaeróbica", "Capacidad anaeróbica", "Sprint", "Neuromuscular"],
   8: ["Recuperación", "Fondo", "Aeróbica", "Tempo", "Umbral", "VO2 máx", "Anaeróbica", "Sprint"],
   7: ["Recuperación", "Fondo", "Tempo", "Umbral", "VO2 máx", "Anaeróbica", "Sprint"],
   5: ["Recuperación", "Fondo", "Tempo", "Umbral", "VO2 máx"],
@@ -103,7 +111,7 @@ export function defaultZoneTemplate(
   reference: ZoneReference,
   zoneCount: ZoneCount = DEFAULT_ZONE_COUNT,
 ): AthleteZones {
-  if (!ZONE_COUNTS.includes(zoneCount)) throw new ZoneTemplateError("La plantilla admite 5, 7 u 8 zonas")
+  if (!ZONE_COUNTS.includes(zoneCount)) throw new ZoneTemplateError("La plantilla admite 5, 7, 8 o 10 zonas")
   const checks: [string, number | undefined, readonly [number, number]][] = [
     ["FC máxima", reference.hrMax, REFERENCE_HR_RANGE],
     ["FC de umbral", reference.hrThreshold, REFERENCE_HR_RANGE],

@@ -336,7 +336,7 @@ user ─────────────────────────
 - **Sets con granularidad independiente**: `target_reps` y `target_percent` son nullable de forma independiente. Un set puede tener cualquier combinación: ambos definidos, uno solo, o ninguno (set abierto / max effort).
 - **Separación planeado / ejecutado**: el `%RM` es herramienta de planeación. La ejecución siempre se registra en libras + reps. El link `session_set_target_id` conecta ambos mundos para análisis.
 - **Peso en libras**: `weight_lbs` almacena el peso ejecutado en libras. Valor `0` representa ejercicios con peso corporal sin carga adicional (Pull-ups, Dips sin cinturón).
-- **Snapshot al iniciar sesión**: `session_exercise` y `session_set_target` copian el estado exacto de la rutina. La sesión es completamente independiente de cambios posteriores en la plantilla.
+- **Snapshot al iniciar sesión**: `session_exercise` y `session_set_target` copian el estado exacto de la rutina. La sesión es completamente independiente de cambios posteriores en la plantilla y, desde 2026-12-07, cada una es de un solo atleta (las compartidas anteriores siguen existiendo); `sessions.updateContent` puede editar su snapshot.
 - **Series extra en sesión**: si el atleta supera los objetivos, el coach puede añadir sets adicionales. Estos `set_record` tienen `session_set_target_id = null`.
 - **`routine_id` nullable en `training_session`**: si una rutina se elimina, las sesiones históricas conservan sus datos vía `SET NULL`.
 - **Sin lock de horario**: `started_at` se registra pero no bloquea al entrenador.

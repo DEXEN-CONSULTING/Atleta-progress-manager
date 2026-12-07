@@ -358,6 +358,35 @@ describe("createMcpServer", () => {
       assert.equal(detail.content, undefined)
     })
 
+    it("atributos de plantilla (D59): list_routines filtra y muestra, create_routine/update_routine los pasan; sin el flag no existen", async () => {
+      const calls: Call[] = []
+      const row = stored({ discipline: "run", content: { v: 2, format: "endurance", discipline: "run", steps: [] } }) as Record<string, unknown>
+      const client = await connect(makeCtx({
+        features: ["mcp", "endurance"], calls,
+        overrides: {
+          "routines.list": (() => [{ ...row, sport: "triathlon", distance: "SPR", levelSwim: "N1", levelBike: null, levelRun: null, contentTags: ["Z2"] }]) as never,
+          "routines.rename": (() => ({ ...row, endurance: null })) as never,
+        },
+      }))
+      const listed = data<{ routines: { attributes?: { sport: string; levels: { swim: string | null }; content: string[] } }[] }>(
+        await client.callTool({ name: "list_routines", arguments: { attributeFilters: { sports: ["triathlon"], levelsSwim: ["N1"] } } }),
+      )
+      assert.deepEqual(calls.find((c) => c.path === "routines.list")!.input, { teamId: TEAM, category: undefined, kind: undefined, includeArchived: undefined, discipline: undefined, sports: ["triathlon"], levelsSwim: ["N1"] })
+      assert.deepEqual([listed.routines[0]!.attributes!.sport, listed.routines[0]!.attributes!.levels.swim, listed.routines[0]!.attributes!.content], ["triathlon", "N1", ["Z2"]])
+      await client.callTool({ name: "update_routine", arguments: { routineId: ROUTINE, expectedUpdatedAt: UPDATED.toISOString(), attributes: { distance: null } } })
+      assert.deepEqual((calls.find((c) => c.path === "routines.rename")!.input as { attributes: unknown }).attributes, { distance: null })
+
+      // Sin el flag: ni el campo en los schemas ni el filtro (campo desconocido = INVALID_INPUT) ni attributes en la salida
+      const plain = await connect(makeCtx({ features: ["mcp"], overrides: { "routines.list": (() => [{ ...row, discipline: "strength", content: { v: 1, items: [] }, sport: "triathlon", contentTags: [] }]) as never } }))
+      const tools = (await plain.listTools()).tools
+      for (const name of ["create_routine", "update_routine", "list_routines", "create_plan", "update_plan", "list_plans"]) {
+        const props = Object.keys((tools.find((t) => t.name === name)?.inputSchema as { properties?: object } | undefined)?.properties ?? { x: 1 })
+        assert.ok(!props.includes("attributes") && !props.includes("attributeFilters"), name)
+      }
+      assert.equal(errorOf(await plain.callTool({ name: "list_routines", arguments: { attributeFilters: { sports: ["run"] } } })).code, "INVALID_INPUT")
+      assert.equal(data<{ routines: { attributes?: unknown }[] }>(await plain.callTool({ name: "list_routines", arguments: {} })).routines[0]!.attributes, undefined)
+    })
+
     it("list_routines pasa el filtro discipline", async () => {
       const calls: Call[] = []
       const client = await connect(makeCtx({ features: ["mcp", "endurance"], calls, overrides: { "routines.list": (() => []) as never } }))
@@ -692,7 +721,7 @@ describe("peso de tools/list con las guías (P4d)", () => {
     const all = await weight([...FEATURES])
     const without = await weight(FEATURES.filter((f) => f !== "endurance"))
     console.log(`tools/list: todos los flags ${all}, sin endurance ${without}`)
-    assert.ok(all < 80_000, `todos los flags: ${all}`)
+    assert.ok(all < 84_000, `todos los flags: ${all}`)
     assert.ok(without < all)
   })
 })

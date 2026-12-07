@@ -12,6 +12,7 @@ export type HistorySession = {
   name: string | null
   status: SessionStatus
   rpe: number | null
+  ecs?: number | null
   comment: string | null
   estimate: { durationSeconds: number; distanceMeters: number; estimated: boolean } | null
   load: { planned: number | null; completed: number | null } | null
@@ -31,7 +32,7 @@ export type HistoryPeriod = {
   compliancePct: number | null
   load: HistoryLoad
   minutes: { planned: number; completed: number }
-  rpe: { count: number; mean: number | null }
+  rpe: { count: number; mean: number | null; ecs?: number | null }
   disciplines: HistoryDiscipline[]
   sessionList: HistorySession[]
 }
