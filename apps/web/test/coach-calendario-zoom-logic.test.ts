@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
   chunkOf, chunkRange, crumbs, formatMinutes, dayAriaLabel, effectiveAthlete, extendWindow, mergeSeasons, mesoBlock, orderDaySessions, rangeMove, rangeRemove, ringFractions, siblingAthlete,
-  slideDir, stepStateIn, weekFromIndex, weekIndex, windowFor, windowWeeks, withEquipo,
+  slideDir, stepStateIn, weekFromIndex, weekIndex, windowFor, windowWeeks, blockSegments, roundPct,
   arcPath, bandOf, complianceTone, daySummary, parseZoomState, ringSegments, segmentFill, sessionStats, siblingDay, siblingMeso, siblingWeek, stepState,
   timelineBands, timelineBars, timelineRange, topFlag, weekCompliance, weekRange, weekSeasonInfo, withLevel, zoomQuery,
   type TimelineWeek, type ZoomSeason, type ZoomSession,
@@ -275,7 +275,29 @@ describe("anillo, orden y etiquetas del día", () => {
     assert.equal(rangeMove(data, data.sessions, "m1", "2026-12-05", undefined).sessions[1]!.scheduledTime, null)
     assert.equal(rangeMove(data, data.sessions, "m1", "2026-12-02", undefined).sessions[0]!.status, "missed")
     assert.equal(rangeRemove(data, "m2").sessions.length, 1)
-    assert.equal(withEquipo(""), "?vista=equipo")
-    assert.equal(withEquipo("?semana=2026-12-07"), "?semana=2026-12-07&vista=equipo")
+  })
+})
+
+describe("porcentajes y tramos del bloque", () => {
+  it("roundPct quita decimales", () => {
+    assert.equal(roundPct(85.7), 86)
+    assert.equal(roundPct(85.4), 85)
+    assert.equal(roundPct(null), null)
+    assert.equal(roundPct(undefined), null)
+  })
+  it("blockSegments marca dónde empieza un tramo nuevo", () => {
+    const seasons = [season({
+      phases: [{ id: "p1", kind: "base", startDate: "2026-12-01", endDate: "2026-12-20" }, { id: "p2", kind: "build", startDate: "2026-12-21", endDate: "2027-03-31" }],
+      mesocycles: [],
+    })]
+    const segs = blockSegments(["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"], seasons)
+    assert.deepEqual(segs.map((x) => x.starts), [false, false, true, false])
+    assert.deepEqual(segs.map((x) => x.label), ["Base", "Base", "Construcción", "Construcción"])
+  })
+  it("un solo tramo: sin fronteras", () => {
+    const segs = blockSegments(["2026-12-07", "2026-12-14"], [season()])
+    assert.ok(segs.every((x) => !x.starts))
+    assert.equal(segs[0]!.label, "Base 1 · Base")
+    assert.deepEqual(blockSegments(["2030-01-07", "2030-01-14"], []).map((x) => x.label), ["Sin temporada", "Sin temporada"])
   })
 })

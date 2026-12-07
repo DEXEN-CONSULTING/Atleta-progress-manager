@@ -6,8 +6,8 @@ import { Suspense, use } from "react"
 import { CoachShell } from "../coach-shell"
 import { CalendarioRoot } from "./calendario-root"
 
-// Calendario del coach (flag `coach_dashboard`): modo "Atleta" (zoom mesociclo → semana → día con línea de tiempo,
-// ?atleta=&nivel=&semana=&dia=) y modo "Equipo" (atletas × días, ?vista=equipo&semana=&atletas=&dia=).
+// Calendario del coach (flag `coach_dashboard`): por defecto el equipo (atletas × días, ?semana=&atletas=&dia=); con
+// ?atleta= el zoom de ese atleta (mesociclo → semana → día con línea de tiempo, ?atleta=&nivel=&semana=&dia=).
 export default function CalendarioPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
   return (

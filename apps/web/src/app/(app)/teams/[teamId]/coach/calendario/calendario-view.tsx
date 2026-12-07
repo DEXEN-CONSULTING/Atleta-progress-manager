@@ -20,7 +20,7 @@ import {
 } from "./logic"
 import { ActionDialog, type Dlg } from "./action-dialog"
 import { SessionDrawer } from "./session-drawer"
-import { withEquipo } from "./zoom-logic"
+import { athleteCalendarHref } from "./zoom-logic"
 import { markOf } from "./session-bits"
 import { useCalendarActions } from "./use-actions"
 import "./calendario.css"
@@ -52,7 +52,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const go = useCallback((patch: Partial<CalState>, mode: "push" | "replace" = "push") => {
     const next = { ...state, ...patch }
     if (patch.from && patch.day === undefined) next.day = null
-    router[mode](`${pathname}${withEquipo(calQuery(next, today))}`, { scroll: false })
+    router[mode](`${pathname}${calQuery(next, today)}`, { scroll: false })
   }, [state, router, pathname, today])
 
   const [detail, setDetail] = useState<CalSession | null>(null)
@@ -152,7 +152,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                 return (
                   <div key={a.athleteId} className="cal-row" role="row">
                     <div className="cal-ath" role="rowheader">
-                      <Link href={`/teams/${teamId}/coach/temporada/atleta/${a.athleteId}`} className="cal-ath-link" aria-label={`Ver el calendario de ${a.name}`}>
+                      <Link href={athleteCalendarHref(teamId, a.athleteId, state.from, today)} className="cal-ath-link" aria-label={`Ver el calendario de ${a.name}`}>
                         <span className="cal-ath-text">
                           <span className="cal-ath-name cal-clip">{a.name}</span>
                           <span className="cal-ath-sub cal-muted">{mine.length === 0 ? "Sin sesiones" : `${mine.length} ${mine.length === 1 ? "sesión" : "sesiones"}`}</span>

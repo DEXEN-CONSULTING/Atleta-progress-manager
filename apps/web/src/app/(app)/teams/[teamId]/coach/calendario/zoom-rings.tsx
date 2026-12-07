@@ -33,9 +33,10 @@ function Segment({ seg, cx, r, sw }: { seg: RingSegment; cx: number; r: number; 
         </>
       )
     case "missed":
-      return <><Shape {...base} {...thick} style={{ stroke: "var(--zm-missed)" }} /><Shape {...base} strokeWidth={inner} strokeLinecap="round" style={{ stroke: "#fff" }} /></>
+      // No hecha (pasó el día sin registro): contorno rojo continuo, sin el color de la disciplina: pide atención
+      return <><Shape {...base} {...thick} style={{ stroke: "var(--zm-missed)" }} /><Shape {...base} strokeWidth={inner} strokeLinecap="round" style={{ stroke: "var(--zm-missed-in)" }} /></>
     case "skipped":
-      // Punteado = saltada
+      // Saltada (el atleta la saltó o abandonó en la app): punteado en el color de la disciplina, atenuado
       return <Shape {...base} strokeWidth={sw} strokeLinecap="round" strokeDasharray={`0.01 ${(sw * 0.95).toFixed(2)}`} style={{ stroke: color, strokeOpacity: 0.6 }} />
   }
 }
