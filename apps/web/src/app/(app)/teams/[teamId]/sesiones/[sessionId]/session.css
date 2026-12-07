@@ -1,0 +1,81 @@
+/* Detalle de sesión (coach). Tokens de coach-ui.css; prefijo `ss-`. */
+.coach-ui .ss-meta-item { display: inline-flex; align-items: center; gap: 10px; }
+.coach-ui .ss-meta-item:first-child { color: var(--cu-ink); font-weight: 600; }
+.coach-ui .ss-zones { max-width: 420px; }
+
+.coach-ui .ss-grid { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 960px) { .coach-ui .ss-grid { grid-template-columns: minmax(0, 1fr) 300px; } }
+.coach-ui .ss-main { display: grid; gap: 16px; min-width: 0; }
+.coach-ui .ss-pad { padding: 4px 0; }
+.coach-ui .ss-n {
+  display: inline-grid; place-items: center; flex: none; min-width: 26px; height: 26px; padding: 0 6px;
+  border-radius: 999px; background: var(--cu-soft); color: var(--cu-ink2); font: 700 12px/1 var(--cu-f-ui);
+}
+
+/* Atletas */
+.coach-ui .ss-athletes { display: grid; gap: 12px; }
+@media (min-width: 960px) { .coach-ui .ss-athletes { position: sticky; top: 0; } }
+.coach-ui .ss-athletes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.coach-ui .ss-alist { list-style: none; margin: 0; padding: 0; display: grid; }
+.coach-ui .ss-alist > li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .ss-alist > li:first-child { border-top: 0; padding-top: 0; }
+.coach-ui .ss-alist > li[data-cancelled] .ss-aname { color: var(--cu-ink2); }
+.coach-ui .ss-arow { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.coach-ui .ss-avatar {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%;
+  background: var(--cu-soft); color: var(--cu-ink2); font: 700 12px/1 var(--cu-f-ui);
+}
+.coach-ui .ss-aname { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coach-ui .ss-astatus { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cu-ink2); white-space: nowrap; }
+.coach-ui .ss-avoice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding-left: 42px; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .ss-rpe { padding: 2px 8px; border-radius: 999px; background: var(--cu-soft); color: var(--cu-ink); font-size: 12px; }
+.coach-ui .ss-avoice q { font-style: italic; }
+
+/* Plan de ejercicios */
+.coach-ui .ss-plan { display: grid; gap: 12px; }
+.coach-ui .ss-plan-head { display: flex; align-items: baseline; gap: 10px; }
+.coach-ui .ss-plan-toggle { margin-left: auto; }
+.coach-ui .ss-plist { list-style: none; margin: 0; padding: 0; display: grid; }
+.coach-ui .ss-plist > li { border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .ss-plist > li:first-child { border-top: 0; }
+.coach-ui .ss-pex { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
+.coach-ui .ss-pex-body { display: grid; gap: 3px; }
+.coach-ui .ss-pex-body b, .coach-ui .ss-x b { font-size: 15px; font-weight: 600; }
+.coach-ui .ss-sets { font-size: 14px; color: var(--cu-ink); }
+.coach-ui .ss-setlist { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.coach-ui .ss-setlist span { display: inline-block; min-width: 64px; color: var(--cu-ink2); }
+.coach-ui .ss-note { margin-top: 4px; padding: 6px 10px; border-left: 3px solid var(--cu-accent); background: var(--cu-tint); border-radius: 0 8px 8px 0; font-size: 13px; color: var(--cu-ink); }
+.coach-ui .ss-thumb { flex: none; width: 88px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--cu-soft); }
+.coach-ui .ss-video { margin-top: 8px; border-radius: 12px; overflow: hidden; }
+.coach-ui .ss-block { padding: 12px 0; }
+.coach-ui .ss-block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coach-ui .ss-block-head svg { width: 16px; height: 16px; color: var(--cu-accent); }
+.coach-ui .ss-plist-nested { margin: 8px 0 0 14px; padding-left: 16px; border-left: 2px solid var(--cu-tint); }
+@media (max-width: 640px) { .coach-ui .ss-thumb { width: 64px; } }
+
+/* Registro por atleta */
+.coach-ui .ss-log { display: grid; gap: 14px; }
+.coach-ui .ss-log-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.coach-ui .ss-log-head .wu-seg button[data-cancelled] { text-decoration: line-through; }
+.coach-ui .ss-xlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.coach-ui .ss-x { border: 1px solid var(--cu-line-hair); border-radius: 16px; overflow: hidden; }
+.coach-ui .ss-x[data-cancelled] { opacity: 0.6; }
+.coach-ui .ss-x-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--cu-soft); }
+.coach-ui .ss-x-head .wu-grow { display: grid; gap: 2px; }
+.coach-ui .ss-x > .ss-video { margin: 0; border-radius: 0; }
+.coach-ui .ss-strike { text-decoration: line-through; }
+.coach-ui .ss-blocktag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--cu-accent); }
+.coach-ui .ss-blocktag svg { width: 12px; height: 12px; }
+.coach-ui .ss-sets-log { list-style: none; margin: 0; padding: 0; }
+.coach-ui .ss-set { display: grid; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .ss-set[data-pending] { opacity: 0.55; }
+.coach-ui .ss-set[data-invalid] .ss-set-val { text-decoration: line-through; color: var(--cu-ink2); }
+.coach-ui .ss-set[data-next] { background: var(--cu-tint); box-shadow: inset 3px 0 0 var(--cu-accent); }
+.coach-ui .ss-set-line { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.coach-ui .ss-set-n { font-size: 13px; font-weight: 600; color: var(--cu-ink2); min-width: 60px; }
+.coach-ui .ss-set-val { font-weight: 600; font-size: 14px; }
+.coach-ui .ss-check { width: 16px; height: 16px; color: var(--cu-good); flex: none; }
+.coach-ui .ss-setform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coach-ui .ss-numfield { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .ss-numfield .wu-input { width: 84px; text-align: center; font-weight: 600; min-height: 44px; }
+.coach-ui .ss-setform .cu-btn { min-height: 44px; }

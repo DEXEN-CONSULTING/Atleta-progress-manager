@@ -1,0 +1,154 @@
+/* Pantallas de entrenamiento en el diseño del coach (detalle de sesión, editor, alta de entrenamiento y de
+   ejercicio, historial). Tokens de coach-ui.css; prefijo `wu-`. */
+
+/* Puente de tokens: los componentes compartidos que aún usan las clases del tema (bg-card,
+   text-muted-foreground, border-border…) se pintan en claro con la paleta del coach dentro de `.wu-light`. */
+.wu-light {
+  color-scheme: light;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 7%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 7%;
+  --primary: 224 85% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 60 9% 96%;
+  --secondary-foreground: 0 0% 7%;
+  --muted: 60 9% 96%;
+  --muted-foreground: 60 4% 32%;
+  --accent: 60 9% 96%;
+  --accent-foreground: 0 0% 7%;
+  --destructive: 3 71% 41%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 60 8% 88%;
+  --input: 60 8% 88%;
+  --ring: 224 85% 55%;
+}
+
+/* ---------- Página ---------- */
+.coach-ui.wu-root { min-height: 100%; padding: 20px 16px 96px; }
+@media (min-width: 1024px) { .coach-ui.wu-root { padding: 32px 32px 48px; } }
+/* Dentro del cascarón del coach el padding ya lo pone .cu-main */
+.coach-ui .cu-main .coach-ui.wu-root { padding: 0; min-height: 0; background: transparent; }
+.coach-ui .wu-page { max-width: 880px; margin: 0 auto; display: grid; gap: 16px; }
+.coach-ui .wu-page-narrow { max-width: 640px; }
+
+.coach-ui .wu-back {
+  display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin-left: -8px;
+  padding: 6px 10px 6px 6px; border-radius: var(--cu-r-btn);
+  color: var(--cu-ink2); font: 600 14px/1.2 var(--cu-f-ui); text-decoration: none; cursor: pointer;
+  transition: background-color 150ms var(--cu-ease), color 150ms var(--cu-ease);
+}
+.coach-ui .wu-back:hover { background: rgba(17, 17, 17, 0.06); color: var(--cu-ink); }
+.coach-ui .wu-back svg { width: 18px; height: 18px; }
+
+.coach-ui .wu-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; }
+.coach-ui .wu-head-text { min-width: 0; display: grid; gap: 4px; }
+.coach-ui .wu-head .cu-title { margin: 0; overflow-wrap: anywhere; }
+.coach-ui .wu-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.coach-ui .wu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--cu-ink2); }
+.coach-ui .wu-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.5; }
+
+/* ---------- Tarjetas y secciones ---------- */
+.coach-ui .wu-card { background: var(--cu-card); border-radius: 20px; padding: 20px; min-width: 0; }
+.coach-ui .wu-card-flush { padding: 0; overflow: hidden; }
+.coach-ui .wu-h { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cu-ink2); }
+.coach-ui .wu-h2 { margin: 0; font-family: var(--cu-f-num); font-size: 22px; font-weight: 700; line-height: 1.1; }
+.coach-ui .wu-muted { color: var(--cu-ink2); font-size: 14px; margin: 0; }
+.coach-ui .wu-small { font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .wu-stack { display: grid; gap: 12px; }
+.coach-ui .wu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coach-ui .wu-grow { flex: 1; min-width: 0; }
+.coach-ui .wu-empty { display: grid; justify-items: center; gap: 8px; padding: 36px 20px; text-align: center; border: 1.5px dashed var(--cu-line); border-radius: 20px; color: var(--cu-ink2); font-size: 14px; }
+.coach-ui .wu-empty strong { color: var(--cu-ink); font-size: 15px; }
+.coach-ui .wu-err { margin: 0; font-size: 13px; color: var(--cu-bad); }
+
+/* Estado de la sesión (forma + texto, no solo color) */
+.coach-ui .wu-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--cu-r-pill); font-size: 13px; font-weight: 600; background: var(--cu-soft); color: var(--cu-ink); white-space: nowrap; }
+.coach-ui .wu-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid currentColor; }
+.coach-ui .wu-status[data-s="active"] { background: var(--cu-tint); color: var(--cu-accent); }
+.coach-ui .wu-status[data-s="active"]::before { background: currentColor; animation: wu-pulse 1.6s ease-in-out infinite; }
+.coach-ui .wu-status[data-s="completed"] { background: var(--cu-good-bg); color: var(--cu-good); }
+.coach-ui .wu-status[data-s="completed"]::before { background: currentColor; }
+.coach-ui .wu-status[data-s="cancelled"] { background: var(--cu-bad-bg); color: var(--cu-bad); }
+.coach-ui .wu-status[data-s="cancelled"]::before { border-style: dashed; }
+@keyframes wu-pulse { 50% { opacity: 0.35; } }
+
+/* ---------- Formularios ---------- */
+.coach-ui .wu-field { display: grid; gap: 6px; min-width: 0; }
+.coach-ui .wu-label { font-size: 13px; font-weight: 600; color: var(--cu-ink); }
+.coach-ui .wu-hint { font-size: 12px; color: var(--cu-ink2); margin: 0; }
+.coach-ui .wu-input, .coach-ui .wu-select, .coach-ui .wu-textarea {
+  width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--cu-line); border-radius: var(--cu-r-btn);
+  background: var(--cu-card); color: var(--cu-ink); font: 400 14px/1.3 var(--cu-f-ui);
+  transition: border-color 150ms var(--cu-ease), box-shadow 150ms var(--cu-ease);
+}
+.coach-ui .wu-textarea { resize: vertical; min-height: 72px; }
+.coach-ui .wu-select { cursor: pointer; }
+.coach-ui .wu-input::placeholder, .coach-ui .wu-textarea::placeholder { color: #9a9a92; }
+.coach-ui .wu-input:hover, .coach-ui .wu-select:hover, .coach-ui .wu-textarea:hover { border-color: #cfcfc9; }
+.coach-ui .wu-input:focus, .coach-ui .wu-select:focus, .coach-ui .wu-textarea:focus { outline: none; border-color: var(--cu-accent); box-shadow: 0 0 0 3px var(--cu-tint); }
+.coach-ui .wu-num { width: 72px; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; padding-left: 6px; padding-right: 6px; }
+.coach-ui .wu-input-big { font: 700 22px/1.2 var(--cu-f-num); min-height: 48px; }
+.coach-ui .wu-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.coach-ui .wu-check input { width: 16px; height: 16px; accent-color: var(--cu-accent); }
+
+/* Control segmentado */
+.coach-ui .wu-seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--cu-soft); border: 1px solid var(--cu-line-hair); border-radius: 12px; max-width: 100%; overflow-x: auto; }
+.coach-ui .wu-seg button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--cu-ink2); font: 600 13px/1.2 var(--cu-f-ui); cursor: pointer; white-space: nowrap;
+  transition: background-color 150ms var(--cu-ease), color 150ms var(--cu-ease);
+}
+.coach-ui .wu-seg button svg { width: 14px; height: 14px; }
+.coach-ui .wu-seg button:hover:not(:disabled) { color: var(--cu-ink); }
+.coach-ui .wu-seg button[aria-checked="true"], .coach-ui .wu-seg button[aria-pressed="true"] { background: var(--cu-card); color: var(--cu-ink); box-shadow: 0 1px 2px rgba(17, 17, 17, 0.1); }
+.coach-ui .wu-seg button:disabled { opacity: 0.45; cursor: default; }
+.coach-ui .wu-seg-full { display: flex; width: 100%; }
+.coach-ui .wu-seg-full button { flex: 1; justify-content: center; }
+
+.coach-ui .wu-iconbtn {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border: 0; border-radius: var(--cu-r-btn);
+  background: transparent; color: var(--cu-ink2); cursor: pointer; transition: background-color 150ms var(--cu-ease), color 150ms var(--cu-ease);
+}
+.coach-ui .wu-iconbtn svg { width: 18px; height: 18px; }
+.coach-ui .wu-iconbtn:hover:not(:disabled) { background: rgba(17, 17, 17, 0.06); color: var(--cu-ink); }
+.coach-ui .wu-iconbtn[data-danger]:hover:not(:disabled) { background: var(--cu-bad-bg); color: var(--cu-bad); }
+.coach-ui .wu-iconbtn:disabled { opacity: 0.35; cursor: default; }
+.coach-ui .wu-linkbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 4px; border: 0; background: none; color: var(--cu-accent); font: 600 13px/1.2 var(--cu-f-ui); cursor: pointer; }
+.coach-ui .wu-linkbtn svg { width: 14px; height: 14px; }
+.coach-ui .wu-linkbtn:hover { text-decoration: underline; }
+.coach-ui .cu-btn-danger { background: var(--cu-bad); color: #fff; }
+.coach-ui .cu-btn-danger:hover:not(:disabled) { filter: brightness(0.94); }
+
+/* ---------- Diálogo ---------- */
+.coach-ui.wu-dialog-wrap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: transparent; }
+@media (min-width: 640px) { .coach-ui.wu-dialog-wrap { align-items: center; padding: 16px; } }
+.coach-ui .wu-scrim { position: absolute; inset: 0; border: 0; background: rgba(17, 17, 17, 0.4); cursor: default; animation: cu-fade 180ms ease-out backwards; }
+.coach-ui .wu-dialog {
+  position: relative; width: 100%; max-width: 420px; display: grid; gap: 12px; padding: 22px 20px max(20px, env(safe-area-inset-bottom, 0px));
+  background: var(--cu-card); color: var(--cu-ink); border-radius: 20px 20px 0 0; box-shadow: 0 16px 48px rgba(17, 17, 17, 0.18);
+  animation: cu-sheet-in 220ms var(--cu-ease) backwards; outline: none;
+}
+@media (min-width: 640px) { .coach-ui .wu-dialog { border-radius: 20px; padding-bottom: 20px; } }
+.coach-ui .wu-dialog-title { margin: 0; font-family: var(--cu-f-num); font-size: 24px; font-weight: 700; line-height: 1.1; }
+.coach-ui .wu-dialog-body { font-size: 14px; color: var(--cu-ink2); display: grid; gap: 6px; }
+.coach-ui .wu-dialog-body p { margin: 0; }
+.coach-ui .wu-dialog-actions { display: flex; gap: 8px; margin-top: 4px; }
+.coach-ui .wu-dialog-actions .cu-btn { flex: 1; min-height: 44px; }
+
+/* ---------- Barra fija inferior (móvil) ---------- */
+.coach-ui .wu-mobilebar { display: none; }
+@media (max-width: 1023px) {
+  .coach-ui .wu-mobilebar {
+    position: sticky; bottom: 72px; z-index: 5; display: flex; gap: 8px; padding: 10px; margin-top: 4px;
+    background: var(--cu-card); border-radius: 16px; box-shadow: 0 8px 28px rgba(17, 17, 17, 0.14);
+  }
+  .coach-ui .wu-mobilebar .cu-btn { flex: 1; min-height: 46px; }
+  .coach-ui .wu-desk-only { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-ui .wu-status[data-s="active"]::before { animation: none; }
+}
