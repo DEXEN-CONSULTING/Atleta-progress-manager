@@ -1,20 +1,20 @@
 "use client"
 
 // Biblioteca única del coach: Entrenamientos (sesiones), Planes (semana/mesociclo), Ejercicios (Catálogo | Propios | Guardados).
-// La pestaña vive en `?tab=`; filtros compartidos en una sola fila (disciplina solo en multisport + "Filtros").
+// La pestaña vive en `?tab=entrenamientos|planes|ejercicios` (router.replace); barra única LibraryToolbar en las tres.
 
-import { Button, Tabs } from "@/components/coach-ui"
+import { FilterSelect, Tabs } from "@/components/coach-ui"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
-import { PlusIcon } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import "./biblioteca.css"
 import { EjerciciosView } from "../../ejercicios/ejercicios-view"
 import { CatalogoView } from "./catalogo-view"
 import { EntrenamientosTab, type SessionView } from "./entrenamientos-tab"
+import { LibraryToolbar } from "./library-toolbar"
 import {
-  BIB_TABS, DISCIPLINES, DURATIONS, KINDS, PHASES, emptyFilters, parseTab, toggle, type BibTab, type Filters, type Kind, type Scope,
+  BIB_TABS, DISCIPLINES, DURATIONS, KINDS, PHASES, emptyFilters, parseTab, toggle, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
 } from "./logic"
 import { PlanesTab } from "./planes-tab"
 
@@ -71,84 +71,64 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
     else createPlan.mutate({ teamId, name: "Nuevo mesociclo", weeks: 4, workouts: [] })
   }
 
-  const listTab = tab === "entrenamientos" || tab === "planes"
   const isSessions = tab === "entrenamientos"
   const activeCount = filters.disciplines.length + (filters.scope !== "all" ? 1 : 0) + (isSessions ? kinds.length : filters.phases.length + filters.durations.length)
+  const clear = () => { setFilters((f) => ({ ...emptyFilters(f.level), query: f.query })); setKinds([]) }
+  const one = <T extends string>(arr: T[]) => arr[0] ?? null
+  const pick = <T extends string>(v: string | null): T[] => (v ? [v as T] : [])
+
+  // Filtros de las pestañas de lista: mismos FilterSelect, solo cambian las opciones
+  const listFilters = (
+    <>
+      {isMultisport && (
+        <FilterSelect label="Disciplina" value={one(filters.disciplines)} onChange={(v) => set({ disciplines: pick<Discipline>(v) })} options={DISCIPLINES.map((d) => ({ value: d.key, label: d.label }))} />
+      )}
+      <FilterSelect label="Ámbito" value={filters.scope === "all" ? null : filters.scope} onChange={(v) => set({ scope: (v ?? "all") as Scope })} options={SCOPES.filter((s) => s.key !== "all").map((s) => ({ value: s.key, label: s.label }))} />
+      {isSessions ? (
+        <FilterSelect label="Tipo" value={one(kinds)} onChange={(v) => setKinds(pick<Kind>(v))} options={KINDS.map((k) => ({ value: k.key, label: k.label }))} />
+      ) : (
+        <>
+          <FilterSelect label="Fase" value={one(filters.phases)} onChange={(v) => set({ phases: pick<Phase>(v) })} options={PHASES.map((p) => ({ value: p.key, label: p.label }))} />
+          <FilterSelect label="Duración" value={one(filters.durations)} onChange={(v) => set({ durations: pick<DurationBucket>(v) })} options={DURATIONS.map((d) => ({ value: d.key, label: d.label }))} />
+        </>
+      )}
+      {activeCount > 0 && <button type="button" className="bib-clear" onClick={clear}>Limpiar</button>}
+    </>
+  )
+
+  const exAction = { label: "Nuevo ejercicio", onClick: () => { setExView("propios"); setCreateNonce((n) => n + 1) } }
+  const exSeg = (
+    <div className="bib-seg" role="group" aria-label="Origen de ejercicios">
+      {([["catalog", "Catálogo"], ["propios", "Propios"], ["saved", "Guardados"]] as const).map(([k, label]) => (
+        <button key={k} type="button" aria-pressed={exView === k} onClick={() => setExView(k)}>{label}</button>
+      ))}
+    </div>
+  )
 
   return (
     <div className="bib">
-      <div className="bib-head">
-        {listTab && (
-          <input
-            className="bib-search"
-            type="search"
-            placeholder="Buscar por nombre"
-            aria-label="Buscar en la biblioteca"
-            value={filters.query}
-            onChange={(e) => set({ query: e.target.value })}
-          />
-        )}
-        <CreateMenu onPick={create} pending={createPlan.isPending} />
-      </div>
-      {createPlan.isError && <p className="bib-err" role="alert">No se pudo crear el mesociclo. Intenta de nuevo.</p>}
-
       <Tabs label="Secciones de la biblioteca" items={BIB_TABS} value={tab} onChange={(k) => goTab(k as BibTab)} />
+      {createPlan.isError && <p className="bib-err" role="alert">No se pudo crear el plan. Intenta de nuevo.</p>}
 
-      {listTab && (
-        <div className="bib-filterbar">
-          {isMultisport && (
-            <div className="bib-chips" role="group" aria-label="Disciplina">
-              {DISCIPLINES.map((d) => (
-                <button key={d.key} type="button" className="bib-chip" aria-pressed={filters.disciplines.includes(d.key)} onClick={() => set({ disciplines: toggle(filters.disciplines, d.key) })}>
-                  <span className={`bib-dot bib-d-${d.key}`} aria-hidden />
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <button type="button" className="bib-chip" aria-expanded={showFilters} aria-pressed={showFilters || activeCount > 0} onClick={() => setShowFilters((v) => !v)}>
-            Filtros{activeCount > 0 ? ` · ${activeCount}` : ""}
-          </button>
-          {isSessions && (
-            <div className="bib-seg bib-seg-end" role="group" aria-label="Vista">
+      {tab === "entrenamientos" && (
+        <LibraryToolbar
+          search={{ value: filters.query, onChange: (query) => set({ query }), placeholder: "Buscar entrenamiento", label: "Buscar entrenamiento" }}
+          filters={listFilters}
+          trailing={
+            <div className="bib-seg" role="group" aria-label="Vista">
               <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Tarjetas</button>
               <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
             </div>
-          )}
-        </div>
+          }
+          action={{ label: "Nuevo entrenamiento", onClick: () => create("entrenamiento") }}
+        />
       )}
-
-      {listTab && showFilters && (
-        <div className="bib-filters" role="group" aria-label="Filtros">
-          <Chips label="Ámbito">
-            {SCOPES.map((s) => (
-              <button key={s.key} type="button" className="bib-chip" aria-pressed={filters.scope === s.key} onClick={() => set({ scope: s.key })}>{s.label}</button>
-            ))}
-          </Chips>
-          {isSessions ? (
-            <Chips label="Tipo">
-              {KINDS.map((k) => (
-                <button key={k.key} type="button" className="bib-chip" aria-pressed={kinds.includes(k.key)} onClick={() => setKinds(toggle(kinds, k.key))}>{k.label}</button>
-              ))}
-            </Chips>
-          ) : (
-            <>
-              <Chips label="Fase">
-                {PHASES.map((p) => (
-                  <button key={p.key} type="button" className="bib-chip" aria-pressed={filters.phases.includes(p.key)} onClick={() => set({ phases: toggle(filters.phases, p.key) })}>{p.label}</button>
-                ))}
-              </Chips>
-              <Chips label="Duración">
-                {DURATIONS.map((d) => (
-                  <button key={d.key} type="button" className="bib-chip" aria-pressed={filters.durations.includes(d.key)} onClick={() => set({ durations: toggle(filters.durations, d.key) })}>{d.label}</button>
-                ))}
-              </Chips>
-            </>
-          )}
-          {activeCount > 0 && (
-            <button type="button" className="bib-clear" onClick={() => { setFilters((f) => ({ ...emptyFilters(f.level), query: f.query })); setKinds([]) }}>Limpiar filtros</button>
-          )}
-        </div>
+      {tab === "planes" && (
+        <LibraryToolbar
+          search={{ value: filters.query, onChange: (query) => set({ query }), placeholder: "Buscar plan", label: "Buscar plan" }}
+          filters={listFilters}
+          action={{ label: "Nuevo plan", onClick: () => create("mesociclo"), pending: createPlan.isPending }}
+        />
       )}
 
       <div role="tabpanel">
@@ -162,57 +142,13 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
         )}
         {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} />}
         {tab === "ejercicios" && (
-          <>
-            <div className="bib-seg bib-segwrap" role="group" aria-label="Origen de ejercicios">
-              {([["catalog", "Catálogo"], ["propios", "Propios"], ["saved", "Guardados"]] as const).map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={exView === k} onClick={() => setExView(k)}>{label}</button>
-              ))}
-            </div>
-            {exView === "propios"
-              ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" />
-              : <CatalogoView key={exView} scope={exView} />}
-          </>
+          exView === "propios"
+            ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" renderToolbar={(search, filtersNode) => (
+                <LibraryToolbar search={search} filters={<>{exSeg}{filtersNode}</>} action={exAction} />
+              )} />
+            : <CatalogoView key={exView} scope={exView} leading={exSeg} action={exAction} />
         )}
       </div>
-    </div>
-  )
-}
-
-function Chips({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="bib-chips">
-      <span className="bib-chips-l">{label}</span>
-      {children}
-    </div>
-  )
-}
-
-function CreateMenu({ onPick, pending }: { onPick: (w: "entrenamiento" | "mesociclo" | "ejercicio") => void; pending: boolean }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
-    document.addEventListener("mousedown", off)
-    document.addEventListener("keydown", esc)
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc) }
-  }, [open])
-  const item = (label: string, w: "entrenamiento" | "mesociclo" | "ejercicio") => (
-    <button type="button" role="menuitem" onClick={() => { setOpen(false); onPick(w) }}>{label}</button>
-  )
-  return (
-    <div className="bib-menu bib-create" ref={ref}>
-      <Button aria-haspopup="menu" aria-expanded={open} disabled={pending} onClick={() => setOpen((o) => !o)}>
-        <PlusIcon width={16} height={16} aria-hidden /> {pending ? "Creando…" : "Crear"}
-      </Button>
-      {open && (
-        <div className="bib-menu-pop" role="menu">
-          {item("Entrenamiento", "entrenamiento")}
-          {item("Mesociclo", "mesociclo")}
-          {item("Ejercicio", "ejercicio")}
-        </div>
-      )}
     </div>
   )
 }

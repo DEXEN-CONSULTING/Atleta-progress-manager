@@ -53,22 +53,33 @@
 /* ---------- Matriz ---------- */
 .coach-ui .cal-wrap { display: grid; gap: 10px; min-width: 0; }
 .coach-ui .cal-scroll { overflow-x: auto; border: 1px solid var(--cu-line); border-radius: 18px; background: var(--cu-card); }
-.coach-ui .cal-grid { --cal-ath: 156px; --cal-rowmin: 44px; --cal-strip: 10px; min-width: 860px; transition: opacity 120ms; }
+.coach-ui .cal-grid { --cal-ath: 156px; --cal-rowmin: 52px; --cal-strip: 36px; min-width: 860px; transition: opacity 120ms; }
 .coach-ui .cal-grid[data-fetching="true"] { opacity: 0.6; }
-.coach-ui .cal-grid[data-size="md"] { --cal-rowmin: 54px; --cal-strip: 18px; }
-.coach-ui .cal-grid[data-size="lg"] { --cal-rowmin: 84px; --cal-strip: 40px; }
-.coach-ui .cal-grid[data-size="xl"] { --cal-rowmin: 128px; --cal-strip: 62px; }
+.coach-ui .cal-grid[data-size="md"] { --cal-rowmin: 54px; }
+.coach-ui .cal-grid[data-size="lg"] { --cal-rowmin: 64px; --cal-strip: 40px; }
+.coach-ui .cal-grid[data-size="xl"] { --cal-rowmin: 76px; --cal-strip: 44px; }
 .coach-ui .cal-row {
   display: grid; grid-template-columns: var(--cal-ath) var(--cal-cols);
   transition: grid-template-columns 230ms var(--cu-ease);
 }
 .coach-ui .cal-row + .cal-row { border-top: 1px solid var(--cu-line-hair); }
 .coach-ui .cal-ath {
-  position: sticky; left: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0;
-  padding: 6px 12px; background: var(--cu-card); border-right: 1px solid var(--cu-line-hair);
+  position: sticky; left: 0; z-index: 2; display: flex; min-width: 0; padding: 0; background: var(--cu-card); border-right: 1px solid var(--cu-line-hair);
 }
-.coach-ui .cal-ath-name { font-size: 14px; font-weight: 600; color: var(--cu-ink); text-decoration: none; }
-.coach-ui .cal-ath-name:hover { text-decoration: underline; }
+.coach-ui .cal-ath-link {
+  flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 8px 8px 8px 12px; color: var(--cu-ink); text-decoration: none;
+  cursor: pointer; transition: background-color 150ms var(--cu-ease), transform 150ms var(--cu-ease), box-shadow 150ms var(--cu-ease);
+}
+.coach-ui .cal-ath-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.coach-ui .cal-ath-arrow { width: 16px; height: 16px; flex: none; color: var(--cu-accent); opacity: 0; transform: translateX(-6px); transition: opacity 150ms var(--cu-ease), transform 150ms var(--cu-ease); }
+.coach-ui .cal-ath-link:hover, .coach-ui .cal-ath-link:focus-visible { background: var(--cu-tint); box-shadow: inset 3px 0 0 var(--cu-accent); }
+.coach-ui .cal-ath-link:hover .cal-ath-arrow, .coach-ui .cal-ath-link:focus-visible .cal-ath-arrow { opacity: 1; transform: none; }
+.coach-ui .cal-ath-link:hover .cal-ath-text, .coach-ui .cal-ath-link:focus-visible .cal-ath-text { transform: translateX(2px); }
+.coach-ui .cal-ath-text { transition: transform 150ms var(--cu-ease); }
+.coach-ui .cal-ath-link:active { background: color-mix(in srgb, var(--cu-accent) 16%, #fff); }
+.coach-ui .cal-ath-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--cu-accent) 55%, transparent); outline-offset: -2px; }
+@media (hover: none) { .coach-ui .cal-ath-arrow { opacity: 0.5; transform: none; } }
+.coach-ui .cal-ath-name { font-size: 14px; font-weight: 600; color: var(--cu-ink); }
 .coach-ui .cal-ath-sub { font-size: 12px; }
 .coach-ui .cal-grid[data-size="sm"] .cal-ath-sub { display: none; }
 .coach-ui .cal-corner { font-size: 12px; font-weight: 600; color: var(--cu-ink2); justify-content: center; }
@@ -90,7 +101,7 @@
 
 .coach-ui .cal-cell {
   position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: var(--cal-rowmin);
-  padding: 5px; border-left: 1px solid var(--cu-line-hair); justify-content: center;
+  padding: 6px; border-left: 1px solid var(--cu-line-hair); justify-content: center; gap: 4px;
 }
 .coach-ui .cal-cell[data-today="true"] { background: rgba(45, 98, 238, 0.04); }
 .coach-ui .cal-cell[data-focused="true"] { background: rgba(45, 98, 238, 0.06); justify-content: flex-start; padding: 8px; gap: 8px; }
@@ -113,15 +124,21 @@
   --d: var(--cu-strength);
   border: 1px solid var(--d); border-radius: 6px;
 }
-.coach-ui .cal-strip { display: block; width: 100%; min-height: var(--cal-strip); padding: 0; margin: 0; text-align: left; cursor: pointer; font: 500 11px/1.2 var(--cu-f-ui); color: var(--cu-ink); overflow: hidden; transition: transform 120ms var(--cu-ease), box-shadow 120ms; }
-.coach-ui .cal-strip:hover { box-shadow: 0 1px 4px rgba(17, 17, 17, 0.25); transform: translateY(-1px); }
+.coach-ui .cal-strip { width: 100%; min-height: var(--cal-strip); padding: 0; margin: 0; text-align: left; cursor: pointer; font: 500 12px/1.25 var(--cu-f-ui); color: var(--cu-ink); overflow: hidden; transition: transform 140ms var(--cu-ease), box-shadow 140ms; display: flex; align-items: center; }
+.coach-ui .cal-strip:hover { box-shadow: 0 2px 8px rgba(17, 17, 17, 0.25); transform: translateY(-1px); }
+.coach-ui .cal-strip:active { transform: translateY(0) scale(0.98); box-shadow: none; }
+.coach-ui .cal-strip:focus-visible { outline: 2px solid color-mix(in srgb, var(--cu-accent) 55%, transparent); outline-offset: 1px; }
+.coach-ui .cal-more { align-self: stretch; min-height: 24px; border: 1px dashed var(--cu-line); border-radius: 6px; background: transparent; color: var(--cu-ink2); font: 600 12px/1 var(--cu-f-ui); cursor: pointer; transition: background-color 140ms, transform 140ms var(--cu-ease); }
+.coach-ui .cal-more:hover { background: var(--cu-soft); color: var(--cu-ink); transform: translateY(-1px); }
+.coach-ui .cal-more:active { transform: scale(0.97); }
 .coach-ui .cal-strip[draggable="true"] { cursor: grab; }
-.coach-ui .cal-strip-body { display: flex; flex-direction: column; gap: 1px; padding: 4px 7px; min-width: 0; }
+.coach-ui .cal-strip-body { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 4px 8px; min-width: 0; width: 100%; }
 .coach-ui .cal-strip-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-weight: 600; }
 .coach-ui .cal-strip-sub { font-weight: 400; opacity: 0.85; }
 .coach-ui .cal-glyph { width: 12px; height: 12px; flex: none; stroke-width: 3; }
 .coach-ui .cal-grid[data-focus="true"] .cal-cell[data-focused="false"] .cal-strip-body { display: none; }
-.coach-ui .cal-grid[data-focus="true"] .cal-cell[data-focused="false"] .cal-strip { min-height: 14px; }
+.coach-ui .cal-grid[data-focus="true"] .cal-cell[data-focused="false"] .cal-strip { min-height: 20px; }
+.coach-ui .cal-grid[data-focus="true"] .cal-cell[data-focused="false"] .cal-more { font-size: 10px; min-height: 18px; }
 [data-dragging="true"] { opacity: 0.4; }
 
 /* Estado: hecha = relleno; pendiente = tinte con borde; no hecha = rayas; saltada = punteada y gris */
