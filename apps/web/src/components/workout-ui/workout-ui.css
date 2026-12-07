@@ -154,6 +154,23 @@
 .coach-ui .nw-actions { justify-content: flex-end; }
 @media (max-width: 640px) { .coach-ui .nw-actions .cu-btn { flex: 1; min-height: 46px; } }
 
+/* Asignar entrenamiento */
+.coach-ui .as-form { gap: 16px; }
+.coach-ui .as-submit .cu-btn { width: 100%; min-height: 48px; }
+
+/* Enlace compartido */
+.coach-ui .sl-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.coach-ui .sl-code { flex: 1; margin: 0; padding: 12px; border-radius: 12px; background: var(--cu-soft); text-align: center; font: 700 28px/1 var(--cu-f-num); letter-spacing: 0.2em; }
+.coach-ui .sl-url { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--cu-soft); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coach-ui .sl-share { width: 100%; min-height: 48px; }
+.coach-ui .sl-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.coach-ui .sl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.coach-ui .sl-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--cu-soft); }
+.coach-ui .sl-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 99px; background: var(--cu-card); color: var(--cu-ink2); }
+.coach-ui .sl-avatar svg { width: 16px; height: 16px; }
+.coach-ui .sl-item-text { flex: 1; min-width: 0; }
+.coach-ui .sl-name { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (prefers-reduced-motion: reduce) {
   .coach-ui .wu-status[data-s="active"]::before { animation: none; }
 }

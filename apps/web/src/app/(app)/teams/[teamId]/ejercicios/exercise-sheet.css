@@ -1,0 +1,131 @@
+/* Panel de alta/edición de ejercicio en el diseño del coach. Prefijo `ex-`; tokens de coach-ui.css. */
+
+.coach-ui.ex-wrap { position: fixed; inset: 0; z-index: 60; background: transparent; display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 768px) { .coach-ui.ex-wrap { justify-content: flex-end; align-items: stretch; } }
+
+.coach-ui .ex-scrim {
+  position: absolute; inset: 0; border: 0; background: rgba(17, 17, 17, 0.4); cursor: default;
+  opacity: 0; transition: opacity 200ms ease-out;
+}
+.coach-ui.ex-wrap[data-state="open"] .ex-scrim { opacity: 1; }
+
+.coach-ui .ex-panel {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-height: 92dvh;
+  background: var(--cu-canvas); color: var(--cu-ink); border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(17, 17, 17, 0.18); outline: none;
+  transform: translateY(100%); transition: transform 220ms var(--cu-ease);
+}
+@media (min-width: 768px) {
+  .coach-ui .ex-panel {
+    width: 520px; max-height: none; height: 100%; border-radius: 20px 0 0 20px;
+    box-shadow: -12px 0 40px rgba(17, 17, 17, 0.16); transform: translateX(100%);
+  }
+}
+.coach-ui.ex-wrap[data-state="open"] .ex-panel { transform: none; }
+.coach-ui.ex-wrap[data-state="closed"] .ex-panel { transition-duration: 200ms; transition-timing-function: ease-out; }
+
+.coach-ui .ex-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+/* Encabezado */
+.coach-ui .ex-head { flex: none; padding: 8px 16px 12px 20px; background: var(--cu-card); border-bottom: 1px solid var(--cu-line-hair); border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+@media (min-width: 768px) { .coach-ui .ex-head { padding-top: 20px; border-top-right-radius: 0; } }
+.coach-ui .ex-grip { width: 40px; height: 4px; margin: 2px auto 10px; border-radius: 99px; background: #d6d6d0; }
+@media (min-width: 768px) { .coach-ui .ex-grip { display: none; } }
+.coach-ui .ex-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.coach-ui .ex-eyebrow { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cu-ink2); }
+.coach-ui .ex-title { margin: 0; font-family: var(--cu-f-num); font-size: 28px; font-weight: 700; line-height: 1.05; }
+
+/* Cuerpo */
+.coach-ui .ex-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: grid; align-content: start; gap: 12px; }
+.coach-ui .ex-sec { display: grid; gap: 12px; padding: 16px; background: var(--cu-card); border-radius: 16px; min-width: 0; }
+.coach-ui .ex-opt { font-weight: 400; color: var(--cu-ink2); }
+.coach-ui .ex-label-icon { display: inline-flex; align-items: center; gap: 6px; }
+.coach-ui .ex-label-icon svg { width: 16px; height: 16px; color: var(--cu-accent); }
+.coach-ui .ex-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.coach-ui .ex-row .wu-input { flex: 1; min-width: 0; }
+.coach-ui .ex-row-wrap { flex-wrap: wrap; justify-content: space-between; }
+.coach-ui .ex-video { border-radius: 12px; overflow: hidden; }
+.coach-ui .ex-status { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .ex-status svg { width: 14px; height: 14px; flex: none; margin-top: 1px; color: #b7791f; }
+.coach-ui .ex-status[data-ok] { color: var(--cu-ink); }
+.coach-ui .ex-status[data-ok] svg { color: var(--cu-good); }
+.coach-ui .ex-remove { color: var(--cu-ink2); }
+.coach-ui .ex-remove:hover { color: var(--cu-bad); }
+.coach-ui .ex-err { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; color: var(--cu-bad); }
+.coach-ui .ex-err svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.coach-ui .ex-spin { animation: ex-spin 900ms linear infinite; }
+@keyframes ex-spin { to { transform: rotate(360deg); } }
+
+/* Botón de IA */
+.coach-ui .ex-ai {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 14px;
+  border: 1px dashed rgba(45, 98, 238, 0.45); border-radius: var(--cu-r-btn); background: var(--cu-tint);
+  color: var(--cu-accent); font: 600 13px/1.2 var(--cu-f-ui); cursor: pointer;
+  transition: background-color 150ms var(--cu-ease), border-color 150ms var(--cu-ease);
+}
+.coach-ui .ex-ai svg { width: 15px; height: 15px; }
+.coach-ui .ex-ai:hover:not(:disabled) { background: rgba(45, 98, 238, 0.14); border-style: solid; }
+.coach-ui .ex-ai:disabled { opacity: 0.5; cursor: default; }
+.coach-ui .ex-ai[aria-busy="true"] { opacity: 0.8; cursor: wait; }
+
+/* Secciones plegables */
+.coach-ui .ex-accs { display: grid; gap: 8px; }
+.coach-ui .ex-acc { background: var(--cu-card); border-radius: 16px; box-shadow: 0 0 0 1px transparent; transition: box-shadow 400ms var(--cu-ease); min-width: 0; }
+.coach-ui .ex-acc[data-highlight] { box-shadow: 0 0 0 2px rgba(45, 98, 238, 0.45); }
+.coach-ui .ex-acc-head {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px 16px;
+  border: 0; background: none; border-radius: 16px; color: var(--cu-ink); text-align: left; cursor: pointer;
+}
+.coach-ui .ex-acc-head:hover { background: rgba(17, 17, 17, 0.03); }
+.coach-ui .ex-acc-label { flex: 1; font-size: 14px; font-weight: 600; }
+.coach-ui .ex-acc-sum { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .ex-chev { width: 16px; height: 16px; flex: none; color: var(--cu-ink2); transform: rotate(-90deg); transition: transform 180ms var(--cu-ease); }
+.coach-ui [aria-expanded="true"] > .ex-chev { transform: none; }
+.coach-ui .ex-acc-body { display: grid; gap: 10px; padding: 0 16px 16px; animation: cu-fade 180ms ease-out; }
+.coach-ui .ex-badge { min-width: 20px; padding: 1px 7px; border-radius: 99px; background: var(--cu-tint); color: var(--cu-accent); font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Chips */
+.coach-ui .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-ui .ex-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--cu-line);
+  border-radius: 99px; background: var(--cu-card); color: var(--cu-ink2); font: 500 13px/1.2 var(--cu-f-ui); cursor: pointer;
+  transition: background-color 150ms var(--cu-ease), border-color 150ms var(--cu-ease), color 150ms var(--cu-ease);
+}
+.coach-ui .ex-chip:hover { color: var(--cu-ink); border-color: #cfcfc9; }
+.coach-ui .ex-chip[aria-pressed="true"] { background: var(--cu-tint); border-color: var(--cu-accent); color: var(--cu-accent); font-weight: 600; }
+.coach-ui .ex-chip-role { font-size: 11px; opacity: 0.7; }
+
+/* Grupos musculares */
+.coach-ui .ex-groups { border: 1px solid var(--cu-line-hair); border-radius: 12px; overflow: hidden; }
+.coach-ui .ex-group + .ex-group { border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .ex-group-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--cu-ink); text-align: left; cursor: pointer; }
+.coach-ui .ex-group-head:hover { background: var(--cu-soft); }
+.coach-ui .ex-group-name { flex: 1; font-size: 14px; }
+.coach-ui .ex-dot { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+.coach-ui .ex-group-body { padding: 4px 12px 12px; background: var(--cu-soft); }
+
+/* Músculos elegidos */
+.coach-ui .ex-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 3px 3px 10px; border: 1px solid var(--cu-line); border-radius: 99px; background: var(--cu-card); font-size: 13px; }
+.coach-ui .ex-role {
+  min-width: 26px; height: 24px; padding: 0 6px; border: 0; border-radius: 99px; background: var(--cu-soft); color: var(--cu-ink2);
+  font: 700 11px/1 var(--cu-f-ui); cursor: pointer;
+}
+.coach-ui .ex-role[data-primary] { background: var(--cu-accent); color: var(--cu-on-accent); }
+.coach-ui .ex-tag-x { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 99px; background: none; color: var(--cu-ink2); cursor: pointer; }
+.coach-ui .ex-tag-x:hover { background: var(--cu-bad-bg); color: var(--cu-bad); }
+.coach-ui .ex-tag-x svg { width: 12px; height: 12px; }
+
+/* Pie */
+.coach-ui .ex-foot { flex: none; display: grid; gap: 8px; padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: var(--cu-card); border-top: 1px solid var(--cu-line-hair); }
+.coach-ui .ex-foot-row { display: flex; gap: 8px; }
+.coach-ui .ex-foot-row .cu-btn { flex: 1; min-height: 46px; }
+
+/* Foco discreto */
+.coach-ui .ex-wrap :focus-visible, .coach-ui.ex-wrap :focus-visible { outline: 2px solid rgba(45, 98, 238, 0.55); outline-offset: 2px; }
+.coach-ui.ex-wrap .wu-input:focus-visible, .coach-ui.ex-wrap .wu-textarea:focus-visible { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-ui .ex-scrim, .coach-ui .ex-panel, .coach-ui .ex-chev, .coach-ui .ex-acc { transition: none; }
+  .coach-ui .ex-acc-body { animation: none; }
+  .coach-ui .ex-spin { animation-duration: 2s; }
+}

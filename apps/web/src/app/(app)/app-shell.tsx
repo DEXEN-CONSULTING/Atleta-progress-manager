@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (teamId && portal.active && !fullscreen) {
     // Las vistas antiguas conservan su tema claro/oscuro dentro del cascarón. Ya rediseñadas: /coach, Atletas,
     // Historial (/rutinas), Miembros, el detalle y el alta de sesiones (/sesiones/…) y el editor y alta de entrenamientos (/plantillas/…)
-    const legacy = !/^\/teams\/[^/]+\/(coach(\/|$)|(atletas|rutinas|equipo)\/?$|(sesiones|plantillas)\/[^/]+)/.test(pathname)
+    const legacy = !/^\/teams\/[^/]+\/(coach(\/|$)|(atletas|rutinas|equipo)\/?$|rutinas\/enlace\/|(sesiones|plantillas)\/[^/]+)/.test(pathname)
     return (
       <>
         <CoachChrome teamId={teamId} legacy={legacy}>{children}</CoachChrome>
