@@ -1,0 +1,12 @@
+.coach-ui .cu-mcp-box { display: grid; gap: 8px; }
+.coach-ui .cu-mcp-h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.coach-ui .cu-mcp-url { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coach-ui .cu-mcp-code { flex: 1 1 240px; min-width: 0; overflow-x: auto; margin: 0; padding: 10px 14px; background: var(--cu-soft); border-radius: 16px; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; }
+.coach-ui .cu-mcp-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.coach-ui .cu-mcp-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 14px; background: var(--cu-soft); border-radius: 16px; }
+.coach-ui .cu-mcp-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.coach-ui .cu-mcp-meta { font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .cu-mcp-form { display: grid; gap: 10px; padding: 14px 16px; background: var(--cu-soft); border-radius: 16px; }
+.coach-ui .cu-mcp-input { width: 100%; padding: 8px 12px; border: 1px solid var(--cu-line, rgba(0,0,0,.12)); border-radius: 12px; background: var(--cu-card); color: inherit; font-size: 14px; }
+.coach-ui .cu-mcp-err { margin: 0; font-size: 13px; color: var(--cu-z7); }
+.coach-ui .cu-mcp-hint { margin: 0; font-size: 12px; color: var(--cu-ink2); }

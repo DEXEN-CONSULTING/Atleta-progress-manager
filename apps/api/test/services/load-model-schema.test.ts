@@ -40,7 +40,10 @@ describe("pickLoadModel", () => {
 
 describe("loadModelInputSchema", () => {
   it("acepta un modelo válido", () => assert.ok(ok(base)))
-  it("rechaza nº de zonas fuera de 5/7/8 y longitud distinta", () => {
+  it("rechaza nº de zonas fuera de 5/7/8/10 y longitud distinta", () => {
+    assert.ok(ok({ ...base, zoneCount: 10, zoneScores: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }))
+    assert.ok(!ok({ ...base, zoneCount: 9, zoneScores: [1, 2, 3, 4, 5, 6, 7, 8, 9] }))
+    assert.ok(!ok({ ...base, zoneCount: 10 }))
     assert.ok(!ok({ ...base, zoneCount: 6, zoneScores: [1, 2, 3, 4, 5, 6] }))
     assert.ok(!ok({ ...base, zoneCount: 7 }))
   })

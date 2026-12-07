@@ -7,6 +7,7 @@ import { useFullscreenMode } from "@/lib/fullscreen-mode"
 import { teamIdFromPath } from "@/lib/coach-nav"
 import { useCoachPortal } from "@/lib/coach-portal"
 import { OnboardingTour } from "@/components/onboarding"
+import { useTrackInAppNavigation } from "@/components/workout-ui/nav-history"
 import { CoachChrome } from "./coach-chrome"
 import { Sidebar } from "./sidebar"
 
@@ -24,6 +25,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const teamId = teamIdFromPath(pathname)
   const portal = useCoachPortal(teamId)
+  // "Volver" inteligente (detalle de sesión, editor…): sabe si hay una pantalla de la app detrás
+  useTrackInAppNavigation()
 
   const tour = (
     // Suspense: el tutorial lee la URL con useSearchParams
@@ -33,8 +36,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   )
 
   if (teamId && portal.active && !fullscreen) {
-    // Las vistas antiguas (fuera de /coach y de Atletas, Asignados y Miembros, ya rediseñadas) conservan su tema claro/oscuro dentro del cascarón
-    const legacy = !/^\/teams\/[^/]+\/(coach(\/|$)|(atletas|rutinas|equipo)\/?$)/.test(pathname)
+    // Las vistas antiguas conservan su tema claro/oscuro dentro del cascarón. Ya rediseñadas: /coach, Atletas,
+    // Historial (/rutinas), Miembros, el detalle y el alta de sesiones (/sesiones/…) y el editor y alta de entrenamientos (/plantillas/…)
+    const legacy = !/^\/teams\/[^/]+\/(coach(\/|$)|(atletas|rutinas|equipo)\/?$|rutinas\/enlace\/|(sesiones|plantillas)\/[^/]+)/.test(pathname)
     return (
       <>
         <CoachChrome teamId={teamId} legacy={legacy}>{children}</CoachChrome>

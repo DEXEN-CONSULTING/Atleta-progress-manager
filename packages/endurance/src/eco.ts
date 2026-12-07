@@ -77,7 +77,7 @@ export type LoadModelIssue = { path: string; message: string }
 /** Valida un modelo: devuelve la lista de problemas (vacía si es válido). No lanza. */
 export function validateLoadModel(model: LoadModel): LoadModelIssue[] {
   const issues: LoadModelIssue[] = []
-  if (!ZONE_COUNTS.includes(model.zoneCount)) issues.push({ path: "zoneCount", message: "Debe ser 5, 7 u 8" })
+  if (!ZONE_COUNTS.includes(model.zoneCount)) issues.push({ path: "zoneCount", message: "Debe ser 5, 7, 8 o 10" })
   if (model.zoneScores.length !== model.zoneCount) issues.push({ path: "zoneScores", message: "La longitud debe ser igual a zoneCount" })
   model.zoneScores.forEach((p, i) => {
     if (!(p > 0 && p <= ECO_MAX_ZONE_SCORE)) issues.push({ path: `zoneScores.${i}`, message: `Debe cumplir 0 < p ≤ ${ECO_MAX_ZONE_SCORE}` })

@@ -5,8 +5,11 @@
 
 import { Button, Card, KpiCard, KpiSkeleton, Reveal, SegmentGauge, Skeleton, StatusMark, Table, Tabs } from "@/components/coach-ui"
 import { DISCIPLINE_VAR, zoneColorVar, zoneInkIsLight } from "@/components/coach-ui/logic"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import "@/components/workout-ui/workout-ui.css"
 import { trpc } from "@/lib/trpc/client"
 import { Activity, CalendarCheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, GaugeIcon } from "lucide-react"
+import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import type { DashboardHome } from "../../inicio/inicio-logic"
 import { shortDate } from "../../inicio/inicio-logic"
@@ -27,12 +30,23 @@ export function AtletaView({ teamId, athleteId }: { teamId: string; athleteId: s
   const homeQ = trpc.dashboard.home.useQuery({ teamId })
   const [offset, setOffset] = useState(0)
   const [tab, setTab] = useState<Tab>("Semana")
-  // Enlaces profundos (p. ej. desde Zonas del equipo): ?tab=Zonas abre esa pestaña
+  // La pestaña y la semana viven en la URL (?tab=Zonas&sem=-1): enlaces profundos (p. ej. desde Zonas del equipo)
+  // y, al volver desde una sesión, el expediente queda como se dejó.
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab")
-    const found = TABS.find((x) => x === t)
+    const sp = new URLSearchParams(window.location.search)
+    const found = TABS.find((x) => x === sp.get("tab"))
     if (found) setTab(found)
+    const sem = Number(sp.get("sem"))
+    if (Number.isInteger(sem) && sem !== 0 && Math.abs(sem) < 105) setOffset(sem)
   }, [])
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search)
+    if (tab === "Semana") sp.delete("tab"); else sp.set("tab", tab)
+    if (offset !== 0) sp.set("sem", String(offset)); else sp.delete("sem")
+    const qs = sp.toString()
+    const next = `${window.location.pathname}${qs ? `?${qs}` : ""}`
+    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next)
+  }, [tab, offset])
   const home = homeQ.data as DashboardHome | undefined
   const base = home?.week.from
   const range = base ? weekRange(base, offset) : null
@@ -62,6 +76,7 @@ export function AtletaView({ teamId, athleteId }: { teamId: string; athleteId: s
 
   return (
     <div className="at-page">
+      <div><BackLink fallback={`/teams/${teamId}/atletas`} label="Atletas" /></div>
       <Reveal index={0}><Header teamId={teamId} home={home} me={me} /></Reveal>
       <Reveal index={1}>
         <Tabs label="Expediente" value={tab} onChange={(k) => setTab(k as Tab)} items={TABS.map((t) => ({ key: t, label: t }))} />
@@ -146,11 +161,11 @@ function Switcher({ teamId, home, athleteId }: { teamId: string; home: Dashboard
         <ul id="at-selector" className="at-selector" aria-label="Atletas del equipo">
           {options.map((a) => (
             <li key={a.athleteId}>
-              <a href={`/teams/${teamId}/coach/atletas/${a.athleteId}`} className="at-opt" aria-current={a.athleteId === athleteId ? "page" : undefined}>
+              <Link href={`/teams/${teamId}/coach/atletas/${a.athleteId}`} replace className="at-opt" aria-current={a.athleteId === athleteId ? "page" : undefined}>
                 <span className="at-opt-name">{a.name}</span>
                 {a.attention && <span className="cu-chip cu-chip-bad"><span aria-hidden>▲</span> Atención</span>}
                 <span className="cu-num at-opt-pct">{a.compliance === null ? "—" : `${Math.round(a.compliance)}%`}</span>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
@@ -221,7 +236,7 @@ function WeekBody({ teamId, week, prev, range, offset, setOffset, eco, name }: {
             goodWhen="down"
             emptyHint="Aún no hay RPE registrado esta semana."
           />
-          <p className="at-kpi-note">{week.totals.rpe.count > 0 ? `en ${week.totals.rpe.count} sesiones` : "Se llena al registrar sesiones"}</p>
+          <p className="at-kpi-note">{week.totals.rpe.count > 0 ? `${week.totals.rpe.ecs != null ? `ECS ${week.totals.rpe.ecs.toLocaleString("es-MX")} de 5 · ` : ""}en ${week.totals.rpe.count} sesiones` : "Se llena al registrar sesiones"}</p>
         </div>
         <div className="at-kpi-wrap">
           <KpiCard
@@ -269,7 +284,7 @@ function WeekBody({ teamId, week, prev, range, offset, setOffset, eco, name }: {
                             <p className="at-ses-foot">
                               <StatusMark status={mark} size={16} label={STATUS_TEXT[s.status]} />
                               <span className="at-muted">{STATUS_TEXT[s.status]}</span>
-                              {s.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {s.rpe}</span>}
+                              {s.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {s.rpe}{s.ecs != null ? ` · ECS ${s.ecs}` : ""}</span>}
                             </p>
                           </div>
                         )
@@ -355,7 +370,7 @@ function WeekBody({ teamId, week, prev, range, offset, setOffset, eco, name }: {
                 <li key={`${c.sessionId}-${c.date}`} className="at-quote">
                   <p className="at-quote-meta">
                     {shortDate(c.date)} · {c.name ?? DISC_LABEL[c.discipline]}
-                    {c.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {c.rpe}</span>}
+                    {c.rpe !== null && <span className="cu-chip cu-chip-flat at-rpe">RPE {c.rpe}{c.ecs != null ? ` · ECS ${c.ecs}` : ""}</span>}
                   </p>
                   <p className="at-quote-text">“{c.comment}”</p>
                 </li>

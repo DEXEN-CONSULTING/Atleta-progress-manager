@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 import { user } from "./auth"
-import { disciplineEnum, routine, templateVisibilityEnum } from "./routines"
+import { disciplineEnum, eventModalityEnum, routine, templateAttributeColumns, templateVisibilityEnum } from "./routines"
 import { athleteZoneSet, type AthleteZoneReference } from "./zones"
 import { team } from "./teams"
 
@@ -56,6 +56,7 @@ export const trainingPlan = pgTable(
     publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
     level: text("level"),
     phase: seasonPhaseKindEnum("phase"),
+    ...templateAttributeColumns(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -113,7 +114,6 @@ export const trainingPlanWorkout = pgTable(
 // y que las fechas de fases/eventos caigan dentro de la temporada. Sí están en la BD: una sola A por temporada.
 
 export const seasonStatusEnum = pgEnum("season_status", ["draft", "active", "archived"])
-export const eventModalityEnum = pgEnum("event_modality", ["triathlon", "duathlon", "aquathlon", "swim", "bike", "run", "other"])
 export const eventPriorityEnum = pgEnum("event_priority", ["A", "B", "C"])
 export const athleteTestKindEnum = pgEnum("athlete_test_kind", ["ftp", "threshold_pace", "css", "hr_max", "other"])
 export const athleteTestStatusEnum = pgEnum("athlete_test_status", ["planned", "done", "cancelled"])
@@ -140,6 +140,7 @@ export const seasonTemplate = pgTable(
     weeksCount: integer("weeks_count").notNull(),
     visibility: templateVisibilityEnum("visibility").notNull().default("personal"),
     level: text("level"),
+    ...templateAttributeColumns(),
     publishedAt: timestamp("published_at"),
     structure: jsonb("structure").$type<SeasonTemplateStructure>().notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),

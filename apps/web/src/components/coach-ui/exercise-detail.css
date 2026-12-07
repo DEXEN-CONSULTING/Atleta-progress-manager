@@ -1,0 +1,12 @@
+.coach-ui .exd { display: grid; gap: 16px; }
+.coach-ui .exd-video { border-radius: 12px; overflow: hidden; }
+.coach-ui .exd-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-ui .exd-tags .cu-chip { font-weight: 600; }
+.coach-ui .exd-tags .cu-chip svg { width: 12px; height: 12px; }
+.coach-ui .exd-desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--cu-ink2); }
+.coach-ui .exd-sec { display: grid; gap: 8px; }
+.coach-ui .exd-sec h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--cu-ink2); }
+.coach-ui .exd-warn { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--cu-warn-bg, #fff6e5); color: var(--cu-warn, #6b4a00); font-size: 13.5px; line-height: 1.5; }
+.coach-ui .exd-save { width: 100%; justify-content: center; }
+.coach-ui .exd-save svg { width: 16px; height: 16px; }
+.coach-ui .exd-save.is-on svg { fill: currentColor; }

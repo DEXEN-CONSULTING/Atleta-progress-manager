@@ -1,7 +1,7 @@
 // Semana de un atleta: programado contra terminado, volumen por zona, RPE, sRPE y comentarios (P3d, D38–D43).
 // Función pura (sin base de datos) sobre las sesiones ya leídas y estimadas; el router `insights` la alimenta.
 import type { Discipline } from "@atleta/db/schema"
-import type { EnduranceEstimate } from "@atleta/endurance"
+import { ecsFromRpe, type EnduranceEstimate } from "@atleta/endurance"
 
 export const WEEK_DISCIPLINES = ["swim", "bike", "run", "strength"] as const satisfies readonly Discipline[]
 
@@ -61,7 +61,7 @@ export type DisciplineWeek = {
   /** Resistencia: trabajo sin zona. Fuerza: null. */
   unzoned: WeekUnzoned | null
   /** RPE de las sesiones completadas que lo traen: cantidad y media (un decimal). */
-  rpe: { count: number; mean: number | null }
+  rpe: { count: number; mean: number | null; /** ECS 0–5 de la media del RPE (ecsFromRpe); null sin RPE. */ ecs: number | null }
   /** sRPE = RPE × minutos programados, entero. `sessions` cuenta las que lo aportan; fuerza o sin RPE: total null. */
   srpe: { sessions: number; total: number | null }
   /** true si alguna sesión de la disciplina usó un ritmo por defecto. */
@@ -80,6 +80,8 @@ export type WeekComment = {
   name: string | null
   discipline: Discipline
   rpe: number | null
+  /** ECS 0–5 derivada del RPE (ecsFromRpe). */
+  ecs: number | null
   comment: string
 }
 
@@ -96,6 +98,8 @@ export type WeekSession = {
   /** `completed` hecha; `skipped` la saltó el atleta (o el coach lo quitó de la sesión); `missed` pendiente de un día anterior a hoy; `pending` hoy o futura; `cancelled` la canceló el coach. */
   status: WeekSessionStatus
   rpe: number | null
+  /** ECS 0–5 derivada del RPE (ecsFromRpe). */
+  ecs: number | null
   comment: string | null
   /** Resistencia: duración y distancia estimadas; fuerza: null. */
   estimate: { durationSeconds: number; distanceMeters: number; estimated: boolean } | null
@@ -165,7 +169,7 @@ function summary(a: Acc) {
   return {
     sessions: a.counts,
     compliancePct: compliance(a.counts),
-    rpe: { count: a.rpeCount, mean: a.rpeCount > 0 ? round1(a.rpeSum / a.rpeCount) : null },
+    rpe: { count: a.rpeCount, mean: a.rpeCount > 0 ? round1(a.rpeSum / a.rpeCount) : null, ecs: a.rpeCount > 0 ? ecsFromRpe(a.rpeSum / a.rpeCount) : null },
     srpe: { sessions: a.srpeSessions, total: a.srpeSessions > 0 ? Math.round(a.srpeSum) : null },
     estimated: a.estimated,
   }
@@ -193,6 +197,7 @@ export function buildAthleteWeek(rows: WeekSessionInput[], range: { from: string
       name: r.name,
       status: weekSessionStatus(r, range.today),
       rpe: r.rpe,
+      ecs: ecsFromRpe(r.rpe),
       comment: r.comment,
       estimate: r.estimate ? { durationSeconds: r.estimate.durationSeconds, distanceMeters: r.estimate.distanceMeters, estimated: r.estimate.estimated } : null,
       position: r.position,
@@ -244,7 +249,7 @@ export function buildAthleteWeek(rows: WeekSessionInput[], range: { from: string
       }
     }
     const text = r.comment?.trim()
-    if (done && text) comments.push({ date: r.date, sessionId: r.sessionId, name: r.name, discipline: r.discipline, rpe: r.rpe, comment: text, position: r.position })
+    if (done && text) comments.push({ date: r.date, sessionId: r.sessionId, name: r.name, discipline: r.discipline, rpe: r.rpe, ecs: ecsFromRpe(r.rpe), comment: text, position: r.position })
   }
 
   const disciplines: DisciplineWeek[] = WEEK_DISCIPLINES.map((discipline) => {

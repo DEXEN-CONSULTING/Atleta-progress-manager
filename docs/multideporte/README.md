@@ -41,7 +41,7 @@ Resumen; el detalle está en [aiym.md](aiym.md).
 
 - Accesos compartidos por filial (sin cuentas individuales ni auditoría).
 - Filiales como parche de multi-tenencia.
-- Prescripción en texto libre: difícil de calcular, comparar o enviar al reloj.
+- Prescripción por bloques que calcula ECOs, pero se lee como texto abreviado y no se vio envío al reloj.
 - Códigos crípticos como interfaz principal; pantallas densas; sin experiencia móvil.
 
 ## Encaje con Atleta

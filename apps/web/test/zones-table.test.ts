@@ -100,9 +100,11 @@ describe("zones-table", () => {
   })
 
   it("selector con el N real y marcas manuales de una versión guardada", () => {
-    assert.deepEqual(zoneCountOptions(8), [5, 7, 8])
-    assert.deepEqual(zoneCountOptions(9), [5, 7, 8, 9])
+    assert.deepEqual(zoneCountOptions(8), [5, 7, 8, 10])
+    assert.deepEqual(zoneCountOptions(10), [5, 7, 8, 10])
+    assert.deepEqual(zoneCountOptions(9), [5, 7, 8, 9, 10])
     assert.equal(isTemplateCount(9), false)
+    assert.equal(isTemplateCount(10), true)
     const tpl = defaultZoneTemplate("bike", { ftp: 250 }, 7)
     const saved = zonesToDrafts(tpl)
     assert.equal(manualFromSaved(saved, tpl).size, 0)

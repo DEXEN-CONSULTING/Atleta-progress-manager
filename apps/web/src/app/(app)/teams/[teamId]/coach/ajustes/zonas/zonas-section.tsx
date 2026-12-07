@@ -1,14 +1,15 @@
 "use client"
 
-// Sección Zonas de Ajustes (T2.3, V46): nº de zonas del equipo (5/7/8). Cambiarlo muestra el impacto
+// Sección Zonas de Ajustes (T2.3, V46): nº de zonas del equipo (5/7/8/10). Cambiarlo muestra el impacto
 // (loadModel.previewZoneChange) y se confirma con loadModel.remap: versión nueva con puntajes reinterpolados.
 // El remap NO toca las zonas de los atletas: quedan "por actualizar" hasta que se recalculen.
 
-import { Pill } from "@/components/coach-ui"
+import { Button, Modal, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
-import { ZONE_COUNTS } from "@atleta/endurance"
+import { ZONE_COUNTS, type ZoneCount } from "@atleta/endurance"
 import { useState } from "react"
 import { formatEffectiveFrom } from "../status"
+import { MetodoZonas } from "./metodo-zonas"
 import { type ImpactAthlete, describeVersions, formatScore, impactSummary, plural, scoreRows, zoneOptions } from "./logic"
 import "./zonas.css"
 
@@ -21,11 +22,11 @@ export function ZonasSection({ teamId }: { teamId: string }) {
 
   // Atletas "por actualizar" hoy: los que tienen zonas con otro nº que el del modelo vigente.
   const stale = trpc.loadModel.previewZoneChange.useQuery(
-    { teamId, zoneCount: (model?.zoneCount ?? 5) as 5 | 7 | 8 },
+    { teamId, zoneCount: (model?.zoneCount ?? 5) as ZoneCount },
     { enabled: !!model },
   )
   const preview = trpc.loadModel.previewZoneChange.useQuery(
-    { teamId, zoneCount: (target ?? 5) as 5 | 7 | 8 },
+    { teamId, zoneCount: (target ?? 5) as ZoneCount },
     { enabled: !!model && target !== null },
   )
   const remap = trpc.loadModel.remap.useMutation({
@@ -43,6 +44,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
     return (
       <>
         <h2 className="cu-ajustes-h">Zonas</h2>
+        <MetodoZonas teamId={teamId} />
         <div className="cu-zonas-box">
           <b>Aún no hay modelo de carga</b>
           <p className="cu-ajustes-p">
@@ -91,6 +93,8 @@ export function ZonasSection({ teamId }: { teamId: string }) {
         </p>
       )}
 
+      <MetodoZonas teamId={teamId} />
+
       <section className="cu-zonas-box" aria-label="Puntajes vigentes">
         <h3 className="cu-zonas-h3">Puntajes por zona vigentes</h3>
         <ul className="cu-zonas-list">
@@ -123,11 +127,16 @@ export function ZonasSection({ teamId }: { teamId: string }) {
       </section>
 
       {target !== null && (
-        <div className="cu-zonas-backdrop">
-          <div className="cu-zonas-dialog" role="dialog" aria-modal="true" aria-labelledby="zonas-dlg-t">
-            <h3 className="cu-ajustes-h" id="zonas-dlg-t">
-              Cambiar de {model.zoneCount} a {target} zonas
-            </h3>
+        <Modal title={`Cambiar de ${model.zoneCount} a ${target} zonas`} className="cu-zonas-dlg" onClose={closeDialog}
+          footer={
+            <>
+              <Button variant="secondary" disabled={remap.isPending} onClick={closeDialog}>Cancelar</Button>
+              <Button disabled={!preview.data || remap.isPending} onClick={() => remap.mutate({ teamId, zoneCount: target as ZoneCount })}>
+                {remap.isPending ? "Aplicando…" : `Confirmar cambio a ${target} zonas`}
+              </Button>
+            </>
+          }>
+          <>
             {preview.isLoading && <p className="cu-ajustes-p">Calculando impacto…</p>}
             {preview.isError && <p className="cu-zonas-err" role="alert">No se pudo calcular el impacto. Intenta de nuevo.</p>}
             {preview.data && (
@@ -166,20 +175,8 @@ export function ZonasSection({ teamId }: { teamId: string }) {
               </>
             )}
             {remap.isError && <p className="cu-zonas-err" role="alert">{remap.error.message}</p>}
-            <div className="cu-zonas-actions">
-              <Pill
-                variant="cta"
-                disabled={!preview.data || remap.isPending}
-                onClick={() => remap.mutate({ teamId, zoneCount: target as 5 | 7 | 8 })}
-              >
-                {remap.isPending ? "Aplicando…" : `Confirmar cambio a ${target} zonas`}
-              </Pill>
-              <Pill disabled={remap.isPending} onClick={closeDialog}>
-                Cancelar
-              </Pill>
-            </div>
-          </div>
-        </div>
+          </>
+        </Modal>
       )}
     </>
   )
