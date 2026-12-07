@@ -66,13 +66,18 @@ export function InlineTitle({ value, label, onSave, disabled, autoSelect, small,
   const [text, setText] = useState(value)
   const own = useRef<HTMLInputElement | null>(null)
   const skip = useRef(false)
-  useEffect(() => { if (document.activeElement !== own.current) setText(value) }, [value])
+  // Mientras la persona no haya escrito, el texto sigue al valor (aunque el campo tenga el foco)
+  const edited = useRef(false)
+  useEffect(() => { if (!edited.current || document.activeElement !== own.current) setText(value) }, [value])
   useEffect(() => {
     if (autoSelect && own.current) { own.current.focus(); own.current.select() }
   }, [autoSelect])
 
   const commit = () => {
+    const wasEdited = edited.current
+    edited.current = false
     if (skip.current) { skip.current = false; return }
+    if (!wasEdited) { setText(value); return }
     const t = text.trim()
     if (!t) { setText(value); toast("El nombre no puede quedar vacío"); return }
     if (t !== value) onSave(t)
@@ -86,7 +91,7 @@ export function InlineTitle({ value, label, onSave, disabled, autoSelect, small,
   return (
     <input ref={setRefs} className={`cu-inline-title${small ? " is-sm" : ""}`} aria-label={label} value={text} maxLength={maxLength}
       disabled={disabled} size={Math.max(4, text.length + 1)} spellCheck={false}
-      onChange={(e) => setText(e.target.value)} onBlur={commit}
+      onChange={(e) => { edited.current = true; setText(e.target.value) }} onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur() }
         else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); skip.current = true; setText(value); e.currentTarget.blur() }
