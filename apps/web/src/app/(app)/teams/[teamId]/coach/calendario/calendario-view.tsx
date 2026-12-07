@@ -4,30 +4,28 @@
 // asignar desde las celdas vacías, cajón de detalle y mover por arrastre. Estado compartible en la URL.
 // Datos: `sessions.teamRange` (una consulta por semana, la vecina se precarga); mover y eliminar son optimistas.
 
-import { Button, Card, Reveal, Skeleton, StatusMark } from "@/components/coach-ui"
+import { Button, Card, Reveal, Skeleton } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
 import { addDays } from "@/lib/week"
-import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, CopyIcon, EyeIcon, MoveRightIcon, PlusIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AssignDrawer, type AssignTarget } from "./assign-drawer"
 import { AthletePicker } from "./athlete-picker"
 import {
-  calQuery, canMove, cellSessions, DAY_LETTERS, DISCIPLINE_NAME, dayColumns, dayTitle, localToday, parseCalState, rowSize, sessionLabel, STATUS_TEXT, timeText, visibleAthletes, weekDays, weekLabel,
+  calQuery, canMove, cellSessions, DAY_LETTERS, DISCIPLINE_NAME, dayTitle, localToday, parseCalState, rowSize, sessionLabel, STATUS_TEXT, visibleAthletes, weekDays, weekLabel,
   type CalAthlete, type CalData, type CalSession, type CalState,
 } from "./logic"
 import { ActionDialog, type Dlg } from "./action-dialog"
 import { say } from "./say"
 import { SessionDrawer } from "./session-drawer"
 import { athleteCalendarHref } from "./zoom-logic"
-import { markOf } from "./session-bits"
 import { useCalendarActions } from "./use-actions"
 import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
 import "./calendario.css"
 
-const MAX_CHIPS = 3
 
 export function CalendarioView({ teamId }: { teamId: string }) {
   const router = useRouter()
@@ -67,15 +65,6 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const haloItems = useMemo(() => (data && !q.isPlaceholderData ? data.sessions.map((s) => ({ id: s.id, date: s.date, sig: haloSig(s) })) : undefined), [data, q.isPlaceholderData])
   useChangeHalo(`${teamId}|${state.from}`, haloItems, say)
 
-  // Esc contrae el día enfocado (si no hay cajón ni diálogo, que cierran con su propio Esc)
-  const modalOpen = detail !== null || assign !== null || dlg !== null
-  useEffect(() => {
-    if (!state.day || modalOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") go({ day: null }) }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [state.day, modalOpen, go])
-
   const athletes: CalAthlete[] = data?.athletes ?? []
   const shown = visibleAthletes(athletes, state.athleteIds)
   const size = rowSize(shown.length)
@@ -108,7 +97,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
         <Button variant="secondary" className="cu-btn-icon" aria-label="Semana siguiente" onMouseEnter={() => prefetch(1)} onFocus={() => prefetch(1)} onClick={() => go({ from: addDays(state.from, 7) })}><ChevronRightIcon aria-hidden /></Button>
       </div>
       <Button variant="ghost" disabled={state.from === parseCalState(() => null, today).from} onClick={() => go({ from: parseCalState(() => null, today).from })}>Hoy</Button>
-      <AthletePicker athletes={athletes} selected={state.athleteIds} onChange={(ids) => go({ athleteIds: ids, day: state.day }, "replace")} />
+      <AthletePicker athletes={athletes} selected={state.athleteIds} onChange={(ids) => go({ athleteIds: ids }, "replace")} />
       <Button variant="ghost" href={`/teams/${teamId}/rutinas`} className="cal-bar-end"><HistoryIcon aria-hidden />Historial</Button>
     </div>
   )
@@ -130,17 +119,15 @@ export function CalendarioView({ teamId }: { teamId: string }) {
       {data && athletes.length > 0 && (
         <div className="cal-wrap" aria-busy={q.isPlaceholderData}>
           <div className="cal-scroll">
-            <div className="cal-grid" role="grid" aria-label="Calendario del equipo" aria-rowcount={shown.length + 1} data-size={size} data-focus={state.day ? "true" : "false"} data-fetching={q.isPlaceholderData}
-              style={{ "--cal-cols": dayColumns(days, state.day) } as React.CSSProperties}>
+            <div className="cal-grid" role="grid" aria-label="Calendario del equipo" aria-rowcount={shown.length + 1} data-size={size} data-fetching={q.isPlaceholderData}>
               <div className="cal-row cal-head" role="row">
                 <div className="cal-ath cal-corner" role="columnheader">Atleta</div>
                 {days.map((d, i) => {
-                  const focused = state.day === d
                   return (
-                    <div key={d} role="columnheader" className="cal-dayh" data-today={d === today} data-focused={focused} aria-label={dayTitle(d)}>
-                      <button type="button" className="cal-dayh-btn" aria-pressed={focused} aria-label={`${focused ? "Contraer" : "Enfocar"} ${dayTitle(d)}`} onClick={() => go({ day: focused ? null : d })}>
+                    <div key={d} role="columnheader" className="cal-dayh" data-today={d === today} aria-label={dayTitle(d)}>
+                      <span className="cal-dayh-txt">
                         <span className="cal-dayh-l">{DAY_LETTERS[i]}</span><span className="cal-dayh-n cu-num">{Number(d.slice(8, 10))}</span>
-                      </button>
+                      </span>
                       <button type="button" className="cal-icon-btn cal-dayh-add" aria-label={`Asignar a varios el ${dayTitle(d)}`} title="Asignar a varios" onClick={() => setAssign({ date: d, athleteIds: shown.length === 1 ? [shown[0]!.athleteId] : [], multi: true })}><UsersIcon aria-hidden /></button>
                     </div>
                   )
@@ -161,24 +148,16 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                     </div>
                     {days.map((d) => {
                       const list = cellSessions(data.sessions, a.athleteId, d)
-                      const focused = state.day === d
                       const key = `${a.athleteId}|${d}`
                       const droppable = drag !== null && drag.athleteId === a.athleteId && drag.date !== d
                       return (
-                        <div key={d} role="gridcell" className="cal-cell" data-today={d === today} data-focused={focused} data-empty={list.length === 0} data-over={droppable && over === key}
+                        <div key={d} role="gridcell" className="cal-cell" data-today={d === today} data-empty={list.length === 0} data-over={droppable && over === key}
                           onDragOver={droppable ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== key) setOver(key) } : undefined}
                           onDragLeave={() => { if (over === key) setOver(null) }}
                           onDrop={droppable ? (e) => { e.preventDefault(); onDrop(a.athleteId, d) } : undefined}>
-                          {(focused ? list : list.slice(0, MAX_CHIPS - (list.length > MAX_CHIPS ? 1 : 0))).map((s) => focused
-                            ? <DayCard key={`${s.id}-${s.athleteId}`} s={s} onView={() => setDetail(s)} onMove={() => setDlg({ kind: "move", session: s })} onDuplicate={() => setDlg({ kind: "duplicate", session: s })} onDelete={() => setDlg({ kind: "delete", session: s })} onDrag={setDrag} dragging={drag?.id === s.id} />
-                            : <Strip key={`${s.id}-${s.athleteId}`} s={s} name={a.name} size={size} onOpen={() => setDetail(s)} onDrag={setDrag} dragging={drag?.id === s.id} />)}
-                          {!focused && list.length > MAX_CHIPS && (
-                            <button type="button" className="cal-more" aria-label={`Ver las ${list.length} sesiones de ${a.name} el ${dayTitle(d)}`} onClick={() => go({ day: d })}>+{list.length - (MAX_CHIPS - 1)}</button>
-                          )}
+                          {list.map((s) => <Strip key={`${s.id}-${s.athleteId}`} s={s} name={a.name} size={size} onOpen={() => setDetail(s)} onDrag={setDrag} dragging={drag?.id === s.id} />)}
                           {list.length === 0 ? (
                             <button type="button" className="cal-add" aria-label={`Asignar a ${a.name} el ${dayTitle(d)}`} onClick={() => setAssign({ date: d, athleteIds: [a.athleteId], multi: false })}><PlusIcon aria-hidden /></button>
-                          ) : focused ? (
-                            <button type="button" className="cal-add-line" onClick={() => setAssign({ date: d, athleteIds: [a.athleteId], multi: false })}><PlusIcon aria-hidden />Añadir</button>
                           ) : null}
                         </div>
                       )
@@ -237,24 +216,6 @@ function Strip({ s, name, size, onOpen, onDrag, dragging }: { s: CalSession; nam
 
 function StatusGlyph({ status }: { status: CalSession["status"] }) {
   return status === "completed" ? <CheckIcon className="cal-glyph" aria-hidden /> : status === "missed" ? <XIcon className="cal-glyph" aria-hidden /> : null
-}
-
-function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }: { s: CalSession; onView: () => void; onMove: () => void; onDuplicate: () => void; onDelete: () => void; onDrag: (s: CalSession | null) => void; dragging: boolean }) {
-  const movable = canMove(s)
-  return (
-    <article data-sid={s.id} className={`cal-card cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-dragging={dragging} draggable={movable}
-      onDragStart={movable ? (e) => { e.dataTransfer.setData("text/plain", s.id); e.dataTransfer.effectAllowed = "move"; onDrag(s) } : undefined} onDragEnd={() => onDrag(null)}>
-      <h3 className="cal-card-title cal-clip">{s.routineName ?? DISCIPLINE_NAME[s.discipline]}</h3>
-      <p className="cal-card-meta">{[DISCIPLINE_NAME[s.discipline], timeText(s.scheduledTime)].filter(Boolean).join(" · ")}</p>
-      <p className="cal-card-status"><StatusMark status={markOf(s.status)} size={14} />{STATUS_TEXT[s.status]}</p>
-      <div className="cal-card-actions">
-        <button type="button" className="cal-act" onClick={onView}><EyeIcon aria-hidden />Ver</button>
-        <button type="button" className="cal-act" disabled={!movable} title={movable ? undefined : "Solo se mueven las pendientes"} onClick={onMove}><MoveRightIcon aria-hidden />Mover</button>
-        <button type="button" className="cal-act" disabled={!s.routineId} onClick={onDuplicate}><CopyIcon aria-hidden />Duplicar</button>
-        <button type="button" className="cal-act cal-act-danger" disabled={s.status === "completed"} title={s.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={onDelete}><Trash2Icon aria-hidden />Eliminar</button>
-      </div>
-    </article>
-  )
 }
 
 function Legend({ sessions }: { sessions: CalSession[] }) {

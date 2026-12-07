@@ -102,7 +102,7 @@
 .coach-ui .ci-matrix .cu-table { min-width: 960px; }
 .coach-ui .ci-matrix .ci-sticky { position: sticky; left: 0; z-index: 2; background: var(--cu-card); min-width: 220px; text-align: left; border-right: 1px solid var(--cu-line-hair); }
 .coach-ui .ci-matrix tbody th.ci-sticky { top: auto; padding: 10px 14px; border-bottom: 1px solid var(--cu-line-hair); font-weight: 400; }
-.coach-ui .ci-matrix thead th.ci-sticky { z-index: 3; }
+.coach-ui .ci-matrix thead th.ci-sticky { z-index: 5; }
 .coach-ui .ci-matrix td.ci-cell { padding: 8px 6px; vertical-align: top; min-width: 112px; }
 .coach-ui .ci-today-col { background: var(--cu-tint); }
 .coach-ui .ci-cell-empty { background: var(--cu-soft); }

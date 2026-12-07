@@ -43,18 +43,16 @@ export function localToday(now: Date = new Date()): string {
 
 // ---------- URL ----------
 
-export type CalState = { from: string; athleteIds: string[]; day: string | null }
+export type CalState = { from: string; athleteIds: string[] }
 
 export const weekDays = (from: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(from, i))
 
-/** Lee `?semana=&atletas=&dia=`; valores inválidos se ignoran (semana = la de hoy, sin filtro, sin día). */
+/** Lee `?semana=&atletas=`; valores inválidos se ignoran (semana = la de hoy, sin filtro). */
 export function parseCalState(get: (key: string) => string | null, today: string): CalState {
   const raw = get("semana")
   const from = isDate(raw) ? mondayOf(raw) : mondayOf(today)
   const athleteIds = [...new Set((get("atletas") ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 200)
-  const dia = get("dia")
-  const day = isDate(dia) && weekDays(from).includes(dia) ? dia : null
-  return { from, athleteIds, day }
+  return { from, athleteIds }
 }
 
 /** Query string sin los valores por defecto ("" si todo es por defecto). */
@@ -62,7 +60,6 @@ export function calQuery(s: CalState, today: string): string {
   const q = new URLSearchParams()
   if (s.from !== mondayOf(today)) q.set("semana", s.from)
   if (s.athleteIds.length) q.set("atletas", s.athleteIds.join(","))
-  if (s.day) q.set("dia", s.day)
   const out = q.toString().replace(/%2C/g, ",")
   return out ? `?${out}` : ""
 }
@@ -89,11 +86,6 @@ export type RowSize = "xl" | "lg" | "md" | "sm"
 /** Cuantos menos atletas se ven, más alta y rica la fila. */
 export function rowSize(visibleAthletes: number): RowSize {
   return visibleAthletes <= 2 ? "xl" : visibleAthletes <= 5 ? "lg" : visibleAthletes <= 12 ? "md" : "sm"
-}
-
-/** Columnas del grid (solo las 7 de los días): con un día enfocado ese crece y los demás se compactan. */
-export function dayColumns(days: string[], focus: string | null): string {
-  return days.map((d) => (focus === null ? "minmax(0, 1fr)" : d === focus ? "minmax(0, 4.6fr)" : "minmax(0, 0.55fr)")).join(" ")
 }
 
 export const DISCIPLINE_NAME: Record<CalDiscipline, string> = { strength: "Fuerza", swim: "Natación", bike: "Ciclismo", run: "Carrera" }
