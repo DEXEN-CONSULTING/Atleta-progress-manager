@@ -6,6 +6,7 @@
 import { z } from "zod"
 import { enduranceContentInputSchema, ROUTINE_DISCIPLINES } from "./endurance-content-input"
 import { routineContentInputSchema } from "./routine-content-input"
+import { templateAttributesInputSchema } from "./template-attributes"
 
 // ─── Límites v1 ────────────────────────────────────────────────────────────────
 
@@ -165,11 +166,14 @@ export const planTemplateCreateFields = {
   kind: planKindSchema.optional(),
   phase: planPhaseSchema.optional(),
   level: planLevel.optional(),
+  /** Deporte, distancia, nivel por disciplina y contenido (D58). Exige el flag `endurance`. */
+  attributes: templateAttributesInputSchema.optional(),
 }
 export const planTemplateUpdateFields = {
   kind: planKindSchema.optional(),
   phase: planPhaseSchema.nullable().optional(),
   level: planLevel.nullable().optional(),
+  attributes: templateAttributesInputSchema.optional(),
 }
 
 type PlanCreateFields = z.infer<z.ZodObject<typeof planCreateShape>> & { kind?: "meso" | "week" }
@@ -239,14 +243,14 @@ export const planUpdateShapeWith = <T extends z.ZodTypeAny>(inlineRoutine: T) =>
 })
 export const planUpdateShape = planUpdateShapeWith(planInlineRoutineInputSchema)
 
-type PlanUpdateFields = z.infer<z.ZodObject<typeof planUpdateShape>> & { kind?: "meso" | "week"; phase?: string | null; level?: string | null }
+type PlanUpdateFields = z.infer<z.ZodObject<typeof planUpdateShape>> & { kind?: "meso" | "week"; phase?: string | null; level?: string | null; attributes?: unknown }
 
 export function checkPlanUpdate(v: PlanUpdateFields, ctx: z.RefinementCtx) {
   if (v.replaceWorkouts && (v.addWorkouts || v.removeWorkoutIds)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["replaceWorkouts"], message: "replaceWorkouts no se combina con addWorkouts ni removeWorkoutIds" })
   }
   if (v.kind === "week" && v.weeks !== undefined && v.weeks > 1) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["weeks"], message: WEEK_KIND_MESSAGE })
-  const changes = (["name", "description", "goal", "weeks", "status", "kind", "phase", "level", "weekMeta", "addWorkouts", "removeWorkoutIds", "replaceWorkouts"] as const)
+  const changes = (["name", "description", "goal", "weeks", "status", "kind", "phase", "level", "attributes", "weekMeta", "addWorkouts", "removeWorkoutIds", "replaceWorkouts"] as const)
     .filter((k) => v[k] !== undefined)
   if (changes.length === 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "No hay cambios: indica al menos un campo a modificar" })
   checkKeysAndWeekMeta(

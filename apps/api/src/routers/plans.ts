@@ -20,6 +20,7 @@ import {
   updatePlan,
 } from "../services/training-plans"
 import { planUsage } from "../services/template-usage"
+import { templateAttributeFilterShape } from "../services/template-attributes"
 import { featureProcedure, router } from "../trpc"
 
 // Planes de entrenamiento multi-semana (flag `training_plans`, que requiere
@@ -39,6 +40,8 @@ export const plansRouter = router({
       level: z.string().trim().min(1).max(60).optional(),
       phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
       published: z.boolean().optional(),
+      // Atributos de plantilla (D58, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+      ...templateAttributeFilterShape,
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input)),
 
@@ -52,6 +55,8 @@ export const plansRouter = router({
       level: z.string().trim().min(1).max(60).optional(),
       phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
       published: z.boolean().optional(),
+      // Atributos de plantilla (D58, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+      ...templateAttributeFilterShape,
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input, { templateMeta: true })),
 

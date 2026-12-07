@@ -5,7 +5,7 @@
 // con normalizeEnduranceContent, y los números (topes, rangos, ritmos por defecto) se importan de sus constantes.
 // En los textos, `¤` representa una comilla invertida (para no escapar cada una en un template literal).
 
-import { DEFAULT_BIKE_PACE_SECONDS_PER_KM, DEFAULT_RUN_PACE_SECONDS_PER_KM, DEFAULT_SWIM_PACE_SECONDS_PER_100M, estimate, formatClock, render } from "@atleta/endurance"
+import { DEFAULT_BIKE_PACE_SECONDS_PER_KM, DEFAULT_RUN_PACE_SECONDS_PER_KM, DEFAULT_SWIM_PACE_SECONDS_PER_100M, estimate, formatClock, render, TEMPLATE_CONTENT_TAGS, TEMPLATE_DISTANCES, TEMPLATE_LEVELS, TEMPLATE_SPORTS } from "@atleta/endurance"
 import {
   CADENCE_RPM_RANGE,
   ENDURANCE_ENVIRONMENTS,
@@ -261,6 +261,9 @@ ${json({ routineId: "<uuid>", expectedUpdatedAt: "<updatedAt de get_routine>", o
 1. ¤whoami¤ (límites, hoy) y, si es para un atleta, ¤get_athlete_zones¤.
 2. Arma la sesión, revisa ¤lines¤ y ¤estimate¤ (¤get_routine¤ o ¤estimate_plan¤) y comprueba que duración, distancia y zonas coinciden con lo que pidió el usuario.
 3. Resume al usuario y **confirma antes de guardar, asignar o programar**.
+
+## 10. Clasificar con atributos
+Rutinas y planes se clasifican con ¤attributes¤ (en ¤create_routine¤ / ¤update_routine¤ / ¤create_plan¤ / ¤update_plan¤) y se filtran con ¤attributeFilters¤ (¤list_routines¤ / ¤list_plans¤); no codifiques la clasificación en el nombre. ¤sport¤ (${TEMPLATE_SPORTS.join(", ")}), ¤distance¤ (${TEMPLATE_DISTANCES.map((d) => d.value).join(", ")}), ¤levels¤ ¤{ swim?, bike?, run? }¤ (${TEMPLATE_LEVELS.join(", ")}, de menor a mayor) y ¤content¤ (${TEMPLATE_CONTENT_TAGS.join(", ")}). Todos son opcionales: si el coach no indica un valor, no lo infieras. El significado de los niveles y de CA/DT está pendiente de confirmar con el cliente: usa el código tal cual.
 `)
 }
 

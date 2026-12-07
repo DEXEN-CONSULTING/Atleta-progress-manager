@@ -7,7 +7,7 @@ import { loadMetric, type AthleteHistory, type LoadMetric } from "../atletas/[at
 export type PhaseKind = "transition" | "base" | "build" | "specific" | "competition"
 export type Priority = "A" | "B" | "C"
 export type SeasonStatus = "draft" | "active" | "archived"
-export type EventModality = "triathlon" | "duathlon" | "aquathlon" | "swim" | "bike" | "run" | "other"
+export type EventModality = "triathlon" | "duathlon" | "aquathlon" | "swim" | "bike" | "run" | "other" | "hyrox"
 export type TestKind = "ftp" | "threshold_pace" | "css" | "hr_max" | "other"
 
 export type SeasonSummary = { id: string; teamId: string; athleteId: string; name: string; startDate: string; endDate: string; status: SeasonStatus }
@@ -58,7 +58,7 @@ export function phaseInkIsLight(kind: PhaseKind): boolean {
 }
 export const PRIORITY_LABEL: Record<Priority, string> = { A: "Objetivo", B: "Importante", C: "Preparación" }
 export const MODALITY_LABEL: Record<EventModality, string> = {
-  triathlon: "Triatlón", duathlon: "Duatlón", aquathlon: "Acuatlón", swim: "Natación", bike: "Ciclismo", run: "Carrera", other: "Otro",
+  triathlon: "Triatlón", duathlon: "Duatlón", aquathlon: "Acuatlón", swim: "Natación", bike: "Ciclismo", run: "Carrera", other: "Otro", hyrox: "Hyrox",
 }
 export const TEST_KIND_LABEL: Record<TestKind, string> = {
   ftp: "FTP", threshold_pace: "Ritmo de umbral", css: "CSS", hr_max: "FC máxima", other: "Test",

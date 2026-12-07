@@ -44,6 +44,7 @@ import { normalizeEnduranceContent } from "./endurance-content-input"
 import { normalizeRoutineContent } from "./routine-content-input"
 import { cloneRoutineContent, flattenContent } from "./routine-content"
 import { notifyWorkoutAssigned } from "./push"
+import { assertTemplateAttributesAccess, attributeConditions, attributesToColumns, hasAttributeChanges, hasAttributeFilters, toAttributes, type TemplateAttributeFilters } from "./template-attributes"
 import { assertAssignableAthletes, createAssignedSessions, type Tx } from "./session-assign"
 import {
   MAX_PLAN_WORKOUTS,
@@ -185,7 +186,7 @@ export type ListPlansFilters = {
   phase?: "transition" | "base" | "build" | "specific" | "competition"
   /** true = solo publicadas al equipo; false = solo no publicadas */
   published?: boolean
-}
+} & TemplateAttributeFilters
 
 export async function listPlans(
   actor: PlanActor,
@@ -193,7 +194,9 @@ export async function listPlans(
   opts: { templateMeta?: boolean } = {},
 ) {
   await assertMember(actor.id, input.teamId)
-  const conditions = [eq(trainingPlan.teamId, input.teamId)]
+  if (hasAttributeFilters(input)) assertTemplateAttributesAccess(actor)
+  const canSeeAttributes = hasFeature(actor, "endurance")
+  const conditions = [eq(trainingPlan.teamId, input.teamId), ...attributeConditions(trainingPlan, input)]
   if (!input.includeArchived) conditions.push(ne(trainingPlan.status, "archived"))
   if (input.kind) conditions.push(eq(trainingPlan.kind, input.kind))
   if (input.visibility) conditions.push(eq(trainingPlan.visibility, input.visibility))
@@ -257,6 +260,8 @@ export async function listPlans(
         publishedAt: plan.publishedAt?.toISOString() ?? null,
         disciplines: (disciplinesByPlan.get(plan.id) ?? []).sort(),
       }),
+      // Atributos de plantilla (D58): solo con el flag `endurance`; sin él la salida no cambia
+      ...(canSeeAttributes && { attributes: toAttributes(plan) }),
     })),
   }
 }
@@ -356,6 +361,7 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
     level: plan.level,
     visibility: plan.visibility,
     publishedAt: plan.publishedAt?.toISOString() ?? null,
+    ...(canSeeEndurance && { attributes: toAttributes(plan) }),
     createdAt: plan.createdAt.toISOString(),
     updatedAt: plan.updatedAt.toISOString(),
     schedule,
@@ -421,6 +427,7 @@ async function assignmentsOf(planId: string) {
 
 export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
   await assertCoach(actor.id, input.teamId)
+  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(actor)
   const prepared = await prepareInlineRoutines(actor, input.teamId, input.routines)
   await loadUsableRoutines(db, actor, input.teamId, input.workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))
 
@@ -438,6 +445,7 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
         ...(input.kind !== undefined && { kind: input.kind }),
         ...(input.phase !== undefined && { phase: input.phase }),
         ...(input.level !== undefined && { level: input.level }),
+        ...(input.attributes && attributesToColumns(input.attributes)),
         createdAt: now,
         updatedAt: now,
       })
@@ -462,6 +470,7 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
 export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
   const current = await loadPlan(input.planId)
   await assertCoach(actor.id, current.teamId)
+  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(actor)
   const teamId = current.teamId
   const prepared = await prepareInlineRoutines(actor, teamId, input.routines)
   const incoming = [...(input.addWorkouts ?? []), ...(input.replaceWorkouts ?? [])]
@@ -543,6 +552,7 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
         ...(input.kind !== undefined && { kind: input.kind }),
         ...(input.phase !== undefined && { phase: input.phase }),
         ...(input.level !== undefined && { level: input.level }),
+        ...(input.attributes && attributesToColumns(input.attributes)),
         weeksCount: weeks,
         updatedAt,
       })
@@ -574,7 +584,7 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
         const name = `${r.name} (copia)`
         const [copy] = await tx
           .insert(routine)
-          .values({ name, teamId: r.teamId, createdBy: actor.id, category: r.category, kind: r.kind, discipline: r.discipline, content: cloneRoutineContent(r.content), createdAt: now, updatedAt: now })
+          .values({ name, teamId: r.teamId, createdBy: actor.id, category: r.category, kind: r.kind, discipline: r.discipline, content: cloneRoutineContent(r.content), sport: r.sport, distance: r.distance, levelSwim: r.levelSwim, levelBike: r.levelBike, levelRun: r.levelRun, contentTags: r.contentTags, createdAt: now, updatedAt: now })
           .returning({ id: routine.id })
         routineMap.set(r.id, copy!.id)
         createdRoutines.push({ sourceRoutineId: r.id, routineId: copy!.id, name })
@@ -595,6 +605,8 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
         kind: source.kind,
         phase: source.phase,
         level: source.level,
+        // Los atributos de plantilla también se copian
+        sport: source.sport, distance: source.distance, levelSwim: source.levelSwim, levelBike: source.levelBike, levelRun: source.levelRun, contentTags: source.contentTags,
         status: "draft",
         createdAt: now,
         updatedAt: now,

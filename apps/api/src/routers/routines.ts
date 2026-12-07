@@ -22,6 +22,7 @@ import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../mcp/errors"
 import { createRateLimiter } from "../lib/rate-limit"
 import { protectedProcedure, router } from "../trpc"
 import { routineUsage } from "../services/template-usage"
+import { assertTemplateAttributesAccess, attributeConditions, attributesToColumns, hasAttributeChanges, hasAttributeFilters, templateAttributeFilterShape, templateAttributesInputSchema } from "../services/template-attributes"
 import { assertCoach, assertMember } from "./teams"
 
 // Límite por usuario para los ajustes (tweaks) con IA (en memoria, por proceso)
@@ -42,11 +43,14 @@ const listInput = z.object({
   visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
   // true = solo publicadas; false = solo no publicadas
   published: z.boolean().optional(),
+  // Atributos de plantilla (D58, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+  ...templateAttributeFilterShape,
 })
 
 /** Condiciones de `list`/`page`; null = el resultado es vacío por falta de flags. */
 function listConditions(user: Parameters<typeof hasFeature>[0], input: z.infer<typeof listInput>) {
-  const conditions = [eq(routine.teamId, input.teamId)]
+  if (hasAttributeFilters(input)) assertTemplateAttributesAccess(user)
+  const conditions = [eq(routine.teamId, input.teamId), ...attributeConditions(routine, input)]
   if (input.visibility) conditions.push(eq(routine.visibility, input.visibility))
   if (input.published !== undefined) {
     conditions.push(input.published ? isNotNull(routine.publishedAt) : isNull(routine.publishedAt))
@@ -165,9 +169,12 @@ export const routinesRouter = router({
       discipline: z.enum(disciplineEnum.enumValues).default("strength"),
       // Opcional (herramientas MCP): la rutina nace con contenido en vez de vacía. v1 (fuerza) o v2 (resistencia)
       content:  routineAnyContentSchema.optional(),
+      // Atributos de plantilla (D58): deporte, distancia, nivel por disciplina y contenido. Exige el flag `endurance`
+      attributes: templateAttributesInputSchema.optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
+      if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(ctx.session.user)
       if (input.category === "evaluation") assertFeature(ctx.session.user, "evaluation")
       if (input.discipline !== "strength") {
         assertFeature(ctx.session.user, "endurance")
@@ -192,6 +199,7 @@ export const routinesRouter = router({
           discipline: input.discipline,
           // La columna se tipa v1 (D18): el contenido v2 se guarda aquí tal cual y se proyecta al salir
           content: content as RoutineContent,
+          ...(input.attributes && attributesToColumns(input.attributes)),
         })
         .returning()
       return toRoutineOutput(r!)
@@ -215,6 +223,7 @@ export const routinesRouter = router({
           kind: r.kind,
           discipline: r.discipline,
           content: cloneRoutineContent(r.content),
+          sport: r.sport, distance: r.distance, levelSwim: r.levelSwim, levelBike: r.levelBike, levelRun: r.levelRun, contentTags: r.contentTags,
         })
         .returning()
       return toRoutineOutput(copy!)
@@ -312,6 +321,7 @@ export const routinesRouter = router({
       content: routineAnyContentSchema,
       name:    z.string().min(1).optional(),
       kind:    routineKindSchema.optional(),
+      attributes: templateAttributesInputSchema.optional(),
       expectedUpdatedAt: expectedUpdatedAtSchema,
     }))
     .mutation(async ({ ctx, input }) => {
@@ -319,6 +329,7 @@ export const routinesRouter = router({
         const { routine: r, assertVersion } = await lockRoutine(tx, input.id, input.expectedUpdatedAt)
         await assertCoach(ctx.session.user.id, r.teamId)
         assertRoutineFeature(ctx.session.user, r)
+        if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(ctx.session.user)
         assertVersion()
         assertDisciplineMatchesContent(r.discipline, input.content)
         if (!isEnduranceContent(input.content)) {
@@ -331,6 +342,7 @@ export const routinesRouter = router({
             content: input.content as RoutineContent,
             ...(input.name !== undefined && { name: input.name }),
             ...(input.kind !== undefined && { kind: resolveRoutineKind(r.category, input.kind, r.kind) }),
+            ...(input.attributes && attributesToColumns(input.attributes)),
             updatedAt: new Date(),
           })
           .where(eq(routine.id, input.id))
@@ -400,19 +412,23 @@ export const routinesRouter = router({
       name: z.string().min(1).optional(),
       // Cambiar el tipo (solo entrenamientos); sin name ni kind no hay nada que cambiar
       kind: routineKindSchema.optional(),
+      // Atributos de plantilla (D58); exige el flag `endurance`
+      attributes: templateAttributesInputSchema.optional(),
       expectedUpdatedAt: expectedUpdatedAtSchema,
-    }).refine((i) => i.name !== undefined || i.kind !== undefined, "Indica name o kind"))
+    }).refine((i) => i.name !== undefined || i.kind !== undefined || i.attributes !== undefined, "Indica name, kind o attributes"))
     .mutation(async ({ ctx, input }) => {
       return db.transaction(async (tx) => {
         const { routine: r, assertVersion } = await lockRoutine(tx, input.id, input.expectedUpdatedAt)
         await assertCoach(ctx.session.user.id, r.teamId)
         assertRoutineFeature(ctx.session.user, r)
+        if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(ctx.session.user)
         assertVersion()
         const [updated] = await tx
           .update(routine)
           .set({
             ...(input.name !== undefined && { name: input.name }),
             ...(input.kind !== undefined && { kind: resolveRoutineKind(r.category, input.kind, r.kind) }),
+            ...(input.attributes && attributesToColumns(input.attributes)),
             updatedAt: new Date(),
           })
           .where(eq(routine.id, input.id))

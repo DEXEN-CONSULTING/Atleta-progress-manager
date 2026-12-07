@@ -10,6 +10,7 @@ import {
   templateBaseSchema,
   updateTemplate,
 } from "../services/season-templates"
+import { assertTemplateAttributesAccess, hasAttributeChanges, hasAttributeFilters, templateAttributeFilterSchema, templateAttributesInputSchema } from "../services/template-attributes"
 import { MAX_NAME_CHARS, MAX_NOTES_CHARS } from "../services/season-rules"
 import { todayUtc } from "../services/session-assign"
 import { featureProcedure, router } from "../trpc"
@@ -20,9 +21,14 @@ const teamScope = z.object({ teamId: z.string().uuid() })
 const templateScope = teamScope.extend({ templateId: z.string().uuid() })
 
 export const seasonTemplatesRouter = router({
+  // Filtros de atributos (D58, flag `endurance`): varios valores = cualquiera; entre filtros = todos
   list: featureProcedure("seasons")
-    .input(teamScope)
-    .query(({ ctx, input }) => listTemplates(ctx.session.user.id, input.teamId)),
+    .input(teamScope.merge(templateAttributeFilterSchema))
+    .query(({ ctx, input }) => {
+      const { teamId, ...filters } = input
+      if (hasAttributeFilters(filters)) assertTemplateAttributesAccess(ctx.session.user)
+      return listTemplates(ctx.session.user.id, teamId, filters)
+    }),
 
   get: featureProcedure("seasons")
     .input(templateScope)
@@ -30,7 +36,10 @@ export const seasonTemplatesRouter = router({
 
   createFromSeason: featureProcedure("seasons")
     .input(teamScope.extend({ seasonId: z.string().uuid() }).extend(templateBaseSchema.shape))
-    .mutation(({ ctx, input }) => createTemplateFromSeason(ctx.session.user.id, input)),
+    .mutation(({ ctx, input }) => {
+      if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(ctx.session.user)
+      return createTemplateFromSeason(ctx.session.user.id, input)
+    }),
 
   update: featureProcedure("seasons")
     .input(
@@ -38,9 +47,13 @@ export const seasonTemplatesRouter = router({
         name: z.string().trim().min(1).max(MAX_NAME_CHARS).optional(),
         description: z.string().trim().max(MAX_NOTES_CHARS).nullish(),
         level: z.string().trim().min(1).max(60).nullish(),
+        attributes: templateAttributesInputSchema.optional(),
       }),
     )
-    .mutation(({ ctx, input }) => updateTemplate(ctx.session.user.id, input)),
+    .mutation(({ ctx, input }) => {
+      if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(ctx.session.user)
+      return updateTemplate(ctx.session.user.id, input)
+    }),
 
   delete: featureProcedure("seasons")
     .input(templateScope)

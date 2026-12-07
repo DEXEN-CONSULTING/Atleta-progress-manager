@@ -36,3 +36,4 @@ export {
   type ZoneReference,
   type ZoneTemplateDiscipline,
 } from "./zones"
+export * from "./template-attributes"
