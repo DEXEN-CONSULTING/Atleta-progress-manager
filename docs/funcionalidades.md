@@ -2,7 +2,7 @@
 
 Registro de lo que tiene el producto y en qué estado está, para no perder el rastro. Cubre la web y menciona la app móvil.
 
-> **Última revisión:** 2026-12-06.
+> **Última revisión:** 2026-12-07.
 > **Cómo mantenerlo:** cuando una función cambie de estado, muévela de sección y actualiza la fecha. Las limitadas por usuario viven en `apps/api/src/lib/features.ts` (ver [feature-flags.md](feature-flags.md)); los nombres visibles, en [terminologia-ui.md](terminologia-ui.md).
 
 ## Estados
@@ -83,6 +83,7 @@ Un solo portal para los coaches con `coach_dashboard` (el diseño viejo sale; la
 | Calendario (`/coach/calendario`, 2026-12-06) | Atletas × 7 días en tiras de color por disciplina (estado sutil: hecha, pendiente, no hecha, saltada), sin nombres ni botones. Foco por atletas (selector con búsqueda; con pocos las filas crecen) y por día (clic en el encabezado o Esc para contraer; se expande animado) con tarjetas: rutina, disciplina, hora, estado y Ver / Mover / Duplicar / Eliminar (con confirmación). Celda vacía con "+" para asignar desde un cajón (rutinas del equipo paginadas, búsqueda, filtro de disciplina, hora opcional) y "Asignar a varios" desde el encabezado del día. Cajón de detalle con contenido, resultados y enlace a la rutina. Mover también arrastrando (HTML5, solo escritorio y solo dentro de la fila del atleta). Estado en la URL (`?semana=&atletas=&dia=`), semana vecina precargada, mover y eliminar optimistas con reversión. Funciona en equipos clásicos y multideporte (`sessions.teamRange`, `sessions.reschedule`). Limitaciones: una sesión compartida por varios atletas se mueve o elimina para todos; duplicar usa la rutina original (no la copia editada); sin arrastre táctil (móvil usa scroll horizontal y el botón Mover; el rediseño móvil y la vista de mes vienen después); sin probar en navegador. "Semana del equipo" sigue en Planificación (`?tab=semana`). | Por pulir | Por confirmar |
 | Miembros | Reconstruido en el diseño nuevo (`/equipo`). | Por pulir | Por confirmar |
 | Modo del equipo (Ajustes) | Clásico o multideporte por equipo (`team.sport_mode`, `teams.setSportMode`); multideporte solo para usuarios con el flag `endurance`. El menú del coach se adapta al modo. | Por pulir | Por confirmar |
+| Conectar IA (MCP) en Ajustes del equipo (2026-12-07) | Sección "Conectar IA (MCP)" en `/coach/ajustes` (diseño nuevo, solo con el flag `mcp`): URL del conector con copiar, apps conectadas (desconectar) y tokens personales (crear, copiar una vez, revocar). Reutiliza `mcp.*`; las instrucciones por cliente siguen en `/settings/conectar-ia`. Verificada solo con typecheck. | Por pulir | Por confirmar |
 | Un 429 ya no cierra la sesión | El middleware solo redirige a login con 401/403 o sesión nula; `get-session` está exento del límite de tasa y tRPC reintenta con backoff ante 429/5xx. | Por pulir | Por confirmar |
 | Datos demo multideporte | `SEED_DEMO_MULTISPORT`: "Demo Club Triatlón" (15 atletas, 12 semanas de historial, temporada, zonas, modelo ECO) y un coach vacío; idempotente y nunca en producción ([deploy.md](deploy.md)). | Disponible (testing) | Por confirmar |
 
