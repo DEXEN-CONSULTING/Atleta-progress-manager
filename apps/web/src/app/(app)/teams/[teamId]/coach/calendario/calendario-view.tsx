@@ -18,14 +18,17 @@ import {
   calQuery, canMove, cellSessions, DAY_LETTERS, DISCIPLINE_NAME, dayColumns, dayTitle, localToday, parseCalState, rowSize, sessionLabel, STATUS_TEXT, timeText, visibleAthletes, weekDays, weekLabel,
   type CalAthlete, type CalData, type CalSession, type CalState,
 } from "./logic"
-import { Dialog } from "./modal"
+import { ActionDialog, type Dlg } from "./action-dialog"
 import { SessionDrawer } from "./session-drawer"
+import { withEquipo } from "./zoom-logic"
 import { markOf } from "./session-bits"
 import { useCalendarActions } from "./use-actions"
 import "./calendario.css"
 
-type Dlg = { kind: "move" | "duplicate" | "delete"; session: CalSession }
+<<<<<<< HEAD
 const MAX_CHIPS = 3
+=======
+>>>>>>> d22254673a1627d514185281e70ca6da28c6c3e6
 type Toast = { text: string; error: boolean }
 
 export function CalendarioView({ teamId }: { teamId: string }) {
@@ -52,7 +55,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const go = useCallback((patch: Partial<CalState>, mode: "push" | "replace" = "push") => {
     const next = { ...state, ...patch }
     if (patch.from && patch.day === undefined) next.day = null
-    router[mode](`${pathname}${calQuery(next, today)}`, { scroll: false })
+    router[mode](`${pathname}${withEquipo(calQuery(next, today))}`, { scroll: false })
   }, [state, router, pathname, today])
 
   const [detail, setDetail] = useState<CalSession | null>(null)
@@ -257,41 +260,6 @@ function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }:
         <button type="button" className="cal-act cal-act-danger" disabled={s.status === "completed"} title={s.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={onDelete}><Trash2Icon aria-hidden />Eliminar</button>
       </div>
     </article>
-  )
-}
-
-function ActionDialog({ dlg, athleteName, onClose, onConfirm }: { dlg: Dlg; athleteName: string; onClose: () => void; onConfirm: (date: string, time: string | null) => Promise<void> }) {
-  const s = dlg.session
-  const [date, setDate] = useState(dlg.kind === "duplicate" ? addDays(s.date, 7) : s.date)
-  const [time, setTime] = useState(s.scheduledTime ?? "")
-  const [busy, setBusy] = useState(false)
-  const name = s.routineName ?? DISCIPLINE_NAME[s.discipline]
-  const shared = s.athleteCount > 1
-  const submit = async () => { setBusy(true); await onConfirm(date, time || null) }
-  const titles = { move: "Mover sesión", duplicate: "Duplicar sesión", delete: "Eliminar sesión" } as const
-
-  return (
-    <Dialog title={titles[dlg.kind]} onClose={onClose}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          {dlg.kind === "delete"
-            ? <Button className="cal-danger-solid" disabled={busy} onClick={() => void submit()}>Eliminar</Button>
-            : <Button disabled={busy || !date || (dlg.kind === "move" && date === s.date && time === (s.scheduledTime ?? ""))} onClick={() => void submit()}>{dlg.kind === "move" ? "Mover" : "Duplicar"}</Button>}
-        </>
-      }>
-      <p><b>{name}</b> · {athleteName} · {dayTitle(s.date)}</p>
-      {dlg.kind === "delete" ? (
-        <p className="cal-muted">{shared ? `Esta sesión también está asignada a ${s.athleteCount - 1} ${s.athleteCount === 2 ? "atleta más" : "atletas más"}: se eliminará para todos. ` : ""}Esta acción no se puede deshacer.</p>
-      ) : (
-        <>
-          <label className="cal-field"><span className="cal-h3">{dlg.kind === "move" ? "Nueva fecha" : "Fecha de la copia"}</span><input data-autofocus type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="cal-field"><span className="cal-h3">Hora <span className="cal-muted">(opcional)</span></span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-          {dlg.kind === "move" && shared && <p className="cal-note">Se moverá también para los otros {s.athleteCount - 1} {s.athleteCount === 2 ? "atleta" : "atletas"} de la sesión.</p>}
-          {dlg.kind === "duplicate" && <p className="cal-muted">La copia usa la rutina original, con su contenido actual, solo para {athleteName}.</p>}
-        </>
-      )}
-    </Dialog>
   )
 }
 

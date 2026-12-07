@@ -1,8 +1,9 @@
 // Acceso a season, season_phase, team_event, season_event y athlete_test (T4.2). Las reglas puras viven en season-rules.ts.
 import { db } from "@atleta/db/client"
-import { athleteTest, season, seasonEvent, seasonPhase, teamEvent } from "@atleta/db/schema"
+import { athleteTest, season, seasonEvent, seasonPhase, teamEvent, trainingPlan, trainingPlanAssignment } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
+import { mesoEndDate } from "./athlete-range"
 import { conflictingA, sortPhases, validatePhases, type PhaseInput } from "./season-rules"
 
 type Season = typeof season.$inferSelect
@@ -186,4 +187,41 @@ export async function listTeamEvents(teamId: string, opts: { from?: string; to?:
     byId.set(r.event.id, entry)
   }
   return [...byId.values()].map((e) => ({ ...e.event, athleteCount: e.athletes.length, athletes: e.athletes }))
+}
+
+/**
+ * Temporadas del atleta (sin archivadas) que se traslapan con [from, to], con sus fases, competencias (prioridad A/B/C)
+ * y mesociclos (planes programados dentro de la temporada, con su fase). Tres consultas fijas, sin N+1.
+ */
+export async function listSeasonsOverlapping(teamId: string, athleteId: string, from: string, to: string) {
+  const seasons = await db
+    .select({ id: season.id, name: season.name, startDate: season.startDate, endDate: season.endDate, status: season.status })
+    .from(season)
+    .where(and(eq(season.teamId, teamId), eq(season.athleteId, athleteId), ne(season.status, "archived"), lte(season.startDate, to), gte(season.endDate, from)))
+    .orderBy(asc(season.startDate), asc(season.name))
+  if (seasons.length === 0) return []
+  const ids = seasons.map((s) => s.id)
+  const [phases, events, assignments] = await Promise.all([
+    db.select().from(seasonPhase).where(inArray(seasonPhase.seasonId, ids)).orderBy(asc(seasonPhase.startDate)),
+    db
+      .select({ seasonId: seasonEvent.seasonId, eventId: teamEvent.id, name: teamEvent.name, eventDate: teamEvent.eventDate, modality: teamEvent.modality, priority: seasonEvent.priority })
+      .from(seasonEvent)
+      .innerJoin(teamEvent, eq(teamEvent.id, seasonEvent.eventId))
+      .where(inArray(seasonEvent.seasonId, ids))
+      .orderBy(asc(teamEvent.eventDate)),
+    db
+      .select({ assignmentId: trainingPlanAssignment.id, seasonId: trainingPlanAssignment.seasonId, planId: trainingPlan.id, name: trainingPlan.name, startDate: trainingPlanAssignment.startDate, weeks: trainingPlan.weeksCount, phase: trainingPlanAssignment.phase })
+      .from(trainingPlanAssignment)
+      .innerJoin(trainingPlan, eq(trainingPlan.id, trainingPlanAssignment.planId))
+      .where(and(inArray(trainingPlanAssignment.seasonId, ids), eq(trainingPlanAssignment.status, "active")))
+      .orderBy(asc(trainingPlanAssignment.startDate)),
+  ])
+  return seasons.map((s) => ({
+    ...s,
+    phases: phases.filter((p) => p.seasonId === s.id).map((p) => ({ id: p.id, kind: p.kind, startDate: p.startDate, endDate: p.endDate })),
+    events: events.filter((e) => e.seasonId === s.id).map(({ seasonId: _s, ...e }) => e),
+    mesocycles: assignments
+      .filter((a) => a.seasonId === s.id)
+      .map((a) => ({ assignmentId: a.assignmentId, planId: a.planId, name: a.name, startDate: a.startDate, endDate: mesoEndDate(a.startDate, a.weeks), phase: a.phase })),
+  }))
 }
