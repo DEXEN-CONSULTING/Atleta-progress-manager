@@ -1,58 +1,67 @@
 "use client"
 
 // Vista de detalle de un enlace de rutina compartida: el mismo lugar donde el
-// entrenador comparte, revisa asistencia y desactiva — se llega aquí desde la
-// tarjeta "Enlace activo" en Sesiones, o justo después de generarlo.
+// entrenador comparte, revisa asistencia y desactiva. Se llega aquí desde el
+// Historial (enlaces activos) o justo después de generarlo al asignar.
 
+import { Button } from "@/components/coach-ui"
 import { CopyButton, Stat } from "@/components/share-routine"
+import { Dialog } from "@/components/workout-ui/dialog"
+import { BackLink, useSmartBack } from "@/components/workout-ui/smart-back"
+import { WorkoutPage } from "@/components/workout-ui/workout-page"
 import { trpc } from "@/lib/trpc/client"
-import { cn } from "@/lib/utils"
-import { ChevronLeftIcon, Link2Icon, Share2Icon, UserIcon } from "lucide-react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { Share2Icon, UserIcon } from "lucide-react"
+import { Suspense, useState } from "react"
 
 const sc = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-const STATUS_LABEL: Record<string, { label: string; badge: string; dot: string }> = {
-  active:    { label: "Entrenando",  dot: "bg-green-400 animate-pulse",  badge: "bg-green-500/10 text-green-400 border-green-500/20" },
-  completed: { label: "Terminó",     dot: "bg-emerald-400",              badge: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
-  claimed:   { label: "Se registró", dot: "bg-primary",                  badge: "bg-primary/10 text-primary border-primary/20" },
+const STATUS: Record<string, { label: string; s: string }> = {
+  active:    { label: "Entrenando",  s: "active" },
+  completed: { label: "Terminó",     s: "completed" },
+  claimed:   { label: "Se registró", s: "scheduled" },
 }
 
-export function ShareLinkView({ teamId, routineId }: { teamId: string; routineId: string }) {
-  const router = useRouter()
-  const backHref = `/teams/${teamId}/rutinas`
+export function ShareLinkView(props: { teamId: string; routineId: string }) {
+  return (
+    <Suspense fallback={null}>
+      <ShareLinkInner {...props} />
+    </Suspense>
+  )
+}
 
-  const { data: attendance, refetch, isLoading } = trpc.share.attendance.useQuery(
+function ShareLinkInner({ teamId, routineId }: { teamId: string; routineId: string }) {
+  // Sin historial dentro de la app se vuelve al Historial (allí se listan los enlaces activos)
+  const fallback = `/teams/${teamId}/rutinas`
+  const { goBack } = useSmartBack(fallback)
+
+  const { data: attendance, isLoading } = trpc.share.attendance.useQuery(
     { routineId },
     { refetchInterval: 8000 },
   )
-  const revokeLink = trpc.share.revokeLink.useMutation({
-    onSuccess: () => router.push(backHref),
-  })
+  const revokeLink = trpc.share.revokeLink.useMutation({ onSuccess: () => goBack() })
   const [confirmRevoke, setConfirmRevoke] = useState(false)
 
   if (isLoading) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
-        <div className="h-6 w-28 bg-muted/40 rounded animate-pulse" />
-        <div className="h-24 bg-muted/40 rounded-2xl animate-pulse" />
-        <div className="h-40 bg-muted/40 rounded-2xl animate-pulse" />
-      </div>
+      <WorkoutPage narrow>
+        <BackLink fallback={fallback} />
+        <div className="cu-skel" style={{ height: 40, width: "60%", borderRadius: 12 }} />
+        <div className="cu-skel" style={{ height: 220, borderRadius: 20 }} />
+        <div className="cu-skel" style={{ height: 140, borderRadius: 20 }} />
+      </WorkoutPage>
     )
   }
 
   // El enlace se desactivó (por este entrenador u otro) mientras la página estaba abierta
   if (!attendance) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
-        <BackLink href={backHref} />
-        <div className="border border-border rounded-2xl p-8 text-center space-y-2">
-          <p className="text-base font-semibold">Este enlace ya no está activo</p>
-          <p className="text-sm text-muted-foreground">Genera uno nuevo desde el entrenamiento si quieres seguir compartiéndola.</p>
+      <WorkoutPage narrow>
+        <BackLink fallback={fallback} />
+        <div className="wu-card wu-empty">
+          <strong>Este enlace ya no está activo</strong>
+          <p>Genera uno nuevo al asignar el entrenamiento si quieres seguir compartiéndolo.</p>
         </div>
-      </div>
+      </WorkoutPage>
     )
   }
 
@@ -62,44 +71,37 @@ export function ShareLinkView({ teamId, routineId }: { teamId: string; routineId
   const claimed = attendance.workouts.filter((w) => w.claimedByName != null).length
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-7">
-      <div>
-        <BackLink href={backHref} />
-        <div className="flex items-center gap-2 mt-2">
-          <Link2Icon className="w-5 h-5 text-primary shrink-0" />
-          <h1
-            className="text-2xl font-bold tracking-wider uppercase truncate"
-            style={{ fontFamily: "var(--font-barlow-condensed)" }}
-          >
-            {sc(attendance.routineName)}
-          </h1>
+    <WorkoutPage narrow>
+      <BackLink fallback={fallback} />
+      <header className="wu-head">
+        <div className="wu-head-text">
+          <p className="cu-eyebrow">
+            Enlace activo desde {new Date(attendance.createdAt).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}
+          </p>
+          <h1 className="cu-title">{sc(attendance.routineName)}</h1>
         </div>
-        <p className="text-xs text-muted-foreground mt-1">
-          Enlace activo desde {new Date(attendance.createdAt).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}
-        </p>
-      </div>
+        <div className="wu-head-actions">
+          <Button variant="ghost" onClick={() => setConfirmRevoke(true)}>Desactivar enlace</Button>
+        </div>
+      </header>
 
       {/* ── Compartir ── */}
-      <section className="space-y-3 border border-border rounded-2xl p-4">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Compartir</h2>
+      <section className="wu-card wu-stack">
+        <h2 className="wu-h">Compartir</h2>
 
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Código</p>
-          <div className="flex items-center gap-2">
-            <p className="flex-1 text-2xl font-bold tracking-[0.2em] text-center py-3 rounded-xl bg-muted/40 border border-border">
-              {attendance.code}
-            </p>
+        <div className="wu-field">
+          <span className="wu-label">Código</span>
+          <div className="sl-row">
+            <p className="sl-code">{attendance.code}</p>
             <CopyButton value={attendance.code} label="Copiar código" />
           </div>
-          <p className="text-xs text-muted-foreground">
-            También pueden entrar a <strong>{window.location.host}/r</strong> y escribir el código.
-          </p>
+          <p className="wu-hint">También pueden entrar a <strong>{window.location.host}/r</strong> y escribir el código.</p>
         </div>
 
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Enlace</p>
-          <div className="flex items-center gap-2">
-            <p className="flex-1 text-sm truncate px-3 py-2.5 rounded-xl bg-muted/40 border border-border">{url}</p>
+        <div className="wu-field">
+          <span className="wu-label">Enlace</span>
+          <div className="sl-row">
+            <p className="sl-url">{url}</p>
             <CopyButton value={url} label="Copiar enlace" />
           </div>
         </div>
@@ -108,12 +110,12 @@ export function ShareLinkView({ teamId, routineId }: { teamId: string; routineId
           href={`https://wa.me/?text=${encodeURIComponent(`Te comparto este entrenamiento: ${url}`)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full flex items-center justify-center gap-2 min-h-12 rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
+          className="cu-btn cu-btn-primary sl-share"
         >
-          <Share2Icon className="w-4 h-4" /> Enviar por WhatsApp
+          <Share2Icon /> Enviar por WhatsApp
         </a>
 
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="sl-stats">
           <Stat label="Empezaron" value={started} />
           <Stat label="Terminaron" value={completed} />
           <Stat label="Se registraron" value={claimed} />
@@ -121,81 +123,49 @@ export function ShareLinkView({ teamId, routineId }: { teamId: string; routineId
       </section>
 
       {/* ── Asistencia ── */}
-      <section className="space-y-2">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Asistencia</h2>
+      <section className="wu-card wu-stack">
+        <h2 className="wu-h">Asistencia</h2>
         {attendance.workouts.length === 0 ? (
-          <p className="text-sm text-muted-foreground border border-dashed border-border rounded-xl px-4 py-6 text-center">
-            Nadie ha entrado todavía. Comparte el enlace o el código.
-          </p>
+          <p className="wu-hint">Nadie ha entrado todavía. Comparte el enlace o el código.</p>
         ) : (
-          <div className="space-y-2">
+          <ul className="sl-list">
             {attendance.workouts.map((w) => {
-              const cfg = w.claimedByName ? STATUS_LABEL.claimed : STATUS_LABEL[w.status] ?? STATUS_LABEL.active
+              const cfg = w.claimedByName ? STATUS.claimed : STATUS[w.status] ?? STATUS.active
               return (
-                <div key={w.id} className="flex items-center gap-3 px-3.5 py-3 border border-border rounded-xl bg-card/60">
-                  <div className={cn("w-1 h-8 rounded-full shrink-0", cfg.dot)} />
-                  <UserIcon className="w-4 h-4 text-muted-foreground shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{w.claimedByName ?? "Invitado"}</p>
-                    <p className="text-xs text-muted-foreground">
+                <li key={w.id} className="sl-item">
+                  <span className="sl-avatar" aria-hidden><UserIcon /></span>
+                  <div className="sl-item-text">
+                    <p className="sl-name">{w.claimedByName ?? "Invitado"}</p>
+                    <p className="wu-hint">
                       {new Date(w.startedAt).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}
                       {" · "}{w.doneSets} de {w.totalSets} series
                     </p>
                   </div>
-                  <span className={cn("text-xs font-medium px-2 py-0.5 rounded-full border shrink-0", cfg.badge)}>
-                    {cfg.label}
-                  </span>
-                </div>
+                  <span className="wu-status" data-s={cfg.s}>{cfg.label}</span>
+                </li>
               )
             })}
-          </div>
+          </ul>
         )}
       </section>
 
-      {/* ── Desactivar ── */}
-      <section>
-        {confirmRevoke ? (
-          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3">
-            <p className="text-sm">
-              El enlace dejará de funcionar para quien no lo haya abierto todavía. Los entrenamientos ya hechos se conservan.
-            </p>
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setConfirmRevoke(false)}
-                className="text-xs px-3 py-1.5 border border-border rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => revokeLink.mutate({ routineId })}
-                disabled={revokeLink.isPending}
-                className="text-xs px-4 py-1.5 rounded-lg bg-destructive text-destructive-foreground font-medium cursor-pointer disabled:opacity-50"
-              >
-                {revokeLink.isPending ? "Desactivando…" : "Desactivar"}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            onClick={() => setConfirmRevoke(true)}
-            className="w-full text-sm text-muted-foreground hover:text-destructive transition-colors cursor-pointer py-2"
-          >
-            Desactivar enlace
-          </button>
-        )}
-      </section>
-    </div>
-  )
-}
-
-function BackLink({ href }: { href: string }) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer w-fit"
-    >
-      <ChevronLeftIcon className="w-3.5 h-3.5" />
-      Entrenamientos
-    </Link>
+      <Dialog
+        open={confirmRevoke}
+        onClose={() => setConfirmRevoke(false)}
+        title="¿Desactivar el enlace?"
+        tone="danger"
+        actions={
+          <>
+            <button type="button" className="cu-btn cu-btn-secondary" onClick={() => setConfirmRevoke(false)}>Cancelar</button>
+            <button type="button" className="cu-btn cu-btn-danger" onClick={() => revokeLink.mutate({ routineId })} disabled={revokeLink.isPending}>
+              {revokeLink.isPending ? "Desactivando…" : "Desactivar"}
+            </button>
+          </>
+        }
+      >
+        <p>El enlace dejará de funcionar para quien no lo haya abierto todavía. Los entrenamientos ya hechos se conservan.</p>
+        {revokeLink.isError && <p role="alert" style={{ color: "var(--cu-bad)" }}>No se pudo desactivar. Intenta de nuevo.</p>}
+      </Dialog>
+    </WorkoutPage>
   )
 }

@@ -6,6 +6,7 @@ import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm"
 import { z } from "zod"
 import { assertAthleteInTeam, assertCoach } from "../routers/teams"
 import { type PlanActor, schedulePlan } from "./training-plans"
+import { attributeConditions, attributesToColumns, templateAttributesInputSchema, type TemplateAttributeFilters } from "./template-attributes"
 import { listPhases, listSeasonEvents, loadSeason, badRequest } from "./seasons"
 import { MAX_NAME_CHARS, MAX_NOTES_CHARS } from "./season-rules"
 import { buildAppliedSeason, seasonToStructure, templateAnchorSchema, templateStructureSchema, MAX_TEMPLATE_ATHLETES, type ApplyAthleteResult, type TemplateAnchor } from "./season-template-rules"
@@ -17,6 +18,8 @@ export const templateBaseSchema = z.object({
   description: z.string().trim().max(MAX_NOTES_CHARS).nullish(),
   level: z.string().trim().min(1).max(60).nullish(),
   visibility: z.enum(["personal", "team"]),
+  // Atributos de plantilla (D59): el router exige el flag `endurance` cuando traen algo
+  attributes: templateAttributesInputSchema.optional(),
 })
 export const templateApplyInputSchema = z.object({
   teamId: z.string().uuid(),
@@ -37,12 +40,12 @@ export async function loadTemplate(userId: string, teamId: string, templateId: s
   return row
 }
 
-export async function listTemplates(userId: string, teamId: string) {
+export async function listTemplates(userId: string, teamId: string, filters: TemplateAttributeFilters = {}) {
   await assertCoach(userId, teamId)
   return db
     .select()
     .from(seasonTemplate)
-    .where(and(eq(seasonTemplate.teamId, teamId), or(eq(seasonTemplate.createdBy, userId), eq(seasonTemplate.visibility, "team"))))
+    .where(and(eq(seasonTemplate.teamId, teamId), or(eq(seasonTemplate.createdBy, userId), eq(seasonTemplate.visibility, "team")), ...attributeConditions(seasonTemplate, filters)))
     .orderBy(desc(seasonTemplate.updatedAt))
 }
 
@@ -74,6 +77,7 @@ export async function createTemplateFromSeason(
       name: input.name,
       description: input.description ?? null,
       level: input.level ?? null,
+      ...(input.attributes && attributesToColumns(input.attributes)),
       visibility: input.visibility,
       publishedAt: input.visibility === "team" ? new Date() : null,
       weeksCount,
@@ -85,11 +89,11 @@ export async function createTemplateFromSeason(
 
 export async function updateTemplate(
   userId: string,
-  input: { teamId: string; templateId: string; name?: string; description?: string | null; level?: string | null },
+  input: { teamId: string; templateId: string; name?: string; description?: string | null; level?: string | null; attributes?: z.infer<typeof templateAttributesInputSchema> },
 ) {
   await loadTemplate(userId, input.teamId, input.templateId, { owner: true })
-  const { teamId: _t, templateId, ...patch } = input
-  const [row] = await db.update(seasonTemplate).set({ ...patch, updatedAt: new Date() }).where(eq(seasonTemplate.id, templateId)).returning()
+  const { teamId: _t, templateId, attributes, ...patch } = input
+  const [row] = await db.update(seasonTemplate).set({ ...patch, ...(attributes && attributesToColumns(attributes)), updatedAt: new Date() }).where(eq(seasonTemplate.id, templateId)).returning()
   return row!
 }
 

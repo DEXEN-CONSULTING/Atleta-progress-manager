@@ -9,10 +9,15 @@ import {
   SWIM_SPEED_BOUNDARIES,
   ZONE_LABELS,
   ZoneTemplateError,
+  REFERENCE_CSS_RANGE,
+  REFERENCE_FTP_RANGE,
+  REFERENCE_HR_RANGE,
+  REFERENCE_THRESHOLD_PACE_RANGE,
+  type AthleteZone,
   type ZoneCount,
 } from "../src"
 
-const COUNTS: ZoneCount[] = [8, 7, 5]
+const COUNTS: ZoneCount[] = [10, 8, 7, 5]
 
 describe("defaultZoneTemplate", () => {
   it("por defecto son 8 zonas numeradas 1..8 con etiqueta", () => {
@@ -104,8 +109,58 @@ describe("defaultZoneTemplate", () => {
     assert.doesNotThrow(() => defaultZoneTemplate("bike", { ftp: 1500 }))
   })
 
+  it("10 zonas: Z1–Z7 como en 8 y zonas 9 y 10 por encima, etiquetadas", () => {
+    const z10 = defaultZoneTemplate("run", { thresholdPaceSecondsPerKm: 300 }, 10)
+    assert.deepEqual(z10.map((x) => x.zone), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    assert.ok(z10.every((x) => typeof x.label === "string" && x.label.length > 0))
+    const z8 = defaultZoneTemplate("run", { thresholdPaceSecondsPerKm: 300 }, 8)
+    for (let i = 0; i < 7; i++) assert.equal(z10[i]!.paceMax, z8[i]!.paceMax)
+    assert.ok(z10[9]!.paceMax! < z10[8]!.paceMin!)
+  })
+
+  it("sin traslape ni rangos invertidos para todos los extremos de referencia aceptados", () => {
+    const hr = [REFERENCE_HR_RANGE[0], 120, 170, REFERENCE_HR_RANGE[1]]
+    const check = (z: AthleteZone[], keys: [keyof AthleteZone, keyof AthleteZone], desc: boolean, ctx: string) => {
+      for (let i = 0; i < z.length; i++) {
+        const lo = z[i]![keys[0]] as number
+        const hi = z[i]![keys[1]] as number
+        assert.ok(lo <= hi, `${ctx} zona ${i + 1}: ${lo} > ${hi}`)
+        if (i > 0) {
+          const prev = z[i - 1]!
+          if (desc) assert.ok(hi < (prev[keys[0]] as number), `${ctx} zona ${i + 1} traslapa con la anterior`)
+          else assert.ok(lo > (prev[keys[1]] as number), `${ctx} zona ${i + 1} traslapa con la anterior`)
+        }
+      }
+    }
+    for (const n of COUNTS) {
+      for (const h of hr) {
+        for (const [d, ref, limit] of [
+          ["run", { thresholdPaceSecondsPerKm: REFERENCE_THRESHOLD_PACE_RANGE[0], hrThreshold: h }, 3600],
+          ["run", { thresholdPaceSecondsPerKm: REFERENCE_THRESHOLD_PACE_RANGE[1], hrMax: h }, 3600],
+          ["swim", { cssSecondsPer100m: REFERENCE_CSS_RANGE[0], hrThreshold: h }, 1200],
+          ["swim", { cssSecondsPer100m: REFERENCE_CSS_RANGE[1], hrMax: h }, 1200],
+          ["bike", { ftp: REFERENCE_FTP_RANGE[0], hrThreshold: h }, 0],
+          ["bike", { ftp: REFERENCE_FTP_RANGE[1], hrMax: h }, 0],
+        ] as const) {
+          const ctx = `${d} ${JSON.stringify(ref)} n=${n}`
+          const z = defaultZoneTemplate(d, ref, n)
+          assert.equal(z.length, n)
+          if (d !== "bike") {
+            check(z, ["paceMin", "paceMax"], true, ctx)
+            assert.ok(z.every((x) => x.paceMin! >= 10 && x.paceMax! <= limit), ctx)
+          } else {
+            check(z, ["powerMin", "powerMax"], false, ctx)
+            assert.ok(z.every((x) => x.powerMax! <= 3000), ctx)
+          }
+          check(z, ["hrMin", "hrMax"], false, ctx)
+          assert.ok(z.every((x) => x.hrMax! <= 260 && x.hrMin! >= 20), ctx)
+        }
+      }
+    }
+  })
+
   it("rechaza un número de zonas no soportado", () => {
-    assert.throws(() => defaultZoneTemplate("run", { hrMax: 190 }, 6 as never), ZoneTemplateError)
+    assert.throws(() => defaultZoneTemplate("run", { hrMax: 190 }, 9 as never), ZoneTemplateError)
   })
 
   it("las zonas generadas sirven a estimate (ritmo de la zona, no estimado)", () => {

@@ -576,6 +576,6 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
 
   it("tools/list sigue por debajo del límite de peso con el flag endurance", async () => {
     const size = JSON.stringify((await mcp.client.listTools()).tools).length
-    assert.ok(size < 80_000, `con flag pesa ${size}`)
+    assert.ok(size < 84_000, `con flag pesa ${size}`)
   })
 })

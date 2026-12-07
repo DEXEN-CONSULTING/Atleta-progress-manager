@@ -29,7 +29,7 @@ más reciente que no la supera. Sin filas, el equipo ve **sRPE** (V12).
 | `id` | uuid PK | |
 | `team_id` | FK team, cascade | |
 | `method` | enum `eco` \| `srpe` | `srpe` = explícitamente sin tabla |
-| `zone_count` | smallint, 5 \| 7 \| 8 | Nº de zonas del equipo (V40). Coincide con `ZONE_COUNTS` de `packages/endurance` (la plantilla de zonas solo genera 5, 7 u 8); el modelo de zonas por atleta sigue admitiendo 1–10 a mano |
+| `zone_count` | smallint, 5 \| 7 \| 8 \| 10 | Nº de zonas del equipo (V40). Coincide con `ZONE_COUNTS` de `packages/endurance` (la plantilla de zonas genera 5, 7, 8 o 10); el modelo de zonas por atleta sigue admitiendo 1–10 a mano |
 | `zone_scores` | jsonb `number[]` | Puntaje por zona, longitud = `zone_count`, 0 < p ≤ 50, no decreciente |
 | `discipline_factors` | jsonb `{swim,bike,run: number}` | 0 < f ≤ 2. Fuerza no lleva factor (D40: no hay minutos estimados) |
 | `effective_from` | date | |

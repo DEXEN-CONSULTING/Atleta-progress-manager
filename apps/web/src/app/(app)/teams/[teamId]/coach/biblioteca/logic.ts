@@ -1,5 +1,47 @@
 // Lógica pura de la Biblioteca de plantillas (T3.2, V31–V35). Sin React: probada con node:test.
 
+import { isTemplateContentTag, isTemplateDistance, isTemplateLevel, isTemplateSport, type TemplateContentTag, type TemplateLevel, type TemplateSport } from "@atleta/endurance"
+
+// ---------- Atributos de plantilla (D59): deporte, distancia, nivel por disciplina y contenido ----------
+// Se filtran en el servidor (plans.library / routines.page); solo con el flag `endurance`. Una opción por filtro.
+
+export type AttrFilters = {
+  sport: TemplateSport | null
+  distance: string | null
+  levelSwim: TemplateLevel | null
+  levelBike: TemplateLevel | null
+  levelRun: TemplateLevel | null
+  content: TemplateContentTag | null
+}
+export const emptyAttrFilters = (): AttrFilters => ({ sport: null, distance: null, levelSwim: null, levelBike: null, levelRun: null, content: null })
+export const attrFilterCount = (a: AttrFilters): number => Object.values(a).filter((v) => v !== null).length
+
+/** Entrada de la API (`sports`, `distances`, `levelsSwim`…); solo trae las claves con valor, así sin filtros la consulta no cambia. */
+export function attrFilterInput(a: AttrFilters) {
+  return {
+    ...(a.sport && { sports: [a.sport] }),
+    ...(a.distance && { distances: [a.distance] }),
+    ...(a.levelSwim && { levelsSwim: [a.levelSwim] }),
+    ...(a.levelBike && { levelsBike: [a.levelBike] }),
+    ...(a.levelRun && { levelsRun: [a.levelRun] }),
+    ...(a.content && { contentTags: [a.content] }),
+  }
+}
+
+const ATTR_PARAMS = { sport: "dep", distance: "dist", levelSwim: "nn", levelBike: "nb", levelRun: "nc", content: "cont" } as const
+
+export function parseAttrParams(get: (k: string) => string | null): AttrFilters {
+  const pick = <T extends string>(k: string, ok: (v: string | null) => boolean): T | null => { const v = get(k); return ok(v) ? (v as T) : null }
+  return {
+    sport: pick(ATTR_PARAMS.sport, isTemplateSport),
+    distance: pick(ATTR_PARAMS.distance, isTemplateDistance),
+    levelSwim: pick(ATTR_PARAMS.levelSwim, isTemplateLevel),
+    levelBike: pick(ATTR_PARAMS.levelBike, isTemplateLevel),
+    levelRun: pick(ATTR_PARAMS.levelRun, isTemplateLevel),
+    content: pick(ATTR_PARAMS.content, isTemplateContentTag),
+  }
+}
+
 export type Discipline = "strength" | "swim" | "bike" | "run"
 export type Phase = "transition" | "base" | "build" | "specific" | "competition"
 export type Level = "session" | "week" | "meso"
@@ -209,6 +251,57 @@ export const BIB_TABS: { key: BibTab; label: string }[] = [
 export const parseTab = (v: string | null | undefined): BibTab =>
   // "Explorar" se fundió en Ejercicios (Catálogo): los enlaces viejos siguen funcionando
   BIB_TABS.find((t) => t.key === (v === "explorar" ? "ejercicios" : v))?.key ?? "entrenamientos"
+
+// ---------- Estado de la Biblioteca en la URL (volver desde un detalle deja todo como estaba) ----------
+
+export type ExerciseSource = "catalog" | "propios" | "saved"
+export type LibraryUrlState = { filters: Filters; kinds: Kind[]; source: ExerciseSource; level: Level | null; attrs?: AttrFilters }
+
+const pickIn = <T extends string>(v: string | null, valid: readonly T[]): T | null => (valid as readonly string[]).includes(v ?? "") ? (v as T) : null
+const csv = <T extends string>(v: string | null, valid: readonly T[]): T[] => (v ?? "").split(",").filter((x): x is T => (valid as readonly string[]).includes(x))
+
+/** Lee filtros, búsqueda, nivel de planes y origen de ejercicios de `?q=&d=&ambito=&tipo=&fase=&dur=&nivel=&ver=`. */
+export function parseLibraryParams(get: (k: string) => string | null): LibraryUrlState {
+  const level = pickIn(get("nivel"), ["week", "meso"] as const)
+  return {
+    filters: {
+      level: "meso",
+      scope: pickIn(get("ambito"), ["mine", "team"] as const) ?? "all",
+      disciplines: csv(get("d"), ["strength", "swim", "bike", "run"] as const),
+      phases: csv(get("fase"), ["transition", "base", "build", "specific", "competition"] as const),
+      durations: csv(get("dur"), ["1", "2-4", "5-8", "9+"] as const),
+      query: get("q") ?? "",
+    },
+    kinds: csv(get("tipo"), ["warmup", "main", "recovery"] as const),
+    source: pickIn(get("ver"), ["propios", "saved"] as const) ?? "catalog",
+    level,
+    attrs: parseAttrParams(get),
+  }
+}
+
+/** Parámetros (sin `tab`) del estado actual; solo los que se apartan del valor por defecto. */
+export function libraryParams(tab: BibTab, st: LibraryUrlState): URLSearchParams {
+  const q = new URLSearchParams({ tab })
+  if (tab === "ejercicios") {
+    if (st.source !== "catalog") q.set("ver", st.source)
+    return q
+  }
+  const f = st.filters
+  if (f.query.trim()) q.set("q", f.query)
+  if (f.disciplines.length) q.set("d", f.disciplines.join(","))
+  if (f.scope !== "all") q.set("ambito", f.scope)
+  if (tab === "entrenamientos" && st.kinds.length) q.set("tipo", st.kinds.join(","))
+  for (const [key, param] of Object.entries(ATTR_PARAMS)) {
+    const v = st.attrs?.[key as keyof AttrFilters]
+    if (v) q.set(param, v)
+  }
+  if (tab === "planes") {
+    if (f.phases.length) q.set("fase", f.phases.join(","))
+    if (f.durations.length) q.set("dur", f.durations.join(","))
+    if (st.level) q.set("nivel", st.level)
+  }
+  return q
+}
 
 export const PAGE_SIZE = 24
 /** Primeros `pages * 24` elementos y si quedan más ("Cargar más"). */

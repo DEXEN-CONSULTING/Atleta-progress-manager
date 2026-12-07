@@ -53,9 +53,11 @@ type Props = {
   placeholder?: string
   /** Reemplaza el botón por defecto (útil para un trigger con otro aspecto, como una tarjeta placeholder). Recibe la función que abre la hoja. */
   trigger?: (open: () => void) => ReactNode
+  /** Hoja en claro con la paleta del coach (pantallas en el diseño del coach). */
+  light?: boolean
 }
 
-export function ExercisePicker({ exercises, value, onChange, placeholder = "Seleccionar ejercicio...", trigger }: Props) {
+export function ExercisePicker({ exercises, value, onChange, placeholder = "Seleccionar ejercicio...", trigger, light = false }: Props) {
   const [open, setOpen] = useState(false)
   const selected = exercises.find((e) => e.id === value)
 
@@ -100,6 +102,7 @@ export function ExercisePicker({ exercises, value, onChange, placeholder = "Sele
           value={value}
           onSelect={handleSelect}
           onClose={() => setOpen(false)}
+          light={light}
         />
       )}
     </>
@@ -108,11 +111,12 @@ export function ExercisePicker({ exercises, value, onChange, placeholder = "Sele
 
 // ─── Sheet: buscador + filtros + tarjetas, siempre a pantalla completa ─────────
 
-function ExercisePickerSheet({ exercises, value, onSelect, onClose }: {
+function ExercisePickerSheet({ exercises, value, onSelect, onClose, light }: {
   exercises: PickerExercise[]
   value: string
   onSelect: (id: string) => void
   onClose: () => void
+  light: boolean
 }) {
   const [visible, setVisible] = useState(false)
   const closing = useRef(false)
@@ -155,7 +159,7 @@ function ExercisePickerSheet({ exercises, value, onSelect, onClose }: {
   if (typeof document === "undefined") return null
 
   return createPortal(
-    <>
+    <div className={light ? "wu-light text-foreground" : "contents"}>
       <div
         onClick={close}
         className={cn("fixed inset-0 z-40 bg-black/50 transition-opacity duration-250", visible ? "opacity-100" : "opacity-0")}
@@ -220,7 +224,7 @@ function ExercisePickerSheet({ exercises, value, onSelect, onClose }: {
           )}
         </div>
       </div>
-    </>,
+    </div>,
     document.body,
   )
 }

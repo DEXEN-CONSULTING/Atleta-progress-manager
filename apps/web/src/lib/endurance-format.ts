@@ -16,10 +16,10 @@ export const DISCIPLINE_COLORS: Record<Discipline, string> = {
   run: "#E0601E",
 }
 
-/** Z1–Z8 (índice 0 = Z1). */
-export const ZONE_COLORS = ["#C6DDF0", "#8EBFE3", "#E5D77E", "#F3B95F", "#EE8A48", "#DD5F37", "#BF3A2F", "#8A1C2B"] as const
+/** Z1–Z10 (índice 0 = Z1). */
+export const ZONE_COLORS = ["#C6DDF0", "#8EBFE3", "#E5D77E", "#F3B95F", "#EE8A48", "#DD5F37", "#BF3A2F", "#8A1C2B", "#6B1422", "#4F0F1A"] as const
 
-/** Color de una zona (1..); las zonas fuera de 1–8 usan la más cercana. */
+/** Color de una zona (1..); las zonas fuera de 1–10 usan la más cercana. */
 export function zoneColor(zone: number): string {
   const i = Math.min(ZONE_COLORS.length, Math.max(1, Math.round(zone))) - 1
   return ZONE_COLORS[i]!

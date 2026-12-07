@@ -15,10 +15,12 @@ import {
   planScheduleInputSchema,
   planUpdateInputSchema,
   schedulePlan,
+  setPlanArchived,
   setPlanPublished,
   updatePlan,
 } from "../services/training-plans"
 import { planUsage } from "../services/template-usage"
+import { templateAttributeFilterShape } from "../services/template-attributes"
 import { featureProcedure, router } from "../trpc"
 
 // Planes de entrenamiento multi-semana (flag `training_plans`, que requiere
@@ -38,6 +40,8 @@ export const plansRouter = router({
       level: z.string().trim().min(1).max(60).optional(),
       phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
       published: z.boolean().optional(),
+      // Atributos de plantilla (D59, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+      ...templateAttributeFilterShape,
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input)),
 
@@ -51,6 +55,8 @@ export const plansRouter = router({
       level: z.string().trim().min(1).max(60).optional(),
       phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
       published: z.boolean().optional(),
+      // Atributos de plantilla (D59, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+      ...templateAttributeFilterShape,
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input, { templateMeta: true })),
 
@@ -61,6 +67,15 @@ export const plansRouter = router({
   unpublish: planProcedure
     .input(z.object({ planId: z.string().uuid() }))
     .mutation(({ ctx, input }) => setPlanPublished(ctx.session.user, input, false)),
+
+  // Archivar saca el plan de la biblioteca (no toca lo ya programado); restaurar lo devuelve a `restoreStatus` (por defecto activo)
+  archive: planProcedure
+    .input(z.object({ planId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => setPlanArchived(ctx.session.user, input, true)),
+
+  restore: planProcedure
+    .input(z.object({ planId: z.string().uuid(), restoreStatus: z.enum(["draft", "active"]).optional() }))
+    .mutation(({ ctx, input }) => setPlanArchived(ctx.session.user, input, false)),
 
   // Atletas con copia activa derivada de la plantilla (solo lectura, solo coach)
   usage: planProcedure

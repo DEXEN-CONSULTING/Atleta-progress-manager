@@ -3,7 +3,7 @@
 // Sección Carga (ECOs) de Ajustes (T2.2, V45): tabla de puntajes por zona, factores por disciplina,
 // vigencia, estado vacío (sRPE) y vista previa en vivo. Guarda con loadModel.set (crea una versión nueva).
 
-import { Card, Pill } from "@/components/coach-ui"
+import { Card, Pill, useUnsavedGuard } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { DEFAULT_ZONE_COUNT, ECO_MAX_DISCIPLINE_FACTOR, ECO_MAX_ZONE_SCORE, ZONE_COUNTS, ZONE_LABELS, type ZoneCount } from "@atleta/endurance"
 import { useEffect, useMemo, useState } from "react"
@@ -47,6 +47,18 @@ export function CargaSection({ teamId }: { teamId: string }) {
     onSuccess: async () => {
       setSaved(true)
       await utils.loadModel.get.invalidate({ teamId })
+    },
+  })
+
+  const checked = draft ? checkDraft(draft) : null
+  const draftDirty = !!draft && (model ? isDirty(draft, draftFromModel(model, today())) : creating && isDirty(draft, emptyDraft(draft.zoneCount, draft.effectiveFrom)))
+  const { node: guardNode } = useUnsavedGuard(draftDirty, {
+    label: "el modelo de carga",
+    canSave: !!checked?.model,
+    onSave: async () => {
+      if (!checked?.model) return false
+      const { method, zoneCount, zoneScores, disciplineFactors, effectiveFrom } = checked.model
+      try { await save.mutateAsync({ teamId, method, zoneCount, zoneScores, disciplineFactors, effectiveFrom }); return true } catch { return false }
     },
   })
 
@@ -211,6 +223,7 @@ export function CargaSection({ teamId }: { teamId: string }) {
           </Pill>
         )}
       </div>
+      {guardNode}
     </>
   )
 }

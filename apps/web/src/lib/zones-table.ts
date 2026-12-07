@@ -219,19 +219,19 @@ export const hasErrors = (errors: ZoneErrors[]): boolean => errors.some((e) => O
 
 /**
  * Número de zonas con el que se abre la tabla: el N real de la versión vigente (la API admite 1–10; la plantilla solo
- * 5, 7 u 8) o 8 por defecto si no hay zonas (V40).
+ * 5, 7, 8 o 10) o 8 por defecto si no hay zonas (V40).
  */
 export function initialZoneCount(current: { length: number } | null | undefined): number {
   const n = current?.length
   return n !== undefined && n >= 1 && n <= 10 ? n : DEFAULT_ZONE_COUNT
 }
 
-/** La plantilla por defecto solo se calcula para 5, 7 u 8 zonas. */
-export const isTemplateCount = (n: number): n is 5 | 7 | 8 => (ZONE_COUNTS as readonly number[]).includes(n)
+/** La plantilla por defecto solo se calcula para 5, 7, 8 o 10 zonas. */
+export const isTemplateCount = (n: number): n is 5 | 7 | 8 | 10 => (ZONE_COUNTS as readonly number[]).includes(n)
 
-/** Valores posibles del selector: 5, 7 y 8, más el N real si la versión guardada trae otro (9–10). */
+/** Valores posibles del selector: 5, 7, 8 y 10, más el N real si la versión guardada trae otro (p. ej. 9). */
 export function zoneCountOptions(current: number): number[] {
-  return [...new Set([5, 7, 8, current])].sort((a, b) => a - b)
+  return [...new Set([5, 7, 8, 10, current])].sort((a, b) => a - b)
 }
 
 /**

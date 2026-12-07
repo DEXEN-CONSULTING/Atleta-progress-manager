@@ -4,7 +4,7 @@
 // "quién la usa" (atletas con copia activa derivada; plans.usage / routines.usage) y despublicar con confirmación.
 // Despublicar solo oculta la plantilla del equipo: lo ya asignado es copia y no cambia (V33).
 
-import { Pill } from "@/components/coach-ui"
+import { Pill, toast, useConfirm } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import { type TemplateItem, planToItem, routineToItem } from "../../biblioteca/logic"
@@ -43,36 +43,36 @@ function UsageBox({ item }: { item: TemplateItem }) {
   )
 }
 
-function ConfirmDialog({ item, onClose, onDone }: { item: TemplateItem; onClose: () => void; onDone: () => void }) {
-  const isSession = item.level === "session"
-  const plan = trpc.plans.usage.useQuery({ planId: item.id }, { enabled: !isSession })
-  const routine = trpc.routines.usage.useQuery({ id: item.id }, { enabled: isSession })
-  const usage = (isSession ? routine : plan).data
-  const opts = { onSuccess: onDone }
-  const unpubPlan = trpc.plans.unpublish.useMutation(opts)
-  const unpubRoutine = trpc.routines.unpublish.useMutation(opts)
-  const m = isSession ? unpubRoutine : unpubPlan
-  const confirm = () => (isSession ? unpubRoutine.mutate({ id: item.id }) : unpubPlan.mutate({ planId: item.id }))
-  return (
-    <div className="cu-pub-backdrop">
-      <div className="cu-pub-dialog" role="dialog" aria-modal="true" aria-labelledby="pub-dlg-t">
-        <h3 className="cu-ajustes-h" id="pub-dlg-t">Despublicar plantilla</h3>
-        <p className="cu-ajustes-p">{unpublishWarning(item.name, usage)}</p>
-        {m.isError && <p className="cu-pub-err" role="alert">{m.error.message}</p>}
-        <div className="cu-pub-actions">
-          <Pill variant="cta" disabled={m.isPending} onClick={confirm}>{m.isPending ? "Despublicando…" : "Despublicar"}</Pill>
-          <Pill disabled={m.isPending} onClick={onClose}>Cancelar</Pill>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function PublicadasSection({ teamId }: { teamId: string }) {
   const utils = trpc.useUtils()
   const { items, isLoading, isError, refetch } = usePublished(teamId)
   const [open, setOpen] = useState<string | null>(null)
-  const [target, setTarget] = useState<TemplateItem | null>(null)
+  const { confirm, node: confirmNode } = useConfirm()
+  const unpubPlan = trpc.plans.unpublish.useMutation()
+  const unpubRoutine = trpc.routines.unpublish.useMutation()
+  const pubPlan = trpc.plans.publish.useMutation()
+  const pubRoutine = trpc.routines.publish.useMutation()
+  const refresh = () => { void utils.plans.library.invalidate({ teamId }); void utils.routines.list.invalidate({ teamId }) }
+  const unpublish = async (it: TemplateItem) => {
+    const isSession = it.level === "session"
+    const usage = await (isSession ? utils.routines.usage.fetch({ id: it.id }) : utils.plans.usage.fetch({ planId: it.id })).catch(() => null)
+    const ok = await confirm({
+      title: `¿Despublicar «${it.name}»?`,
+      body: unpublishWarning(it.name, usage),
+      confirmLabel: "Despublicar",
+      tone: "primary",
+    })
+    if (!ok) return
+    try {
+      if (isSession) await unpubRoutine.mutateAsync({ id: it.id }); else await unpubPlan.mutateAsync({ planId: it.id })
+      setOpen(null)
+      refresh()
+      toast(`«${it.name}» despublicada`, { action: { label: "Deshacer", onClick: () => {
+        const p = isSession ? pubRoutine.mutateAsync({ id: it.id }) : pubPlan.mutateAsync({ planId: it.id })
+        void p.then(refresh).catch(() => toast("No se pudo deshacer", { tone: "error" }))
+      } } })
+    } catch { toast("No se pudo despublicar", { tone: "error" }) }
+  }
 
   if (isLoading) return <p className="cu-ajustes-p">Cargando…</p>
   if (isError) {
@@ -83,13 +83,6 @@ export function PublicadasSection({ teamId }: { teamId: string }) {
         <div><Pill onClick={refetch}>Reintentar</Pill></div>
       </>
     )
-  }
-
-  const onDone = () => {
-    setTarget(null)
-    setOpen(null)
-    void utils.plans.library.invalidate({ teamId })
-    void utils.routines.list.invalidate({ teamId })
   }
 
   return (
@@ -115,7 +108,7 @@ export function PublicadasSection({ teamId }: { teamId: string }) {
                     </div>
                     <div className="cu-pub-actions">
                       <Pill onClick={() => setOpen(open === it.id ? null : it.id)}>{open === it.id ? "Ocultar uso" : "Quién la usa"}</Pill>
-                      <Pill onClick={() => setTarget(it)}>Despublicar</Pill>
+                      <Pill onClick={() => void unpublish(it)}>Despublicar</Pill>
                     </div>
                   </div>
                   {open === it.id && <UsageBox item={it} />}
@@ -126,7 +119,7 @@ export function PublicadasSection({ teamId }: { teamId: string }) {
         ))
       )}
       {items.length > 0 && <p className="cu-pub-hint">"Quién la usa" cuenta atletas con sesiones pendientes (programadas o activas) derivadas de la plantilla; se rastrea por su origen.</p>}
-      {target && <ConfirmDialog item={target} onClose={() => setTarget(null)} onDone={onDone} />}
+      {confirmNode}
     </>
   )
 }

@@ -167,7 +167,7 @@ function DisciplineZones({
   const utils = trpc.useUtils()
   const color = DISCIPLINE_COLORS[discipline]
   const [refDraft, setRefDraft] = useState<ReferenceDraft>(() => referenceToDraft(discipline, current?.reference))
-  // N real de lo guardado (puede ser 9–10: la plantilla solo calcula 5, 7 u 8); solo cambia cuando llega la plantilla
+  // N real de lo guardado (puede ser otro, p. ej. 9: la plantilla solo calcula 5, 7, 8 o 10); solo cambia cuando llega la plantilla
   const [zoneCount, setZoneCount] = useState<number>(() => initialZoneCount(current?.zones))
   const [rows, setRows] = useState<ZoneDraft[]>(() => zonesToDrafts(current?.zones ?? []))
   const [manual, setManual] = useState<Set<ManualKey>>(() => new Set())
@@ -262,7 +262,7 @@ function DisciplineZones({
     const key = calcKey(reference, count)
     if (!force && key === lastCalc.current) return
     if (!isTemplateCount(count)) {
-      setMessage({ kind: "error", text: `Esta versión tiene ${count} zonas. Elige 5, 7 u 8 para calcular desde la plantilla; se conservan las actuales.` })
+      setMessage({ kind: "error", text: `Esta versión tiene ${count} zonas. Elige 5, 7, 8 o 10 para calcular desde la plantilla; se conservan las actuales.` })
       return
     }
     const id = ++requestId.current
