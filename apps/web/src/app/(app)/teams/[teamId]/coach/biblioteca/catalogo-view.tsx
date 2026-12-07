@@ -4,7 +4,8 @@
 // búsqueda y filtros en una fila, miniaturas de YouTube cargadas bajo demanda.
 
 import { Button, FilterSelect, Skeleton, Table } from "@/components/coach-ui"
-import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
+import { CoachExerciseDetail } from "@/components/coach-ui/exercise-detail"
+import type { ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { trpc } from "@/lib/trpc/client"
 import { BookmarkIcon } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
@@ -134,7 +135,7 @@ export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "s
       )}
 
       {selectedRow && (
-        <ExerciseDetailSheet
+        <CoachExerciseDetail
           exercise={selectedRow}
           onClose={() => setSelected(null)}
           isSaved={selectedRow.isSaved}

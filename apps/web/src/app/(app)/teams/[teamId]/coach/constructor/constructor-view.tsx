@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import "./constructor.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
+import { libraryUrl } from "../biblioteca/last-url"
 import { DayLabels, LoadCurve, WeekTabs } from "./load-chart"
 import { PlanHeader, PropertiesDialog, UsageDialog, type HeaderPlan } from "./plan-header"
 import { SessionSheet, type SheetState } from "./session-sheet"
@@ -341,7 +342,7 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
     const client = utils.client
     const invalidate = () => { void utils.plans.library.invalidate({ teamId }); void utils.plans.get.invalidate({ planId }) }
     invalidate()
-    router.push(`/teams/${teamId}/coach/biblioteca?tab=planes`)
+    router.push(libraryUrl(teamId, "planes"))
     toast(`Eliminado: «${name}»`, {
       action: {
         label: "Deshacer",
@@ -361,7 +362,7 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
         <p>{denied ? e.message : "No se pudo cargar el plan."}</p>
         <div className="cons-row">
           {!denied && <Button variant="secondary" onClick={() => void planQ.refetch()}>Reintentar</Button>}
-          <Button variant="secondary" href={`/teams/${teamId}/coach/biblioteca?tab=planes`}>Volver a Planes</Button>
+          <Button variant="secondary" href={libraryUrl(teamId, "planes")}>Volver a Planes</Button>
         </div>
       </div>
     )

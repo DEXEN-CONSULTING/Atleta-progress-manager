@@ -10,6 +10,8 @@ import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronDownIcon, Link2Icon, SearchIcon, UserIcon, XIcon } from "lucide-react"
 import Link from "next/link"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import "@/components/workout-ui/workout-ui.css"
 import { CoachShell } from "../coach/coach-shell"
 import { HistorialView } from "./asignados-view"
 import { use, useEffect, useMemo, useRef, useState, Suspense } from "react"
@@ -438,6 +440,7 @@ export default function RutinasPage({ params }: { params: Promise<{ teamId: stri
   if (portal.active) {
     return (
       <CoachShell teamId={teamId} title="Historial">
+        <div><BackLink fallback={`/teams/${teamId}/coach/calendario`} label="Calendario" /></div>
         <HistorialView teamId={teamId} />
       </CoachShell>
     )

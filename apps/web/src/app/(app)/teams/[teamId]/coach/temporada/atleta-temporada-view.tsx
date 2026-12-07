@@ -18,6 +18,8 @@ import {
 } from "./logic"
 import type { AthleteHistory } from "../atletas/[athleteId]/tabs/historial-logic"
 import "./temporada.css"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import "@/components/workout-ui/workout-ui.css"
 
 export function AtletaTemporadaView({ teamId, athleteId }: { teamId: string; athleteId: string }) {
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
@@ -27,7 +29,7 @@ export function AtletaTemporadaView({ teamId, athleteId }: { teamId: string; ath
   const detailQ = trpc.seasons.get.useQuery({ teamId, seasonId: picked?.id ?? "" }, { enabled: !!picked })
   const name = membersQ.data?.find((m) => m.userId === athleteId)?.userName ?? "Atleta"
   const back = (
-    <div><Button variant="ghost" href={`/teams/${teamId}/coach/temporada`}>← Temporada del equipo</Button></div>
+    <div><BackLink fallback={`/teams/${teamId}/coach/temporada`} label="Temporada" /></div>
   )
 
   if (listQ.isLoading || (picked && detailQ.isLoading)) return <SeasonSkeleton />

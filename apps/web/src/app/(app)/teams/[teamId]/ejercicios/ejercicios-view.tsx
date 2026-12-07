@@ -1,5 +1,6 @@
 "use client"
 
+import { CoachExerciseDetail } from "@/components/coach-ui/exercise-detail"
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { ExerciseFinderBar, ExerciseFinderFilterButton, FinderEmptyResults, useExerciseFinder } from "@/components/exercise-finder"
 import { Dialog } from "@/components/workout-ui/dialog"
@@ -294,12 +295,9 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
       )}
 
       {/* Detail sheet (read-only, no bookmark) */}
-      {detailExercise && (
-        <ExerciseDetailSheet
-          exercise={detailExercise}
-          onClose={() => setDetailExercise(null)}
-        />
-      )}
+      {detailExercise && (embedded
+        ? <CoachExerciseDetail exercise={detailExercise} onClose={() => setDetailExercise(null)} />
+        : <ExerciseDetailSheet exercise={detailExercise} onClose={() => setDetailExercise(null)} />)}
 
       {/* Confirmación de borrado */}
       <Dialog

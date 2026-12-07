@@ -339,9 +339,9 @@ function NewSessionForm({ teamId }: { teamId: string }) {
       // se desactiva, así que si hay invitado se va ahí aunque también se
       // haya creado una sesión para atletas reales.
       if (guestSelected) {
-        router.push(`/teams/${teamId}/rutinas/enlace/${selectedRoutineId}`)
+        router.replace(`/teams/${teamId}/rutinas/enlace/${selectedRoutineId}`)
       } else if (session) {
-        router.push(`/teams/${teamId}/sesiones/${session.id}`)
+        router.replace(`/teams/${teamId}/sesiones/${session.id}`)
       }
     } catch {
       // El error ya queda expuesto por createSession.error / createLink.error

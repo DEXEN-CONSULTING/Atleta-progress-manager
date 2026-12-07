@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc/client"
 import { ChevronDownIcon, InfoIcon, UsersIcon } from "lucide-react"
 import { useState, type Ref } from "react"
 import { PHASES, phaseOf, weeksLabel, type Phase } from "./logic"
+import { libraryUrl } from "../biblioteca/last-url"
 
 export type HeaderPlan = { name: string; kind: "meso" | "week"; weeks: number; phase: Phase | null; visibility: "personal" | "team" }
 
@@ -30,7 +31,7 @@ export function PlanHeader({ teamId, teamName, plan, save, onRetry, titleRef, au
   const meso = plan.kind === "meso"
   return (
     <DetailHeader
-      crumbs={[{ label: teamName }, { label: "Planes", href: `/teams/${teamId}/coach/biblioteca?tab=planes` }]}
+      crumbs={[{ label: teamName }, { label: "Planes", href: libraryUrl(teamId, "planes") }]}
       title={<InlineTitle value={plan.name} label="Nombre del plan" inputRef={titleRef} autoSelect={autoSelect} disabled={!editable} onSave={onRename} />}
       tags={
         <>

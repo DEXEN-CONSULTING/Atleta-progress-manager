@@ -8,7 +8,7 @@ import { Button, Card, Reveal, Skeleton, StatusMark } from "@/components/coach-u
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
 import { addDays } from "@/lib/week"
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EyeIcon, MoveRightIcon, PlusIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, CopyIcon, EyeIcon, MoveRightIcon, PlusIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -117,6 +117,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
       </div>
       <Button variant="ghost" disabled={state.from === parseCalState(() => null, today).from} onClick={() => go({ from: parseCalState(() => null, today).from })}>Hoy</Button>
       <AthletePicker athletes={athletes} selected={state.athleteIds} onChange={(ids) => go({ athleteIds: ids, day: state.day }, "replace")} />
+      <Button variant="ghost" href={`/teams/${teamId}/rutinas`} className="cal-bar-end"><HistoryIcon aria-hidden />Historial</Button>
     </div>
   )
 

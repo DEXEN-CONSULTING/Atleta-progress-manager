@@ -17,6 +17,7 @@ import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { Suspense, use } from "react"
 import { StrengthEditor } from "./editor/strength-editor"
+import { libraryUrl } from "../../coach/biblioteca/last-url"
 
 export default function RoutinePage({ params }: { params: Promise<{ teamId: string; routineId: string }> }) {
   const { teamId, routineId } = use(params)
@@ -29,7 +30,7 @@ export default function RoutinePage({ params }: { params: Promise<{ teamId: stri
 
 function RoutineRouter({ teamId, routineId }: { teamId: string; routineId: string }) {
   const portal = useCoachPortal(teamId)
-  const fallback = portal.active ? `/teams/${teamId}/coach/biblioteca?tab=entrenamientos` : `/teams/${teamId}/plantillas`
+  const fallback = portal.active ? libraryUrl(teamId, "entrenamientos") : `/teams/${teamId}/plantillas`
   const q = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
   const fichaOn = useFeature("coach_dashboard")
   const data = q.data

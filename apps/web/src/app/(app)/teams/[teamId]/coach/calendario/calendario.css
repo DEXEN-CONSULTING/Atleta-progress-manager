@@ -16,6 +16,7 @@
 
 /* ---------- Barra ---------- */
 .coach-ui .cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.coach-ui .cal-bar-end { margin-left: auto; }
 .coach-ui .cal-step { display: inline-flex; align-items: center; gap: 8px; }
 .coach-ui .cal-range { min-width: 132px; text-align: center; font-size: 22px; font-weight: 600; }
 .coach-ui .cal-picker { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

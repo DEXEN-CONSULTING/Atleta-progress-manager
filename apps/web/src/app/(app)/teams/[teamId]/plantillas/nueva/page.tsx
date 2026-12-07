@@ -14,6 +14,7 @@ import { trpc } from "@/lib/trpc/client"
 import { ClipboardCheckIcon, DumbbellIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Suspense, use, useState, type FormEvent } from "react"
+import { libraryUrl } from "../../coach/biblioteca/last-url"
 
 const KIND_HINT: Record<RoutineKind, string> = {
   warmup: "Va antes del principal del día.",
@@ -33,7 +34,7 @@ export default function NuevaPlantillaPage({ params }: { params: Promise<{ teamI
 function NuevoEntrenamiento({ teamId }: { teamId: string }) {
   const router = useRouter()
   const portal = useCoachPortal(teamId)
-  const fallback = portal.active ? `/teams/${teamId}/coach/biblioteca?tab=entrenamientos` : `/teams/${teamId}/plantillas`
+  const fallback = portal.active ? libraryUrl(teamId, "entrenamientos") : `/teams/${teamId}/plantillas`
   const { goBack } = useSmartBack(fallback)
   const hasEvaluation = useFeature("evaluation")
 

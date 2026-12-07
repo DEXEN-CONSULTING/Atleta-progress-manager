@@ -12,9 +12,10 @@ import "./biblioteca.css"
 import { EjerciciosView } from "../../ejercicios/ejercicios-view"
 import { CatalogoView } from "./catalogo-view"
 import { EntrenamientosTab, type SessionView } from "./entrenamientos-tab"
+import { rememberLibraryUrl } from "./last-url"
 import { LibraryToolbar } from "./library-toolbar"
 import {
-  BIB_TABS, DISCIPLINES, DURATIONS, KINDS, PHASES, emptyFilters, parseTab, toggle, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
+  BIB_TABS, DISCIPLINES, DURATIONS, KINDS, PHASES, emptyFilters, libraryParams, parseLibraryParams, parseTab, toggle, type ExerciseSource, type Level, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
 } from "./logic"
 import { PlanesTab } from "./planes-tab"
 
@@ -24,6 +25,8 @@ const SCOPES: { key: Scope; label: string }[] = [
   { key: "team", label: "Del equipo" },
 ]
 
+const rawTabIsLegacy = (v: string | null) => v === "explorar"
+
 export function BibliotecaView({ teamId }: { teamId: string }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -31,18 +34,31 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const tab = parseTab(sp.get("tab"))
   const { isMultisport } = useTeamSportMode(teamId)
 
-  const [filters, setFilters] = useState<Filters>(emptyFilters("meso"))
-  const [kinds, setKinds] = useState<Kind[]>([])
+  // Filtros, búsqueda, nivel de planes y origen de ejercicios se leen de la URL al entrar y se reflejan en ella
+  // (replaceState): al volver desde un detalle (plan, entrenamiento, ejercicio) todo queda como estaba.
+  const [initial] = useState(() => parseLibraryParams((k) => sp.get(k)))
+  const [filters, setFilters] = useState<Filters>(initial.filters)
+  const [kinds, setKinds] = useState<Kind[]>(initial.kinds)
+  const [planLevel, setPlanLevel] = useState<Level | null>(initial.level)
   const [showFilters, setShowFilters] = useState(false)
   const [view, setView] = useState<SessionView>("grid")
   const [createNonce, setCreateNonce] = useState(0)
-  const [exView, setExView] = useState<"catalog" | "propios" | "saved">("catalog")
+  const [exView, setExView] = useState<ExerciseSource>(initial.source)
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
 
   const goTab = (t: BibTab, extra?: Record<string, string>) => {
     const q = new URLSearchParams({ tab: t, ...extra })
     router.replace(`${pathname}?${q.toString()}`, { scroll: false })
   }
+
+  useEffect(() => {
+    if (rawTabIsLegacy(sp.get("tab")) || sp.get("nuevo") === "1") return
+    const q = libraryParams(tab, { filters, kinds, source: exView, level: planLevel })
+    const next = `${pathname}?${q.toString()}`
+    if (next !== `${pathname}?${sp.toString()}`) window.history.replaceState(window.history.state, "", next)
+    rememberLibraryUrl(teamId, next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, filters, kinds, exView, planLevel, pathname])
 
   // Enlaces viejos ?tab=explorar → Ejercicios
   const rawTab = sp.get("tab")
@@ -140,7 +156,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
             onCreate={() => create("entrenamiento")}
           />
         )}
-        {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} />}
+        {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} level={planLevel} onLevelChange={setPlanLevel} />}
         {tab === "ejercicios" && (
           exView === "propios"
             ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" renderToolbar={(search, filtersNode) => (

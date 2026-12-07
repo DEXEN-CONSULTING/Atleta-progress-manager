@@ -20,9 +20,8 @@ import {
 type View = "list" | "tree"
 const PLAN_LEVELS = LEVELS.filter((l) => l.key !== "session")
 
-export function PlanesTab({ teamId, filters }: { teamId: string; filters: Filters }) {
+export function PlanesTab({ teamId, filters, level: userLevel, onLevelChange: setUserLevel }: { teamId: string; filters: Filters; level: Level | null; onLevelChange: (l: Level) => void }) {
   const plansQ = trpc.plans.library.useQuery({ teamId })
-  const [userLevel, setUserLevel] = useState<Level | null>(null)
   const [view, setView] = useState<View>("list")
   const [applyingId, setApplyingId] = useState<string | null>(null)
   const [pages, setPages] = useState(1)
