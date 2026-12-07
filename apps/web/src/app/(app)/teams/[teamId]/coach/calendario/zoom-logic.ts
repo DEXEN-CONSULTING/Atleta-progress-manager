@@ -84,6 +84,11 @@ export function zoomQuery(s: ZoomState, today: string): string {
   return out ? `?${out}` : ""
 }
 
+/** Calendario de un atleta (modo zoom) desde la vista del equipo, en la misma semana: `/coach/calendario?atleta=…`. */
+export function athleteCalendarHref(teamId: string, athleteId: string, week: string, today: string): string {
+  return `/teams/${teamId}/coach/calendario${zoomQuery({ athleteId, level: "semana", week: mondayOf(week), day: null }, today)}`
+}
+
 /** Cambia de nivel conservando lo posible: al bajar a `dia` sin día elige hoy si cae en la semana, si no el lunes. */
 export function withLevel(s: ZoomState, level: ZoomLevel, today: string): ZoomState {
   if (level === "dia") {
@@ -367,6 +372,17 @@ export const bandOf = (week: string, bands: readonly TimelineBand[]): TimelineBa
 // ---------- Presentación ----------
 
 export const SEGMENT_STATUS_TEXT: Record<SegmentFill, string> = { done: "Hecha", partial: "A medias", pending: "Pendiente", missed: "No hecha", skipped: "Saltada" }
+/**
+ * Qué significa cada estado para el coach. "Saltada" y "No hecha" cuentan igual en el cumplimiento, pero no son lo mismo:
+ * saltada = el atleta la saltó o la abandonó desde la app (decisión registrada, `athlete_session` cancelada);
+ * no hecha = pasó el día sin ningún registro (silencio: es la que hay que perseguir).
+ */
+export const SEGMENT_STATUS_HINT: Record<SegmentFill, string> = {
+  done: "Terminada", partial: "Empezada sin terminar", pending: "Por hacer", skipped: "El atleta la saltó o abandonó en la app", missed: "Pasó el día sin registro",
+}
+
+/** Porcentaje entero para mostrar (la API manda un decimal: 85.7 → 86). */
+export const roundPct = (pct: number | null | undefined): number | null => (pct == null ? null : Math.round(pct))
 
 /** Texto accesible del día: "lunes 30 nov: 2 entrenamientos, 1 hecho". Sin entrenamientos: "sin entrenamientos". */
 export function daySummaryText(sum: DaySummary): string {
@@ -453,6 +469,32 @@ export function mesoBlock(week: string, seasons: readonly ZoomSeason[]): MesoBlo
   const start = idx - (((idx % LOOSE_BLOCK_WEEKS) + LOOSE_BLOCK_WEEKS) % LOOSE_BLOCK_WEEKS)
   const weeks = Array.from({ length: LOOSE_BLOCK_WEEKS }, (_, i) => weekFromIndex(start + i))
   return { key: `l:${start}`, label: info.phase ? PHASE_LABEL[info.phase] : "Sin temporada", phase: info.phase, loose: true, weeks }
+}
+
+export type BlockSegment = {
+  /** Mesociclo + fase de la semana; cambia donde termina uno y empieza el siguiente. */
+  key: string
+  label: string
+  phase: PhaseKind | null
+  /** `true` en la primera semana de un tramo que no es el primero del bloque. */
+  starts: boolean
+}
+
+/**
+ * Tramos de un bloque de semanas (nivel `meso`): una entrada por semana con el mesociclo y la fase que le tocan. Si todo el
+ * bloque cae en un solo tramo, ninguna semana lleva `starts` (no hay frontera que mostrar).
+ */
+export function blockSegments(weeks: readonly string[], seasons: readonly ZoomSeason[]): BlockSegment[] {
+  let prev: string | null = null
+  return weeks.map((w, i) => {
+    const info = weekSeasonInfo(w, seasons)
+    const key = `${info.mesocycle?.assignmentId ?? info.seasonId ?? "-"}|${info.phase ?? "-"}`
+    const parts = [info.mesocycle?.name, info.phase ? PHASE_LABEL[info.phase] : null].filter((x, j, a): x is string => !!x && a.indexOf(x) === j)
+    const label = parts.length > 0 ? parts.join(" · ") : info.seasonName ?? "Sin temporada"
+    const starts = i > 0 && key !== prev
+    prev = key
+    return { key, label, phase: info.phase, starts }
+  })
 }
 
 /** Como `stepState`, pero en `meso` salta al bloque vecino (mesociclo o bloque de 4 semanas), siempre disponible. */
@@ -562,9 +604,6 @@ export function rangeMove(data: RangeData, source: readonly ZoomSession[], id: s
 }
 
 export const rangeRemove = (data: RangeData, id: string): RangeData => ({ ...data, sessions: data.sessions.filter((s) => s.id !== id) })
-
-/** Parámetro `vista=equipo` del selector de modo: se agrega a un query string del calendario del equipo. */
-export const withEquipo = (query: string): string => (query ? `${query}&vista=equipo` : "?vista=equipo")
 
 export type { CalStatus }
 

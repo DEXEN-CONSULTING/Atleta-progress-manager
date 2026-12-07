@@ -1,12 +1,12 @@
 "use client"
 
-// Calendario del coach: interruptor "Atleta | Equipo". "Atleta" (por defecto) es el zoom por niveles de un atleta;
-// "Equipo" es la semana de todos (`?vista=equipo`). Cada modo recuerda su propio estado de URL al alternar.
+// Calendario del coach: por defecto, la semana del equipo (CalendarioView). Con `?atleta=<id>` (clic en el nombre del
+// atleta en la fila del equipo) se abre el zoom por niveles de ese atleta, con "← Equipo" para volver; el botón atrás
+// del navegador también vuelve porque entrar es un `push`. Los enlaces viejos con `?vista=equipo` se limpian.
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 import { CalendarioView } from "./calendario-view"
-import { ModeSwitch, type CalMode } from "./mode-switch"
 import { ZoomView } from "./zoom-view"
 import "./zoom.css"
 
@@ -14,19 +14,22 @@ export function CalendarioRoot({ teamId }: { teamId: string }) {
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
-  const mode: CalMode = sp.get("vista") === "equipo" ? "equipo" : "atleta"
-  const saved = useRef<Record<CalMode, string>>({ atleta: "", equipo: "?vista=equipo" })
-  const search = sp.toString()
-  saved.current[mode] = search ? `?${search}` : ""
+  const athleteMode = !!sp.get("atleta")?.trim()
+  // Última URL de la vista del equipo, para que "← Equipo" vuelva a la misma semana y foco
+  const teamSearch = useRef("")
+  if (!athleteMode) teamSearch.current = sp.toString() ? `?${sp.toString()}` : ""
 
-  const change = (next: CalMode) => router.push(`${pathname}${saved.current[next] || (next === "equipo" ? "?vista=equipo" : "")}`, { scroll: false })
-  const modeSwitch = <ModeSwitch mode={mode} onChange={change} />
+  const legacy = sp.has("vista")
+  useEffect(() => {
+    if (!legacy) return
+    const q = new URLSearchParams(sp.toString())
+    q.delete("vista")
+    const qs = q.toString()
+    router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false })
+  }, [legacy, sp, router, pathname])
 
-  if (mode === "atleta") return <ZoomView teamId={teamId} modeSwitch={modeSwitch} />
-  return (
-    <div className="zm-root">
-      <div className="zm-top">{modeSwitch}</div>
-      <CalendarioView teamId={teamId} />
-    </div>
-  )
+  if (athleteMode) {
+    return <ZoomView teamId={teamId} teamHref={(week) => `${pathname}${teamSearch.current || (week ? `?semana=${week}` : "")}`} />
+  }
+  return <CalendarioView teamId={teamId} />
 }

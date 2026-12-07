@@ -1,18 +1,23 @@
 "use client"
 
 // Nivel `meso`: el mesociclo (o un bloque de ~4 semanas "Sin temporada") con sus semanas en filas: encabezado de la
-// semana, 7 anillos pequeños por día (un botón cada uno) y el anillo doble de la semana.
+// semana, 7 anillos pequeños por día (un botón cada uno) y el anillo doble de la semana. Si las semanas cruzan de un
+// mesociclo o fase a otro, cada fila lleva un borde izquierdo con el gris de su fase y, donde empieza el tramo nuevo, una
+// línea fina con su nombre.
 
 import { ArrowRightIcon } from "lucide-react"
 import { weekLabel } from "./logic"
 import { DayCell, weekDates } from "./zoom-day-cell"
 import { LevelHead, StepButtons } from "./zoom-parts"
 import { WeekRing } from "./zoom-rings"
-import { blockRange, formatMinutes, PHASE_LABEL, ringFractions, sessionStats, weekdayShort, type MesoBlock, type WeekFlag } from "./zoom-logic"
+import { PHASE_VAR } from "../temporada/logic"
+import { blockRange, blockSegments, formatMinutes, PHASE_LABEL, ringFractions, sessionStats, shortDate, weekdayShort, type MesoBlock, type WeekFlag, type ZoomSeason } from "./zoom-logic"
+import { Fragment, useMemo, type CSSProperties } from "react"
 import type { WeekLoad } from "./zoom-week"
 
-export function MesoLevel({ block, loads, flagsOf, selectedWeek, today, onPickWeek, onOpenDay, onAddDay, onStep, onRetry }: {
+export function MesoLevel({ block, seasons, loads, flagsOf, selectedWeek, today, onPickWeek, onOpenDay, onAddDay, onStep, onRetry }: {
   block: MesoBlock
+  seasons: readonly ZoomSeason[]
   loads: ReadonlyMap<string, WeekLoad>
   flagsOf: (week: string) => readonly WeekFlag[]
   selectedWeek: string
@@ -23,6 +28,8 @@ export function MesoLevel({ block, loads, flagsOf, selectedWeek, today, onPickWe
   onStep: (dir: -1 | 1) => void
   onRetry: () => void
 }) {
+  const segs = useMemo(() => blockSegments(block.weeks, seasons), [block.weeks, seasons])
+  const split = segs.some((x) => x.starts)
   const failed = block.weeks.some((w) => loads.get(w)?.error && !loads.get(w)?.sessions)
   return (
     <div className="zm-view">
@@ -38,8 +45,12 @@ export function MesoLevel({ block, loads, flagsOf, selectedWeek, today, onPickWe
           const st = sessions ? sessionStats(sessions, today) : null
           const f = st && sessions ? ringFractions({ pct: st.pct, plannedMinutes: st.plannedMinutes || null, doneMinutes: st.doneMinutes, planned: st.planned, completed: sessions.filter((s) => s.status === "completed").length }) : { outer: 0, inner: 0 }
           const flags = flagsOf(w)
+          const seg = segs[j]!
+          const edge = split ? ({ "--zm-seg": seg.phase ? PHASE_VAR[seg.phase] : "var(--cu-line)" } as CSSProperties) : undefined
           return (
-            <section key={w} className="zm-mrow" data-cur={w === selectedWeek} data-loading={!sessions} aria-label={`${block.loose ? weekLabel(w) : `Semana ${j + 1}`}`}>
+            <Fragment key={w}>
+            {seg.starts && <div className="zm-seg-sep" role="separator" aria-label={`Desde el ${shortDate(w)}: ${seg.label}`}><span className="zm-seg-chip">{seg.label}</span></div>}
+            <section className="zm-mrow" data-cur={w === selectedWeek} data-loading={!sessions} data-seg={split || undefined} style={edge} aria-label={`${block.loose ? weekLabel(w) : `Semana ${j + 1}`}${split ? ` · ${seg.label}` : ""}`}>
               <button type="button" className="zm-mrow-l" onClick={() => onPickWeek(w)} aria-label={`Abrir la semana del ${weekLabel(w)}`}>
                 <span className="zm-wring"><WeekRing outer={f.outer} inner={f.inner} size={52} />{st?.pct != null && <span className="zm-wring-n">{st.pct}</span>}</span>
                 <span className="zm-mrow-t">
@@ -55,6 +66,7 @@ export function MesoLevel({ block, loads, flagsOf, selectedWeek, today, onPickWe
                   : weekDates(w).map((d) => <span key={d} className="zm-dc-ph" aria-hidden />)}
               </div>
             </section>
+            </Fragment>
           )
         })}
       </div>

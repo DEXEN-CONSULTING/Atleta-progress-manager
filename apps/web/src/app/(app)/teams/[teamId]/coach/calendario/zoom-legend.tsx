@@ -6,7 +6,7 @@ import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { MessageSquareIcon } from "lucide-react"
 import { DISCIPLINE_NAME } from "./logic"
 import { SegmentRing, WeekRing } from "./zoom-rings"
-import { SEGMENT_STATUS_TEXT, type SegmentFill, type ZoomSession } from "./zoom-logic"
+import { SEGMENT_STATUS_HINT, SEGMENT_STATUS_TEXT, type SegmentFill, type ZoomSession } from "./zoom-logic"
 
 const FILLS: SegmentFill[] = ["done", "partial", "pending", "skipped", "missed"]
 const sample = (fill: SegmentFill): ZoomSession => ({
@@ -23,8 +23,11 @@ export function ZoomLegend() {
           <b>Día: un arco por entrenamiento</b>
           <span>Desde las 12 en punto, en orden. El color es la disciplina y el relleno, el estado.</span>
           <div className="zm-lg-row">
-            {FILLS.map((f) => <span key={f} className="zm-lg-i"><SegmentRing sessions={[sample(f)]} size={24} stroke={4.5} />{SEGMENT_STATUS_TEXT[f]}</span>)}
+            {FILLS.map((f) => <span key={f} className="zm-lg-i" title={SEGMENT_STATUS_HINT[f]}><SegmentRing sessions={[sample(f)]} size={24} stroke={4.5} />{SEGMENT_STATUS_TEXT[f]}</span>)}
           </div>
+          <span className="zm-lg-note">
+            <b>Saltada</b>: {SEGMENT_STATUS_HINT.skipped.toLowerCase()} (lo avisó). <b>No hecha</b>: {SEGMENT_STATUS_HINT.missed.toLowerCase()} (no hay noticia; conviene preguntar). Las dos cuentan igual en el cumplimiento.
+          </span>
           <div className="zm-lg-row">
             {(["strength", "swim", "bike", "run"] as const).map((d) => <span key={d} className="zm-lg-i"><i className="zm-dot" style={{ background: DISCIPLINE_VAR[d] }} aria-hidden />{DISCIPLINE_NAME[d]}</span>)}
           </div>
@@ -42,6 +45,7 @@ export function ZoomLegend() {
             <span className="zm-lg-i"><MessageSquareIcon className="zm-dc-cmt" aria-hidden />Comentario del atleta</span>
             <span className="zm-lg-i"><span className="zm-dc-rpe" aria-hidden>7</span>RPE más alto del día</span>
             <span className="zm-lg-i"><span className="zm-flag zm-flag-A" aria-hidden>A</span><span className="zm-flag zm-flag-B" aria-hidden>B</span><span className="zm-flag zm-flag-C" aria-hidden>C</span>Competencia</span>
+            <span className="zm-lg-i"><span className="zm-lg-pin" aria-hidden>A</span>Competencia en la línea de tiempo compacta</span>
           </div>
         </div>
         <div className="zm-lg">

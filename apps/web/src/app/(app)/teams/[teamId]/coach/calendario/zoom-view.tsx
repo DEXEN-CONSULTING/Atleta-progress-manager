@@ -1,13 +1,16 @@
 "use client"
 
-// Calendario por atleta ("Atleta"): línea de tiempo continua arriba y, debajo, tres niveles con deslizamiento:
-// mesociclo → semana → día. Estado en la URL (?atleta=&nivel=&semana=&dia=): cambiar de atleta conserva nivel y fecha.
+// Calendario por atleta (`?atleta=`, se entra desde el nombre del atleta en la vista del equipo): cabecera fija con
+// "← Equipo", el selector de atleta y la línea de tiempo (compacta al bajar por la página) y, debajo, tres niveles con
+// deslizamiento: mesociclo → semana → día. Estado en la URL (?atleta=&nivel=&semana=&dia=): cambiar de atleta conserva
+// nivel y fecha.
 // Datos: `sessions.athleteRange` (una consulta por semana) y `sessions.athleteTimeline` (bloques de 26 semanas).
 // Sin temporada la vista funciona igual: las semanas fuera de una temporada se ven sin fases.
 
 import { Button, Card, Skeleton } from "@/components/coach-ui"
 import { mondayOf } from "@/lib/week"
-import { ArrowUpIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowUpIcon } from "lucide-react"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { AthleteSelect } from "./zoom-athlete"
@@ -20,6 +23,7 @@ import { NO_UI, ZoomDialogs, type ZoomUi } from "./zoom-dialogs"
 import { ZoomLegend } from "./zoom-legend"
 import { MesoLevel } from "./zoom-meso"
 import { SlideStage } from "./zoom-stage"
+import { useCompactHeader } from "./zoom-sticky"
 import { ZoomStrip } from "./zoom-strip"
 import { WeekLevel } from "./zoom-week"
 import {
@@ -31,7 +35,7 @@ import "./zoom.css"
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
 
-export function ZoomView({ teamId, modeSwitch }: { teamId: string; modeSwitch: ReactNode }) {
+export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la vista del equipo (en esa semana si no hay otra guardada). */ teamHref: (week: string | null) => string }) {
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
@@ -109,7 +113,7 @@ export function ZoomView({ teamId, modeSwitch }: { teamId: string; modeSwitch: R
   const name = athlete?.name ?? "Atleta"
   let level: ReactNode
   if (state.level === "meso") {
-    level = <MesoLevel block={block} loads={loads} flagsOf={flagsOf} selectedWeek={state.week} today={today} onPickWeek={pickWeek} onOpenDay={openDay} onAddDay={addAt} onStep={step} onRetry={refetch} />
+    level = <MesoLevel block={block} seasons={timeline.seasons} loads={loads} flagsOf={flagsOf} selectedWeek={state.week} today={today} onPickWeek={pickWeek} onOpenDay={openDay} onAddDay={addAt} onStep={step} onRetry={refetch} />
   } else if (state.level === "semana") {
     level = <WeekLevel week={state.week} block={block} phase={info.phase} flags={info.flags} load={weekLoad} today={today} onOpenDay={openDay} onAddDay={addAt} onStep={step} onRetry={refetch} />
   } else if (state.day) {
@@ -121,9 +125,12 @@ export function ZoomView({ teamId, modeSwitch }: { teamId: string; modeSwitch: R
   const span = state.level === "meso" ? Math.max(1, inWin.length) : 1
   const path = crumbs(state, timeline.seasons)
 
+  const { sentinels, compact } = useCompactHeader()
   const top = (
     <div className="zm-top">
-      {modeSwitch}
+      <Link href={teamHref(state.week === mondayOf(today) ? null : state.week)} className="zm-back" title="Volver al calendario del equipo">
+        <ArrowLeftIcon aria-hidden />Equipo
+      </Link>
       <span className="zm-spacer" />
       {athletes.length > 0 && <AthleteSelect athletes={athletes} value={athleteId} onChange={(id) => go({ athleteId: id }, "replace")} onStep={stepAthlete} />}
     </div>
@@ -137,8 +144,11 @@ export function ZoomView({ teamId, modeSwitch }: { teamId: string; modeSwitch: R
 
   return (
     <div className="zm">
-      {top}
-      <ZoomStrip weeks={weeks} data={timeline.weeks} seasons={timeline.seasons} today={today} selected={selected} span={span} loadingEdge={timeline.loading} onPick={pickWeek} onNeedMore={needMore} />
+      {sentinels}
+      <div className="zm-sticky" data-compact={compact}>
+        {top}
+        <ZoomStrip weeks={weeks} data={timeline.weeks} seasons={timeline.seasons} today={today} selected={selected} span={span} loadingEdge={timeline.loading} compact={compact} onPick={pickWeek} onNeedMore={needMore} />
+      </div>
       {timeline.error && <p className="zm-muted" role="alert">No se pudo cargar la línea de tiempo. <button type="button" className="cal-link" onClick={timeline.refetch}>Reintentar</button></p>}
       <div className="zm-tools">
         <button type="button" className="zm-icon-btn zm-icon-btn-line" aria-label="Alejar (Esc)" title="Alejar (Esc)" disabled={state.level === "meso"} onClick={zoomOut}><ArrowUpIcon aria-hidden /></button>
