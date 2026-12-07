@@ -3,12 +3,12 @@
 // Pestaña "Planes" de la Biblioteca: lista (clic = abre el constructor del plan), jerarquía, curva de carga mini
 // y acciones rápidas por fila (editar, duplicar, aplicar a atletas, publicar/despublicar). Semana/meso = training_plan.
 
-import { Button, Card, Pill, Skeleton } from "@/components/coach-ui"
+import { Button, Card, MenuButton, Pill, Skeleton, toast, useConfirm } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
-import { MoreHorizontalIcon } from "lucide-react"
+import { CopyIcon, EyeOffIcon, PencilIcon, Trash2Icon, UploadIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import "./biblioteca.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
@@ -121,33 +121,38 @@ function PlanMenu({ teamId, item, onApply }: { teamId: string; item: TemplateIte
   const publish = trpc.plans.publish.useMutation({ onSuccess: done })
   const unpublish = trpc.plans.unpublish.useMutation({ onSuccess: done })
   const duplicate = trpc.plans.duplicate.useMutation({ onSuccess: done })
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
-    document.addEventListener("mousedown", off)
-    document.addEventListener("keydown", esc)
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc) }
-  }, [open])
-  const item_ = (label: string, fn: () => void) => (
-    <button type="button" role="menuitem" onClick={() => { setOpen(false); fn() }}>{label}</button>
-  )
+  const archive = trpc.plans.archive.useMutation({ onSuccess: done })
+  const restore = trpc.plans.restore.useMutation({ onSuccess: done })
+  const { confirm, node: confirmNode } = useConfirm()
+  // Eliminar = archivar: sale de la biblioteca; lo ya aplicado a atletas no cambia. Deshacer lo restaura.
+  const askDelete = async () => {
+    const usage = await utils.plans.usage.fetch({ planId: item.id }).catch(() => null)
+    const n = usage?.athletes.length ?? 0
+    const ok = await confirm({
+      title: `¿Eliminar «${item.name}»?`,
+      body: item.published ? "Sale de tu biblioteca y deja de verse en la biblioteca del equipo." : "Sale de tu biblioteca y ya no se podrá aplicar.",
+      warning: n > 0 ? `${n} ${n === 1 ? "atleta tiene" : "atletas tienen"} sesiones pendientes derivadas de este plan. No cambian: cada atleta conserva su copia.` : undefined,
+      note: "Lo ya aplicado a atletas no cambia.",
+      confirmLabel: "Eliminar plan",
+    })
+    if (!ok) return
+    try {
+      const r = await archive.mutateAsync({ planId: item.id })
+      toast(`«${item.name}» eliminado`, { action: { label: "Deshacer", onClick: () => { restore.mutate({ planId: item.id, restoreStatus: r.previousStatus === "draft" ? "draft" : "active" }) } } })
+    } catch { toast("No se pudo eliminar el plan", { tone: "error" }) }
+  }
   return (
-    <div className="bib-menu" ref={ref}>
-      <button type="button" className="bib-menu-btn" aria-label={`Acciones de ${item.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <MoreHorizontalIcon width={18} height={18} aria-hidden />
-      </button>
-      {open && (
-        <div className="bib-menu-pop" role="menu">
-          {item_("Editar", () => router.push(`/teams/${teamId}/coach/constructor/${item.id}`))}
-          {item_("Duplicar", () => duplicate.mutate({ planId: item.id }))}
-          {item_("Aplicar a atletas", onApply)}
-          {item_(item.published ? "Despublicar" : "Publicar al equipo", () => (item.published ? unpublish : publish).mutate({ planId: item.id }))}
-        </div>
-      )}
-    </div>
+    <>
+      <MenuButton label={`Acciones de ${item.name}`} className="bib-menu-btn" items={[
+        { label: "Editar", icon: <PencilIcon />, onSelect: () => router.push(`/teams/${teamId}/coach/constructor/${item.id}`) },
+        { label: "Duplicar", icon: <CopyIcon />, onSelect: () => duplicate.mutate({ planId: item.id }) },
+        { label: "Aplicar a atletas", icon: <UsersIcon />, onSelect: onApply },
+        { label: item.published ? "Despublicar" : "Publicar al equipo", icon: item.published ? <EyeOffIcon /> : <UploadIcon />, onSelect: () => (item.published ? unpublish : publish).mutate({ planId: item.id }) },
+        "sep",
+        { label: "Eliminar", icon: <Trash2Icon />, danger: true, onSelect: () => { void askDelete() } },
+      ]} />
+      {confirmNode}
+    </>
   )
 }
 

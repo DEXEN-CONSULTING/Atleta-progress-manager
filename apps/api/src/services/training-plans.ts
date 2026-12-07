@@ -275,6 +275,22 @@ export async function setPlanPublished(actor: PlanActor, input: { planId: string
   return { planId: row!.id, visibility: row!.visibility, publishedAt: row!.publishedAt?.toISOString() ?? null }
 }
 
+/**
+ * Archiva un plan (sale de la biblioteca y no se puede programar) o lo restaura al estado indicado (por defecto "active").
+ * No toca lo ya programado: las sesiones y asignaciones existentes siguen. Devuelve el estado previo para poder deshacer.
+ */
+export async function setPlanArchived(actor: PlanActor, input: { planId: string; restoreStatus?: "draft" | "active" }, archived: boolean) {
+  const plan = await loadPlan(input.planId)
+  await assertCoach(actor.id, plan.teamId)
+  const status = archived ? "archived" : (input.restoreStatus ?? "active")
+  const [row] = await db
+    .update(trainingPlan)
+    .set({ status, updatedAt: nextUpdatedAt(plan.updatedAt) })
+    .where(eq(trainingPlan.id, plan.id))
+    .returning()
+  return { planId: row!.id, status: row!.status, previousStatus: plan.status }
+}
+
 export async function getPlan(actor: PlanActor, input: { planId: string }) {
   const plan = await loadPlan(input.planId)
   const member = await assertMember(actor.id, plan.teamId)

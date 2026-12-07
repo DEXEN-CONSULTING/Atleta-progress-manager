@@ -4,11 +4,11 @@
 // a escala (solo lectura), umbrales, fecha/versión y aviso de "zonas viejas" si el nº de zonas del atleta
 // no coincide con el del modelo del equipo. Consume `zones.list` y `loadModel.get`; no escribe.
 
-import { Button, Card, Reveal, Skeleton, ZoneBar } from "@/components/coach-ui"
+import { Button, Card, Modal, Reveal, Skeleton, ZoneBar, useUnsavedGuard } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { formatEffectiveFrom } from "../../../ajustes/status"
 import {
   asZoneCount, buildProposalRows, buildTestRows, buildZoneRows, describeZonesError, editZone, formatEditValue, oldZonesMessage, primaryKeys, staleMessage, todayIso,
@@ -129,34 +129,33 @@ function ProposeDialog({ teamId, athleteId, test, onClose }: { teamId: string; a
   const [edited, setEdited] = useState<ProposalZone[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose])
-
   const data = proposalQ.data as unknown as (ProposalLike & { zoneCount: number; testDate: string }) | undefined
   const zones = edited ?? data?.proposed ?? []
   const rows = data ? buildProposalRows({ ...data, proposed: zones }) : []
   const invalid = data ? zonesEditError(data.discipline, zones) : null
 
-  const submit = async () => {
-    if (!data || invalid) return
+  const dirty = !!data && edited !== null && zonesChanged(data.proposed, zones)
+  const submit = async (): Promise<boolean> => {
+    if (!data || invalid) return false
     setError(null)
     try {
       await confirm.mutateAsync({ teamId, testId: test.id, ...(zonesChanged(data.proposed, zones) ? { zones: zones as never } : {}) })
       void utils.zones.list.invalidate({ teamId, athleteId })
       void utils.tests.list.invalidate()
       onClose()
+      return true
     } catch (e) {
       setError(describeZonesError(e))
+      return false
     }
   }
+  const { guard, node: guardNode } = useUnsavedGuard(dirty, { label: "los rangos de zonas", canSave: !invalid })
 
   return (
-    <div className="zn-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="zn-dlg" role="dialog" aria-modal="true" aria-label="Proponer zonas">
-        <h2 className="zn-dlg-h">Zonas desde el test · {test.kindLabel} {test.value ?? ""}</h2>
+    <Modal title={`Zonas desde el test · ${test.kindLabel} ${test.value ?? ""}`.trim()} className="zn-dlg" onClose={() => guard(onClose)}
+      footer={<><Button variant="secondary" onClick={() => guard(onClose)}>Cancelar</Button><Button disabled={!data || !!invalid || confirm.isPending} onClick={() => void submit()}>{confirm.isPending ? "Guardando…" : "Confirmar"}</Button></>}>
+      {guardNode}
+      <>
         {proposalQ.isLoading && <p className="zn-muted" role="status">Calculando propuesta…</p>}
         {proposalQ.isError && <p className="zn-err" role="alert">{describeZonesError(proposalQ.error)}</p>}
         {data && (
@@ -190,11 +189,7 @@ function ProposeDialog({ teamId, athleteId, test, onClose }: { teamId: string; a
           </>
         )}
         {(invalid || error) && <p className="zn-err" role="alert">{invalid ?? error}</p>}
-        <div className="zn-foot">
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button disabled={!data || !!invalid || confirm.isPending} onClick={() => void submit()}>{confirm.isPending ? "Guardando…" : "Confirmar"}</Button>
-        </div>
-      </div>
-    </div>
+      </>
+    </Modal>
   )
 }

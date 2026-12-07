@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AthleteSelect } from "./zoom-athlete"
 import { localToday, type CalAthlete } from "./logic"
 import { useCalendarActions } from "./use-actions"
-import { useToast } from "./use-toast"
+import { say } from "./say"
 import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
 import { useTeamAthletes, usePrefetchWeeks, useTimeline, useWeekLoads } from "./zoom-data"
 import { DayLevel } from "./zoom-day"
@@ -45,7 +45,6 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   const { athletes, query: athletesQ } = useTeamAthletes(teamId, today)
   const athleteId = effectiveAthlete(athletes, state.athleteId)
   const athlete = athletes.find((a) => a.athleteId === athleteId)
-  const toast = useToast()
   const [ui, setUi] = useState<ZoomUi>(NO_UI)
 
   // Línea de tiempo: ventana de bloques que sigue a la semana visible
@@ -75,7 +74,7 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadWeeks.join(","), ...loadWeeks.map((w) => loads.get(w)?.sessions)])
-  useChangeHalo(`${teamId}|${athleteId}|${loadWeeks.join(",")}`, athleteId ? haloItems : undefined, toast.say)
+  useChangeHalo(`${teamId}|${athleteId}|${loadWeeks.join(",")}`, athleteId ? haloItems : undefined, say)
 
   // ---------- Navegación ----------
   const go = useCallback((patch: Partial<ZoomState>, mode: "push" | "replace" = "push") => {
@@ -180,8 +179,7 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
         <SlideStage viewKey={viewKey} dir={dir}>{level}</SlideStage>
       </div>
       <ZoomLegend />
-      {toast.node}
-      <ZoomDialogs teamId={teamId} athleteId={athleteId} athleteName={name} athletes={athletes as CalAthlete[]} ui={ui} setUi={setUi} actions={actions} say={toast.say} live={weekLoad.sessions ?? []} />
+      <ZoomDialogs teamId={teamId} athleteId={athleteId} athleteName={name} athletes={athletes as CalAthlete[]} ui={ui} setUi={setUi} actions={actions} say={say} live={weekLoad.sessions ?? []} />
     </div>
   )
 }

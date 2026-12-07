@@ -4,7 +4,7 @@
 // (loadModel.previewZoneChange) y se confirma con loadModel.remap: versión nueva con puntajes reinterpolados.
 // El remap NO toca las zonas de los atletas: quedan "por actualizar" hasta que se recalculen.
 
-import { Pill } from "@/components/coach-ui"
+import { Button, Modal, Pill } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { ZONE_COUNTS } from "@atleta/endurance"
 import { useState } from "react"
@@ -123,11 +123,16 @@ export function ZonasSection({ teamId }: { teamId: string }) {
       </section>
 
       {target !== null && (
-        <div className="cu-zonas-backdrop">
-          <div className="cu-zonas-dialog" role="dialog" aria-modal="true" aria-labelledby="zonas-dlg-t">
-            <h3 className="cu-ajustes-h" id="zonas-dlg-t">
-              Cambiar de {model.zoneCount} a {target} zonas
-            </h3>
+        <Modal title={`Cambiar de ${model.zoneCount} a ${target} zonas`} className="cu-zonas-dlg" onClose={closeDialog}
+          footer={
+            <>
+              <Button variant="secondary" disabled={remap.isPending} onClick={closeDialog}>Cancelar</Button>
+              <Button disabled={!preview.data || remap.isPending} onClick={() => remap.mutate({ teamId, zoneCount: target as 5 | 7 | 8 })}>
+                {remap.isPending ? "Aplicando…" : `Confirmar cambio a ${target} zonas`}
+              </Button>
+            </>
+          }>
+          <>
             {preview.isLoading && <p className="cu-ajustes-p">Calculando impacto…</p>}
             {preview.isError && <p className="cu-zonas-err" role="alert">No se pudo calcular el impacto. Intenta de nuevo.</p>}
             {preview.data && (
@@ -166,20 +171,8 @@ export function ZonasSection({ teamId }: { teamId: string }) {
               </>
             )}
             {remap.isError && <p className="cu-zonas-err" role="alert">{remap.error.message}</p>}
-            <div className="cu-zonas-actions">
-              <Pill
-                variant="cta"
-                disabled={!preview.data || remap.isPending}
-                onClick={() => remap.mutate({ teamId, zoneCount: target as 5 | 7 | 8 })}
-              >
-                {remap.isPending ? "Aplicando…" : `Confirmar cambio a ${target} zonas`}
-              </Pill>
-              <Pill disabled={remap.isPending} onClick={closeDialog}>
-                Cancelar
-              </Pill>
-            </div>
-          </div>
-        </div>
+          </>
+        </Modal>
       )}
     </>
   )

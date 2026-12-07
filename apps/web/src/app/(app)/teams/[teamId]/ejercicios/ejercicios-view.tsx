@@ -3,7 +3,7 @@
 import { CoachExerciseDetail } from "@/components/coach-ui/exercise-detail"
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { ExerciseFinderBar, ExerciseFinderFilterButton, FinderEmptyResults, useExerciseFinder } from "@/components/exercise-finder"
-import { Dialog } from "@/components/workout-ui/dialog"
+import { toast, useConfirm } from "@/components/coach-ui"
 import { YouTubeThumb } from "@/components/youtube-player"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
@@ -81,7 +81,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
   const { data: equipmentList } = trpc.exercises.listEquipment.useQuery()
 
   const [form, setForm] = useState<FormState | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
+  const { confirm, node: confirmNode } = useConfirm()
   const [detailExercise, setDetailExercise] = useState<ExerciseDetail | null>(null)
 
   const currentTeam = teams?.find((t) => t.team.id === teamId)
@@ -90,7 +90,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
   // Al guardar se desmonta el panel: el Sheet retira su entrada del historial y se queda en la lista
   const createMutation = trpc.exercises.create.useMutation({ onSuccess: () => { refetch(); setForm(null) } })
   const updateMutation = trpc.exercises.update.useMutation({ onSuccess: () => { refetch(); setForm(null) } })
-  const deleteMutation = trpc.exercises.delete.useMutation({ onSuccess: () => { refetch(); setDeleteTarget(null) } })
+  const deleteMutation = trpc.exercises.delete.useMutation({ onSuccess: () => { refetch() } })
   const unsaveMutation = trpc.exercises.unsaveExercise.useMutation({ onSuccess: () => refetchSaved() })
 
   const personal = exercises?.filter((ex) => ex.ownerUserId !== null) ?? []
@@ -113,7 +113,16 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
   const teamResults = results.filter((ex) => ex.ownerTeamId === teamId)
   const savedResults = view === "guardados" ? results : results.filter((ex) => !ownedIds.has(ex.id))
 
-  const deleteHandler = (ex: EnrichedExercise) => { deleteMutation.reset(); setDeleteTarget({ id: ex.id, name: ex.name }) }
+  const deleteHandler = async (ex: EnrichedExercise) => {
+    const ok = await confirm({
+      title: `¿Eliminar el ejercicio «${ex.name}»?`,
+      body: "Dejará de estar disponible para nuevos entrenamientos y se quita de tus guardados.",
+      note: "El historial de entrenamientos y los entrenamientos ya armados se conservan. No se puede deshacer.",
+      confirmLabel: "Eliminar ejercicio",
+    })
+    if (!ok) return
+    try { await deleteMutation.mutateAsync({ id: ex.id }); toast(`Ejercicio «${ex.name}» eliminado`) } catch { toast("No se pudo eliminar el ejercicio", { tone: "error" }) }
+  }
 
   function openCreate() { createMutation.reset(); updateMutation.reset(); setForm({ ...EMPTY_FORM, ownerType: "user" }) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -299,29 +308,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
         ? <CoachExerciseDetail exercise={detailExercise} onClose={() => setDetailExercise(null)} />
         : <ExerciseDetailSheet exercise={detailExercise} onClose={() => setDetailExercise(null)} />)}
 
-      {/* Confirmación de borrado */}
-      <Dialog
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title="¿Eliminar ejercicio?"
-        tone="danger"
-        actions={
-          <>
-            <button type="button" className="cu-btn cu-btn-secondary" onClick={() => setDeleteTarget(null)}>Cancelar</button>
-            <button
-              type="button"
-              className="cu-btn cu-btn-danger"
-              onClick={() => deleteTarget && deleteMutation.mutate({ id: deleteTarget.id })}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? "Eliminando…" : "Eliminar"}
-            </button>
-          </>
-        }
-      >
-        <p><strong>{deleteTarget?.name}</strong> dejará de estar disponible para nuevos entrenamientos. El historial de entrenamientos se conserva.</p>
-        {deleteMutation.isError && <p role="alert" style={{ color: "var(--cu-bad)" }}>No se pudo eliminar. Intenta de nuevo.</p>}
-      </Dialog>
+      {confirmNode && <div className="coach-ui wu-light ex-host">{confirmNode}</div>}
     </div>
   )
 }

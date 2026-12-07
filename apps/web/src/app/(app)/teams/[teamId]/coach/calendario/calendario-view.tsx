@@ -19,6 +19,7 @@ import {
   type CalAthlete, type CalData, type CalSession, type CalState,
 } from "./logic"
 import { ActionDialog, type Dlg } from "./action-dialog"
+import { say } from "./say"
 import { SessionDrawer } from "./session-drawer"
 import { athleteCalendarHref } from "./zoom-logic"
 import { markOf } from "./session-bits"
@@ -27,7 +28,6 @@ import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
 import "./calendario.css"
 
 const MAX_CHIPS = 3
-type Toast = { text: string; error: boolean }
 
 export function CalendarioView({ teamId }: { teamId: string }) {
   const router = useRouter()
@@ -59,16 +59,8 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const [detail, setDetail] = useState<CalSession | null>(null)
   const [assign, setAssign] = useState<AssignTarget | null>(null)
   const [dlg, setDlg] = useState<Dlg | null>(null)
-  const [toast, setToast] = useState<Toast | null>(null)
   const [drag, setDrag] = useState<CalSession | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const say = useCallback((text: string, error = false) => {
-    setToast({ text, error })
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), error ? 7000 : 4000)
-  }, [])
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
   // Casi en vivo: sondeo de cambios externos + halo en lo nuevo (no en lo causado por una acción propia)
   useLiveCalendar(teamId, { from: state.from, to })
@@ -200,8 +192,6 @@ export function CalendarioView({ teamId }: { teamId: string }) {
           <Legend sessions={data.sessions} />
         </div>
       )}
-
-      {toast && <div className={`cal-toast${toast.error ? " cal-toast-error" : ""}`} role={toast.error ? "alert" : "status"}>{toast.text}<button type="button" className="cal-icon-btn" aria-label="Cerrar aviso" onClick={() => setToast(null)}><XIcon aria-hidden /></button></div>}
 
       {liveDetail && (
         <SessionDrawer teamId={teamId} session={liveDetail} athleteName={nameOf(liveDetail.athleteId)} onClose={() => setDetail(null)}
