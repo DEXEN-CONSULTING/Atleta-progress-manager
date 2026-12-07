@@ -4,7 +4,9 @@
 // etiquetas (tipo con ⓘ, fase con menú, "Equipo" si está publicado), estado de guardado, primaria
 // "Aplicar a atletas" y menú ⋯. También los diálogos Propiedades… y Aplicado a N atletas.
 
-import { Button, DetailHeader, InlineTitle, MenuButton, Modal, PopoverButton, SaveStatus, type MenuEntry, type SaveState } from "@/components/coach-ui"
+import { emptyTemplateAttributes, type TemplateAttributes } from "@atleta/endurance"
+import { AttributesFields, attributesPayload, sameAttributes } from "./attributes-fields"
+import { Button, DetailHeader, InlineTitle, MenuButton, Modal, PopoverButton, Sheet, SaveStatus, type MenuEntry, type SaveState } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
 import { ChevronDownIcon, InfoIcon, UsersIcon } from "lucide-react"
 import { useState, type Ref } from "react"
@@ -85,23 +87,27 @@ function KindInfo({ meso }: { meso: boolean }) {
   )
 }
 
-/** Propiedades… (fase, nivel y descripción). */
-export function PropertiesDialog({ initial, busy, onSave, onClose }: {
+/** Propiedades (panel lateral): fase, nivel, descripción y, con el flag `endurance`, los atributos de plantilla (D59). */
+export function PropertiesDialog({ initial, attributes, busy, onSave, onClose }: {
   initial: { phase: Phase | null; level: string | null; description: string | null }
+  /** Atributos guardados; `null` = sin el flag `endurance` (no se muestra ni se envía la sección). */
+  attributes: TemplateAttributes | null
   busy: boolean
-  onSave: (v: { phase: Phase | null; level: string | null; description: string | null }) => void
+  onSave: (v: { phase: Phase | null; level: string | null; description: string | null; attributes?: ReturnType<typeof attributesPayload> }) => void
   onClose: () => void
 }) {
   const [phase, setPhase] = useState<Phase | "">(initial.phase ?? "")
   const [level, setLevel] = useState(initial.level ?? "")
   const [description, setDescription] = useState(initial.description ?? "")
-  const changed = (phase || null) !== initial.phase || (level.trim() || null) !== initial.level || (description.trim() || null) !== (initial.description || null)
+  const [attrs, setAttrs] = useState<TemplateAttributes>(attributes ?? emptyTemplateAttributes())
+  const attrsChanged = attributes !== null && !sameAttributes(attrs, attributes)
+  const changed = (phase || null) !== initial.phase || (level.trim() || null) !== initial.level || (description.trim() || null) !== (initial.description || null) || attrsChanged
   return (
-    <Modal title="Propiedades" onClose={onClose}
+    <Sheet title="Propiedades" subtitle="Fase, nivel y atributos del plan" width={480} onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button disabled={!changed || busy} onClick={() => onSave({ phase: phase || null, level: level.trim() || null, description: description.trim() || null })}>Guardar</Button>
+          <Button disabled={!changed || busy} onClick={() => onSave({ phase: phase || null, level: level.trim() || null, description: description.trim() || null, ...(attrsChanged && { attributes: attributesPayload(attrs) }) })}>Guardar</Button>
         </>
       }>
       <label className="cons-field">
@@ -112,14 +118,15 @@ export function PropertiesDialog({ initial, busy, onSave, onClose }: {
         </select>
       </label>
       <label className="cons-field">
-        <span>Nivel</span>
+        <span>Nivel (etiqueta libre)</span>
         <input type="text" value={level} maxLength={60} placeholder="Por ejemplo: Intermedio" onChange={(e) => setLevel(e.target.value)} />
       </label>
       <label className="cons-field">
         <span>Descripción</span>
         <textarea rows={4} value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
       </label>
-    </Modal>
+      {attributes !== null && <AttributesFields value={attrs} onChange={setAttrs} />}
+    </Sheet>
   )
 }
 

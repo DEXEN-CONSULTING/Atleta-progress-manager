@@ -9,7 +9,7 @@
 import { Button, Card, MenuButton, PopoverButton, Reveal, Skeleton, toast, useConfirm, useUnsavedGuard, type MenuEntry, type SaveState } from "@/components/coach-ui"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
-import { DEFAULT_ZONE_COUNT, type LoadModel } from "@atleta/endurance"
+import { DEFAULT_ZONE_COUNT, emptyTemplateAttributes, type LoadModel, type TemplateAttributes } from "@atleta/endurance"
 import {
   ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, CopyIcon, EraserIcon, InfoIcon, LayersIcon, LibraryIcon, MoveIcon, PencilIcon,
   PlusIcon, SaveIcon, SlidersHorizontalIcon, Trash2Icon, UsersIcon, ActivityIcon,
@@ -474,7 +474,8 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
       )}
       {dialog === "apply" && <AplicarDialog teamId={teamId} planId={planId} onClose={() => setDialog(null)} />}
       {dialog === "props" && (
-        <PropertiesDialog initial={{ phase: (plan.phase ?? null) as Phase | null, level: plan.level ?? null, description: plan.description ?? null }} busy={busy}
+        <PropertiesDialog initial={{ phase: (plan.phase ?? null) as Phase | null, level: plan.level ?? null, description: plan.description ?? null }}
+          attributes={endurance ? (plan.attributes as TemplateAttributes | undefined) ?? emptyTemplateAttributes() : null} busy={busy}
           onClose={() => setDialog(null)}
           onSave={(v) => { setDialog(null); void apply(v).then((ok) => ok && toast("Propiedades guardadas")) }} />
       )}

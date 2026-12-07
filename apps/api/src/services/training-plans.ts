@@ -260,7 +260,7 @@ export async function listPlans(
         publishedAt: plan.publishedAt?.toISOString() ?? null,
         disciplines: (disciplinesByPlan.get(plan.id) ?? []).sort(),
       }),
-      // Atributos de plantilla (D58): solo con el flag `endurance`; sin él la salida no cambia
+      // Atributos de plantilla (D59): solo con el flag `endurance`; sin él la salida no cambia
       ...(canSeeAttributes && { attributes: toAttributes(plan) }),
     })),
   }

@@ -21,7 +21,7 @@ const teamScope = z.object({ teamId: z.string().uuid() })
 const templateScope = teamScope.extend({ templateId: z.string().uuid() })
 
 export const seasonTemplatesRouter = router({
-  // Filtros de atributos (D58, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+  // Filtros de atributos (D59, flag `endurance`): varios valores = cualquiera; entre filtros = todos
   list: featureProcedure("seasons")
     .input(teamScope.merge(templateAttributeFilterSchema))
     .query(({ ctx, input }) => {

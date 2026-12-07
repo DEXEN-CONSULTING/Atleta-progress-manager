@@ -1,4 +1,4 @@
-// Atributos de plantilla en las herramientas MCP (D58): deporte, distancia, nivel por disciplina y contenido.
+// Atributos de plantilla en las herramientas MCP (D59): deporte, distancia, nivel por disciplina y contenido.
 // Solo se publican con el flag `endurance`; sin él las herramientas son byte-idénticas a las de siempre
 // (los helpers devuelven {} y los procedimientos tRPC rechazan los atributos con FORBIDDEN).
 

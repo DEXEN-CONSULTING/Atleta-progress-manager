@@ -160,7 +160,7 @@ Ejemplos vistos: `MI1ME2C10KA1COM`, `ME1C10KB2COM`, `MA1C42KB2COM`, `ME1TSPRNB2C
 | `COM` | Contenido (el filtro pide "Contenido" por disciplina) |
 | `NA…`, `BA…`, `C…` | Bloques por disciplina dentro de un código multideporte |
 
-Es decir, **el código es una clave compuesta legible solo para expertos**. En Atleta serían atributos con filtros.
+Es decir, **el código es una clave compuesta legible solo para expertos**. En Atleta serían atributos con filtros. Implementado como atributos de plantilla (deporte, distancia, nivel por disciplina, contenido): ver decisión D59.
 
 ### 4.2 Biblioteca y editor de sesiones (7-dic-2026)
 

@@ -217,3 +217,13 @@
 @media (prefers-reduced-motion: reduce) {
   .coach-ui .is-first .cons-cbar, .coach-ui .is-first .cons-avg { animation: none; }
 }
+
+/* Atributos de plantilla (D59) en el panel de Propiedades */
+.coach-ui .cons-attrs { display: grid; gap: var(--cu-s-3); border: 0; border-top: 1px solid var(--cu-line-hair); margin: var(--cu-s-4) 0 0; padding: var(--cu-s-4) 0 0; min-width: 0; }
+.coach-ui .cons-attrs legend { font-size: 12px; font-weight: 700; color: var(--cu-ink2); padding: 0 var(--cu-s-2) 0 0; }
+.coach-ui .cons-attrs-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cu-s-2); }
+.coach-ui .cons-attrs-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-ui .cons-attrs-tags button { min-height: 32px; min-width: 40px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--cu-line); background: var(--cu-card); color: var(--cu-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--cu-d-fast), border-color var(--cu-d-fast); }
+.coach-ui .cons-attrs-tags button[aria-pressed="true"] { background: var(--cu-tint); border-color: var(--cu-accent); color: var(--cu-accent); }
+.coach-ui .cons-attrs-tags button:focus-visible { outline: none; box-shadow: var(--cu-ring); }
+@media (max-width: 640px) { .coach-ui .cons-attrs-levels { grid-template-columns: 1fr; } }

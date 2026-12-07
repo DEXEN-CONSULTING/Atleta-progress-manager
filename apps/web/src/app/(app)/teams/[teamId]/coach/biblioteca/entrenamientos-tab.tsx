@@ -12,7 +12,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { muscleSummary } from "./catalogo-logic"
-import { coverGradient, type Discipline, type Kind, type Scope } from "./logic"
+import { attrFilterInput, coverGradient, type AttrFilters, type Discipline, type Kind, type Scope } from "./logic"
 
 export type SessionFilters = { query: string; scope: Scope; disciplines: Discipline[]; kinds: Kind[] }
 export type SessionView = "grid" | "list"
@@ -28,7 +28,7 @@ function DisciplineIcon({ d }: { d: string }) {
   return <svg {...p}><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" /></svg>
 }
 
-export function EntrenamientosTab({ teamId, filters, view, onCreate }: { teamId: string; filters: SessionFilters; view: SessionView; onCreate: () => void }) {
+export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { teamId: string; filters: SessionFilters; attrs?: AttrFilters; view: SessionView; onCreate: () => void }) {
   const router = useRouter()
   const utils = trpc.useUtils()
   // Paginado en servidor (50 por página); búsqueda, ámbito, disciplina y tipo también se resuelven allí
@@ -46,6 +46,7 @@ export function EntrenamientosTab({ teamId, filters, view, onCreate }: { teamId:
       published: filters.scope === "team" ? true : filters.scope === "mine" ? false : undefined,
       disciplines: filters.disciplines.length ? filters.disciplines : undefined,
       kinds: filters.kinds.length ? filters.kinds : undefined,
+      ...(attrs ? attrFilterInput(attrs) : {}),
     },
     { getNextPageParam: (last) => last.nextCursor ?? undefined, placeholderData: (prev) => prev },
   )

@@ -1,4 +1,4 @@
-// Atributos de plantilla (D58): validación (zod con los catálogos de @atleta/endurance), conversión a columnas,
+// Atributos de plantilla (D59): validación (zod con los catálogos de @atleta/endurance), conversión a columnas,
 // filtros y proyección de salida. Compartido por plans.*, routines.* y seasonTemplates.* (y las herramientas MCP).
 // Todo lo que toca atributos exige el flag `endurance` (assertTemplateAttributesAccess): sin él nada cambia.
 

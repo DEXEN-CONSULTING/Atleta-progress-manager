@@ -1,5 +1,47 @@
 // Lógica pura de la Biblioteca de plantillas (T3.2, V31–V35). Sin React: probada con node:test.
 
+import { isTemplateContentTag, isTemplateDistance, isTemplateLevel, isTemplateSport, type TemplateContentTag, type TemplateLevel, type TemplateSport } from "@atleta/endurance"
+
+// ---------- Atributos de plantilla (D59): deporte, distancia, nivel por disciplina y contenido ----------
+// Se filtran en el servidor (plans.library / routines.page); solo con el flag `endurance`. Una opción por filtro.
+
+export type AttrFilters = {
+  sport: TemplateSport | null
+  distance: string | null
+  levelSwim: TemplateLevel | null
+  levelBike: TemplateLevel | null
+  levelRun: TemplateLevel | null
+  content: TemplateContentTag | null
+}
+export const emptyAttrFilters = (): AttrFilters => ({ sport: null, distance: null, levelSwim: null, levelBike: null, levelRun: null, content: null })
+export const attrFilterCount = (a: AttrFilters): number => Object.values(a).filter((v) => v !== null).length
+
+/** Entrada de la API (`sports`, `distances`, `levelsSwim`…); solo trae las claves con valor, así sin filtros la consulta no cambia. */
+export function attrFilterInput(a: AttrFilters) {
+  return {
+    ...(a.sport && { sports: [a.sport] }),
+    ...(a.distance && { distances: [a.distance] }),
+    ...(a.levelSwim && { levelsSwim: [a.levelSwim] }),
+    ...(a.levelBike && { levelsBike: [a.levelBike] }),
+    ...(a.levelRun && { levelsRun: [a.levelRun] }),
+    ...(a.content && { contentTags: [a.content] }),
+  }
+}
+
+const ATTR_PARAMS = { sport: "dep", distance: "dist", levelSwim: "nn", levelBike: "nb", levelRun: "nc", content: "cont" } as const
+
+export function parseAttrParams(get: (k: string) => string | null): AttrFilters {
+  const pick = <T extends string>(k: string, ok: (v: string | null) => boolean): T | null => { const v = get(k); return ok(v) ? (v as T) : null }
+  return {
+    sport: pick(ATTR_PARAMS.sport, isTemplateSport),
+    distance: pick(ATTR_PARAMS.distance, isTemplateDistance),
+    levelSwim: pick(ATTR_PARAMS.levelSwim, isTemplateLevel),
+    levelBike: pick(ATTR_PARAMS.levelBike, isTemplateLevel),
+    levelRun: pick(ATTR_PARAMS.levelRun, isTemplateLevel),
+    content: pick(ATTR_PARAMS.content, isTemplateContentTag),
+  }
+}
+
 export type Discipline = "strength" | "swim" | "bike" | "run"
 export type Phase = "transition" | "base" | "build" | "specific" | "competition"
 export type Level = "session" | "week" | "meso"
@@ -213,7 +255,7 @@ export const parseTab = (v: string | null | undefined): BibTab =>
 // ---------- Estado de la Biblioteca en la URL (volver desde un detalle deja todo como estaba) ----------
 
 export type ExerciseSource = "catalog" | "propios" | "saved"
-export type LibraryUrlState = { filters: Filters; kinds: Kind[]; source: ExerciseSource; level: Level | null }
+export type LibraryUrlState = { filters: Filters; kinds: Kind[]; source: ExerciseSource; level: Level | null; attrs?: AttrFilters }
 
 const pickIn = <T extends string>(v: string | null, valid: readonly T[]): T | null => (valid as readonly string[]).includes(v ?? "") ? (v as T) : null
 const csv = <T extends string>(v: string | null, valid: readonly T[]): T[] => (v ?? "").split(",").filter((x): x is T => (valid as readonly string[]).includes(x))
@@ -233,6 +275,7 @@ export function parseLibraryParams(get: (k: string) => string | null): LibraryUr
     kinds: csv(get("tipo"), ["warmup", "main", "recovery"] as const),
     source: pickIn(get("ver"), ["propios", "saved"] as const) ?? "catalog",
     level,
+    attrs: parseAttrParams(get),
   }
 }
 
@@ -248,6 +291,10 @@ export function libraryParams(tab: BibTab, st: LibraryUrlState): URLSearchParams
   if (f.disciplines.length) q.set("d", f.disciplines.join(","))
   if (f.scope !== "all") q.set("ambito", f.scope)
   if (tab === "entrenamientos" && st.kinds.length) q.set("tipo", st.kinds.join(","))
+  for (const [key, param] of Object.entries(ATTR_PARAMS)) {
+    const v = st.attrs?.[key as keyof AttrFilters]
+    if (v) q.set(param, v)
+  }
   if (tab === "planes") {
     if (f.phases.length) q.set("fase", f.phases.join(","))
     if (f.durations.length) q.set("dur", f.durations.join(","))

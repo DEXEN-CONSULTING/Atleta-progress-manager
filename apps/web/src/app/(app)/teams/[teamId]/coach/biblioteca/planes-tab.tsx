@@ -12,16 +12,17 @@ import { useMemo, useState } from "react"
 import "./biblioteca.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
-  activeFilterCount, countByLevel, defaultPlanLevel, paginate, curveMinutes, curvePoints, disciplineLabel,
+  activeFilterCount, attrFilterCount, attrFilterInput, countByLevel, defaultPlanLevel, paginate, curveMinutes, curvePoints, disciplineLabel,
   filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, weekdayLabel,
-  LEVELS, type Discipline, type Filters, type Level, type TemplateItem,
+  LEVELS, type AttrFilters, type Discipline, type Filters, type Level, type TemplateItem,
 } from "./logic"
 
 type View = "list" | "tree"
 const PLAN_LEVELS = LEVELS.filter((l) => l.key !== "session")
 
-export function PlanesTab({ teamId, filters, level: userLevel, onLevelChange: setUserLevel }: { teamId: string; filters: Filters; level: Level | null; onLevelChange: (l: Level) => void }) {
-  const plansQ = trpc.plans.library.useQuery({ teamId })
+export function PlanesTab({ teamId, filters, attrs, level: userLevel, onLevelChange: setUserLevel }: { teamId: string; filters: Filters; attrs?: AttrFilters; level: Level | null; onLevelChange: (l: Level) => void }) {
+  // Los atributos se filtran en el servidor (solo con el flag `endurance`); sin ellos la consulta es la de siempre
+  const plansQ = trpc.plans.library.useQuery({ teamId, ...(attrs ? attrFilterInput(attrs) : {}) }, { placeholderData: (prev) => prev })
   const [view, setView] = useState<View>("list")
   const [applyingId, setApplyingId] = useState<string | null>(null)
   const [pages, setPages] = useState(1)
@@ -62,7 +63,7 @@ export function PlanesTab({ teamId, filters, level: userLevel, onLevelChange: se
         </div>
       ) : view === "list" ? (
         <div>
-          <List items={page.shown} total={counts[level]} onApply={setApplyingId} filtered={activeFilterCount(filters) > 0} teamId={teamId} />
+          <List items={page.shown} total={counts[level]} onApply={setApplyingId} filtered={activeFilterCount(filters) + (attrs ? attrFilterCount(attrs) : 0) > 0} teamId={teamId} />
           {page.hasMore && (
             <div className="bib-more"><Button variant="secondary" onClick={() => setPages((p) => p + 1)}>Cargar más ({shown.length - page.shown.length})</Button></div>
           )}

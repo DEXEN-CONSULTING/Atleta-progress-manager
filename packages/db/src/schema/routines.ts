@@ -138,10 +138,10 @@ export type RoutineKind = (typeof routineKindEnum.enumValues)[number]
 export const disciplineEnum = pgEnum("discipline", ["strength", "swim", "bike", "run"])
 export type Discipline = (typeof disciplineEnum.enumValues)[number]
 
-// Modalidad de una competencia o de una plantilla (atributo `sport`). `hyrox` se agregó con los atributos de plantilla (D58).
+// Modalidad de una competencia o de una plantilla (atributo `sport`). `hyrox` se agregó con los atributos de plantilla (D59).
 export const eventModalityEnum = pgEnum("event_modality", ["triathlon", "duathlon", "aquathlon", "swim", "bike", "run", "other", "hyrox"])
 
-// Atributos de plantilla (D58): reemplazan los códigos compuestos de AIYM. Mismas columnas en `training_plan`,
+// Atributos de plantilla (D59): reemplazan los códigos compuestos de AIYM. Mismas columnas en `training_plan`,
 // `season_template` y `routine`; el catálogo de valores vive en `@atleta/endurance` (template-attributes.ts) y la API
 // valida con él. Todo es opcional; `level` (texto libre) sigue siendo una etiqueta aparte, no se migra a estos códigos.
 export const templateAttributeColumns = () => ({

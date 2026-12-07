@@ -358,7 +358,7 @@ describe("createMcpServer", () => {
       assert.equal(detail.content, undefined)
     })
 
-    it("atributos de plantilla (D58): list_routines filtra y muestra, create_routine/update_routine los pasan; sin el flag no existen", async () => {
+    it("atributos de plantilla (D59): list_routines filtra y muestra, create_routine/update_routine los pasan; sin el flag no existen", async () => {
       const calls: Call[] = []
       const row = stored({ discipline: "run", content: { v: 2, format: "endurance", discipline: "run", steps: [] } }) as Record<string, unknown>
       const client = await connect(makeCtx({

@@ -1,6 +1,6 @@
 // Catálogo ÚNICO de los atributos de plantilla (deporte, distancia, nivel por disciplina y contenido). Lo comparten
 // la API (validación y filtros), el MCP y la web. Reemplaza los códigos compuestos de AIYM (`ME1C10KB2COM`): cada
-// fragmento es un atributo que se filtra por separado. Ver docs/multideporte/aiym.md §4.1–4.2 y decisiones.md (D58).
+// fragmento es un atributo que se filtra por separado. Ver docs/multideporte/aiym.md §4.1–4.2 y decisiones.md (D59).
 //
 // Para extender un catálogo basta con agregar una entrada aquí: las columnas de la BD son texto (salvo `sport`, que
 // reutiliza el enum `event_modality`, cuyos valores se comprueban en una prueba de la API).

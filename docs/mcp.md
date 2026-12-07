@@ -382,6 +382,8 @@ antes de guardar y no inventar ritmos, potencias ni FTP); para quien no tiene el
 Las herramientas de planes (`list_plans`, `get_plan`, `create_plan`, `update_plan`, `duplicate_plan`,
 `schedule_plan`, `cancel_plan_assignment`; con el flag `endurance` también `estimate_plan`) se describen en "Planes de entrenamiento".
 
+Con el flag `endurance`, planes y rutinas llevan atributos de clasificación (D59): `attributes` en `create_plan`, `update_plan`, `create_routine` y `update_routine` (`sport`, `distance`, `levels {swim,bike,run}`, `content[]`; lo no enviado no cambia, `null` borra), `attributeFilters` en `list_plans` y `list_routines`, y `attributes` en la salida. Catálogo en `atleta://guia/resistencia` §10. Sin el flag, los campos no existen.
+
 **Rutinas**
 - `get_routine` "outline" da elementos legibles (`position` desde 0, `id` del elemento, `exerciseId`, nombre y
   series resumidas como "3 × 8 reps @ RPE 7"); "detail" da `content` exactamente en el formato de entrada

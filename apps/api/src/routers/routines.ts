@@ -43,7 +43,7 @@ const listInput = z.object({
   visibility: z.enum(templateVisibilityEnum.enumValues).optional(),
   // true = solo publicadas; false = solo no publicadas
   published: z.boolean().optional(),
-  // Atributos de plantilla (D58, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+  // Atributos de plantilla (D59, flag `endurance`): varios valores = cualquiera; entre filtros = todos
   ...templateAttributeFilterShape,
 })
 
@@ -169,7 +169,7 @@ export const routinesRouter = router({
       discipline: z.enum(disciplineEnum.enumValues).default("strength"),
       // Opcional (herramientas MCP): la rutina nace con contenido en vez de vacía. v1 (fuerza) o v2 (resistencia)
       content:  routineAnyContentSchema.optional(),
-      // Atributos de plantilla (D58): deporte, distancia, nivel por disciplina y contenido. Exige el flag `endurance`
+      // Atributos de plantilla (D59): deporte, distancia, nivel por disciplina y contenido. Exige el flag `endurance`
       attributes: templateAttributesInputSchema.optional(),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -412,7 +412,7 @@ export const routinesRouter = router({
       name: z.string().min(1).optional(),
       // Cambiar el tipo (solo entrenamientos); sin name ni kind no hay nada que cambiar
       kind: routineKindSchema.optional(),
-      // Atributos de plantilla (D58); exige el flag `endurance`
+      // Atributos de plantilla (D59); exige el flag `endurance`
       attributes: templateAttributesInputSchema.optional(),
       expectedUpdatedAt: expectedUpdatedAtSchema,
     }).refine((i) => i.name !== undefined || i.kind !== undefined || i.attributes !== undefined, "Indica name, kind o attributes"))

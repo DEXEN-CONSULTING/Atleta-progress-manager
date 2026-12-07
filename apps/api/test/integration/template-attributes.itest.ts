@@ -1,4 +1,4 @@
-// Atributos de plantilla (D58): deporte, distancia, nivel por disciplina y contenido en planes, plantillas de
+// Atributos de plantilla (D59): deporte, distancia, nivel por disciplina y contenido en planes, plantillas de
 // temporada y rutinas. Guardado, validación, filtros (plans.list/library, routines.list/page, seasonTemplates.list),
 // copia al duplicar y flag `endurance`. Contra la API real y Postgres.
 

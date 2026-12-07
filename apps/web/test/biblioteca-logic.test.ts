@@ -3,7 +3,7 @@ import { muscleSummary } from "../src/app/(app)/teams/[teamId]/coach/biblioteca/
 import { describe, it } from "node:test"
 import {
   activeFilterCount, countByLevel, curveMinutes, curvePoints, durationBucket, emptyFilters, filterItems, formatMinutes, formatWeeks,
-  libraryParams, parseLibraryParams, planToItem, pointsToPath, routineToItem, toggle,
+  attrFilterCount, attrFilterInput, emptyAttrFilters, libraryParams, parseLibraryParams, planToItem, pointsToPath, routineToItem, toggle,
 } from "../src/app/(app)/teams/[teamId]/coach/biblioteca/logic"
 
 const meso = (o: Partial<Parameters<typeof planToItem>[0]> = {}) =>
@@ -124,5 +124,16 @@ describe("estado de la Biblioteca en la URL", () => {
     assert.deepEqual([st.filters.disciplines, st.level, st.source], [["run"], null, "catalog"])
     const q = libraryParams("ejercicios", { filters: emptyFilters(), kinds: [], source: "saved", level: null })
     assert.equal(q.toString(), "tab=ejercicios&ver=saved")
+  })
+  it("filtros por atributos (D59): entrada de la API, URL ida y vuelta e inválidos", () => {
+    assert.deepEqual(attrFilterInput(emptyAttrFilters()), {})
+    const a = { ...emptyAttrFilters(), sport: "triathlon" as const, distance: "SPR", levelSwim: "N1" as const, content: "Z2" as const }
+    assert.deepEqual(attrFilterInput(a), { sports: ["triathlon"], distances: ["SPR"], levelsSwim: ["N1"], contentTags: ["Z2"] })
+    assert.equal(attrFilterCount(a), 4)
+    const q = libraryParams("planes", { filters: emptyFilters("meso"), kinds: [], source: "catalog", level: null, attrs: a })
+    assert.deepEqual(parseLibraryParams((k) => q.get(k)).attrs, a)
+    const bad = parseLibraryParams((k) => ({ dep: "futbol", dist: "7K", nn: "ZZ", cont: "Z11", nc: "A1" } as Record<string, string>)[k] ?? null)
+    assert.deepEqual(bad.attrs, { ...emptyAttrFilters(), levelRun: "A1" })
+    assert.equal(libraryParams("planes", { filters: emptyFilters("meso"), kinds: [], source: "catalog", level: null }).toString(), "tab=planes")
   })
 })

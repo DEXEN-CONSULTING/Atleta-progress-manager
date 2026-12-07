@@ -166,7 +166,7 @@ export const planTemplateCreateFields = {
   kind: planKindSchema.optional(),
   phase: planPhaseSchema.optional(),
   level: planLevel.optional(),
-  /** Deporte, distancia, nivel por disciplina y contenido (D58). Exige el flag `endurance`. */
+  /** Deporte, distancia, nivel por disciplina y contenido (D59). Exige el flag `endurance`. */
   attributes: templateAttributesInputSchema.optional(),
 }
 export const planTemplateUpdateFields = {

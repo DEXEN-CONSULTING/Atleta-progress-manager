@@ -4,18 +4,20 @@
 // La pestaña vive en `?tab=entrenamientos|planes|ejercicios` (router.replace); barra única LibraryToolbar en las tres.
 
 import { FilterSelect, Tabs } from "@/components/coach-ui"
+import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import "./biblioteca.css"
 import { EjerciciosView } from "../../ejercicios/ejercicios-view"
+import { AttrFilterSelects } from "./attr-filters"
 import { CatalogoView } from "./catalogo-view"
 import { EntrenamientosTab, type SessionView } from "./entrenamientos-tab"
 import { rememberLibraryUrl } from "./last-url"
 import { LibraryToolbar } from "./library-toolbar"
 import {
-  BIB_TABS, DISCIPLINES, DURATIONS, KINDS, PHASES, emptyFilters, libraryParams, parseLibraryParams, parseTab, toggle, type ExerciseSource, type Level, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
+  BIB_TABS, DISCIPLINES, attrFilterCount, emptyAttrFilters, DURATIONS, KINDS, PHASES, emptyFilters, libraryParams, parseLibraryParams, parseTab, toggle, type AttrFilters, type ExerciseSource, type Level, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
 } from "./logic"
 import { PlanesTab } from "./planes-tab"
 
@@ -33,6 +35,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const sp = useSearchParams()
   const tab = parseTab(sp.get("tab"))
   const { isMultisport } = useTeamSportMode(teamId)
+  const endurance = useFeature("endurance")
 
   // Filtros, búsqueda, nivel de planes y origen de ejercicios se leen de la URL al entrar y se reflejan en ella
   // (replaceState): al volver desde un detalle (plan, entrenamiento, ejercicio) todo queda como estaba.
@@ -40,6 +43,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const [filters, setFilters] = useState<Filters>(initial.filters)
   const [kinds, setKinds] = useState<Kind[]>(initial.kinds)
   const [planLevel, setPlanLevel] = useState<Level | null>(initial.level)
+  const [attrs, setAttrs] = useState<AttrFilters>(initial.attrs ?? emptyAttrFilters())
   const [showFilters, setShowFilters] = useState(false)
   const [view, setView] = useState<SessionView>("grid")
   const [createNonce, setCreateNonce] = useState(0)
@@ -53,12 +57,12 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
 
   useEffect(() => {
     if (rawTabIsLegacy(sp.get("tab")) || sp.get("nuevo") === "1") return
-    const q = libraryParams(tab, { filters, kinds, source: exView, level: planLevel })
+    const q = libraryParams(tab, { filters, kinds, source: exView, level: planLevel, attrs: endurance ? attrs : undefined })
     const next = `${pathname}?${q.toString()}`
     if (next !== `${pathname}?${sp.toString()}`) window.history.replaceState(window.history.state, "", next)
     rememberLibraryUrl(teamId, next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, filters, kinds, exView, planLevel, pathname])
+  }, [tab, filters, kinds, exView, planLevel, attrs, endurance, pathname])
 
   // Enlaces viejos ?tab=explorar → Ejercicios
   const rawTab = sp.get("tab")
@@ -88,8 +92,8 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   }
 
   const isSessions = tab === "entrenamientos"
-  const activeCount = filters.disciplines.length + (filters.scope !== "all" ? 1 : 0) + (isSessions ? kinds.length : filters.phases.length + filters.durations.length)
-  const clear = () => { setFilters((f) => ({ ...emptyFilters(f.level), query: f.query })); setKinds([]) }
+  const activeCount = filters.disciplines.length + (filters.scope !== "all" ? 1 : 0) + (isSessions ? kinds.length : filters.phases.length + filters.durations.length) + (endurance ? attrFilterCount(attrs) : 0)
+  const clear = () => { setFilters((f) => ({ ...emptyFilters(f.level), query: f.query })); setKinds([]); setAttrs(emptyAttrFilters()) }
   const one = <T extends string>(arr: T[]) => arr[0] ?? null
   const pick = <T extends string>(v: string | null): T[] => (v ? [v as T] : [])
 
@@ -108,6 +112,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
           <FilterSelect label="Duración" value={one(filters.durations)} onChange={(v) => set({ durations: pick<DurationBucket>(v) })} options={DURATIONS.map((d) => ({ value: d.key, label: d.label }))} />
         </>
       )}
+      {endurance && <AttrFilterSelects value={attrs} onChange={(patch) => setAttrs((a) => ({ ...a, ...patch }))} />}
       {activeCount > 0 && <button type="button" className="bib-clear" onClick={clear}>Limpiar</button>}
     </>
   )
@@ -152,11 +157,12 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
           <EntrenamientosTab
             teamId={teamId}
             filters={{ query: filters.query, scope: filters.scope, disciplines: filters.disciplines, kinds }}
+            attrs={endurance ? attrs : undefined}
             view={view}
             onCreate={() => create("entrenamiento")}
           />
         )}
-        {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} level={planLevel} onLevelChange={setPlanLevel} />}
+        {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} attrs={endurance ? attrs : undefined} level={planLevel} onLevelChange={setPlanLevel} />}
         {tab === "ejercicios" && (
           exView === "propios"
             ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" renderToolbar={(search, filtersNode) => (
