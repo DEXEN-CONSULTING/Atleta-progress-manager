@@ -1,11 +1,12 @@
-// Lógica pura de Asignados (coach): una fila por atleta y sesión, estado, filtros y agrupación por día. Sin React.
+// Lógica pura del Historial (coach, antes "Asignados"): una fila por atleta y sesión, estado, filtros y agrupación
+// por día, de lo más reciente a lo más antiguo. Sin React.
 import type { HomeDiscipline } from "../coach/inicio/inicio-logic"
 
 /** Sesiones por página que pide la vista (la API admite hasta 100). */
 export const PAGE_LIMIT = 50
-/** Ventana por defecto: una semana atrás y tres adelante (la API pagina por cursor). */
-export const DEFAULT_PAST_DAYS = 7
-export const DEFAULT_FUTURE_DAYS = 21
+/** Ventana por defecto: los últimos 30 días hasta hoy (la API pagina por cursor, de lo más reciente hacia atrás). */
+export const DEFAULT_PAST_DAYS = 30
+export const DEFAULT_FUTURE_DAYS = 0
 
 export type AsStatus = "pending" | "today" | "done" | "missed"
 export const AS_STATUS_LABEL: Record<AsStatus, string> = { pending: "Pendiente", today: "Hoy", done: "Hecho", missed: "No hecho" }
@@ -101,13 +102,14 @@ export function filterRows(rows: AsRow[], f: Filters): AsRow[] {
 
 export type DayGroup = { date: string; rows: AsRow[] }
 
-/** Agrupa por día (ascendente); dentro del día, por hora sugerida y luego por nombre de atleta. */
-export function groupByDay(rows: AsRow[]): DayGroup[] {
+/** Agrupa por día (por defecto, de lo más reciente a lo más antiguo); dentro del día, por hora sugerida y luego por atleta. */
+export function groupByDay(rows: AsRow[], order: "asc" | "desc" = "desc"): DayGroup[] {
   const byDay = new Map<string, AsRow[]>()
   for (const r of rows) byDay.set(r.date, [...(byDay.get(r.date) ?? []), r])
+  const dir = order === "desc" ? -1 : 1
   return [...byDay.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, rs]) => ({ date, rows: [...rs].sort((x, y) => (x.time ?? "99").localeCompare(y.time ?? "99") || x.athleteName.localeCompare(y.athleteName, "es")) }))
+    .sort(([a], [b]) => dir * a.localeCompare(b))
+    .map(([date, rs]) => ({ date, rows: [...rs].sort((x, y) => dir * (x.time ?? "99").localeCompare(y.time ?? "99") || x.athleteName.localeCompare(y.athleteName, "es")) }))
 }
 
 /** "Hoy · jue 5 dic", "Mañana · …", "Ayer · …" o "lun 1 dic". */
@@ -122,7 +124,7 @@ export function dayLabel(date: string, today: string): string {
 
 export const statusMark = (s: AsStatus): "done" | "pending" | "missed" => (s === "done" ? "done" : s === "missed" ? "missed" : "pending")
 
-export const rowsLabel = (n: number): string => (n === 1 ? "1 asignación" : `${n} asignaciones`)
+export const rowsLabel = (n: number): string => (n === 1 ? "1 sesión" : `${n} sesiones`)
 
 /** Filtros que viajan al servidor (`sessions.page`): atleta, disciplina y fechas. El estado de la fila (hecho / hoy / pendiente /
  *  no hecho) depende del atleta, así que se afina en el cliente; aquí solo se estrecha el rango de fechas cuando es seguro. */

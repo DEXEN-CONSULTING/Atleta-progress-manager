@@ -12,9 +12,11 @@ import { getRoutineTypeConfig } from "@/lib/routine-types"
 import { KindBadge, KindSelector, type RoutineKind } from "@/lib/routine-kinds"
 import { firstOpenSlot, slotLabel, suggestSlot } from "@/lib/day-plan"
 import { ZoneStripe } from "@/components/zone-profile"
-import { ChevronLeftIcon, InfoIcon, Link2Icon, SearchIcon, XIcon } from "lucide-react"
-import Link from "next/link"
-import { use, useState, Suspense, useEffect } from "react"
+import { InfoIcon, Link2Icon, SearchIcon, XIcon } from "lucide-react"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import { WorkoutPage } from "@/components/workout-ui/workout-page"
+import { useCoachPortal } from "@/lib/coach-portal"
+import { use, useRef, useState, Suspense, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import type { RoutineContent } from "@atleta/db/schema"
 
@@ -48,7 +50,30 @@ function TemplatePreviewSheet({
   const { onEntered, showContent, showSkeleton } = useRevealAfterEnter(!isLoading)
   const data = showContent ? loaded : undefined
 
-  useEffect(() => afterNextPaint(() => setVisible(true)), [])
+  const closing = useRef(false)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose })
+  function leave() {
+    if (closing.current) return
+    closing.current = true
+    setVisible(false)
+    setTimeout(() => onCloseRef.current(), SHEET_MS)
+  }
+  // Entra deslizándose; Esc y el "atrás" del navegador la cierran (tiene su propia entrada en el historial)
+  useEffect(() => {
+    const cancelEnter = afterNextPaint(() => setVisible(true))
+    window.history.pushState({ ...window.history.state, templatePreview: true }, "")
+    const onPop = (e: PopStateEvent) => { if (!e.state?.templatePreview) leave() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") handleClose() }
+    window.addEventListener("popstate", onPop)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      cancelEnter()
+      window.removeEventListener("popstate", onPop)
+      document.removeEventListener("keydown", onKey)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // Red de seguridad por si `transitionend` no llega (pestaña en segundo plano, movimiento reducido…)
   useEffect(() => {
     if (!visible) return
@@ -57,8 +82,9 @@ function TemplatePreviewSheet({
   }, [visible, onEntered])
 
   function handleClose() {
-    setVisible(false)
-    setTimeout(onClose, SHEET_MS)
+    if (closing.current) return
+    if (window.history.state?.templatePreview) window.history.back()
+    else leave()
   }
 
   function handleSelect() {
@@ -123,6 +149,7 @@ function TemplatePreviewSheet({
           </div>
           <button
             onClick={handleClose}
+            aria-label="Cerrar"
             className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
           >
             <XIcon className="w-4 h-4" />
@@ -203,6 +230,10 @@ function NewSessionForm({ teamId }: { teamId: string }) {
   const hasEvaluation = useFeature("evaluation")
   const hasShareLinks = useFeature("share_links")
   const hasScheduling = useFeature("scheduled_sessions")
+  const portal = useCoachPortal(teamId)
+  const fallback = preselectedId
+    ? `/teams/${teamId}/plantillas/${preselectedId}`
+    : portal.active ? `/teams/${teamId}/coach/calendario` : `/teams/${teamId}/rutinas`
 
   const [selectedRoutineId, setSelectedRoutineId] = useState<string | null>(preselectedId)
   // Con el entrenamiento preelegido se oculta el paso de elegirlo, salvo que se pida cambiarlo
@@ -342,28 +373,19 @@ function NewSessionForm({ teamId }: { teamId: string }) {
   const availableCategories = [...new Set((routines ?? []).map((r) => r.category))]
 
   return (
-    <div className="max-w-lg mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-7">
-      {/* Header */}
-      <div>
-        <Link
-          href={`/teams/${teamId}/${preselectedId ? "plantillas" : "rutinas"}`}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
-        >
-          <ChevronLeftIcon className="w-3.5 h-3.5" />
-          Entrenamientos
-        </Link>
-        <h1
-          className="text-2xl font-bold tracking-wider uppercase"
-          style={{ fontFamily: "var(--font-barlow-condensed)" }}
-        >
-          Asignar entrenamiento
-        </h1>
-      </div>
+    <WorkoutPage narrow>
+      <BackLink fallback={fallback} />
+      <header className="wu-head">
+        <div className="wu-head-text">
+          <p className="cu-eyebrow">Calendario</p>
+          <h1 className="cu-title">Asignar entrenamiento</h1>
+        </div>
+      </header>
 
-      <form onSubmit={handleSubmit} className="space-y-7">
+      <form onSubmit={handleSubmit} className="wu-stack as-form">
         {/* ── Entrenamiento ── */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Entrenamiento</h2>
+        <section className="wu-card wu-stack">
+          <h2 className="wu-h">Entrenamiento</h2>
 
           {!showRoutinePicker && selectedRoutine && (
             <div className={cn("flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm", getRoutineTypeConfig(selectedRoutine.category).bg)}>
@@ -386,13 +408,16 @@ function NewSessionForm({ teamId }: { teamId: string }) {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar entrenamiento..."
-              className="w-full pl-8 pr-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-1 focus:ring-primary text-foreground placeholder:text-muted-foreground"
+              placeholder="Buscar entrenamiento…"
+              aria-label="Buscar entrenamiento"
+              className="wu-input"
+              style={{ paddingLeft: 32, paddingRight: 32 }}
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
+                aria-label="Limpiar búsqueda"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <XIcon className="w-3.5 h-3.5" />
@@ -537,11 +562,11 @@ function NewSessionForm({ teamId }: { teamId: string }) {
         </section>
 
         {/* ── Atletas ── */}
-        <section className="space-y-2">
+        <section className="wu-card wu-stack">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Atletas</h2>
+            <h2 className="wu-h">Atletas</h2>
             {athletes.length > 0 && (
-              <button type="button" onClick={handleSelectAll} className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+              <button type="button" onClick={handleSelectAll} className="wu-linkbtn">
                 {selectedAthleteIds.size === athletes.length ? "Deseleccionar todos" : "Seleccionar todos"}
               </button>
             )}
@@ -619,20 +644,16 @@ function NewSessionForm({ teamId }: { teamId: string }) {
         </section>
 
         {/* ── Cuándo ── */}
-        {hasScheduling && <section className="space-y-2">
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Cuándo</h2>
-          <div className="flex gap-2">
+        {hasScheduling && <section className="wu-card wu-stack">
+          <h2 className="wu-h" id="when-title">Cuándo</h2>
+          <div className="wu-seg wu-seg-full" role="radiogroup" aria-labelledby="when-title">
             {(["now", "scheduled"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
+                role="radio"
+                aria-checked={startMode === mode}
                 onClick={() => setStartMode(mode)}
-                className={cn(
-                  "flex-1 py-2.5 text-sm rounded-xl border transition-colors cursor-pointer font-medium",
-                  startMode === mode
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
-                )}
               >
                 {mode === "now" ? "Ahora" : "Programar fecha"}
               </button>
@@ -644,7 +665,8 @@ function NewSessionForm({ teamId }: { teamId: string }) {
               value={scheduledDate}
               min={tomorrow}
               onChange={(e) => setScheduledDate(e.target.value)}
-              className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              aria-label="Fecha"
+              className="wu-input"
             />
           )}
         </section>}
@@ -654,7 +676,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
           <p className="text-xs text-muted-foreground" role="status">Revisando el día…</p>
         )}
         {needsSlot && selectedRoutine && (
-          <section className="space-y-3" aria-labelledby="slot-title">
+          <section className="wu-card wu-stack" aria-labelledby="slot-title">
             <div className="space-y-1">
               <h2 id="slot-title" className="text-sm font-semibold">
                 Este día ya tiene rutinas. ¿En qué parte del día va {sc(selectedRoutine.name)}?
@@ -741,12 +763,12 @@ function NewSessionForm({ teamId }: { teamId: string }) {
           </section>
         )}
 
-        <div className="space-y-2">
+        <div className="wu-stack as-submit">
           <button
             type="submit"
             data-tour="assign-submit"
             disabled={!canSubmit}
-            className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground py-3 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-primary/90 transition-colors cursor-pointer"
+            className="cu-btn cu-btn-primary"
           >
             {guestSelected && <Link2Icon className="w-4 h-4" />}
             {isSubmitting
@@ -758,7 +780,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
               : "Asignar y comenzar"}
           </button>
           {submitError && (
-            <p className="text-xs text-destructive text-center">{submitError}</p>
+            <p className="text-sm text-destructive text-center" role="alert">{submitError}</p>
           )}
         </div>
       </form>
@@ -771,7 +793,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
           onSelect={(id) => setSelectedRoutineId(id)}
         />
       )}
-    </div>
+    </WorkoutPage>
   )
 }
 
