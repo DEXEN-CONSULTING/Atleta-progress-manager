@@ -31,3 +31,5 @@
 .coach-ui .mi-gm li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--cu-line-hair); }
 .coach-ui .mi-gm li:first-child { border-top: 0; }
 .coach-ui .mi-danger { padding-top: 18px; border-top: 1px solid var(--cu-line); }
+/* Solo hay nombre y rol: el encabezado no se fija al hacer scroll (dejaba ver las filas por encima) */
+.coach-ui .mi-wrap .cu-table th { position: static; box-shadow: none; }
