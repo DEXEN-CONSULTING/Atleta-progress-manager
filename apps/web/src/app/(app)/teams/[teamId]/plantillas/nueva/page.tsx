@@ -1,125 +1,111 @@
 "use client"
 
-import { PageTransition } from "@/components/page-transition"
+// Crear entrenamiento (diseño del coach): nombre, tipo (con evaluaciones activas) y momento del día. Al crear abre
+// el editor reemplazando esta pantalla, así que "Salir" del editor vuelve a donde se pulsó "Crear" (la Biblioteca).
+
+import { Button } from "@/components/coach-ui"
+import { BackLink, useSmartBack } from "@/components/workout-ui/smart-back"
+import { WorkoutPage } from "@/components/workout-ui/workout-page"
+import { useCoachPortal } from "@/lib/coach-portal"
 import { useFeature } from "@/lib/features"
-import { markBackNavigation } from "@/lib/page-transition"
-import { KindSelector, type RoutineKind } from "@/lib/routine-kinds"
-import { getRoutineTypeConfig, type RoutineCategory } from "@/lib/routine-types"
+import { KIND_LABEL, ROUTINE_KINDS, type RoutineKind } from "@/lib/routine-kinds"
+import type { RoutineCategory } from "@/lib/routine-types"
 import { trpc } from "@/lib/trpc/client"
-import { cn } from "@/lib/utils"
-import { ChevronLeftIcon } from "lucide-react"
-import { use, useState } from "react"
+import { ClipboardCheckIcon, DumbbellIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { Suspense, use, useState, type FormEvent } from "react"
+
+const KIND_HINT: Record<RoutineKind, string> = {
+  warmup: "Va antes del principal del día.",
+  main: "La parte central del día.",
+  recovery: "Va después del principal del día.",
+}
 
 export default function NuevaPlantillaPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
-  const router = useRouter()
+  return (
+    <Suspense fallback={null}>
+      <NuevoEntrenamiento teamId={teamId} />
+    </Suspense>
+  )
+}
 
-  const [name, setName]         = useState("")
-  const [category, setCategory] = useState<RoutineCategory>("training")
-  const [kind, setKind]     = useState<RoutineKind>("main")
+function NuevoEntrenamiento({ teamId }: { teamId: string }) {
+  const router = useRouter()
+  const portal = useCoachPortal(teamId)
+  const fallback = portal.active ? `/teams/${teamId}/coach/biblioteca?tab=entrenamientos` : `/teams/${teamId}/plantillas`
+  const { goBack } = useSmartBack(fallback)
   const hasEvaluation = useFeature("evaluation")
 
-  const createRoutine = trpc.routines.create.useMutation({
-    onSuccess: (r) => router.push(`/teams/${teamId}/plantillas/${r.id}`),
+  const [name, setName] = useState("")
+  const [category, setCategory] = useState<RoutineCategory>("training")
+  const [kind, setKind] = useState<RoutineKind>("main")
+
+  const create = trpc.routines.create.useMutation({
+    onSuccess: (r) => router.replace(`/teams/${teamId}/plantillas/${r.id}`),
   })
 
-  function goBack() {
-    markBackNavigation()
-    router.push(`/teams/${teamId}/plantillas`)
-  }
-
-  function handleSubmit(e: React.FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
     const cat = hasEvaluation ? category : "training"
-    createRoutine.mutate({ teamId, name: name.trim().toLowerCase(), category: cat, ...(cat === "training" ? { kind } : {}) })
+    create.mutate({ teamId, name: name.trim().toLowerCase(), category: cat, ...(cat === "training" ? { kind } : {}) })
   }
 
   return (
-    // No se enfoca el input solo: en móvil abriría el teclado y taparía la vista.
-    <PageTransition direction="forward">
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label="Volver"
-            className="shrink-0 flex items-center gap-1 -ml-2 p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-          >
-            <ChevronLeftIcon className="w-5 h-5" />
-          </button>
-          <h1
-            className="text-2xl font-bold tracking-wider uppercase"
-            style={{ fontFamily: "var(--font-barlow-condensed)" }}
-          >
-            Nuevo entrenamiento
-          </h1>
+    // El campo no se enfoca solo: en móvil abriría el teclado y taparía la vista
+    <WorkoutPage narrow>
+      <BackLink fallback={fallback} />
+      <header className="wu-head">
+        <div className="wu-head-text">
+          <p className="cu-eyebrow">Biblioteca</p>
+          <h1 className="cu-title">Nuevo entrenamiento</h1>
+        </div>
+      </header>
+
+      <form onSubmit={submit} data-tour="new-form" className="wu-card wu-stack nw-form">
+        <div className="wu-field">
+          <label htmlFor="new-template-name" className="wu-label">Nombre</label>
+          <input
+            id="new-template-name"
+            className="wu-input wu-input-big"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ej.: Fuerza máxima de tren inferior"
+            autoComplete="off"
+          />
         </div>
 
-        <form onSubmit={handleSubmit} data-tour="new-form" className="border border-border rounded-xl p-4 space-y-4 bg-card/60">
-          <div className="space-y-1.5">
-            <label htmlFor="new-template-name" className="text-sm font-semibold">Nombre</label>
-            <input
-              id="new-template-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nombre del entrenamiento"
-              className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-1 focus:ring-primary text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-
-          {hasEvaluation && <div className="space-y-1.5" data-tour-block>
-            <p className="text-sm font-semibold">Tipo</p>
-            <div className="flex gap-2">
-              {(["training", "evaluation"] as RoutineCategory[]).map((cat) => {
-                const cfg = getRoutineTypeConfig(cat)
-                const Icon = cfg.icon
-                const isSelected = category === cat
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategory(cat)}
-                    className={cn(
-                      "flex items-center gap-1.5 flex-1 justify-center py-2 text-xs rounded-lg border transition-colors cursor-pointer font-medium",
-                      isSelected ? cn(cfg.bg, cfg.text, cfg.border) : "border-border text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    {cfg.label}
-                  </button>
-                )
-              })}
+        {hasEvaluation && (
+          <div className="wu-field" data-tour-block>
+            <span className="wu-label" id="nw-type">Tipo</span>
+            <div className="wu-seg wu-seg-full" role="radiogroup" aria-labelledby="nw-type">
+              <button type="button" role="radio" aria-checked={category === "training"} onClick={() => setCategory("training")}><DumbbellIcon aria-hidden />Entrenamiento</button>
+              <button type="button" role="radio" aria-checked={category === "evaluation"} onClick={() => setCategory("evaluation")}><ClipboardCheckIcon aria-hidden />Evaluación</button>
             </div>
-          </div>}
-
-          {(!hasEvaluation || category === "training") && (
-            <div className="space-y-1.5">
-              <p className="text-sm font-semibold">Momento del día</p>
-              <KindSelector value={kind} onChange={setKind} label="Momento del día" />
-            </div>
-          )}
-
-          <div className="flex gap-2 justify-end pt-1">
-            <button
-              type="button"
-              onClick={goBack}
-              data-tour-block
-              className="text-xs px-3 py-1.5 border border-border rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={createRoutine.isPending || !name.trim()}
-              className="text-xs bg-primary text-primary-foreground px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 cursor-pointer hover:bg-primary/90 transition-colors"
-            >
-              {createRoutine.isPending ? "Creando…" : "Crear"}
-            </button>
+            <p className="wu-hint">{category === "evaluation" ? "Para medir el RM: series al porcentaje del RM, una sola vez por atleta." : "Ejercicios y circuitos con series, carga y descansos."}</p>
           </div>
-        </form>
-      </div>
-    </PageTransition>
+        )}
+
+        {(!hasEvaluation || category === "training") && (
+          <div className="wu-field">
+            <span className="wu-label" id="nw-kind">Momento del día</span>
+            <div className="wu-seg wu-seg-full" role="radiogroup" aria-labelledby="nw-kind">
+              {ROUTINE_KINDS.map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
+              ))}
+            </div>
+            <p className="wu-hint">{KIND_HINT[kind]}</p>
+          </div>
+        )}
+
+        {create.isError && <p className="wu-err" role="alert">No se pudo crear el entrenamiento. Inténtalo de nuevo.</p>}
+
+        <div className="wu-row nw-actions">
+          <Button variant="secondary" onClick={goBack}>Cancelar</Button>
+          <Button type="submit" disabled={create.isPending || !name.trim()}>{create.isPending ? "Creando…" : "Crear y agregar ejercicios"}</Button>
+        </div>
+      </form>
+    </WorkoutPage>
   )
 }

@@ -172,7 +172,8 @@ const sessionFilters = {
   planAssignmentId: z.string().uuid().optional(),
 }
 const listInput = z.object({ ...sessionFilters, limit: z.number().int().min(1).max(500).optional() })
-const pageInput = z.object({ ...sessionFilters, cursor: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(50) })
+// `order: "desc"`: de la más reciente a la más antigua (Historial del coach); por defecto, ascendente
+const pageInput = z.object({ ...sessionFilters, cursor: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(50), order: z.enum(["asc", "desc"]).default("asc") })
 
 export const encodeSessionCursor = (date: string, id: string): string => Buffer.from(`${date}|${id}`).toString("base64url")
 export function decodeSessionCursor(cursor: string): { date: string; id: string } {
@@ -184,7 +185,7 @@ const sessionDay = (r: { scheduledDate: string | null; startedAt: Date }): strin
 
 type ListCtx = { session: { user: Parameters<typeof hasFeature>[0] & { id: string } } }
 
-async function listSessions(ctx: ListCtx, input: z.infer<typeof listInput> & { discipline?: "strength" | "swim" | "bike" | "run" }, paging?: { cursor?: string; limit: number }) {
+async function listSessions(ctx: ListCtx, input: z.infer<typeof listInput> & { discipline?: "strength" | "swim" | "bike" | "run" }, paging?: { cursor?: string; limit: number; order?: "asc" | "desc" }) {
   const member = await assertMember(ctx.session.user.id, input.teamId)
   const conditions: SQL[] = [eq(trainingSession.teamId, input.teamId)]
   // Sin el flag las sesiones de evaluación quedan ocultas (no se borran)
@@ -203,7 +204,10 @@ async function listSessions(ctx: ListCtx, input: z.infer<typeof listInput> & { d
   if (input.planAssignmentId) conditions.push(eq(trainingSession.planAssignmentId, input.planAssignmentId))
   // Paginación por cursor (fecha de la sesión, id): orden estable y sin saltos aunque haya sesiones del mismo día
   const cursor = paging?.cursor ? decodeSessionCursor(paging.cursor) : null
-  if (cursor) conditions.push(sql`(${sessionDate}, ${trainingSession.id}) > (${cursor.date}::date, ${cursor.id}::uuid)`)
+  const newestFirst = paging?.order === "desc"
+  if (cursor) conditions.push(newestFirst
+    ? sql`(${sessionDate}, ${trainingSession.id}) < (${cursor.date}::date, ${cursor.id}::uuid)`
+    : sql`(${sessionDate}, ${trainingSession.id}) > (${cursor.date}::date, ${cursor.id}::uuid)`)
 
   const columns = {
     id: trainingSession.id,
@@ -227,7 +231,7 @@ async function listSessions(ctx: ListCtx, input: z.infer<typeof listInput> & { d
     .where(and(...conditions))
   // Las de un mismo createMany comparten startedAt: desempata la fecha programada
   const ordered = paging
-    ? filtered.orderBy(asc(sessionDate), asc(trainingSession.id))
+    ? (newestFirst ? filtered.orderBy(desc(sessionDate), desc(trainingSession.id)) : filtered.orderBy(asc(sessionDate), asc(trainingSession.id)))
     : filtered.orderBy(desc(trainingSession.startedAt), sql`${trainingSession.scheduledDate} desc nulls first`)
   const rows = await (paging ? ordered.limit(paging.limit + 1) : input.limit ? ordered.limit(input.limit) : ordered)
   const hasMore = paging ? rows.length > paging.limit : false
@@ -594,10 +598,10 @@ export const sessionsRouter = router({
     .query(async ({ ctx, input }) => (await listSessions(ctx, input)).items),
 
   // Misma lista con filtros en el servidor (estado, atleta, disciplina, fechas) y paginación por cursor: `limit`
-  // (50 por defecto, 100 máx.) y `cursor` opaco del `nextCursor` anterior. Orden: fecha de la sesión asc, id asc.
+  // (50 por defecto, 100 máx.) y `cursor` opaco del `nextCursor` anterior. Orden: fecha de la sesión e id, ascendente (o descendente con `order: "desc"`).
   page: protectedProcedure
     .input(pageInput)
-    .query(({ ctx, input }) => listSessions(ctx, input, { cursor: input.cursor, limit: input.limit })),
+    .query(({ ctx, input }) => listSessions(ctx, input, { cursor: input.cursor, limit: input.limit, order: input.order })),
 
   // Lista ordenada (position asc) de entrenamientos no cancelados de ese día que involucran a alguno de esos
   // atletas. Con ella el coach elige en qué parte del día va una rutina nueva (insertIndex en create/createMany).

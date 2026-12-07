@@ -149,6 +149,11 @@
   .coach-ui .wu-desk-only { display: none !important; }
 }
 
+/* Alta de entrenamiento */
+.coach-ui .nw-form { gap: 20px; }
+.coach-ui .nw-actions { justify-content: flex-end; }
+@media (max-width: 640px) { .coach-ui .nw-actions .cu-btn { flex: 1; min-height: 46px; } }
+
 @media (prefers-reduced-motion: reduce) {
   .coach-ui .wu-status[data-s="active"]::before { animation: none; }
 }

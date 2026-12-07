@@ -6,7 +6,7 @@ import type { ReactNode } from "react"
 // son rutas existentes (plantillas y rutinas), así no se mueve ni duplica lógica.
 const TABS = [
   { key: "mis-entrenamientos", label: "Mis entrenamientos", suffix: "plantillas" },
-  { key: "asignados",          label: "Asignados",          suffix: "rutinas" },
+  { key: "asignados",          label: "Historial",          suffix: "rutinas" },
 ] as const
 
 export function EntrenamientosHeader({
