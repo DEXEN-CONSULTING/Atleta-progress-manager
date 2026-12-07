@@ -730,8 +730,9 @@ export async function schedulePlan(
         positions: routines.get(routineId)!.category === "training" ? indexes.map((i) => entries[i]!.position) : undefined,
         today: opts.today,
       })
-      created.forEach((s, j) => {
-        const i = indexes[j]!
+      // Una sesión por atleta y fecha (fecha primero): el resultado del plan lleva la del primer atleta
+      indexes.forEach((i, j) => {
+        const s = created[j * athleteIds.length]!
         out[i] = { ...out[i]!, sessionId: s.id, status: s.status === "scheduled" ? "scheduled" : "active" }
       })
     }

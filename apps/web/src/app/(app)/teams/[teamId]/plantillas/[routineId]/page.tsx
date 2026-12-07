@@ -50,7 +50,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import type { ReactNode } from "react"
 import { createContext, use, useCallback, useMemo, useContext, useEffect, useRef, useState } from "react"
 
@@ -256,6 +256,8 @@ function applyAutoRestOnLastItem(items: Array<RoutineItemExercise | RoutineItemB
 export default function RoutinePage({ params }: { params: Promise<{ teamId: string; routineId: string }> }) {
   const { teamId, routineId } = use(params)
   const router = useRouter()
+  // `?sesion=<id>`: edita la copia de una sesión asignada (no la plantilla), desde el calendario del coach
+  const sessionId = useSearchParams().get("sesion")
   const { data, isError } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
   const fichaOn = useFeature("coach_dashboard")
   // Una plantilla de evaluación sin el flag no existe para este usuario
@@ -271,22 +273,32 @@ export default function RoutinePage({ params }: { params: Promise<{ teamId: stri
       </div>
     )
   }
-  return <StrengthRoutinePage teamId={teamId} routineId={routineId} />
+  return <StrengthRoutinePage teamId={teamId} routineId={routineId} sessionId={sessionId} />
 }
 
-function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId: string }) {
+function StrengthRoutinePage({ teamId, routineId, sessionId }: { teamId: string; routineId: string; sessionId: string | null }) {
 
   const router = useRouter()
   // Modo enfocado, igual que cuando el atleta entrena: sin sidebar ni hamburguesa, la
   // única salida es el botón "Salir" de la cabecera.
   useFullscreenWhileMounted(true)
 
-  const { data: routineData, refetch } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
+  // Con `sessionId` se edita el snapshot de la sesión: el contenido sale de la sesión; nombre, tipo y
+  // datos de ejercicios, de su plantilla de origen (solo lectura aquí).
+  const { data: templateData, refetch: refetchTemplate } = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
+  const { data: sessionData, refetch: refetchSession } = trpc.sessions.get.useQuery({ id: sessionId ?? "" }, { retry: false, enabled: !!sessionId })
+  const routineData = sessionId
+    ? (templateData && sessionData ? { ...templateData, content: sessionData.content as RoutineContent } : undefined)
+    : templateData
+  const refetch = () => (sessionId ? refetchSession() : refetchTemplate())
   const { onEntered, showContent, showSkeleton } = useRevealAfterEnter(routineData !== undefined)
   const { data: catalog }              = trpc.exercises.list.useQuery({ teamId })
-  const updateContent                  = trpc.routines.updateContent.useMutation({ onSuccess: () => refetch() })
+  const updateTemplateContent          = trpc.routines.updateContent.useMutation({ onSuccess: () => refetch() })
+  const updateSessionContent           = trpc.sessions.updateContent.useMutation({ onSuccess: () => refetch() })
+  const updateContent                  = sessionId ? updateSessionContent : updateTemplateContent
   const renameRoutine                  = trpc.routines.rename.useMutation({ onSuccess: () => refetch() })
-  const { data: aiAvailable }          = trpc.routines.aiAvailable.useQuery({ teamId })
+  const { data: aiAvailableRaw }       = trpc.routines.aiAvailable.useQuery({ teamId })
+  const aiAvailable                    = sessionId ? false : aiAvailableRaw
   const aiTweaksEnabled                = useFeature("ai_routine_tweaks")
   const utils                          = trpc.useUtils()
 
@@ -385,7 +397,7 @@ function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId:
   const emptyBlocks = content.items.filter((i) => i.type === "block" && i.exercises.length === 0).length
 
   // Salida única de la vista: si hay cambios, se pregunta qué hacer con ellos.
-  const backHref = `/teams/${teamId}/plantillas`
+  const backHref = sessionId ? `/teams/${teamId}/coach/calendario` : `/teams/${teamId}/plantillas`
 
   function requestExit() {
     if (dirty) { setConfirmExit(true); return }
@@ -394,7 +406,8 @@ function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId:
   }
 
   function saveAndExit() {
-    updateContent.mutate({ id: routineId, content }, {
+    const input = sessionId ? { id: sessionId, content } : { id: routineId, content }
+    ;(updateContent.mutate as (i: typeof input, o: { onSuccess: () => void }) => void)(input, {
       onSuccess: () => { setLocalContent(null); setDirty(false); markBackNavigation(); router.push(backHref) },
     })
   }
@@ -541,11 +554,12 @@ function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId:
           ) : (
           <input
             value={name}
+            readOnly={!!sessionId}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => {
               const trimmed = name.trim()
               if (!trimmed) { setName(routineData.name); return }
-              if (trimmed.toLowerCase() !== routineData.name) renameRoutine.mutate({ id: routineId, name: trimmed.toLowerCase() })
+              if (!sessionId && trimmed.toLowerCase() !== routineData.name) renameRoutine.mutate({ id: routineId, name: trimmed.toLowerCase() })
             }}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }}
             className="flex-1 min-w-0 text-base font-bold tracking-wide uppercase bg-transparent outline-none border-b border-transparent hover:border-muted-foreground/30 focus:border-primary/60 transition-colors truncate cursor-text"
@@ -554,7 +568,7 @@ function StrengthRoutinePage({ teamId, routineId }: { teamId: string; routineId:
           />
           )}
         </div>
-        {showContent && routineData && routineData.category === "training" && (
+        {showContent && routineData && !sessionId && routineData.category === "training" && (
           <div className="pt-1.5 pb-0.5">
             <KindSelector
               value={(routineData.kind ?? "main") as RoutineKind}

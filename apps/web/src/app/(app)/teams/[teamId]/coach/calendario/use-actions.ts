@@ -16,6 +16,7 @@ export function useCalendarActions({ teamId, from, today }: { teamId: string; fr
   const reschedule = trpc.sessions.reschedule.useMutation()
   const cancel = trpc.sessions.cancel.useMutation()
   const createMany = trpc.sessions.createMany.useMutation()
+  const duplicateSession = trpc.sessions.duplicate.useMutation()
 
   const input = (week: string) => ({ teamId, from: week, to: addDays(week, 6), localDate: today })
   const read = (weeks: string[]) => weeks.map((w) => [w, utils.sessions.teamRange.getData(input(w))] as const)
@@ -69,7 +70,15 @@ export function useCalendarActions({ teamId, from, today }: { teamId: string; fr
 
   async function duplicate(s: CalSession, date: string, time: string | null): Promise<ActionResult> {
     if (!s.routineId) return { ok: false, error: "La rutina original ya no existe" }
-    return assign({ routineId: s.routineId, athleteIds: [s.athleteId], date, time })
+    // Copia el contenido de la sesión (con sus ediciones), no el de la plantilla
+    try {
+      await duplicateSession.mutateAsync({ id: s.id, athleteId: s.athleteId, date, localDate: today, ...(time ? { scheduledTime: time } : {}) })
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, error: messageOf(e) }
+    } finally {
+      void refresh()
+    }
   }
 
   return { move, remove, assign, duplicate }

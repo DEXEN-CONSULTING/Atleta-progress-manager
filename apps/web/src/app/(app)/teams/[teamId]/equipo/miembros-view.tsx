@@ -1,11 +1,10 @@
 "use client"
 
-// Miembros (coach) en el diseño nuevo: Coaches, Atletas, Invitaciones y Grupos. Mismas consultas y acciones
-// que la vista clásica de Equipo (roles, quitar, auto-entrenamiento, enlace de invitación, grupos, eliminar equipo).
+// Miembros (coach) en el diseño nuevo: Coaches, Atletas, y Invitaciones. Mismas consultas y acciones
+// que la vista clásica de Equipo (roles, quitar, auto-entrenamiento, enlace de invitación, eliminar equipo).
 
 import { Button, Card, Pill, Reveal, Skeleton, Table } from "@/components/coach-ui"
 import { useSession } from "@/lib/auth"
-import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { CheckIcon, ClipboardIcon, MoreHorizontalIcon, RefreshCwIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -23,7 +22,6 @@ export function MiembrosView({ teamId }: { teamId: string }) {
   const router = useRouter()
   const [creating, setCreating] = useState(false)
   const { data: session } = useSession()
-  const hasGroups = useFeature("groups")
   const [deleteDialog, setDeleteDialog] = useState<null | "confirm" | "warn">(null)
   const [editing, setEditing] = useState(false)
   const [pendingRoles, setPendingRoles] = useState<Record<string, Role>>({})
@@ -153,14 +151,8 @@ export function MiembrosView({ teamId }: { teamId: string }) {
         </Reveal>
       )}
 
-      {hasGroups && (
-        <Reveal index={4} as="section" className="mi-sec">
-          <GruposSection teamId={teamId} isCoach={!!isCoach} />
-        </Reveal>
-      )}
-
       {isCoach && (
-        <Reveal index={5} as="section" className="mi-sec mi-danger">
+        <Reveal index={4} as="section" className="mi-sec mi-danger">
           <h2 className="mi-h">Zona de peligro</h2>
           <p className="ci-muted">Eliminar el equipo borra sus datos y los miembros pierden el acceso.</p>
           <div><Button variant="secondary" className="mi-del" onClick={() => setDeleteDialog(otherMembersCount > 0 ? "warn" : "confirm")}>Eliminar equipo</Button></div>
@@ -278,78 +270,6 @@ function InvitePanel({ teamId, canInvite }: { teamId: string; canInvite: boolean
         </div>
       )}
     </Card>
-  )
-}
-
-// ─── Grupos ───────────────────────────────────────────────────────────────────
-
-function GruposSection({ teamId, isCoach }: { teamId: string; isCoach: boolean }) {
-  const [creating, setCreating] = useState(false)
-  const [newGroupName, setNewGroupName] = useState("")
-  const [expanded, setExpanded] = useState<string | null>(null)
-
-  const { data: groups, refetch, isLoading } = trpc.groups.list.useQuery({ teamId })
-  const { data: members } = trpc.teams.members.useQuery({ teamId })
-  const createGroup = trpc.groups.create.useMutation({ onSuccess: () => { void refetch(); setCreating(false); setNewGroupName("") } })
-  const deleteGroup = trpc.groups.delete.useMutation({ onSuccess: () => { void refetch() } })
-  const addMember = trpc.groups.addMember.useMutation({ onSuccess: () => { void refetch() } })
-  const removeMember = trpc.groups.removeMember.useMutation({ onSuccess: () => { void refetch() } })
-  const athletes = members?.filter((m) => m.role === "athlete" || m.selfAthlete) ?? []
-
-  return (
-    <>
-      <div className="mi-sec-head">
-        <h2 className="mi-h">Grupos</h2>
-        {isCoach && !creating && <Button variant="secondary" onClick={() => setCreating(true)}>Nuevo grupo</Button>}
-      </div>
-      {creating && (
-        <form className="mi-invite" onSubmit={(e) => { e.preventDefault(); if (newGroupName.trim()) createGroup.mutate({ teamId, name: newGroupName.trim() }) }}>
-          <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} placeholder="Nombre del grupo" aria-label="Nombre del grupo" autoFocus />
-          <Button disabled={createGroup.isPending} onClick={() => { if (newGroupName.trim()) createGroup.mutate({ teamId, name: newGroupName.trim() }) }}>Crear</Button>
-          <Button variant="secondary" onClick={() => setCreating(false)}>Cancelar</Button>
-        </form>
-      )}
-      {isLoading ? <Skeleton height={52} /> : (groups?.length ?? 0) === 0 ? (
-        <Card className="mi-empty"><p className="ci-muted">Sin grupos todavía.{isCoach ? " Crea uno para asignar entrenamientos a varios atletas a la vez." : ""}</p></Card>
-      ) : (
-        <Table label="Grupos del equipo" className="mi-wrap">
-          <thead><tr><th scope="col">Grupo</th><th scope="col">Atletas</th><th scope="col"><span className="cu-sr">Acciones</span></th></tr></thead>
-          {groups!.map((g) => {
-            const open = expanded === g.id
-            const inGroup = new Set(g.members.map((m) => m.athleteId))
-            const available = athletes.filter((a) => !inGroup.has(a.userId))
-            return (
-              <tbody key={g.id}>
-                <tr className="ci-clickable" onClick={() => setExpanded(open ? null : g.id)}>
-                  <td><button type="button" className="mi-toggle" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setExpanded(open ? null : g.id) }}>{open ? "▾" : "▸"} {g.name}</button></td>
-                  <td className="ci-muted">{g.members.length} {g.members.length === 1 ? "atleta" : "atletas"}</td>
-                  <td className="mi-end">{isCoach && <Button variant="ghost" className="mi-del" onClick={(e) => { e.stopPropagation(); if (confirm(`¿Eliminar el grupo "${g.name}"?`)) deleteGroup.mutate({ groupId: g.id }) }}>Eliminar</Button>}</td>
-                </tr>
-                {open && (
-                  <tr><td colSpan={3} className="mi-sub">
-                    {g.members.length === 0 && <p className="ci-muted">Sin atletas en este grupo.</p>}
-                    <ul className="mi-gm">
-                      {g.members.map((m) => (
-                        <li key={m.athleteId}>
-                          <span className="ci-who"><span className="ci-avatar" aria-hidden>{initials(m.name)}</span><span className="ci-who-text"><span className="ci-clip">{m.name}</span><span className="ci-muted ci-clip">{m.email}</span></span></span>
-                          {isCoach && <Button variant="ghost" onClick={() => removeMember.mutate({ groupId: g.id, athleteId: m.athleteId })}>Quitar</Button>}
-                        </li>
-                      ))}
-                    </ul>
-                    {isCoach && (available.length === 0 ? <p className="ci-muted">Todos los atletas están en el grupo.</p> : (
-                      <select className="mi-select" aria-label="Agregar atleta al grupo" value="" onChange={(e) => { if (e.target.value) addMember.mutate({ groupId: g.id, athleteId: e.target.value }) }}>
-                        <option value="">Agregar atleta…</option>
-                        {available.map((a) => <option key={a.userId} value={a.userId}>{a.userName}</option>)}
-                      </select>
-                    ))}
-                  </td></tr>
-                )}
-              </tbody>
-            )
-          })}
-        </Table>
-      )}
-    </>
   )
 }
 

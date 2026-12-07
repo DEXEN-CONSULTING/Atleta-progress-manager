@@ -8,14 +8,14 @@ import { Button, Card, Reveal, Skeleton, StatusMark } from "@/components/coach-u
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
 import { addDays } from "@/lib/week"
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EyeIcon, MoveRightIcon, PlusIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EyeIcon, PencilIcon, MoveRightIcon, PlusIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AssignDrawer, type AssignTarget } from "./assign-drawer"
 import { AthletePicker } from "./athlete-picker"
 import {
-  calQuery, canMove, cellSessions, DAY_LETTERS, DISCIPLINE_NAME, dayColumns, dayTitle, localToday, parseCalState, rowSize, sessionLabel, STATUS_TEXT, timeText, visibleAthletes, weekDays, weekLabel,
+  calQuery, canEdit, canMove, cellSessions, DAY_LETTERS, DISCIPLINE_NAME, dayColumns, dayTitle, localToday, parseCalState, rowSize, sessionLabel, STATUS_TEXT, timeText, visibleAthletes, weekDays, weekLabel,
   type CalAthlete, type CalData, type CalSession, type CalState,
 } from "./logic"
 import { Dialog } from "./modal"
@@ -82,6 +82,12 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const size = rowSize(shown.length)
   const nameOf = (id: string) => athletes.find((a) => a.athleteId === id)?.name ?? "Atleta"
   const liveDetail = detail ? data?.sessions.find((s) => s.id === detail.id && s.athleteId === detail.athleteId) ?? detail : null
+
+  // Abre el editor de fuerza sobre la copia de la sesión (la plantilla no se toca)
+  function editCopy(s: CalSession) {
+    if (!s.routineId) return
+    router.push(`/teams/${teamId}/plantillas/${s.routineId}?sesion=${s.id}`)
+  }
 
   async function run(p: Promise<{ ok: true } | { ok: false; error: string }>, done: string) {
     const r = await p
@@ -165,7 +171,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                           onDragLeave={() => { if (over === key) setOver(null) }}
                           onDrop={droppable ? (e) => { e.preventDefault(); onDrop(a.athleteId, d) } : undefined}>
                           {list.map((s) => focused
-                            ? <DayCard key={`${s.id}-${s.athleteId}`} s={s} onView={() => setDetail(s)} onMove={() => setDlg({ kind: "move", session: s })} onDuplicate={() => setDlg({ kind: "duplicate", session: s })} onDelete={() => setDlg({ kind: "delete", session: s })} onDrag={setDrag} dragging={drag?.id === s.id} />
+                            ? <DayCard key={`${s.id}-${s.athleteId}`} s={s} onView={() => setDetail(s)} onEdit={() => editCopy(s)} onMove={() => setDlg({ kind: "move", session: s })} onDuplicate={() => setDlg({ kind: "duplicate", session: s })} onDelete={() => setDlg({ kind: "delete", session: s })} onDrag={setDrag} dragging={drag?.id === s.id} />
                             : <Strip key={`${s.id}-${s.athleteId}`} s={s} name={a.name} size={size} onOpen={() => setDetail(s)} onDrag={setDrag} dragging={drag?.id === s.id} />)}
                           {list.length === 0 ? (
                             <button type="button" className="cal-add" aria-label={`Asignar a ${a.name} el ${dayTitle(d)}`} onClick={() => setAssign({ date: d, athleteIds: [a.athleteId], multi: false })}><PlusIcon aria-hidden /></button>
@@ -189,7 +195,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
 
       {liveDetail && (
         <SessionDrawer teamId={teamId} session={liveDetail} athleteName={nameOf(liveDetail.athleteId)} onClose={() => setDetail(null)}
-          onMove={() => setDlg({ kind: "move", session: liveDetail })} onDuplicate={() => setDlg({ kind: "duplicate", session: liveDetail })} onDelete={() => setDlg({ kind: "delete", session: liveDetail })} />
+          onEdit={() => editCopy(liveDetail)} onMove={() => setDlg({ kind: "move", session: liveDetail })} onDuplicate={() => setDlg({ kind: "duplicate", session: liveDetail })} onDelete={() => setDlg({ kind: "delete", session: liveDetail })} />
       )}
       {assign && (
         <AssignDrawer teamId={teamId} target={assign} athletes={athletes} onClose={() => setAssign(null)}
@@ -234,7 +240,7 @@ function StatusGlyph({ status }: { status: CalSession["status"] }) {
   return status === "completed" ? <CheckIcon className="cal-glyph" aria-hidden /> : status === "missed" ? <XIcon className="cal-glyph" aria-hidden /> : null
 }
 
-function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }: { s: CalSession; onView: () => void; onMove: () => void; onDuplicate: () => void; onDelete: () => void; onDrag: (s: CalSession | null) => void; dragging: boolean }) {
+function DayCard({ s, onView, onEdit, onMove, onDuplicate, onDelete, onDrag, dragging }: { s: CalSession; onView: () => void; onEdit: () => void; onMove: () => void; onDuplicate: () => void; onDelete: () => void; onDrag: (s: CalSession | null) => void; dragging: boolean }) {
   const movable = canMove(s)
   return (
     <article className={`cal-card cal-st-${s.status}`} style={{ "--d": DISCIPLINE_VAR[s.discipline] } as React.CSSProperties} data-dragging={dragging} draggable={movable}
@@ -244,6 +250,7 @@ function DayCard({ s, onView, onMove, onDuplicate, onDelete, onDrag, dragging }:
       <p className="cal-card-status"><StatusMark status={markOf(s.status)} size={14} />{STATUS_TEXT[s.status]}</p>
       <div className="cal-card-actions">
         <button type="button" className="cal-act" onClick={onView}><EyeIcon aria-hidden />Ver</button>
+        <button type="button" className="cal-act" disabled={!canEdit(s)} title={canEdit(s) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan entrenamientos de fuerza planeados"} onClick={onEdit}><PencilIcon aria-hidden />Editar</button>
         <button type="button" className="cal-act" disabled={!movable} title={movable ? undefined : "Solo se mueven las pendientes"} onClick={onMove}><MoveRightIcon aria-hidden />Mover</button>
         <button type="button" className="cal-act" disabled={!s.routineId} onClick={onDuplicate}><CopyIcon aria-hidden />Duplicar</button>
         <button type="button" className="cal-act cal-act-danger" disabled={s.status === "completed"} title={s.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={onDelete}><Trash2Icon aria-hidden />Eliminar</button>
@@ -280,7 +287,7 @@ function ActionDialog({ dlg, athleteName, onClose, onConfirm }: { dlg: Dlg; athl
           <label className="cal-field"><span className="cal-h3">{dlg.kind === "move" ? "Nueva fecha" : "Fecha de la copia"}</span><input data-autofocus type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <label className="cal-field"><span className="cal-h3">Hora <span className="cal-muted">(opcional)</span></span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
           {dlg.kind === "move" && shared && <p className="cal-note">Se moverá también para los otros {s.athleteCount - 1} {s.athleteCount === 2 ? "atleta" : "atletas"} de la sesión.</p>}
-          {dlg.kind === "duplicate" && <p className="cal-muted">La copia usa la rutina original, con su contenido actual, solo para {athleteName}.</p>}
+          {dlg.kind === "duplicate" && <p className="cal-muted">La copia lleva el contenido de esta sesión (con sus cambios), solo para {athleteName}.</p>}
         </>
       )}
     </Dialog>
