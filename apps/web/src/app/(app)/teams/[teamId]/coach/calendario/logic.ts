@@ -99,6 +99,10 @@ export function sessionLabel(s: CalSession, athleteName: string): string {
 }
 
 /** Se puede mover o editar: no hecha ni saltada (la API rechaza las completadas y las canceladas). */
+/** Editar la copia: solo entrenamientos de fuerza planeados y de un único atleta (el servidor lo vuelve a validar). */
+export const canEdit = (s: Pick<CalSession, "status" | "athleteCount" | "category" | "discipline" | "routineId">): boolean =>
+  (s.status === "pending" || s.status === "missed") && s.athleteCount === 1 && s.category === "training" && s.discipline === "strength" && !!s.routineId
+
 export const canMove = (s: Pick<CalSession, "status">): boolean => s.status === "pending" || s.status === "missed"
 
 // ---------- Datos ----------

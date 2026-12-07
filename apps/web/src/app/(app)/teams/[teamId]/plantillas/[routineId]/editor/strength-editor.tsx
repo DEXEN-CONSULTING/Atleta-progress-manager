@@ -38,17 +38,26 @@ import "./editor.css"
 const uuid = () => crypto.randomUUID()
 const fallbackInfo: ExerciseInfo = { name: "…", youtubeVideoId: null, videoOrientation: "horizontal", zone: null }
 
-export function StrengthEditor({ teamId, routineId, fallback }: { teamId: string; routineId: string; fallback: string }) {
+export function StrengthEditor({ teamId, routineId, sessionId = null, fallback }: { teamId: string; routineId: string; sessionId?: string | null; fallback: string }) {
   const router = useRouter()
   const back = useSmartBack(fallback)
   const rootRef = useRef<HTMLDivElement>(null)
 
-  const routineQ = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
-  const routine = routineQ.data
+  // Con `sessionId` se edita el snapshot de la sesión: el contenido sale de la sesión; nombre, tipo y datos
+  // de los ejercicios, de su plantilla de origen (solo lectura aquí, sin IA).
+  const templateQ = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
+  const sessionQ = trpc.sessions.get.useQuery({ id: sessionId ?? "" }, { retry: false, enabled: !!sessionId })
+  const routine = sessionId
+    ? (templateQ.data && sessionQ.data ? { ...templateQ.data, content: sessionQ.data.content as RoutineContent } : undefined)
+    : templateQ.data
+  const routineQ = { isError: templateQ.isError || (!!sessionId && sessionQ.isError), refetch: () => (sessionId ? sessionQ.refetch() : templateQ.refetch()) }
   const { data: catalog } = trpc.exercises.list.useQuery({ teamId })
-  const { data: aiAvailable } = trpc.routines.aiAvailable.useQuery({ teamId })
+  const { data: aiAvailableRaw } = trpc.routines.aiAvailable.useQuery({ teamId })
+  const aiAvailable = sessionId ? false : aiAvailableRaw
   const aiTweaksEnabled = useFeature("ai_routine_tweaks")
-  const updateContent = trpc.routines.updateContent.useMutation({ onSuccess: () => { void routineQ.refetch() } })
+  const updateTemplateContent = trpc.routines.updateContent.useMutation({ onSuccess: () => { void routineQ.refetch() } })
+  const updateSessionContent = trpc.sessions.updateContent.useMutation({ onSuccess: () => { void routineQ.refetch() } })
+  const updateContent = sessionId ? updateSessionContent : updateTemplateContent
   const renameRoutine = trpc.routines.rename.useMutation({ onSuccess: () => { void routineQ.refetch() } })
 
   const [localContent, setLocalContent] = useState<RoutineContent | null>(null)
@@ -113,7 +122,8 @@ export function StrengthEditor({ teamId, routineId, fallback }: { teamId: string
   }
   function save(then?: () => void) {
     if (emptyBlocks > 0) return
-    updateContent.mutate({ id: routineId, content }, {
+    const input = sessionId ? { id: sessionId, content } : { id: routineId, content }
+    ;(updateContent.mutate as (i: typeof input, o: { onSuccess: () => void }) => void)(input, {
       onSuccess: () => {
         setLocalContent(null)
         setDirty(false)
@@ -280,18 +290,19 @@ export function StrengthEditor({ teamId, routineId, fallback }: { teamId: string
               <p className="cu-eyebrow">{isEvaluation ? "Evaluación" : "Entrenamiento de fuerza"}</p>
               <input
                 className="ed-name"
+                readOnly={!!sessionId}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onBlur={() => {
                   const t = name.trim()
                   if (!t) { setName(routine.name); return }
-                  if (t.toLowerCase() !== routine.name) renameRoutine.mutate({ id: routineId, name: t.toLowerCase() })
+                  if (!sessionId && t.toLowerCase() !== routine.name) renameRoutine.mutate({ id: routineId, name: t.toLowerCase() })
                 }}
                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }}
                 aria-label="Nombre del entrenamiento"
               />
               <div className="ed-head-row">
-                {routine.category === "training" && (
+                {routine.category === "training" && !sessionId && (
                   <div className="wu-seg" role="radiogroup" aria-label="Momento del día">
                     {ROUTINE_KINDS.map((k) => (
                       <button

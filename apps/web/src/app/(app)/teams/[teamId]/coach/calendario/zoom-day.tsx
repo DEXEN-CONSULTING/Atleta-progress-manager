@@ -5,9 +5,9 @@
 
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { Button } from "@/components/coach-ui"
-import { CopyIcon, EyeIcon, MessageSquareIcon, MoveRightIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, EyeIcon, MessageSquareIcon, MoveRightIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { Fragment } from "react"
-import { canMove, DISCIPLINE_NAME, dayTitle } from "./logic"
+import { canEdit, canMove, DISCIPLINE_NAME, dayTitle } from "./logic"
 import { LevelError, LevelHead, StepButtons, WeekSkeleton } from "./zoom-parts"
 import { SegmentRing } from "./zoom-rings"
 import { daySessions, daySummary, formatMinutes, KIND_LABEL, orderDaySessions, SEGMENT_STATUS_TEXT, segmentFill, zoomSessionLabel, type MesoBlock, type WeekFlag, type ZoomSession } from "./zoom-logic"
@@ -15,6 +15,7 @@ import type { WeekLoad } from "./zoom-week"
 
 export type DayActions = {
   onView: (s: ZoomSession) => void
+  onEdit: (s: ZoomSession) => void
   onMove: (s: ZoomSession) => void
   onDuplicate: (s: ZoomSession) => void
   onDelete: (s: ZoomSession) => void
@@ -96,6 +97,7 @@ function RoutineCard({ s, index, athleteName, actions }: { s: ZoomSession; index
       </div>
       <div className="zm-rc-acts">
         <button type="button" className="zm-act" onClick={() => actions.onView(s)}><EyeIcon aria-hidden />Ver</button>
+        <button type="button" className="zm-act" disabled={!canEdit(s)} title={canEdit(s) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan entrenamientos de fuerza planeados"} onClick={() => actions.onEdit(s)}><PencilIcon aria-hidden />Editar</button>
         <button type="button" className="zm-act" disabled={!movable} title={movable ? undefined : "Solo se mueven las pendientes"} onClick={() => actions.onMove(s)}><MoveRightIcon aria-hidden />Mover</button>
         <button type="button" className="zm-act" disabled={!s.routineId} onClick={() => actions.onDuplicate(s)}><CopyIcon aria-hidden />Duplicar</button>
         <button type="button" className="zm-act zm-act-danger" disabled={s.status === "completed"} title={s.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={() => actions.onDelete(s)}><Trash2Icon aria-hidden />Eliminar</button>

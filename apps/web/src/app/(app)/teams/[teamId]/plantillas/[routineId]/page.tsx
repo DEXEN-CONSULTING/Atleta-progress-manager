@@ -15,6 +15,7 @@ import { disciplineLabel } from "@/lib/endurance-format"
 import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent } from "@atleta/db/schema"
+import { useSearchParams } from "next/navigation"
 import { Suspense, use } from "react"
 import { StrengthEditor } from "./editor/strength-editor"
 import { libraryUrl } from "../../coach/biblioteca/last-url"
@@ -30,7 +31,11 @@ export default function RoutinePage({ params }: { params: Promise<{ teamId: stri
 
 function RoutineRouter({ teamId, routineId }: { teamId: string; routineId: string }) {
   const portal = useCoachPortal(teamId)
-  const fallback = portal.active ? libraryUrl(teamId, "entrenamientos") : `/teams/${teamId}/plantillas`
+  // `?sesion=<id>`: se edita la copia de una sesión asignada (no la plantilla); se sale al calendario del coach
+  const sessionId = useSearchParams().get("sesion")
+  const fallback = sessionId
+    ? `/teams/${teamId}/coach/calendario`
+    : portal.active ? libraryUrl(teamId, "entrenamientos") : `/teams/${teamId}/plantillas`
   const q = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
   const fichaOn = useFeature("coach_dashboard")
   const data = q.data
@@ -77,5 +82,5 @@ function RoutineRouter({ teamId, routineId }: { teamId: string; routineId: strin
       </WorkoutPage>
     )
   }
-  return <StrengthEditor teamId={teamId} routineId={routineId} fallback={fallback} />
+  return <StrengthEditor teamId={teamId} routineId={routineId} sessionId={sessionId} fallback={fallback} />
 }

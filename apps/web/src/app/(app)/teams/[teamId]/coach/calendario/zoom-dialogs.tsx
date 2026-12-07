@@ -3,6 +3,7 @@
 // Cajones y diálogos de la vista de un atleta: detalle (Ver), asignar, y mover / duplicar / eliminar. Son los mismos del
 // calendario del equipo; aquí solo se conectan a las acciones con actualización optimista.
 
+import { useRouter } from "next/navigation"
 import type { Dispatch, SetStateAction } from "react"
 import { ActionDialog, type Dlg } from "./action-dialog"
 import { AssignDrawer, type AssignTarget } from "./assign-drawer"
@@ -26,6 +27,7 @@ export function ZoomDialogs({ teamId, athleteId, athleteName, athletes, ui, setU
   /** Sesiones cargadas, para que el cajón de detalle refleje los cambios. */
   live: readonly ZoomSession[]
 }) {
+  const router = useRouter()
   const close = (k: keyof ZoomUi) => setUi((u) => ({ ...u, [k]: null }))
   const detail = ui.detail ? live.find((s) => s.id === ui.detail!.id) ?? ui.detail : null
   const asCal = (s: ZoomSession) => toCalSession(s, athleteId)
@@ -40,6 +42,7 @@ export function ZoomDialogs({ teamId, athleteId, athleteName, athletes, ui, setU
     <>
       {detail && (
         <SessionDrawer teamId={teamId} session={asCal(detail)} athleteName={athleteName} onClose={() => close("detail")}
+          onEdit={() => { if (detail.routineId) router.push(`/teams/${teamId}/plantillas/${detail.routineId}?sesion=${detail.id}`) }}
           onMove={() => setUi((u) => ({ ...u, dlg: { kind: "move", session: asCal(detail) } }))}
           onDuplicate={() => setUi((u) => ({ ...u, dlg: { kind: "duplicate", session: asCal(detail) } }))}
           onDelete={() => setUi((u) => ({ ...u, dlg: { kind: "delete", session: asCal(detail) } }))} />

@@ -109,6 +109,7 @@
 @media (hover: none) { .coach-ui .cal-add { opacity: 0.45; } }
 
 /* ---------- Tiras de sesión (vista compacta) ---------- */
+.coach-ui .cal-strip {
   --d: var(--cu-strength);
   border: 1px solid var(--d); border-radius: 6px;
 }

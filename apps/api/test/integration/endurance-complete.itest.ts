@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Caller, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -48,7 +48,10 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     return r!.status
   }
   const assign = async (routineId: string, date: string, opts: { position?: number; ids?: string[] } = {}) => {
-    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: opts.ids ?? [athleteId], dates: [date], position: opts.position ?? 0 })
+    const ids = opts.ids ?? [athleteId]
+    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: [ids[0]!], dates: [date], position: opts.position ?? 0 })
+    // Cada asignación es de un solo atleta; la sesión compartida es una fila heredada que se arma a mano
+    if (ids.length > 1) await shareSessionWith(s!.id, ids.slice(1))
     return s!.id
   }
   const refusal = async (p: Promise<unknown>) => {

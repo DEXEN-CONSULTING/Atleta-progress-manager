@@ -6,7 +6,7 @@ import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { estimate } from "@atleta/endurance"
 import { TRPCError } from "@trpc/server"
-import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Caller, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -45,7 +45,9 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
   let sessionIds: Record<string, string> = {}
 
   const assign = async (routineId: string, date: string, ids = [athleteId]) => {
-    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: ids, dates: [date], position: 0 })
+    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: [ids[0]!], dates: [date], position: 0 })
+    // Cada asignación es de un solo atleta; la sesión compartida es una fila heredada que se arma a mano
+    if (ids.length > 1) await shareSessionWith(s!.id, ids.slice(1))
     return s!.id
   }
   const week = (c: Caller, from = FROM, to = TO, who = athleteId) => c.insights.athleteWeek({ teamId, athleteId: who, from, to })

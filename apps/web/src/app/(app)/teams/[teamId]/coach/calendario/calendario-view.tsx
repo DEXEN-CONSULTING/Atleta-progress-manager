@@ -50,7 +50,6 @@ export function CalendarioView({ teamId }: { teamId: string }) {
 
   const go = useCallback((patch: Partial<CalState>, mode: "push" | "replace" = "push") => {
     const next = { ...state, ...patch }
-    if (patch.from && patch.day === undefined) next.day = null
     router[mode](`${pathname}${calQuery(next, today)}`, { scroll: false })
   }, [state, router, pathname, today])
 
@@ -174,6 +173,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
 
       {liveDetail && (
         <SessionDrawer teamId={teamId} session={liveDetail} athleteName={nameOf(liveDetail.athleteId)} onClose={() => setDetail(null)}
+          onEdit={() => { if (liveDetail.routineId) router.push(`/teams/${teamId}/plantillas/${liveDetail.routineId}?sesion=${liveDetail.id}`) }}
           onMove={() => setDlg({ kind: "move", session: liveDetail })} onDuplicate={() => setDlg({ kind: "duplicate", session: liveDetail })} onDelete={() => setDlg({ kind: "delete", session: liveDetail })} />
       )}
       {assign && (

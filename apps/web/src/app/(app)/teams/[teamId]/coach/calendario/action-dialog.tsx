@@ -41,7 +41,7 @@ export function ActionDialog({ dlg, athleteName, onClose, onConfirm }: { dlg: Dl
           <label className="cal-field"><span className="cal-h3">{dlg.kind === "move" ? "Nueva fecha" : "Fecha de la copia"}</span><input data-autofocus type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <label className="cal-field"><span className="cal-h3">Hora <span className="cal-muted">(opcional)</span></span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
           {dlg.kind === "move" && shared && <p className="cal-note">Se moverá también para los otros {s.athleteCount - 1} {s.athleteCount === 2 ? "atleta" : "atletas"} de la sesión.</p>}
-          {dlg.kind === "duplicate" && <p className="cal-muted">La copia usa la rutina original, con su contenido actual, solo para {athleteName}.</p>}
+          {dlg.kind === "duplicate" && <p className="cal-muted">La copia lleva el contenido de esta sesión (con sus cambios), solo para {athleteName}.</p>}
       </>
     </Dialog>
   )
