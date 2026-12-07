@@ -5,6 +5,7 @@
 // rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
 
 import { AtletaMark } from "@/components/atleta-mark"
+import { ToastHost } from "@/components/coach-ui/toast"
 import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
@@ -111,6 +112,8 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
           </div>
         </div>
       )}
+      {/* Aviso global (toast) del portal: sobrevive a la navegación entre vistas */}
+      <ToastHost />
     </div>
   )
 }

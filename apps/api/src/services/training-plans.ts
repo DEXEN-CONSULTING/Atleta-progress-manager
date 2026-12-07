@@ -334,6 +334,12 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
     goal: plan.goal,
     weeks: plan.weeksCount,
     status: plan.status,
+    // Aditivos (constructor): tipo, fase, nivel y publicación de la plantilla
+    kind: plan.kind,
+    phase: plan.phase,
+    level: plan.level,
+    visibility: plan.visibility,
+    publishedAt: plan.publishedAt?.toISOString() ?? null,
     createdAt: plan.createdAt.toISOString(),
     updatedAt: plan.updatedAt.toISOString(),
     schedule,
@@ -413,6 +419,9 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
         description: input.description || null,
         goal: input.goal || null,
         weeksCount: input.weeks,
+        ...(input.kind !== undefined && { kind: input.kind }),
+        ...(input.phase !== undefined && { phase: input.phase }),
+        ...(input.level !== undefined && { level: input.level }),
         createdAt: now,
         updatedAt: now,
       })
@@ -462,6 +471,10 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
     const kept: WorkoutRow[] = input.replaceWorkouts ? [] : existing.filter((w) => !removeIds.has(w.id))
     const added = input.replaceWorkouts ?? input.addWorkouts ?? []
     const weeks = input.weeks ?? plan.weeksCount
+    // Una plantilla de semana tiene una sola semana (para agregar más se convierte en mesociclo)
+    if ((input.kind ?? plan.kind) === "week" && weeks > 1) {
+      throw badRequest("Una plantilla de semana tiene una sola semana: convierte el plan en mesociclo (kind \"meso\") para agregar más")
+    }
 
     if (kept.length + added.length > MAX_PLAN_WORKOUTS) throw badRequest(`Un plan admite como máximo ${MAX_PLAN_WORKOUTS} entrenamientos`)
     const outside = [...kept.map((w) => w.weekNumber), ...added.map((w) => w.week), ...(input.weekMeta ?? []).map((m) => m.week)]
@@ -511,6 +524,9 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
         ...(input.description !== undefined && { description: input.description || null }),
         ...(input.goal !== undefined && { goal: input.goal || null }),
         ...(input.status !== undefined && { status: input.status }),
+        ...(input.kind !== undefined && { kind: input.kind }),
+        ...(input.phase !== undefined && { phase: input.phase }),
+        ...(input.level !== undefined && { level: input.level }),
         weeksCount: weeks,
         updatedAt,
       })
@@ -559,6 +575,10 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
         description: source.description,
         goal: source.goal,
         weeksCount: source.weeksCount,
+        // La copia conserva el tipo (mesociclo / plantilla de semana), la fase y el nivel; nace personal
+        kind: source.kind,
+        phase: source.phase,
+        level: source.level,
         status: "draft",
         createdAt: now,
         updatedAt: now,

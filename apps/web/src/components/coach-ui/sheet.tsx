@@ -150,13 +150,15 @@ export type SheetProps = {
   width?: number
   /** Permite controlar la visibilidad sin condicional en el llamador (por defecto true). */
   open?: boolean
+  /** Cabecera propia (p. ej. eyebrow + título editable) en lugar de título + subtítulo; `title` sigue siendo la etiqueta accesible. */
+  heading?: ReactNode
 }
 
 export function Sheet({ open = true, ...rest }: SheetProps) {
   return open ? <SheetInner {...rest} /> : null
 }
 
-function SheetInner({ title, subtitle, onClose, children, footer, side = "right", width }: Omit<SheetProps, "open">) {
+function SheetInner({ title, subtitle, onClose, children, footer, side = "right", width, heading }: Omit<SheetProps, "open">) {
   const layer = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   useLayer(layer, panel, onClose)
@@ -166,8 +168,12 @@ function SheetInner({ title, subtitle, onClose, children, footer, side = "right"
       <aside ref={panel} className="cu-sh-panel" role="dialog" aria-modal="true" aria-label={title} style={width ? ({ "--cu-sh-w": `${width}px` } as CSSProperties) : undefined}>
         <header className="cu-sh-head">
           <div className="cu-sh-titles">
-            <h2 className="cu-sh-title">{title}</h2>
-            {subtitle && <p className="cu-sh-sub">{subtitle}</p>}
+            {heading ?? (
+              <>
+                <h2 className="cu-sh-title">{title}</h2>
+                {subtitle && <p className="cu-sh-sub">{subtitle}</p>}
+              </>
+            )}
           </div>
           <button type="button" className="cu-icon-btn" aria-label="Cerrar" onClick={onClose}><XIcon aria-hidden /></button>
         </header>
@@ -178,21 +184,45 @@ function SheetInner({ title, subtitle, onClose, children, footer, side = "right"
   )
 }
 
-export type ModalProps = { title: string; onClose: () => void; children: ReactNode; footer: ReactNode }
+export type ModalProps = {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer: ReactNode
+  /** `alertdialog` para confirmaciones (§4.2 de reglas-ui). */
+  role?: "dialog" | "alertdialog"
+  className?: string
+}
 
 /** Diálogo centrado con scrim, mismas reglas de cierre y salida que Sheet. */
-export function Modal({ title, onClose, children, footer }: ModalProps) {
+export function Modal({ title, onClose, children, footer, role = "dialog", className }: ModalProps) {
   const layer = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   useLayer(layer, panel, onClose)
   return (
     <div ref={layer} className="cu-sh-layer cu-sh-center">
       <button type="button" className="cu-sh-scrim" aria-label="Cerrar" tabIndex={-1} onClick={onClose} />
-      <div ref={panel} className="cu-sh-dialog" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={panel} className={`cu-sh-dialog${className ? ` ${className}` : ""}`} role={role} aria-modal="true" aria-label={title}>
         <h2 className="cu-sh-dialog-title">{title}</h2>
         <div className="cu-sh-dialog-body">{children}</div>
         <div className="cu-sh-dialog-foot">{footer}</div>
       </div>
     </div>
   )
+}
+
+/**
+ * Promesa que se resuelve cuando la capa de arriba (Sheet/Modal) terminó de retirar su entrada del
+ * historial. Llámala ANTES de desmontar la capa y espera la promesa antes de navegar o de hacer
+ * `history.back()`: así no se cruzan dos recorridos del historial. Sin capa abierta se resuelve ya.
+ */
+export function waitForLayerExit(timeoutMs = 400): Promise<void> {
+  const token = typeof history !== "undefined" ? (history.state as { __sheet?: string } | null)?.__sheet : undefined
+  if (!token) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => { window.removeEventListener("popstate", onPop); window.clearTimeout(timer); resolve() }
+    const onPop = () => { if ((history.state as { __sheet?: string } | null)?.__sheet !== token) done() }
+    const timer = window.setTimeout(done, timeoutMs)
+    window.addEventListener("popstate", onPop)
+  })
 }
