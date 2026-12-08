@@ -164,4 +164,31 @@ describe("plantilla y copia asignada son independientes (fuerza y resistencia)",
     const saved = await coachA.sessions.updateContent({ id: ok!.id, content: edited })
     assert.deepEqual(saved.endurance, edited)
   })
+
+  it("un plan ya aplicado conserva sus sesiones al editar la plantilla, y editar una de esas sesiones no cambia la plantilla", async () => {
+    const { coachA } = fx.callers
+    const original = swim(400)
+    const r = await coachA.routines.create({ teamId, name: "Natación del plan", discipline: "swim", content: original })
+    const plan = await coachA.plans.create({ teamId, name: "Plan independiente", weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: r.id }] } as never)
+    const start = new Date(Date.now() + 28 * 86_400_000)
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7))
+    await coachA.plans.schedule({ planId: plan.planId, athleteIds: [athleteId], startDate: start.toISOString().slice(0, 10), dryRun: false })
+    const { db } = await import("@atleta/db/client")
+    const { trainingSession } = await import("@atleta/db/schema")
+    const { and, eq } = await import("drizzle-orm")
+    const applied = await db.select().from(trainingSession).where(and(eq(trainingSession.routineId, r.id), eq(trainingSession.teamId, teamId)))
+    assert.equal(applied.length, 1)
+    assert.deepEqual(applied[0]!.content, original)
+
+    // Plantilla → sesión del plan aplicado
+    const tplEdit = swim(1500, 3)
+    await coachA.routines.updateContent({ id: r.id, content: tplEdit })
+    assert.deepEqual((await rowsOf(applied[0]!.id)).content, original)
+
+    // Sesión del plan aplicado → plantilla (y el plan, que solo guarda la referencia a la plantilla)
+    const sessionEdit = swim(900, 1)
+    await coachA.sessions.updateContent({ id: applied[0]!.id, content: sessionEdit })
+    assert.deepEqual((await coachA.routines.get({ id: r.id })).endurance, tplEdit)
+    assert.deepEqual((await coachA.sessions.get({ id: applied[0]!.id })).endurance, sessionEdit)
+  })
 })

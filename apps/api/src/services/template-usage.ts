@@ -5,7 +5,7 @@
 // Cuenta atletas con copia activa (athlete_session scheduled/active en una sesión no cancelada).
 
 import { db } from "@atleta/db/client"
-import { athleteSession, routine, trainingPlan, trainingPlanAssignment, trainingSession, user } from "@atleta/db/schema"
+import { athleteSession, routine, trainingPlan, trainingPlanAssignment, trainingPlanWorkout, trainingSession, user } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, asc, count, eq, inArray, ne } from "drizzle-orm"
 import { assertCoach } from "../routers/teams"
@@ -43,4 +43,22 @@ export async function routineUsage(actorId: string, input: { id: string }): Prom
   if (!r) throw new TRPCError({ code: "NOT_FOUND" })
   await assertCoach(actorId, r.teamId)
   return usageWhere(r.teamId, eq(trainingSession.routineId, input.id))
+}
+
+/**
+ * Planes del equipo (no archivados) que tienen esta rutina en alguno de sus huecos. Es lo que el editor de
+ * entrenamientos muestra junto a "asignado a N atletas": aplicar un plan copia el contenido en ese momento, así que
+ * editar la rutina solo cambia lo que se aplique desde ahora. Incluye mesociclos y plantillas de semana.
+ */
+export async function routinePlanUsage(actorId: string, input: { id: string }): Promise<{ plans: { id: string; name: string }[] }> {
+  const [r] = await db.select({ teamId: routine.teamId }).from(routine).where(eq(routine.id, input.id)).limit(1)
+  if (!r) throw new TRPCError({ code: "NOT_FOUND" })
+  await assertCoach(actorId, r.teamId)
+  const rows = await db
+    .selectDistinct({ id: trainingPlan.id, name: trainingPlan.name })
+    .from(trainingPlanWorkout)
+    .innerJoin(trainingPlan, eq(trainingPlanWorkout.planId, trainingPlan.id))
+    .where(and(eq(trainingPlanWorkout.routineId, input.id), eq(trainingPlan.teamId, r.teamId), ne(trainingPlan.status, "archived")))
+    .orderBy(asc(trainingPlan.name), asc(trainingPlan.id))
+  return { plans: rows }
 }

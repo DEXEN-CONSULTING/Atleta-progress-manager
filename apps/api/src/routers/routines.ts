@@ -21,7 +21,7 @@ import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../mcp/errors"
 import { createRateLimiter } from "../lib/rate-limit"
 import { protectedProcedure, router } from "../trpc"
-import { routineUsage } from "../services/template-usage"
+import { routinePlanUsage, routineUsage } from "../services/template-usage"
 import { assertTemplateAttributesAccess, attributeConditions, attributesToColumns, hasAttributeChanges, hasAttributeFilters, templateAttributeFilterShape, templateAttributesInputSchema } from "../services/template-attributes"
 import { assertCoach, assertMember } from "./teams"
 
@@ -282,6 +282,12 @@ export const routinesRouter = router({
   usage: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))
     .query(({ ctx, input }) => routineUsage(ctx.session.user.id, input)),
+
+  // Planes no archivados que tienen esta rutina en algún hueco (solo lectura, solo coach); junto con `usage`
+  // alimenta el aviso "Asignado a N atletas y en M planes" del editor de entrenamientos
+  planUsage: protectedProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .query(({ ctx, input }) => routinePlanUsage(ctx.session.user.id, input)),
 
   get: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))

@@ -34,6 +34,7 @@ import { EnduranceWorkspace } from "./endurance-workspace"
 import { strengthIssues } from "./flow-logic"
 import { StrengthWorkspace } from "./strength-workspace"
 import type { ExerciseInfo } from "./strength-flow"
+import { UsageLine } from "./usage-line"
 
 const EMPTY_STRENGTH: RoutineContent = { v: 1, items: [] }
 type Discipline = "strength" | "swim" | "bike" | "run"
@@ -262,6 +263,7 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
         </div>
       )}
       <DetailHeader crumbs={[{ label: teamName }, { label: sessionMode ? "Calendario" : "Biblioteca", href: backUrl }]} title={title} tags={tags} status={status} actions={actions} />
+      {!sessionMode && isCoach && <UsageLine teamId={teamId} routineId={routineId} />}
       {!isCoach && <p className="we-usage">Solo el coach puede editar este entrenamiento.</p>}
       {conflict && (
         <div className="we-conflict" role="alert">

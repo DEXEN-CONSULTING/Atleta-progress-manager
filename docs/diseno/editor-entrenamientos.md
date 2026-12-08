@@ -1,6 +1,6 @@
 # Editor de entrenamientos (fuerza, natación, ciclismo y carrera)
 
-> **Fecha de revisión:** 2026-12-08 · **Estado:** diseño aprobado (opción A), sin implementar
+> **Fecha de revisión:** 2026-12-08 · **Estado:** implementado (opción A, entregas E1 a E4 en la rama `multideporte`); falta la prueba visual en navegador
 > **Maqueta interactiva:** canvas "Editor de entrenamientos — opciones" (privado del dueño), artboard *Opción A · Catálogo + línea de tiempo*. Este documento es la referencia completa: no hace falta abrir la maqueta para construirlo.
 > **Complementa:** [reglas-ui.md](reglas-ui.md) (encabezado §2, hojas §3, confirmaciones §4, cambios sin guardar §5), [../multideporte/notacion.md](../multideporte/notacion.md) y [../multideporte/plan-fase-1.md](../multideporte/plan-fase-1.md) §3.2 (contenido v2).
 

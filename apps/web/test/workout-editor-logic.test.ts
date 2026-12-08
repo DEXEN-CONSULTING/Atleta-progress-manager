@@ -11,6 +11,7 @@ import {
 import {
   barHeightPct, nudgeMeasure, nudgeZone, profileBars, setStepZone, stepNumbers, timeTicks, zoneDistribution, zoneFromRatio, zoneTicks,
 } from "../src/components/workout-editor/profile-logic"
+import { usageText } from "../src/components/workout-editor/usage-logic"
 import {
   baseStructure, changeMeasureKind, durationInput, minutesInput, parseDuration, PIECES, pieceById, setProgressive, setRest, setSwim, setTargetField, toggleEquipment,
 } from "../src/components/workout-editor/step-logic"
@@ -304,5 +305,19 @@ describe("editor unificado · catálogo de ejercicios", () => {
     const out = suggestExercises(pool, new Set(["a"]), used)
     assert.ok(out.every((e) => e.id !== "a"))
     assert.deepEqual(suggestExercises(pool, new Set(), []), [])
+  })
+})
+
+describe("editor unificado · aviso de uso", () => {
+  it("no muestra nada si no está asignado ni en planes", () => {
+    assert.equal(usageText(0, 0), null)
+  })
+  it("junta atletas y planes con singular y plural", () => {
+    assert.deepEqual(usageText(5, 2), { lead: "Asignado a ", athletes: "5 atletas", plans: "2 planes" })
+    assert.deepEqual(usageText(1, 1), { lead: "Asignado a ", athletes: "1 atleta", plans: "1 plan" })
+  })
+  it("solo atletas o solo planes", () => {
+    assert.deepEqual(usageText(3, 0), { lead: "Asignado a ", athletes: "3 atletas", plans: null })
+    assert.deepEqual(usageText(0, 2), { lead: "", athletes: null, plans: "2 planes" })
   })
 })
