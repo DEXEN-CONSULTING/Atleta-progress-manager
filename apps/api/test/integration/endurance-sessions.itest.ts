@@ -6,7 +6,7 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Caller, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -74,7 +74,9 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     await coachA.zones.set({ teamId, athleteId, discipline: "bike", zones: [{ zone: 1, powerMin: 0, powerMax: 150 }], reference: { ftp: 240 }, effectiveFrom: addDays(T, -60) })
 
     const one = async (key: string, routineId: string, date: string, ids = [athleteId]) => {
-      const [s] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: ids, dates: [date] })
+      const [s] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: [ids[0]!], dates: [date] })
+      // Cada asignación es de un solo atleta; la sesión compartida es una fila heredada que se arma a mano
+      if (ids.length > 1) await shareSessionWith(s!.id, ids.slice(1))
       sessions[key] = s!.id
     }
     await one("pre", runRoutine, dPre)

@@ -126,3 +126,24 @@ export async function createFixtures(baseUrl: string) {
     teams: { a: teamA, b: teamB },
   }
 }
+
+/**
+ * Sesión compartida "heredada": desde que cada asignación es de un solo atleta, `sessions.create*` ya no
+ * las genera, pero las filas antiguas siguen existiendo. Añade atletas a una sesión ya creada (mismo
+ * estado inicial que `createAssignedSessions`) para probar que esas filas siguen funcionando.
+ */
+export async function shareSessionWith(sessionId: string, athleteIds: string[]): Promise<void> {
+  const [{ db }, { athleteSession, routine, trainingSession }, { eq }] = await Promise.all([
+    import("@atleta/db/client"),
+    import("@atleta/db/schema"),
+    import("drizzle-orm"),
+  ])
+  const [row] = await db
+    .select({ category: routine.category })
+    .from(trainingSession)
+    .innerJoin(routine, eq(routine.id, trainingSession.routineId))
+    .where(eq(trainingSession.id, sessionId))
+    .limit(1)
+  const status = row?.category === "evaluation" ? "active" : "scheduled"
+  await db.insert(athleteSession).values(athleteIds.map((athleteId) => ({ sessionId, athleteId, status })))
+}

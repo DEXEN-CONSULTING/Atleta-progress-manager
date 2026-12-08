@@ -5,7 +5,7 @@
 // con normalizeEnduranceContent, y los números (topes, rangos, ritmos por defecto) se importan de sus constantes.
 // En los textos, `¤` representa una comilla invertida (para no escapar cada una en un template literal).
 
-import { DEFAULT_BIKE_PACE_SECONDS_PER_KM, DEFAULT_RUN_PACE_SECONDS_PER_KM, DEFAULT_SWIM_PACE_SECONDS_PER_100M, estimate, formatClock, render } from "@atleta/endurance"
+import { DEFAULT_BIKE_PACE_SECONDS_PER_KM, DEFAULT_RUN_PACE_SECONDS_PER_KM, DEFAULT_SWIM_PACE_SECONDS_PER_100M, estimate, formatClock, render, TEMPLATE_CONTENT_TAGS, TEMPLATE_DISTANCES, TEMPLATE_LEVELS, TEMPLATE_SPORTS } from "@atleta/endurance"
 import {
   CADENCE_RPM_RANGE,
   ENDURANCE_ENVIRONMENTS,
@@ -212,7 +212,7 @@ Para rutinas con ¤discipline¤ ¤swim¤, ¤bike¤ o ¤run¤ (solo con la funci�
 - ¤zone¤ ${MIN_ZONE}–${MAX_ZONE} (el número de la zona **del atleta**; cada atleta tiene entre 1 y ${MAX_ZONE}, ver ¤get_athlete_zones¤); ¤zoneTo¤ (mayor que ¤zone¤) para un rango "Z3–Z4"; ¤progressive: true¤ (exige rango) para "progresivo de Z1 a Z2". El volumen por zona de ¤estimate¤ sale de ¤zone¤: ponla siempre que haya zonas, aunque también pongas un valor explícito.
 - ¤rpe¤ 1–10: úsalo cuando el atleta no tiene zonas.
 - Valores explícitos, cada uno solo en su disciplina: ¤paceSecondsPer100m¤ (natación, ${PACE_SECONDS_PER_100M_RANGE[0]}–${PACE_SECONDS_PER_100M_RANGE[1]}), ¤paceSecondsPerKm¤ (carrera, ${PACE_SECONDS_PER_KM_RANGE[0]}–${PACE_SECONDS_PER_KM_RANGE[1]}), ¤powerPctFtp¤ (ciclismo, ${POWER_PCT_FTP_RANGE[0]}–${POWER_PCT_FTP_RANGE[1]} % del FTP) y ¤cadenceRpm¤ ¤[mín, máx]¤ (${CADENCE_RPM_RANGE[0]}–${CADENCE_RPM_RANGE[1]}). Si hay zona y valor explícito, gana el explícito al estimar y al mostrar (la zona queda como etiqueta).
-- **No inventes ritmos, potencias ni FTP.** Sin zonas del atleta, usa zona (el coach sabe qué significa) o RPE; solo escribe un ritmo o un % FTP si el usuario te lo dio o sale de las zonas/referencias del atleta (¤get_athlete_zones¤: ritmos, FC, potencia, FTP, CSS). Si faltan zonas, dilo y propón guardarlas con ¤set_athlete_zones¤ (confirmando antes).
+- **No inventes ritmos, potencias ni FTP.** Sin zonas del atleta, usa zona (el coach sabe qué significa) o RPE; solo escribe un ritmo o un % FTP si el usuario te lo dio o sale de las zonas/referencias del atleta (¤get_athlete_zones¤: ritmos, FC, potencia, FTP, CSS). Si faltan zonas, dilo y propón guardarlas con ¤set_athlete_zones¤ (confirmando antes). **Equipos con método AIYM de zonas** (el coach lo activa en Ajustes del equipo): no uses ¤zones¤ ni ¤fromTemplate¤; pide los valores de **Z2, Z4 y Z6** por disciplina (FC y ritmo, o potencia en ciclismo; natación en ritmo por 100 m) y, para Z7–Z10, el criterio y su dato (VAM/PAM: ninguno; reserva o velocidad/potencia máxima: la máxima; marca de 1 min para Z7–Z8; marca de 5 s para Z9–Z10). Guarda con ¤set_athlete_zones¤ ¤aiym¤ (¤dryRun: true¤ primero para mostrar la tabla); si faltan datos de Z7–Z10 se generan solo hasta Z6 u Z8 y el resultado lo avisa.
 
 ## 3. Natación
 
@@ -261,6 +261,9 @@ ${json({ routineId: "<uuid>", expectedUpdatedAt: "<updatedAt de get_routine>", o
 1. ¤whoami¤ (límites, hoy) y, si es para un atleta, ¤get_athlete_zones¤.
 2. Arma la sesión, revisa ¤lines¤ y ¤estimate¤ (¤get_routine¤ o ¤estimate_plan¤) y comprueba que duración, distancia y zonas coinciden con lo que pidió el usuario.
 3. Resume al usuario y **confirma antes de guardar, asignar o programar**.
+
+## 10. Clasificar con atributos
+Rutinas y planes se clasifican con ¤attributes¤ (en ¤create_routine¤ / ¤update_routine¤ / ¤create_plan¤ / ¤update_plan¤) y se filtran con ¤attributeFilters¤ (¤list_routines¤ / ¤list_plans¤); no codifiques la clasificación en el nombre. ¤sport¤ (${TEMPLATE_SPORTS.join(", ")}), ¤distance¤ (${TEMPLATE_DISTANCES.map((d) => d.value).join(", ")}), ¤levels¤ ¤{ swim?, bike?, run? }¤ (${TEMPLATE_LEVELS.join(", ")}, de menor a mayor) y ¤content¤ (${TEMPLATE_CONTENT_TAGS.join(", ")}). Todos son opcionales: si el coach no indica un valor, no lo infieras. El significado de los niveles y de CA/DT está pendiente de confirmar con el cliente: usa el código tal cual.
 `)
 }
 
@@ -276,7 +279,7 @@ Reglas por defecto para armar y ajustar mesociclos de natación, ciclismo y carr
 3. Pregunta (o toma de las instrucciones del usuario) objetivo, modalidad y distancia de la competencia, fecha, semanas disponibles, días por semana y nivel.
 
 ## Distribución de la intensidad
-- Orientativo: la mayor parte del volumen (~80 %) en intensidad baja (las primeras zonas, en un sistema de 5 a 8 zonas típicamente Z1–Z2) y el resto en zonas altas, ya sea **polarizado** (poco en el medio, más en lo muy intenso) o **piramidal** (decrece al subir de zona). Revisa qué significa "baja" en las zonas del atleta (¤get_athlete_zones¤ trae etiquetas y RPE por zona).
+- Orientativo: la mayor parte del volumen (~80 %) en intensidad baja (las primeras zonas, en un sistema de 5 a 10 zonas típicamente Z1–Z2) y el resto en zonas altas, ya sea **polarizado** (poco en el medio, más en lo muy intenso) o **piramidal** (decrece al subir de zona). Revisa qué significa "baja" en las zonas del atleta (¤get_athlete_zones¤ trae etiquetas y RPE por zona).
 - Comprueba la distribución con ¤estimate_plan¤ (minutos por zona por semana y disciplina) antes de guardar y muéstrasela al usuario; ajusta si se desvía sin motivo.
 
 ## Progresión y descarga

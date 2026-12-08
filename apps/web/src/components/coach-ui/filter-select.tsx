@@ -70,7 +70,7 @@ export function FilterSelect({ label, value, options, onChange, allLabel = "Todo
         <ChevronDownIcon aria-hidden />
       </button>
       {open && (
-        <ul ref={list} id={id} className="cu-pop cu-fs-list" role="listbox" aria-label={label} tabIndex={-1} aria-activedescendant={`${id}-${active}`} onKeyDown={onListKey}>
+        <ul ref={list} id={id} className="cu-fs-pop cu-fs-list" role="listbox" aria-label={label} tabIndex={-1} aria-activedescendant={`${id}-${active}`} onKeyDown={onListKey}>
           {items.map((o, i) => (
             <li
               key={o.value || "__all"}

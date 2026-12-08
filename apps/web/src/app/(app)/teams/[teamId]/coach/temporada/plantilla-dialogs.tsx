@@ -3,9 +3,9 @@
 // Plantilla de temporada (T4.5, V50): guardar la temporada de un atleta como plantilla y aplicar una plantilla a atletas.
 // Cada atleta recibe su propia copia (V22); editar o borrar la plantilla no cambia lo ya aplicado (V33).
 
-import { Button, Pill } from "@/components/coach-ui"
+import { Button, Modal, Pill, toast, useConfirm, useUnsavedGuard } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { nextMonday } from "../aplicar/aplicar-logic"
 import "../aplicar/aplicar.css"
 import "./plantilla.css"
@@ -14,20 +14,9 @@ import {
   suggestedTemplateName, type AnchorMode, type ApplyResult, type TemplateRow,
 } from "./plantilla-logic"
 
-export function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose])
-  return (
-    <div className="apl-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="apl" role="dialog" aria-modal="true" aria-label={label}>
-        <h2 className="apl-h">{label}</h2>
-        {children}
-      </div>
-    </div>
-  )
+/** Diálogo de formularios de temporada: Modal compartido (Esc, scrim y Atrás cierran; foco atrapado). */
+export function Dialog({ label, onClose, children, footer }: { label: string; onClose: () => void; children: ReactNode; footer: ReactNode }) {
+  return <Modal title={label} onClose={onClose} footer={footer}>{children}</Modal>
 }
 
 /** Vista del atleta: guarda su temporada como plantilla (nombre y visibilidad). */
@@ -49,24 +38,31 @@ function GuardarDialog({ teamId, seasonId, seasonName, onClose }: { teamId: stri
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<TemplateRow | null>(null)
   const check = canSaveTemplate(name)
+  const dirty = !saved && (name !== suggestedTemplateName(seasonName) || visibility !== "personal")
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     setError(null)
     try {
       setSaved((await create.mutateAsync({ teamId, seasonId, name: name.trim(), visibility })) as unknown as TemplateRow)
       void utils.seasonTemplates.list.invalidate({ teamId })
+      return true
     } catch (e) {
       setError(describeTemplateError(e))
+      return false
     }
   }
+  const { guard, node: guardNode } = useUnsavedGuard(dirty, { label: "la plantilla", onSave: save, canSave: check.ok })
+  const footer = saved
+    ? <Button onClick={onClose}>Cerrar</Button>
+    : <><Button variant="secondary" onClick={() => guard(onClose)}>Cancelar</Button><Button disabled={!check.ok || create.isPending} onClick={() => void save()}>{create.isPending ? "Guardando…" : "Guardar"}</Button></>
 
   return (
-    <Dialog label="Guardar como plantilla" onClose={onClose}>
+    <Dialog label="Guardar como plantilla" onClose={() => guard(onClose)} footer={footer}>
+      {guardNode}
       {saved ? (
         <>
           <p role="status">Plantilla guardada: {saved.name}</p>
           <p className="apl-muted">{structureSummary(saved)}. La plantilla es una copia: cambiar la temporada después no la modifica.</p>
-          <div className="apl-foot"><Button onClick={onClose}>Cerrar</Button></div>
         </>
       ) : (
         <>
@@ -86,10 +82,6 @@ function GuardarDialog({ teamId, seasonId, seasonName, onClose }: { teamId: stri
             <p className="apl-muted">{visibility === "team" ? "Los demás coaches del equipo podrán aplicarla." : "Solo tú la verás hasta que la publiques."}</p>
           </div>
           {error && <p className="apl-err" role="alert">{error}</p>}
-          <div className="apl-foot">
-            <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-            <Button disabled={!check.ok || create.isPending} onClick={() => void save()}>{create.isPending ? "Guardando…" : "Guardar"}</Button>
-          </div>
         </>
       )}
     </Dialog>
@@ -105,6 +97,11 @@ export function AplicarPlantillaButton({ teamId }: { teamId: string }) {
       {open && <AplicarDialog teamId={teamId} onClose={() => setOpen(false)} />}
     </>
   )
+}
+
+function useDeleteTemplate(teamId: string) {
+  const utils = trpc.useUtils()
+  return trpc.seasonTemplates.delete.useMutation({ onSuccess: () => { void utils.seasonTemplates.list.invalidate({ teamId }) } })
 }
 
 function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => void }) {
@@ -128,6 +125,22 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
   const check = canApply({ template, athleteIds: ids, mode, startDate: start, competitionADate: aDate })
   const anchor = buildAnchor(mode, start, aDate)
 
+  const dirty = !results && (templateId !== "" || ids.length > 0 || aDate !== "")
+  const { guard, node: guardNode } = useUnsavedGuard(dirty, { label: "la aplicación de plantilla" })
+  const { confirm, node: confirmNode } = useConfirm()
+  const del = useDeleteTemplate(teamId)
+  const askDeleteTemplate = async () => {
+    if (!template) return
+    const ok = await confirm({
+      title: `¿Eliminar la plantilla «${template.name}»?`,
+      body: "La plantilla desaparece de la lista y ya no se podrá aplicar. No se puede deshacer.",
+      note: "Las temporadas ya aplicadas a atletas no cambian.",
+      confirmLabel: "Eliminar plantilla",
+    })
+    if (!ok) return
+    try { await del.mutateAsync({ teamId, templateId: template.id }); setTemplateId(""); toast(`Plantilla «${template.name}» eliminada`) } catch { toast("No se pudo eliminar la plantilla", { tone: "error" }) }
+  }
+
   const run = async () => {
     if (!check.ok || !anchor) return
     setError(null)
@@ -144,7 +157,7 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
   if (results) {
     const sum = resultSummary(results)
     return (
-      <Dialog label="Aplicar plantilla" onClose={onClose}>
+      <Dialog label="Aplicar plantilla" onClose={onClose} footer={<Button onClick={onClose}>Cerrar</Button>}>
         <p role="status">{sum.text}</p>
         <ul className="tpl-res" aria-label="Resultado por atleta">
           {results.map((r) => (
@@ -154,13 +167,15 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
             </li>
           ))}
         </ul>
-        <div className="apl-foot"><Button onClick={onClose}>Cerrar</Button></div>
       </Dialog>
     )
   }
 
   return (
-    <Dialog label="Aplicar plantilla" onClose={onClose}>
+    <Dialog label="Aplicar plantilla" onClose={() => guard(onClose)}
+      footer={<><Button variant="secondary" onClick={() => guard(onClose)}>Cancelar</Button><Button disabled={!check.ok || apply.isPending} onClick={() => void run()}>{apply.isPending ? "Aplicando…" : "Aplicar"}</Button></>}>
+      {guardNode}
+      {confirmNode}
       <p className="apl-muted">Cada atleta recibe su propia temporada y planes: editarlos después no cambia la plantilla ni a los demás.</p>
       <div className="tpl-field">
         <label className="apl-lbl" htmlFor="tpl-pick">Plantilla</label>
@@ -174,7 +189,12 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
             {templates.map((t) => <option key={t.id} value={t.id}>{t.name} · {VISIBILITY_LABEL[t.visibility]}</option>)}
           </select>
         )}
-        {template && <p className="apl-muted">{structureSummary(template)}</p>}
+        {template && (
+          <p className="apl-muted">
+            {structureSummary(template)}{" "}
+            <Button variant="danger-ghost" disabled={del.isPending} onClick={() => void askDeleteTemplate()}>Eliminar plantilla</Button>
+          </p>
+        )}
       </div>
 
       <div className="tpl-field">
@@ -214,10 +234,6 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
       )}
       {!check.ok && check.reason && template && ids.length > 0 && <p className="apl-err" role="alert">{check.reason}</p>}
       {error && <p className="apl-err" role="alert">{error}</p>}
-      <div className="apl-foot">
-        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-        <Button disabled={!check.ok || apply.isPending} onClick={() => void run()}>{apply.isPending ? "Aplicando…" : "Aplicar"}</Button>
-      </div>
     </Dialog>
   )
 }

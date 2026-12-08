@@ -9,13 +9,23 @@
 .coach-ui .ci-link { font-size: 13px; color: var(--cu-ink2); text-decoration: underline; }
 
 /* Rejilla: KPIs | Hoy (340 px) | resto. Móvil: KPIs, Hoy, resto. */
-.coach-ui .ci-grid { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "side" "rest"; }
-.coach-ui .ci-area-kpis { grid-area: kpis; display: grid; gap: 16px; min-width: 0; }
+.coach-ui .ci-grid { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "side" "needs" "ath"; }
+.coach-ui .ci-area-kpis { grid-area: kpis; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .coach-ui .ci-area-side { grid-area: side; min-width: 0; }
-.coach-ui .ci-area-rest { grid-area: rest; display: grid; gap: 16px; min-width: 0; align-content: start; }
-@media (min-width: 1200px) {
-  .coach-ui .ci-grid { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "kpis side" "rest side"; align-items: start; }
-  .coach-ui .ci-area-side { position: sticky; top: 16px; }
+.coach-ui .ci-area-needs { grid-area: needs; min-width: 0; }
+.coach-ui .ci-area-ath { grid-area: ath; min-width: 0; }
+/* Los hijos de la rejilla pueden encogerse: la tabla hace scroll dentro de su tarjeta, no desborda */
+.coach-ui .ci-area-needs > *, .coach-ui .ci-area-ath > *, .coach-ui .ci-area-kpis > * { min-width: 0; }
+.coach-ui .ci-area-needs .cu-card-base, .coach-ui .ci-area-ath .cu-card-base { min-width: 0; overflow: hidden; }
+.coach-ui .ci-area-ath .cu-table-wrap { overflow-x: auto; max-width: 100%; }
+.coach-ui .ci-area-ath .ci-tbl:not(.ci-matrix) .cu-table { min-width: 720px; }
+@media (min-width: 1280px) {
+  .coach-ui .ci-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); grid-template-areas: "kpis side" "needs side" "ath ath"; align-items: start; }
+  /* Hoy no aporta altura: mide lo que KPIs + "¿Quién te necesita hoy?" y su agenda scrollea por dentro. */
+  .coach-ui .ci-area-side { position: relative; align-self: stretch; min-height: 420px; }
+  .coach-ui .ci-area-side > .ci-side { position: absolute; inset: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+  .coach-ui .ci-agenda-col { display: flex; flex-direction: column; min-height: 0; }
+  .coach-ui .ci-agenda-scroll { overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
 }
 
 /* KPIs 2×2 */
@@ -92,7 +102,7 @@
 .coach-ui .ci-matrix .cu-table { min-width: 960px; }
 .coach-ui .ci-matrix .ci-sticky { position: sticky; left: 0; z-index: 2; background: var(--cu-card); min-width: 220px; text-align: left; border-right: 1px solid var(--cu-line-hair); }
 .coach-ui .ci-matrix tbody th.ci-sticky { top: auto; padding: 10px 14px; border-bottom: 1px solid var(--cu-line-hair); font-weight: 400; }
-.coach-ui .ci-matrix thead th.ci-sticky { z-index: 3; }
+.coach-ui .ci-matrix thead th.ci-sticky { z-index: 5; }
 .coach-ui .ci-matrix td.ci-cell { padding: 8px 6px; vertical-align: top; min-width: 112px; }
 .coach-ui .ci-today-col { background: var(--cu-tint); }
 .coach-ui .ci-cell-empty { background: var(--cu-soft); }

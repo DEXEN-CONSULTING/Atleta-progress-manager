@@ -2,7 +2,7 @@
 export function AtletaMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <circle cx="50" cy="50" r="30" fill="none" stroke="hsl(var(--primary))" strokeOpacity=".2" strokeWidth="10" />
+      <circle cx="50" cy="50" r="30" fill="none" stroke="#111" strokeWidth="10" />
       <circle
         cx="50"
         cy="50"
@@ -18,7 +18,7 @@ export function AtletaMark({ className }: { className?: string }) {
       <polyline
         points="40,57 50,45 60,57"
         fill="none"
-        stroke="hsl(var(--foreground))"
+        stroke="#111"
         strokeWidth="7"
         strokeLinecap="round"
         strokeLinejoin="round"

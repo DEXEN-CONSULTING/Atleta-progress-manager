@@ -7,17 +7,18 @@ import { Button, Skeleton, StatusMark } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { formatEstimateInline } from "@/lib/endurance-format"
 import { trpc } from "@/lib/trpc/client"
-import { CopyIcon, ExternalLinkIcon, MoveRightIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, ExternalLinkIcon, PencilIcon, MoveRightIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
-import { DISCIPLINE_NAME, STATUS_TEXT, canMove, dayTitle, timeText, type CalSession } from "./logic"
+import { DISCIPLINE_NAME, STATUS_TEXT, canEdit, canMove, dayTitle, timeText, type CalSession } from "./logic"
 import { Drawer } from "./modal"
 import { markOf } from "./session-bits"
 
-export function SessionDrawer({ teamId, session, athleteName, onClose, onMove, onDuplicate, onDelete }: {
+export function SessionDrawer({ teamId, session, athleteName, onClose, onEdit, onMove, onDuplicate, onDelete }: {
   teamId: string
   session: CalSession
   athleteName: string
   onClose: () => void
+  onEdit: () => void
   onMove: () => void
   onDuplicate: () => void
   onDelete: () => void
@@ -37,6 +38,7 @@ export function SessionDrawer({ teamId, session, athleteName, onClose, onMove, o
       onClose={onClose}
       footer={
         <div className="cal-foot-actions">
+          <Button variant="secondary" disabled={!canEdit(session)} title={canEdit(session) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan entrenamientos de fuerza planeados"} onClick={onEdit}><PencilIcon aria-hidden />Editar</Button>
           <Button variant="secondary" disabled={!movable} title={movable ? undefined : "Solo se mueven las sesiones pendientes"} onClick={onMove}><MoveRightIcon aria-hidden />Mover</Button>
           <Button variant="secondary" disabled={!session.routineId} onClick={onDuplicate}><CopyIcon aria-hidden />Duplicar</Button>
           <Button variant="secondary" className="cal-danger" disabled={session.status === "completed"} title={session.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={onDelete}><Trash2Icon aria-hidden />Eliminar</Button>

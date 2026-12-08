@@ -22,6 +22,8 @@ import {
   sessionSetTarget,
   team,
   teamEvent,
+  teamGroup,
+  teamGroupMember,
   teamLoadModel,
   teamMember,
   trainingPlan,
@@ -112,6 +114,16 @@ const ATHLETES: AthleteDef[] = [
   { n: 13, name: "Rodrigo Villarreal Cano", profile: "bike", ftp: 270, hr: 189, zones: { bike: 10 }, firstWeek: -3, noSeason: true },
   { n: 14, name: "Daniela Espinoza Carrillo", profile: "str", zones: {}, noSeason: true },
   { n: 15, name: "Alejandro Guerrero Peña", profile: "str", zones: {}, noSeason: true, noPlan: true },
+]
+/** Grupos del equipo demo (para probar la función `groups`). Varios atletas están en más de un grupo; el último está vacío a propósito. */
+const GROUPS: { key: string; name: string; athletes: number[] }[] = [
+  { key: "elite", name: "Elite triatlón", athletes: [1, 2, 3] },
+  { key: "ini", name: "Iniciación", athletes: [4, 5, 14, 15] },
+  { key: "run10k", name: "Grupo carrera 10K", athletes: [1, 3, 9, 10, 11] },
+  { key: "swim", name: "Natación máster", athletes: [2, 6, 7, 8] },
+  { key: "bike", name: "Ciclismo de ruta", athletes: [12, 13, 3] },
+  { key: "fuerza", name: "Fuerza y movilidad", athletes: [10, 14, 15] },
+  { key: "vacio", name: "Nuevos ingresos 2027", athletes: [] },
 ]
 const emailOf = (n: number) => `atleta${String(n).padStart(2, "0")}.club@atleta.com`
 
@@ -727,10 +739,19 @@ export async function seedDemoMultisport(db: Db, now: Date = new Date()): Promis
       ...ATHLETES.map((a) => ({ id: id(`tm:club:${a.n}`), teamId: data.teamId, userId: data.userIdOf(a.n), role: "athlete" as const })),
     ]).onConflictDoNothing()
 
-    // 2. Modelo de carga (ECO, 8 zonas), rutinas y planes (estático)
+    // 1b. Grupos de atletas (estático, ids deterministas; no se borran ni se regeneran con la capa fechada)
+    await tx.insert(teamGroup).values(GROUPS.map((g) => ({ id: id(`group:club:${g.key}`), name: g.name, teamId: data.teamId, createdBy: coachId }))).onConflictDoNothing()
+    await tx.insert(teamGroupMember).values(
+      GROUPS.flatMap((g) => g.athletes.map((n) => ({ groupId: id(`group:club:${g.key}`), athleteId: data.userIdOf(n) }))),
+    ).onConflictDoNothing()
+
+    // 2. Modelo de carga (ECO, 8 zonas), rutinas y planes (estático).
+    // Factores por deporte y puntajes Z1–Z3 confirmados en el panel de AIYM (carrera 1.0, natación 0.75, ciclismo 0.5;
+    // Z1=1, Z2=2, Z3=3 por minuto). Z4 en adelante son PROVISIONALES (no decrecientes): pendiente la tabla de
+    // Cejuela y Esteve-Lanao. Con onConflictDoNothing, una base ya sembrada conserva el modelo anterior.
     await tx.insert(teamLoadModel).values({
       id: id("loadmodel:club"), teamId: data.teamId, method: "eco", zoneCount: 8,
-      zoneScores: [1, 2, 3, 4, 6, 8, 11, 15], disciplineFactors: { swim: 1.2, bike: 0.85, run: 1 },
+      zoneScores: [1, 2, 3, 4, 6, 8, 11, 15], disciplineFactors: { swim: 0.75, bike: 0.5, run: 1 },
       effectiveFrom: "2020-01-01", createdBy: coachId,
     }).onConflictDoNothing()
     for (const c of chunks(data.routineRows)) await tx.insert(routine).values(c).onConflictDoNothing()

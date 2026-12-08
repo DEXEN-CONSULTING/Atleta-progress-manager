@@ -76,6 +76,9 @@ describe("coach-ui logic", () => {
 
   it("colores de zona por número de zonas", () => {
     assert.equal(zoneColorVar(8, 8), "var(--cu-z8)")
+    assert.equal(zoneColorVar(10, 9), "var(--cu-z9)")
+    assert.equal(zoneColorVar(10, 10), "var(--cu-z10)")
+    assert.equal(zoneInkIsLight(10, 10), true)
     assert.equal(zoneColorVar(5, 5), "var(--cu-z8)")
     assert.equal(zoneColorVar(7, 1), "var(--cu-z1)")
     assert.equal(zoneInkIsLight(8, 7), true)

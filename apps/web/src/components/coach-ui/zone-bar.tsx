@@ -1,7 +1,7 @@
 import { zoneColorVar, zoneFractions, zoneInkIsLight, type ZoneCount, type ZoneLimit } from "./logic"
 
 /**
- * Barra de zonas Z1–Z8 (5, 7 u 8 zonas). Sin `limits` reparte en partes iguales; con `limits`
+ * Barra de zonas Z1–Z10 (5, 7, 8 o 10 zonas). Sin `limits` reparte en partes iguales; con `limits`
  * ("a escala") el ancho de cada zona es proporcional a su rango. Solo lectura.
  */
 export function ZoneBar({ count, limits, label, unit = "", height = 32 }: {

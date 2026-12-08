@@ -113,6 +113,20 @@ describe("training-plan-input", () => {
     assert.equal(planUpdateInputSchema.safeParse({ planId: PLAN, expectedUpdatedAt: at, description: null }).success, true)
   })
 
+  it("kind, fase y nivel: create y update los aceptan; una plantilla de semana tiene una sola semana", () => {
+    const at = "2026-10-24T12:00:00.000Z"
+    assert.equal(planCreateInputSchema.safeParse({ ...base, weeks: 1, kind: "week", workouts: [] }).success, true)
+    assert.match(messages(planCreateInputSchema.safeParse({ ...base, weeks: 2, kind: "week", workouts: [] })), /una sola semana/)
+    assert.equal(planCreateInputSchema.safeParse({ ...base, kind: "meso", phase: "base", level: "Intermedio", workouts: [] }).success, true)
+    assert.equal(planCreateInputSchema.safeParse({ ...base, phase: "otra", workouts: [] }).success, false)
+    // update: cada uno cuenta como cambio; null quita fase y nivel
+    for (const patch of [{ kind: "meso" }, { phase: "build" }, { phase: null }, { level: "Avanzado" }, { level: null }]) {
+      assert.equal(planUpdateInputSchema.safeParse({ planId: PLAN, expectedUpdatedAt: at, ...patch }).success, true, JSON.stringify(patch))
+    }
+    assert.match(messages(planUpdateInputSchema.safeParse({ planId: PLAN, expectedUpdatedAt: at, kind: "week", weeks: 3 })), /una sola semana/)
+    assert.equal(planUpdateInputSchema.safeParse({ planId: PLAN, expectedUpdatedAt: at, status: "archived" }).success, true)
+  })
+
   it("schedule y cancel: atletas 1..50, fechas YYYY-MM-DD, dryRun por defecto false", () => {
     const parsed = planScheduleInputSchema.parse({ planId: PLAN, athleteIds: ["a"], startDate: "2026-10-26" })
     assert.equal(parsed.dryRun, false)
