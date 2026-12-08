@@ -1,6 +1,6 @@
 # Editor de entrenamientos (fuerza, natación, ciclismo y carrera)
 
-> **Fecha de revisión:** 2026-12-08 · **Estado:** implementado (opción A, entregas E1 a E4 en la rama `multideporte`); falta la prueba visual en navegador
+> **Fecha de revisión:** 2026-12-08 · **Estado:** implementado (opción A, entregas E1 a E4 en la rama `multideporte`); falta la prueba visual en navegador. **Pendiente E5** (§2.0): vista previa y editor a pantalla completa con catálogo plegable.
 > **Maqueta interactiva:** canvas "Editor de entrenamientos — opciones" (privado del dueño), artboard *Opción A · Catálogo + línea de tiempo*. Este documento es la referencia completa: no hace falta abrir la maqueta para construirlo.
 > **Complementa:** [reglas-ui.md](reglas-ui.md) (encabezado §2, hojas §3, confirmaciones §4, cambios sin guardar §5), [../multideporte/notacion.md](../multideporte/notacion.md) y [../multideporte/plan-fase-1.md](../multideporte/plan-fase-1.md) §3.2 (contenido v2).
 
@@ -19,20 +19,61 @@
 | **Sesión asignada** | Misma ruta con `?sesion=<id>` (Calendario › Editar) | Edita solo la copia (§2.1): franja de contexto, título de solo lectura, sin tipo, sin IA, sin Asignar. "Guardar" regresa al calendario. **Se extiende a las cuatro disciplinas** (hoy solo fuerza). Mismas reglas: un solo atleta, planeada y sin empezar. |
 | **Constructor de planes** | Hoja de sesión (`coach/constructor/session-sheet.tsx`, modo `edit`) | Reemplaza el formulario de `EnduranceEditor` por el flujo nuevo en **modo compacto** (§7). La hoja pasa de 480 a **640 px** (ancho de "editores complejos" en reglas-ui §3.2). |
 
-### 2.0 Cómo se entra al editor
+### 2.0 Cómo se entra: vista previa y editor (revisado 2026-12-08)
 
-La vista del entrenamiento **es** el editor: no hay ficha intermedia de solo lectura ni botón "Editar" aparte dentro de ella.
+**Decisión del dueño (2026-12-08):** abrir un entrenamiento **no** manda al editor. Primero se ve una **vista previa** de solo lectura con un botón **Editar**; el editor vive en su propia ruta.
+
+| Ruta | Qué es |
+|---|---|
+| `/teams/[teamId]/plantillas/[routineId]` | **Vista previa** (§2.0.1), las cuatro disciplinas |
+| `/teams/[teamId]/plantillas/[routineId]/editar` | **Editor** en modo plantilla (§3) |
+| `/teams/[teamId]/plantillas/[routineId]/editar?sesion=<id>` | **Editor** en modo asignado (§2.1) |
+| `/teams/[teamId]/plantillas/[routineId]?sesion=<id>` (ruta vieja) | Redirige (replace) a `/editar?sesion=<id>` para no romper enlaces |
 
 | Desde | Acción | Abre |
 |---|---|---|
-| Biblioteca › Entrenamientos | Clic en la tarjeta, la portada o el nombre (tarjeta o lista) | Editor en modo plantilla, cualquier disciplina (`/plantillas/<id>`) |
-| Biblioteca › Entrenamientos | Menú ⋯ › **Editar** (se mantiene como atajo) | Lo mismo |
-| Calendario del coach | Botón **Editar** del cajón de la sesión (y de la tarjeta, como hoy) | Editor en modo asignado (`/plantillas/<routineId>?sesion=<id>`), cualquier disciplina |
-| Constructor de planes | Abrir una sesión en la hoja (modo `edit`) | Editor compacto (§7) |
+| Biblioteca › Entrenamientos | Clic en la tarjeta, la portada o el nombre (tarjeta o lista) | Vista previa |
+| Biblioteca › Entrenamientos | Menú ⋯ › **Editar** | Editor directo (atajo) |
+| Vista previa | Botón **Editar** (o tecla `E`) | Editor |
+| Calendario del coach | Botón **Editar** del cajón / tarjeta | Editor en modo asignado |
+| Calendario del coach | Enlace "Abrir rutina" del cajón | Vista previa |
+| Vista de sesión (`sesiones/[id]`) | Enlace a la rutina | Vista previa |
+| Constructor de planes | "Abrir en el editor completo" / "Abrir editor de fuerza" | Editor |
+| Crear entrenamiento (`plantillas/nueva`) | Al crearse | Editor (se crea vacío para llenarlo) |
+| Editor › ⋯ › Duplicar | Al duplicar | Editor de la copia |
 
-- Se quita la ficha de solo lectura de resistencia (`FichaSesion` / `EnduranceReadOnly` en `plantillas/[routineId]/page.tsx`) como destino de la biblioteca; solo se usa para mostrar un asignado que ya no se puede editar (en curso o hecho) si hace falta.
-- En el Calendario, el botón **Editar** deja de estar limitado a fuerza: `canEdit` acepta las cuatro disciplinas (sigue exigiendo planeada, sin empezar y con `routineId`), y el tooltip cambia a "Solo se editan sesiones planeadas".
-- Un atleta (no coach) que llega a `/plantillas/<id>` sigue sin poder editar: la API ya lo rechaza; la vista se muestra en solo lectura.
+- En el Calendario, **Editar** acepta las cuatro disciplinas (`canEdit`: planeada, sin empezar y con `routineId`); tooltip "Solo se editan sesiones planeadas".
+- Un atleta (no coach) solo ve la vista previa, sin Editar, Asignar ni ⋯; si entra a `/editar`, se le redirige a la vista previa.
+
+#### 2.0.1 Vista previa
+
+Dentro del portal normal (con el riel de navegación). Columna centrada de **880 px máx.**, padding del portal.
+
+1. **Encabezado** (`DetailHeader`, reglas-ui §2): ruta "Equipo / Biblioteca /"; título de solo lectura (sin estilo de campo); chips de disciplina y de tipo (no editables). Acciones a la derecha: primaria **Editar** (icono lápiz), secundaria **Asignar** (va a `sesiones/new?routineId=`), menú ⋯ con **Duplicar** (lleva al editor de la copia) y **Eliminar** (mismo `ConfirmDialog` y mensaje que la Biblioteca; al eliminar, regresa a la Biblioteca).
+2. **Línea de uso** (la misma de §2.1 / E4, componente `UsageLine`), solo coach.
+3. **Resumen**: la misma tarjeta de resumen del editor (duración estimada, ejercicios y series o distancia, barra de zonas), sin botones de IA.
+4. **Contenido**, reutilizando las piezas del editor en **modo solo lectura** (prop `readOnly`), para que la vista previa y el editor se vean igual:
+   - Resistencia: perfil de intensidad sin asas ni teclado (barras con tooltip, sin selección) y la línea de tiempo.
+   - Fuerza: la línea de tiempo con tiempos acumulados y descansos.
+   - En solo lectura las tarjetas no tienen asa de arrastre, ⋯, "+" ni puntos de inserción. Clic en una tarjeta la despliega con su detalle **de solo lectura** (series, repeticiones/tiempo, carga, descanso, notas; en resistencia: medida, zona, salida/descanso, notas); clic otra vez la cierra. Varias pueden estar abiertas.
+5. **Vacío**: icono, "Este entrenamiento aún no tiene contenido." y botón primario **Agregar contenido** (abre el editor). Para atleta, solo el texto.
+6. Carga: esqueletos con la forma de encabezado, resumen y 3 tarjetas. Error o no encontrado: el estado de error del portal con "Volver a la Biblioteca".
+
+#### 2.0.2 Editor a pantalla completa con catálogo plegable (escritorio ≥ 1024 px)
+
+**Decisión del dueño (2026-12-08):** en el editor **se quita el riel de navegación del portal**; su lugar lo ocupa el **catálogo** (ejercicios / piezas y sugeridos) como barra lateral izquierda, que se pliega y despliega con un botón.
+
+- En `/editar` el layout del portal (`app/(app)/coach-chrome.tsx`) no muestra el riel lateral ni la barra inferior móvil. El editor ocupa todo el ancho.
+- **Barra lateral = catálogo**, pegada al borde izquierdo, a toda la altura:
+  - **Abierta: 312 px** (contenido actual del catálogo, §3).
+  - **Plegada: 56 px**: franja con, de arriba abajo, el botón Salir, el botón de desplegar y un botón **+** ("Agregar") que despliega el catálogo y pone el foco en la búsqueda. Clic en el fondo de la franja también la despliega.
+  - Arriba de la barra (en ambos estados) va una fila de 56 px con: botón **Salir** (icono ←, `aria-label` "Salir del editor"; regresa a la vista previa, o al calendario en modo asignado; respeta `useUnsavedGuard`) y, a la derecha, el botón **plegar/desplegar** (iconos `PanelLeftClose` / `PanelLeftOpen`, 32 px, `aria-expanded`, `aria-controls` al panel, tooltip "Ocultar catálogo" / "Mostrar catálogo", atajo **Ctrl/⌘ + B**).
+- **El contenido se ajusta, nunca queda debajo**: la rejilla del editor pasa de `312px 1fr` a `56px 1fr` con transición de 200 ms `var(--cu-ease)` (sin transición con `prefers-reduced-motion`). El catálogo no se superpone al flujo en ningún estado.
+- **Estado persistente**: se guarda en `localStorage` (`atleta:editor-catalog` = `open` | `closed`), compartido por las cuatro disciplinas y ambos modos. Por defecto, abierto. Se lee antes del primer pintado del editor para que no parpadee.
+- Con el catálogo plegado no se puede arrastrar desde él; los "+" del flujo (puntos de inserción, estado vacío) despliegan el catálogo y enfocan la búsqueda.
+- El botón **Salir** lleva `data-tour="editor-exit"` (vuelve a existir para el tutorial); revisar que los pasos del tutorial del editor apunten a elementos que existen (`editor-add` en el catálogo, `exercise-picker` en la búsqueda del catálogo).
+- **< 1024 px**: sin riel tampoco; el catálogo no es barra lateral sino la hoja que ya existe (§8), y Salir va al inicio del encabezado.
+- El **modo compacto** de la hoja del constructor de planes (§7) no cambia.
 
 ### 2.1 Plantilla y asignado: nunca se afectan entre sí
 
@@ -67,7 +108,7 @@ Como la pantalla es la misma, **el modo debe verse claro**, para que el coach nu
 ## 3. Estructura de la pantalla (escritorio ≥ 1024 px)
 
 ```
-┌riel 64┬─ Catálogo 312 ─┬──────────── Contenido (flex) ─────────────────────────┐
+┌─ Catálogo 312 (plegable a 56) ─┬──────────── Contenido (flex) ─────────────────────────┐
 │       │ Ejercicios     │ Demo Club Triatlón / Biblioteca /                     │
 │       │ [🔍 Buscar   ] │ Fuerza tren inferior A  [● Fuerza] [Principal ▾]      │
 │       │ [Todos][Pierna]│                  ✓ Guardado  [Guardar] [Asignar] [⋯]  │
@@ -82,7 +123,7 @@ Como la pantalla es la misma, **el modo debe verse claro**, para que el coach nu
 └───────┴────────────────┴───────────────────────────────────────────────────────┘
 ```
 
-- **Riel** de 64 px: el del portal (sin cambios).
+- **Sin riel del portal**: en su lugar está el catálogo como barra lateral plegable (§2.0.2).
 - **Catálogo** (312 px, fondo `--cu-card`, borde derecho `--cu-line`), columna fija con scroll propio:
   - Título ("Ejercicios" en fuerza, "Piezas" en resistencia) y a la derecha un conteo en `cu-eyebrow`/12 px ("214 en el catálogo").
   - Búsqueda (36 px, icono a la izquierda) y chips de filtro de 30 px (fuerza: Todos, Pierna, Empuje, Tirón, Core, Bloques; resistencia: Todas, Calentamiento, Principal, Técnica).
@@ -205,5 +246,6 @@ Falta en la API:
 2. **E2 · Sesión asignada:** modo `?sesion=` para las cuatro disciplinas (incluye el cambio de API 2).
 3. **E3 · Constructor de planes:** modo compacto en la hoja de 640 px; retira `endurance-editor.tsx`.
 4. **E4 · Aviso de uso:** consulta de API 1 y la línea bajo el encabezado (atletas y planes).
+5. **E5 · Vista previa y editor a pantalla completa** (§2.0, §2.0.1, §2.0.2): ruta `/editar`, vista previa de solo lectura con Editar, sin riel del portal en el editor y catálogo como barra lateral plegable y persistente.
 
 Fuera de alcance: fichas editables en filas cerradas (opción C), escribir en notación, IA para resistencia (salvo que ya exista el flag), ciclismo/carrera con métricas de reloj (`.FIT`).
