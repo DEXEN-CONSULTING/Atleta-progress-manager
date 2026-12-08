@@ -24,6 +24,7 @@ import {
 import { ActionDialog, type Dlg } from "./action-dialog"
 import { say } from "./say"
 import { SessionDrawer } from "./session-drawer"
+import { EventDetailSheet } from "../eventos/event-detail-sheet"
 import { athleteCalendarHref } from "./zoom-logic"
 import { useCalendarActions } from "./use-actions"
 import { haloSig, useChangeHalo, useLiveCalendar } from "./use-live-calendar"
@@ -65,6 +66,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const [assign, setAssign] = useState<AssignTarget | null>(null)
   const [dlg, setDlg] = useState<Dlg | null>(null)
   const [drag, setDrag] = useState<CalSession | null>(null)
+  const [openEvent, setOpenEvent] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
 
   // Casi en vivo: sondeo de cambios externos + halo en lo nuevo (no en lo causado por una acción propia)
@@ -161,7 +163,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                           onDragOver={droppable ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== key) setOver(key) } : undefined}
                           onDragLeave={() => { if (over === key) setOver(null) }}
                           onDrop={droppable ? (e) => { e.preventDefault(); onDrop(a.athleteId, d) } : undefined}>
-                          {evs.map((e) => <EventMark key={e.eventId} teamId={teamId} e={e} today={today} />)}
+                          {evs.map((e) => <EventMark key={e.eventId} e={e} today={today} onOpen={setOpenEvent} />)}
                           {list.map((s) => <Strip key={`${s.id}-${s.athleteId}`} s={s} name={a.name} size={size} onOpen={() => setDetail(s)} onDrag={setDrag} dragging={drag?.id === s.id} />)}
                           {list.length === 0 ? (
                             <button type="button" className="cal-add" aria-label={`Asignar a ${a.name} el ${dayTitle(d)}`} onClick={() => setAssign({ date: d, athleteIds: [a.athleteId], multi: false })}><PlusIcon aria-hidden /></button>
@@ -179,6 +181,11 @@ export function CalendarioView({ teamId }: { teamId: string }) {
         </div>
       )}
 
+      {openEvent && (
+        <EventDetailSheet teamId={teamId} eventId={openEvent} today={today} onClose={() => setOpenEvent(null)}
+          onEdit={() => router.push(`/teams/${teamId}/coach/eventos?evento=${openEvent}`)}
+          onDeleted={() => setOpenEvent(null)} />
+      )}
       {liveDetail && (
         <SessionDrawer teamId={teamId} session={liveDetail} athleteName={nameOf(liveDetail.athleteId)} onClose={() => setDetail(null)}
           onEdit={() => { if (liveDetail.routineId) router.push(routineEditHref(teamId, liveDetail.routineId, liveDetail.id)) }}
@@ -224,13 +231,13 @@ function Strip({ s, name, size, onOpen, onDrag, dragging }: { s: CalSession; nam
 
 type Enrollment = { eventId: string; name: string; startDate: string; endDate: string; tags: string[] }
 
-/** Marca de un evento en el día: abre su detalle en la vista Eventos. */
-function EventMark({ teamId, e, today }: { teamId: string; e: Enrollment; today: string }) {
+/** Marca de un evento en el día: abre su detalle en un panel lateral, sin salir del calendario. */
+function EventMark({ e, today, onOpen }: { e: Enrollment; today: string; onOpen: (id: string) => void }) {
   const when = dateRangeLabel(e.startDate, e.endDate, today)
   return (
-    <Link href={`/teams/${teamId}/coach/eventos?evento=${e.eventId}`} className="cal-event" style={{ "--ev": eventColor(e.tags) } as React.CSSProperties} aria-label={`Evento ${e.name}, ${when}`} title={`${e.name} · ${when}`}>
+    <button type="button" onClick={() => onOpen(e.eventId)} className="cal-event" style={{ "--ev": eventColor(e.tags) } as React.CSSProperties} aria-label={`Evento ${e.name}, ${when}`} title={`${e.name} · ${when}`}>
       <TrophyIcon aria-hidden /><span className="cal-clip">{e.name}</span>
-    </Link>
+    </button>
   )
 }
 

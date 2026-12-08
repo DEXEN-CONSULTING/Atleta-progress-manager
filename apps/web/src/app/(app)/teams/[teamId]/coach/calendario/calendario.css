@@ -110,6 +110,7 @@
 .coach-ui .cal-cell[data-events="true"] { justify-content: flex-start; }
 .coach-ui .cal-cell[data-events="true"] .cal-add { top: 30px; }
 .coach-ui .cal-event {
+  text-align: inherit; border: 0; cursor: pointer;
   --ev: var(--cu-accent); position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; min-width: 0; height: 20px; padding: 0 6px;
   border-radius: 6px; background: color-mix(in srgb, var(--ev) 16%, #fff); box-shadow: inset 3px 0 0 var(--ev); color: var(--cu-ink);
   font: 600 11px/1 var(--cu-f-ui); text-decoration: none; transition: box-shadow 140ms, transform 140ms var(--cu-ease); flex: none;
