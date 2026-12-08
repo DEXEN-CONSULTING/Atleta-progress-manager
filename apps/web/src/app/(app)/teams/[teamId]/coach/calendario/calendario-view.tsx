@@ -8,7 +8,7 @@ import { Button, Card, Reveal, Skeleton } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
 import { addDays } from "@/lib/week"
-import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -126,7 +126,6 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                       <span className="cal-dayh-txt">
                         <span className="cal-dayh-l">{DAY_LETTERS[i]}</span><span className="cal-dayh-n cu-num">{Number(d.slice(8, 10))}</span>
                       </span>
-                      <button type="button" className="cal-icon-btn cal-dayh-add" aria-label={`Asignar a varios el ${dayTitle(d)}`} title="Asignar a varios" onClick={() => setAssign({ date: d, athleteIds: shown.length === 1 ? [shown[0]!.athleteId] : [], multi: true })}><UsersIcon aria-hidden /></button>
                     </div>
                   )
                 })}
