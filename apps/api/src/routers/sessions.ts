@@ -26,7 +26,7 @@ import { routineKindSchema, scheduledTimeSchema, toHHMM } from "../services/rout
 import { computeSessionLocks, lockForSession, startRefusalError, type LockCandidate, type SessionLockReason } from "../services/session-rules"
 import { triggerExerciseReport } from "../services/report-trigger"
 import { flattenContent, targetsForExercise } from "../services/routine-content"
-import { routineContentSchema } from "../services/routine-content-schema"
+import { assertDisciplineMatchesContent, routineAnyContentSchema } from "../services/endurance-content-schema"
 import { assertExercisesVisible } from "../services/exercise-visibility"
 import { loadDayPlan } from "../services/day-plan"
 import { buildAthleteRange, buildTimelineWeeks, daysBetween, MAX_ATHLETE_RANGE_DAYS, MAX_TIMELINE_DAYS, type AthleteRangeRow } from "../services/athlete-range"
@@ -987,19 +987,22 @@ export const sessionsRouter = router({
       return toSessionOutput(created!)
     }),
 
-  // Edita la copia de una sesión asignada (su snapshot), sin tocar la plantilla. Solo entrenamientos de fuerza
+  // Edita la copia de una sesión asignada (su snapshot), sin tocar la plantilla (la plantilla tampoco toca la copia).
+  // Fuerza (v1) o resistencia (v2, la disciplina del contenido debe ser la de la sesión). Solo entrenamientos
   // planeados (el atleta no los ha iniciado) de un único atleta; en curso, hechos o cancelados no se tocan.
   updateContent: protectedProcedure
-    .input(z.object({ id: z.string().uuid(), content: routineContentSchema }))
+    .input(z.object({ id: z.string().uuid(), content: routineAnyContentSchema }))
     .mutation(async ({ ctx, input }) => {
       return db.transaction(async (tx) => {
         const [session] = await tx.select().from(trainingSession).where(eq(trainingSession.id, input.id)).limit(1).for("update")
         if (!session) throw new TRPCError({ code: "NOT_FOUND" })
         await assertCoach(ctx.session.user.id, session.teamId)
         const category = await assertSessionFeature(ctx.session.user, session)
-        if (session.discipline !== "strength" || isEnduranceContent(session.content) || category !== "training") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Por ahora solo se pueden editar entrenamientos de fuerza (no evaluaciones ni resistencia)" })
+        if (category !== "training") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Las evaluaciones asignadas no se editan" })
         }
+        // La disciplina del contenido debe coincidir con la de la sesión (no se puede cambiar de fuerza a resistencia)
+        assertDisciplineMatchesContent(session.discipline, input.content)
         // "Planeada" = nadie la ha empezado: la sesión sigue abierta y el atleta aún no la inicia
         if (session.status !== "scheduled" && session.status !== "active") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Solo se pueden editar sesiones planeadas que aún no empiezan" })
@@ -1008,6 +1011,15 @@ export const sessionsRouter = router({
         const [athlete] = await tx.select({ id: athleteSession.id, status: athleteSession.status }).from(athleteSession).where(eq(athleteSession.sessionId, session.id)).limit(1)
         if (!athlete || athlete.status !== "scheduled") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Solo se pueden editar sesiones programadas que aún no empiezan" })
+        }
+
+        // Resistencia (v2): no hay filas de ejercicios ni objetivos; el snapshot es todo
+        if (isEnduranceContent(input.content)) {
+          const [updated] = await tx.update(trainingSession).set({ content: input.content as never }).where(eq(trainingSession.id, session.id)).returning()
+          return toSessionOutput({ ...updated!, scheduledTime: toHHMM(updated!.scheduledTime) })
+        }
+        if (isEnduranceContent(session.content)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Esta sesión es de resistencia: el contenido debe ser de resistencia" })
         }
 
         // Los ejercicios nuevos deben ser visibles para quien edita (los que ya estaban se respetan)

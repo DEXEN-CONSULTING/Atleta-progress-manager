@@ -37,7 +37,7 @@ export function SessionDrawer({ teamId, session, athleteName, onClose, onEdit, o
       onClose={onClose}
       footer={
         <div className="cal-foot-actions">
-          <Button variant="secondary" disabled={!canEdit(session)} title={canEdit(session) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan entrenamientos de fuerza planeados"} onClick={onEdit}><PencilIcon aria-hidden />Editar</Button>
+          <Button variant="secondary" disabled={!canEdit(session)} title={canEdit(session) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan sesiones planeadas"} onClick={onEdit}><PencilIcon aria-hidden />Editar</Button>
           <Button variant="secondary" disabled={!movable} title={movable ? undefined : "Solo se mueven las sesiones pendientes"} onClick={onMove}><MoveRightIcon aria-hidden />Mover</Button>
           <Button variant="secondary" disabled={!session.routineId} onClick={onDuplicate}><CopyIcon aria-hidden />Duplicar</Button>
           <Button variant="secondary" className="cal-danger" disabled={session.status === "completed"} title={session.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={onDelete}><Trash2Icon aria-hidden />Eliminar</Button>

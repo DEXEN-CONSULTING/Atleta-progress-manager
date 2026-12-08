@@ -116,7 +116,7 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   // ---------- Contenido ----------
   const dayActions = {
     onView: (s: ZoomSession) => setUi((u) => ({ ...u, detail: s })),
-    // Abre el editor de fuerza sobre la copia de la sesión (la plantilla no se toca)
+    // Abre el editor sobre la copia de la sesión (la plantilla no se toca)
     onEdit: (s: ZoomSession) => { if (s.routineId) router.push(`/teams/${teamId}/plantillas/${s.routineId}?sesion=${s.id}`) },
     onMove: (s: ZoomSession) => athleteId && setUi((u) => ({ ...u, dlg: { kind: "move", session: { ...s, athleteId } } })),
     onDuplicate: (s: ZoomSession) => athleteId && setUi((u) => ({ ...u, dlg: { kind: "duplicate", session: { ...s, athleteId } } })),

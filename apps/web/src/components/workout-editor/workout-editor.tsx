@@ -38,9 +38,6 @@ import type { ExerciseInfo } from "./strength-flow"
 const EMPTY_STRENGTH: RoutineContent = { v: 1, items: [] }
 type Discipline = "strength" | "swim" | "bike" | "run"
 
-/** ¿Se puede editar la copia de una sesión de esta disciplina? (E2 la abre a las cuatro.) */
-const SESSION_DISCIPLINES: Discipline[] = ["strength"]
-
 export function WorkoutEditor({ teamId, routineId, sessionId = null }: { teamId: string; routineId: string; sessionId?: string | null }) {
   const portal = useCoachPortal(teamId)
   const inner = <EditorInner teamId={teamId} routineId={routineId} sessionId={sessionId} portal={portal.active} />
@@ -92,9 +89,8 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
     if (session.status === "completed") return "Esta sesión ya se completó, por eso no se puede editar."
     if (session.status === "cancelled") return "Esta sesión se canceló, por eso no se puede editar."
     if (athlete && athlete.status !== "scheduled") return athlete.status === "completed" ? "Esta sesión ya se completó, por eso no se puede editar." : "El atleta ya empezó esta sesión, por eso no se puede editar."
-    if (discipline && !SESSION_DISCIPLINES.includes(discipline)) return "Por ahora solo se editan las copias de fuerza."
     return null
-  }, [sessionMode, session, athlete, discipline])
+  }, [sessionMode, session, athlete])
   const readOnly = !isCoach || sessionReason !== null
   const isEvaluation = !sessionMode && routine?.category === "evaluation"
 

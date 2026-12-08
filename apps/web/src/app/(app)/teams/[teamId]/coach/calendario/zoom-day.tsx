@@ -96,7 +96,7 @@ function RoutineCard({ s, index, athleteName, actions }: { s: ZoomSession; index
       </div>
       <div className="zm-rc-acts">
         <button type="button" className="zm-act" onClick={() => actions.onView(s)}><EyeIcon aria-hidden />Ver</button>
-        <button type="button" className="zm-act" disabled={!canEdit(s)} title={canEdit(s) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan entrenamientos de fuerza planeados"} onClick={() => actions.onEdit(s)}><PencilIcon aria-hidden />Editar</button>
+        <button type="button" className="zm-act" disabled={!canEdit(s)} title={canEdit(s) ? "Edita solo esta copia; la plantilla no cambia" : "Solo se editan sesiones planeadas"} onClick={() => actions.onEdit(s)}><PencilIcon aria-hidden />Editar</button>
         <button type="button" className="zm-act" disabled={!movable} title={movable ? undefined : "Solo se mueven las pendientes"} onClick={() => actions.onMove(s)}><MoveRightIcon aria-hidden />Mover</button>
         <button type="button" className="zm-act" disabled={!s.routineId} onClick={() => actions.onDuplicate(s)}><CopyIcon aria-hidden />Duplicar</button>
         <button type="button" className="zm-act zm-act-danger" disabled={s.status === "completed"} title={s.status === "completed" ? "Una sesión hecha no se elimina" : undefined} onClick={() => actions.onDelete(s)}><Trash2Icon aria-hidden />Eliminar</button>

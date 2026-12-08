@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
-  applyMove, applyRemove, calQuery, canMove, filterAthletes, localToday, parseCalState, rowSize, sortSessions, weekDays, weekLabel, weeksToPatch,
+  applyMove, applyRemove, calQuery, canEdit, canMove, filterAthletes, localToday, parseCalState, rowSize, sortSessions, weekDays, weekLabel, weeksToPatch,
   type CalData, type CalSession,
 } from "../src/app/(app)/teams/[teamId]/coach/calendario/logic"
 
@@ -75,5 +75,19 @@ describe("cambios optimistas", () => {
   })
   it("semanas a parchar incluyen vecinas y destino", () => {
     assert.deepEqual(weeksToPatch("2026-12-07", "2026-12-30").sort(), ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-28"])
+  })
+})
+
+describe("editar la copia de una sesión asignada", () => {
+  it("vale para las cuatro disciplinas mientras esté planeada y venga de una plantilla", () => {
+    for (const discipline of ["strength", "swim", "bike", "run"] as const) {
+      assert.equal(canEdit(s({ discipline })), true, discipline)
+      assert.equal(canEdit(s({ discipline, status: "missed" })), true, `${discipline} atrasada`)
+    }
+  })
+  it("no vale si ya empezó, se hizo o se saltó, ni en evaluaciones ni sin plantilla", () => {
+    for (const status of ["done", "skipped", "active"] as const) assert.equal(canEdit(s({ status: status as CalSession["status"] })), false, status)
+    assert.equal(canEdit(s({ category: "evaluation" })), false)
+    assert.equal(canEdit(s({ routineId: null })), false)
   })
 })
