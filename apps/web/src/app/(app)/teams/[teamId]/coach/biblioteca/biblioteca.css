@@ -3,7 +3,6 @@
 .coach-ui .bib .bib { margin-top: 0; }
 .coach-ui .bib-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .coach-ui .bib-seg { display: inline-flex; background: var(--cu-card); border: 1px solid var(--cu-line); border-radius: var(--cu-r-pill); padding: 3px; }
-.coach-ui .bib-seg-end { margin-left: auto; }
 .coach-ui .bib-seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: var(--cu-r-pill); font: inherit; font-size: 13px; font-weight: 500; color: var(--cu-ink2); cursor: pointer; white-space: nowrap; }
 .coach-ui .bib-seg button b { font-weight: 500; font-size: 11px; margin-left: 5px; opacity: .7; }
 .coach-ui .bib-seg button[aria-pressed="true"] { background: var(--cu-ink); color: #fff; }
@@ -61,19 +60,6 @@
 .coach-ui .bib-h { margin: 0; font-family: var(--cu-f-num); font-weight: 600; font-size: 24px; }
 .coach-ui .bib-p { margin: 0; color: var(--cu-ink2); font-size: 13.5px; }
 
-.coach-ui .bib-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-@media (max-width: 960px) { .coach-ui .bib-tree { grid-template-columns: 1fr; } }
-.coach-ui .bib-col { padding: 12px; display: grid; gap: 8px; }
-.coach-ui .bib-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.coach-ui .bib-col-h { margin: 0; font-family: var(--cu-f-num); font-weight: 600; font-size: 22px; }
-.coach-ui .bib-node { display: grid; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 14px; padding: 8px 10px; font: inherit; color: var(--cu-ink); cursor: pointer; }
-.coach-ui .bib-node:hover { background: var(--cu-soft); }
-.coach-ui .bib-node[aria-current="true"] { background: rgba(45, 98, 238, .09); }
-.coach-ui .bib-node b { font-size: 13px; font-weight: 600; }
-.coach-ui .bib-node small, .coach-ui .bib-sess small { display: block; font-size: 11.5px; color: var(--cu-ink2); }
-.coach-ui .bib-sess { display: grid; grid-template-columns: 40px 1fr; gap: 8px; padding: 6px 10px; font-size: 13px; }
-.coach-ui .bib-sess a { color: var(--cu-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-.coach-ui .bib-wd { font-weight: 600; color: var(--cu-ink2); font-size: 12px; }
 
 /* --- Biblioteca unificada --- */
 .coach-ui .bib-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }

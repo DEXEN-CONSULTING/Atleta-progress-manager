@@ -1,6 +1,6 @@
 "use client"
 
-// Pestaña "Planes" de la Biblioteca: lista (clic = abre el constructor del plan), jerarquía, curva de carga mini
+// Pestaña "Planes" de la Biblioteca: lista (clic = abre el constructor del plan), curva de carga mini
 // y acciones rápidas por fila (editar, duplicar, aplicar a atletas, publicar/despublicar). Semana/meso = training_plan.
 
 import { Button, Card, MenuButton, Pill, Skeleton, toast, useConfirm } from "@/components/coach-ui"
@@ -13,17 +13,15 @@ import "./biblioteca.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
   activeFilterCount, attrFilterCount, attrFilterInput, countByLevel, defaultPlanLevel, paginate, curveDays, curveMinutes, curvePoints, disciplineLabel,
-  filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, weekdayLabel,
+  filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath,
   LEVELS, type AttrFilters, type Discipline, type Filters, type Level, type TemplateItem,
 } from "./logic"
 
-type View = "list" | "tree"
 const PLAN_LEVELS = LEVELS.filter((l) => l.key !== "session")
 
 export function PlanesTab({ teamId, filters, attrs, level: userLevel, onLevelChange: setUserLevel }: { teamId: string; filters: Filters; attrs?: AttrFilters; level: Level | null; onLevelChange: (l: Level) => void }) {
   // Los atributos se filtran en el servidor (solo con el flag `endurance`); sin ellos la consulta es la de siempre
   const plansQ = trpc.plans.library.useQuery({ teamId, ...(attrs ? attrFilterInput(attrs) : {}) }, { placeholderData: (prev) => prev })
-  const [view, setView] = useState<View>("list")
   const [applyingId, setApplyingId] = useState<string | null>(null)
   const [pages, setPages] = useState(1)
 
@@ -46,10 +44,6 @@ export function PlanesTab({ teamId, filters, attrs, level: userLevel, onLevelCha
             </button>
           ))}
         </div>
-        <div className="bib-seg bib-seg-end" role="group" aria-label="Vista">
-          <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
-          <button type="button" aria-pressed={view === "tree"} onClick={() => setView("tree")}>Jerarquía</button>
-        </div>
       </div>
 
       {loading ? (
@@ -61,15 +55,13 @@ export function PlanesTab({ teamId, filters, attrs, level: userLevel, onLevelCha
           No se pudieron cargar los planes.{" "}
           <Pill onClick={() => { void plansQ.refetch() }}>Reintentar</Pill>
         </div>
-      ) : view === "list" ? (
+      ) : (
         <div>
           <List items={page.shown} total={counts[level]} onApply={setApplyingId} filtered={activeFilterCount(filters) + (attrs ? attrFilterCount(attrs) : 0) > 0} teamId={teamId} />
           {page.hasMore && (
             <div className="bib-more"><Button variant="secondary" onClick={() => setPages((p) => p + 1)}>Cargar más ({shown.length - page.shown.length})</Button></div>
           )}
         </div>
-      ) : (
-        <Tree teamId={teamId} items={items} filters={filters} />
       )}
       {applyingId && <AplicarDialog teamId={teamId} planId={applyingId} onClose={() => setApplyingId(null)} />}
     </div>
@@ -196,73 +188,5 @@ function Curve({ values, w, h, className }: { values: number[]; w: number; h: nu
         <line x1={4} x2={w - 4} y1={h / 2} y2={h / 2} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="3 3" />
       )}
     </svg>
-  )
-}
-
-// ---------- Jerarquía meso → semana → sesión ----------
-
-function Tree({ teamId, items, filters }: { teamId: string; items: TemplateItem[]; filters: Filters }) {
-  const mesos = filterItems(items, { ...filters, level: "meso" })
-  const [mesoId, setMesoId] = useState<string | null>(null)
-  const [week, setWeek] = useState<number | null>(null)
-  const planQ = trpc.plans.get.useQuery({ planId: mesoId ?? "" }, { enabled: !!mesoId })
-  const schedule = planQ.data?.schedule ?? []
-  const wk = schedule.find((w) => w.week === week) ?? null
-
-  if (mesos.length === 0) {
-    return (
-      <Card className="bib-empty">
-        <h2 className="bib-h">No hay mesociclos para mostrar</h2>
-        <p className="bib-p">La jerarquía parte de un mesociclo; cuando guardes uno aparecerá aquí con sus semanas y sesiones.</p>
-      </Card>
-    )
-  }
-  return (
-    <div className="bib-tree">
-      <Card className="bib-col" aria-label="Mesociclos">
-        <h2 className="bib-col-h">Mesociclos</h2>
-        <ul>
-          {mesos.map((m) => (
-            <li key={m.id}>
-              <button type="button" className="bib-node" aria-current={mesoId === m.id ? "true" : undefined} onClick={() => { setMesoId(m.id); setWeek(null) }}>
-                <b>{m.name}</b>
-                <small>{formatWeeks(m.weeks)}{phaseLabel(m.phase) && ` · ${phaseLabel(m.phase)}`}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card className="bib-col" aria-label="Semanas">
-        <h2 className="bib-col-h">Semanas</h2>
-        {!mesoId ? <p className="bib-p">Elige un mesociclo.</p> : planQ.isLoading ? <p className="bib-p" role="status">Cargando…</p> : planQ.isError ? <p className="bib-err" role="alert">No se pudo cargar el mesociclo.</p> : (
-          <ul>
-            {schedule.map((w) => (
-              <li key={w.week}>
-                <button type="button" className="bib-node" aria-current={week === w.week ? "true" : undefined} onClick={() => setWeek(w.week)}>
-                  <b>Semana {w.week}{w.name && ` · ${w.name}`}</b>
-                  <small>{w.focus ?? `${w.days.reduce((s, d) => s + d.workouts.length, 0)} sesiones`}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card className="bib-col" aria-label="Sesiones">
-        <h2 className="bib-col-h">Sesiones</h2>
-        {!wk ? <p className="bib-p">Elige una semana.</p> : wk.days.length === 0 ? <p className="bib-p">Esta semana no tiene sesiones.</p> : (
-          <ul>
-            {wk.days.flatMap((d) => d.workouts.map((s) => (
-              <li key={s.workoutId} className="bib-sess">
-                <span className="bib-wd">{weekdayLabel(d.weekday)}</span>
-                <span>
-                  {s.routineId ? <a href={`/teams/${teamId}/plantillas/${s.routineId}`}>{s.routineName}</a> : s.routineName ?? "Sin rutina"}
-                  <small>{s.discipline ? disciplineLabel(s.discipline) : ""}</small>
-                </span>
-              </li>
-            )))}
-          </ul>
-        )}
-      </Card>
-    </div>
   )
 }
