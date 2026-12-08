@@ -1,8 +1,10 @@
+import type { inferRouterOutputs } from "@trpc/server"
 import { createCallerFactory, router } from "../trpc"
 import { dashboardRouter } from "./dashboard"
 import { eventsRouter } from "./events"
 import { exercisesRouter } from "./exercises"
 import { featuresRouter } from "./features"
+import { globalEventsRouter } from "./globalEvents"
 import { groupsRouter } from "./groups"
 import { insightsRouter } from "./insights"
 import { loadModelRouter } from "./loadModel"
@@ -42,10 +44,13 @@ export const appRouter = router({
   seasons: seasonsRouter,
   seasonTemplates: seasonTemplatesRouter,
   events: eventsRouter,
+  globalEvents: globalEventsRouter,
   tests: testsRouter,
 })
 
 export type AppRouter = typeof appRouter
+/** Salidas de los procedimientos (la web las usa para tipar props sin repetir formas). */
+export type RouterOutputs = inferRouterOutputs<AppRouter>
 
 // Caller del servidor: las herramientas MCP llaman a los procedimientos con un contexto
 // sintético del usuario (ver mcp/context.ts), así pasan por los mismos asserts que la web.

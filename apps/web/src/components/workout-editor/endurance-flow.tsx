@@ -10,6 +10,8 @@ import { canNestRepeat, MAX_REPEAT_TIMES, MIN_REPEAT_TIMES, newRepeat, newStep, 
 import { DurationInput, NumInput, Segmented } from "./atoms"
 import { asZoneCount } from "./catalog"
 import { EndDrop, useNodeDrag, useRowDrop } from "./dnd"
+import { StepReadOnly } from "./readonly-detail"
+import { flowIsOpen, flowToggle } from "./readonly-logic"
 import { formatStart, nodeSeconds, nodeText, nodeZone, phaseName, ROOT } from "./flow-logic"
 import {
   changeMeasureKind, EQUIPMENT, setProgressive, setProgressiveTo, setRest, setStepText, setSwim, setTargetField, STROKES, toggleEquipment, VARIANTS,
@@ -17,6 +19,7 @@ import {
 import { setStepZone } from "./profile-logic"
 import { FlowRow } from "./strength-flow"
 import type { EnduranceContent, EnduranceNode, EnduranceRepeat, EnduranceStep } from "@atleta/db/schema"
+import { formatDuration } from "@atleta/endurance"
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CopyIcon, GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 
@@ -28,6 +31,9 @@ export type EnduranceFlowProps = {
   compact: boolean
   openId: string | null
   setOpenId: (id: string | null) => void
+  /** Vista previa: varias tarjetas abiertas a la vez (manda este conjunto y `onToggle`). */
+  openIds?: ReadonlySet<string>
+  onToggle?: (id: string) => void
   onRemove: (id: string) => void
   newId: () => string
   errorIds: Set<string>
@@ -38,6 +44,8 @@ export type EnduranceFlowProps = {
 const PHASE_ORDER: EnduranceStep["phase"][] = ["warmup", "main", "drills", "cooldown", "recovery"]
 
 const containsId = (n: EnduranceNode, id: string): boolean => n.id === id || (n.type === "repeat" && n.steps.some((c) => containsId(c, id)))
+/** El punto del riel se rellena si la tarjeta (o algo dentro de ella) está abierta. */
+const rowHasOpen = (p: EnduranceFlowProps, n: EnduranceNode): boolean => (p.openIds ? [...p.openIds].some((id) => containsId(n, id)) : p.openId !== null && containsId(n, p.openId))
 
 export function EnduranceFlow(p: EnduranceFlowProps) {
   const rows = useMemo(() => {
@@ -53,7 +61,7 @@ export function EnduranceFlow(p: EnduranceFlowProps) {
   return (
     <ol className="we-flow" aria-label="Pasos del entrenamiento">
       {rows.map(({ node, start }, idx) => (
-        <FlowRow key={node.id} id={node.id} start={start} compact={p.compact} last={idx === rows.length - 1} open={p.openId !== null && containsId(node, p.openId)}
+        <FlowRow key={node.id} id={node.id} start={start} compact={p.compact} last={idx === rows.length - 1} open={rowHasOpen(p, node)}
           color={zoneBorder(count, nodeZone(node), p.zoneCount)}>
           <NodeCard p={p} node={node} index={idx} total={rows.length} start={start} />
         </FlowRow>
@@ -96,7 +104,7 @@ function NodeCard({ p, node, index, total, start }: { p: EnduranceFlowProps; nod
 // ─── Paso (raíz) ─────────────────────────────────────────────────────────────
 
 function StepCard({ p, step, index, total, start }: { p: EnduranceFlowProps; step: EnduranceStep; index: number; total: number; start: number }) {
-  const open = p.openId === step.id
+  const open = flowIsOpen(p, step.id)
   const drag = useNodeDrag(step.id, p.readOnly)
   const text = nodeText(p.content, step)
   const meta = [p.compact ? formatStart(start) : null, text.meta].filter(Boolean).join(" · ")
@@ -104,7 +112,7 @@ function StepCard({ p, step, index, total, start }: { p: EnduranceFlowProps; ste
     <article id={`we-node-${step.id}`} ref={drag.setNodeRef} className="we-card" data-open={open || undefined} data-bad={p.errorIds.has(step.id) || undefined} data-dragging={drag.isDragging || undefined}>
       <div className="we-card-head">
         {!p.readOnly && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar paso ${index + 1}`}><GripVerticalIcon aria-hidden /></button>}
-        <button type="button" className="we-card-main" aria-expanded={open} aria-controls={`we-ed-${step.id}`} onClick={() => p.setOpenId(open ? null : step.id)}>
+        <button type="button" className="we-card-main" aria-expanded={open} aria-controls={`we-ed-${step.id}`} onClick={() => flowToggle(p, step.id)}>
           <ZoneBox zone={step.target?.zone ?? null} zoneCount={p.zoneCount} />
           <span className="we-card-text"><em>{phaseName(step.phase)}</em><b>{text.main}</b></span>
           {meta && <span className="we-meta">{meta}</span>}
@@ -113,7 +121,7 @@ function StepCard({ p, step, index, total, start }: { p: EnduranceFlowProps; ste
         {!p.readOnly && <MenuButton label={`Acciones del paso ${index + 1}`} className="we-icon" items={nodeMenu(p, step.id, index > 0, index < total - 1)} />}
       </div>
       <div id={`we-ed-${step.id}`} className="we-curtain" data-open={open || undefined}>
-        <div className="we-curtain-in" inert={!open}>{open && <StepEditor p={p} step={step} />}</div>
+        <div className="we-curtain-in" inert={!open}>{open && (p.readOnly ? <StepReadOnly step={step} discipline={p.content.discipline} /> : <StepEditor p={p} step={step} />)}</div>
       </div>
     </article>
   )
@@ -122,7 +130,8 @@ function StepCard({ p, step, index, total, start }: { p: EnduranceFlowProps; ste
 // ─── Bloque de repeticiones ──────────────────────────────────────────────────
 
 function RepeatCard({ p, node, index, total, start }: { p: EnduranceFlowProps; node: EnduranceRepeat; index: number; total: number; start: number }) {
-  const expanded = p.openId !== null && containsId(node, p.openId)
+  // En la vista previa (varias abiertas) el bloque se abre y se cierra por sí mismo; en el editor sigue a su paso abierto
+  const expanded = p.openIds ? p.openIds.has(node.id) : p.openId !== null && containsId(node, p.openId)
   const drag = useNodeDrag(node.id, p.readOnly)
   const text = nodeText(p.content, node)
   const meta = [p.compact ? formatStart(start) : null, text.meta].filter(Boolean).join(" · ")
@@ -132,7 +141,7 @@ function RepeatCard({ p, node, index, total, start }: { p: EnduranceFlowProps; n
     <article id={`we-node-${node.id}`} ref={drag.setNodeRef} className="we-card we-card-repeat" data-open={expanded || undefined} data-bad={p.errorIds.has(node.id) || undefined} data-dragging={drag.isDragging || undefined}>
       <div className="we-card-head">
         {!p.readOnly && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar bloque ${index + 1}`}><GripVerticalIcon aria-hidden /></button>}
-        <button type="button" className="we-card-main" aria-expanded={expanded} aria-controls={`we-ed-${node.id}`} onClick={() => p.setOpenId(expanded ? null : node.id)}>
+        <button type="button" className="we-card-main" aria-expanded={expanded} aria-controls={`we-ed-${node.id}`} onClick={() => flowToggle(p, node.id)}>
           <ZoneBox zone={nodeZone(node)} zoneCount={p.zoneCount} />
           <span className="we-card-text"><em>Bloque de repeticiones</em><b>{text.main}</b></span>
           {meta && <span className="we-meta">{meta}</span>}
@@ -144,6 +153,12 @@ function RepeatCard({ p, node, index, total, start }: { p: EnduranceFlowProps; n
         <div className="we-curtain-in" inert={!expanded}>
           {expanded && (
             <div className="we-ed">
+              {p.readOnly ? (
+                <dl className="we-ro-list">
+                  <div><dt>Repetir el bloque</dt><dd>{node.times} veces</dd></div>
+                  {node.restAfterSeconds ? <div><dt>Descanso entre series</dt><dd>{formatDuration(node.restAfterSeconds)}</dd></div> : null}
+                </dl>
+              ) : (
               <div className="we-strip">
                 <label className="we-inline">Repetir el bloque
                   <NumInput label="Veces que se repite el bloque" value={node.times} min={MIN_REPEAT_TIMES} max={MAX_REPEAT_TIMES} disabled={p.readOnly} width={56} onCommit={(v) => { if (v !== null) patch({ times: Math.round(v) }) }} />
@@ -154,6 +169,7 @@ function RepeatCard({ p, node, index, total, start }: { p: EnduranceFlowProps; n
                     onCommit={(s) => { const { restAfterSeconds: _r, ...rest } = node; p.mutate((c) => ({ ...c, steps: updateNode(c.steps, node.id, () => (s ? { ...rest, restAfterSeconds: s } : rest)) })) }} />
                 </label>
               </div>
+              )}
               <ol className="we-block-rows" aria-label={`Pasos del bloque ${index + 1}`}>
                 {node.steps.map((c, i) => (
                   <ChildRow key={c.id} p={p} node={c} index={i} total={node.steps.length} />
@@ -187,14 +203,14 @@ function ChildRow({ p, node, index, total }: { p: EnduranceFlowProps; node: Endu
       </li>
     )
   }
-  const open = p.openId === node.id
+  const open = flowIsOpen(p, node.id)
   const text = nodeText(p.content, node)
   return (
     <li ref={drop.setNodeRef} className="we-brow-wrap" id={`we-node-${node.id}`}>
       {drop.line && <span className="we-dropline" aria-hidden />}
       <div ref={drag.setNodeRef} className="we-brow" data-open={open || undefined} data-bad={p.errorIds.has(node.id) || undefined} data-dragging={drag.isDragging || undefined}>
         {!p.readOnly && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar paso ${index + 1} del bloque`}><GripVerticalIcon aria-hidden /></button>}
-        <button type="button" className="we-brow-main" aria-expanded={open} aria-controls={`we-ed-${node.id}`} onClick={() => p.setOpenId(open ? null : node.id)}>
+        <button type="button" className="we-brow-main" aria-expanded={open} aria-controls={`we-ed-${node.id}`} onClick={() => flowToggle(p, node.id)}>
           <ZoneBox zone={node.target?.zone ?? null} zoneCount={p.zoneCount} />
           <span className="we-card-text"><em>{phaseName(node.phase)}</em><b>{text.main}</b></span>
           {text.meta && <span className="we-meta">{text.meta}</span>}
@@ -203,7 +219,7 @@ function ChildRow({ p, node, index, total }: { p: EnduranceFlowProps; node: Endu
         {!p.readOnly && <MenuButton label={`Acciones del paso ${index + 1} del bloque`} className="we-icon" items={nodeMenu(p, node.id, index > 0, index < total - 1)} />}
       </div>
       <div id={`we-ed-${node.id}`} className="we-curtain" data-open={open || undefined}>
-        <div className="we-curtain-in" inert={!open}>{open && <StepEditor p={p} step={node} />}</div>
+        <div className="we-curtain-in" inert={!open}>{open && (p.readOnly ? <StepReadOnly step={node} discipline={p.content.discipline} /> : <StepEditor p={p} step={node} />)}</div>
       </div>
     </li>
   )
