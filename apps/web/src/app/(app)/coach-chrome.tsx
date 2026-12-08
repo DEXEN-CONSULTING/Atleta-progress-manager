@@ -13,7 +13,7 @@ import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
-  LibraryIcon, LogOutIcon, SettingsIcon, UsersIcon, XIcon,
+  LibraryIcon, LogOutIcon, SettingsIcon, TrophyIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -25,6 +25,7 @@ const ICONS: Record<CoachNavKey, ElementType> = {
   calendario: CalendarRangeIcon,
   atletas: ActivityIcon,
   biblioteca: LibraryIcon,
+  eventos: TrophyIcon,
   miembros: UsersIcon,
   ajustes: SettingsIcon,
 }
@@ -62,7 +63,8 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
   const endurance = useFeature("endurance")
   const { isMultisport } = useTeamSportMode(teamId)
   const multisport = endurance && isMultisport
-  const sections = coachNavSections(teamId, multisport)
+  const events = useFeature("events")
+  const sections = coachNavSections(teamId, multisport, events)
   const flat = sections.flatMap((s) => s.items)
   const active = activeCoachNavKey(pathname)
   const { data: teams } = trpc.teams.list.useQuery()

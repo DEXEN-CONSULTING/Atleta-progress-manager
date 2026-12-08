@@ -6,9 +6,11 @@
 
 import { Button, Card, Reveal, Skeleton } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
+import { coversDay, eventColor, dateRangeLabel } from "@/lib/events"
+import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { addDays } from "@/lib/week"
-import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, PlusIcon, TrophyIcon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -40,6 +42,11 @@ export function CalendarioView({ teamId }: { teamId: string }) {
 
   const q = trpc.sessions.teamRange.useQuery({ teamId, from: state.from, to, localDate: today }, { staleTime: 30_000, placeholderData: (prev) => prev })
   const data = q.data as CalData | undefined
+
+  // Eventos en los que están inscritos los atletas del equipo (flag `events`): una marca por día que cubren
+  const eventsOn = useFeature("events")
+  const eventsQ = trpc.globalEvents.teamRange.useQuery({ teamId, from: state.from, to }, { enabled: eventsOn, staleTime: 30_000, placeholderData: (prev) => prev })
+  const enrollments = useMemo(() => eventsQ.data ?? [], [eventsQ.data])
 
   // Precarga de la semana anterior y siguiente cuando llega la actual
   useEffect(() => {
@@ -146,13 +153,15 @@ export function CalendarioView({ teamId }: { teamId: string }) {
                     </div>
                     {days.map((d) => {
                       const list = cellSessions(data.sessions, a.athleteId, d)
+                      const evs = enrollments.filter((e) => e.athleteId === a.athleteId && coversDay(e, d))
                       const key = `${a.athleteId}|${d}`
                       const droppable = drag !== null && drag.athleteId === a.athleteId && drag.date !== d
                       return (
-                        <div key={d} role="gridcell" className="cal-cell" data-today={d === today} data-empty={list.length === 0} data-over={droppable && over === key}
+                        <div key={d} role="gridcell" className="cal-cell" data-today={d === today} data-empty={list.length === 0} data-events={evs.length > 0} data-over={droppable && over === key}
                           onDragOver={droppable ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== key) setOver(key) } : undefined}
                           onDragLeave={() => { if (over === key) setOver(null) }}
                           onDrop={droppable ? (e) => { e.preventDefault(); onDrop(a.athleteId, d) } : undefined}>
+                          {evs.map((e) => <EventMark key={e.eventId} teamId={teamId} e={e} today={today} />)}
                           {list.map((s) => <Strip key={`${s.id}-${s.athleteId}`} s={s} name={a.name} size={size} onOpen={() => setDetail(s)} onDrag={setDrag} dragging={drag?.id === s.id} />)}
                           {list.length === 0 ? (
                             <button type="button" className="cal-add" aria-label={`Asignar a ${a.name} el ${dayTitle(d)}`} onClick={() => setAssign({ date: d, athleteIds: [a.athleteId], multi: false })}><PlusIcon aria-hidden /></button>
@@ -166,7 +175,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
               {shown.length === 0 && <p className="cal-muted cal-pad">Ningún atleta coincide con el foco. <button type="button" className="cal-link" onClick={() => go({ athleteIds: [] }, "replace")}>Ver todos</button></p>}
             </div>
           </div>
-          <Legend sessions={data.sessions} />
+          <Legend sessions={data.sessions} hasEvents={enrollments.length > 0} />
         </div>
       )}
 
@@ -213,15 +222,28 @@ function Strip({ s, name, size, onOpen, onDrag, dragging }: { s: CalSession; nam
   )
 }
 
+type Enrollment = { eventId: string; name: string; startDate: string; endDate: string; tags: string[] }
+
+/** Marca de un evento en el día: abre su detalle en la vista Eventos. */
+function EventMark({ teamId, e, today }: { teamId: string; e: Enrollment; today: string }) {
+  const when = dateRangeLabel(e.startDate, e.endDate, today)
+  return (
+    <Link href={`/teams/${teamId}/coach/eventos?evento=${e.eventId}`} className="cal-event" style={{ "--ev": eventColor(e.tags) } as React.CSSProperties} aria-label={`Evento ${e.name}, ${when}`} title={`${e.name} · ${when}`}>
+      <TrophyIcon aria-hidden /><span className="cal-clip">{e.name}</span>
+    </Link>
+  )
+}
+
 function StatusGlyph({ status }: { status: CalSession["status"] }) {
   return status === "completed" ? <CheckIcon className="cal-glyph" aria-hidden /> : status === "missed" ? <XIcon className="cal-glyph" aria-hidden /> : null
 }
 
-function Legend({ sessions }: { sessions: CalSession[] }) {
+function Legend({ sessions, hasEvents }: { sessions: CalSession[]; hasEvents: boolean }) {
   const present = (["strength", "swim", "bike", "run"] as const).filter((d) => sessions.some((s) => s.discipline === d))
   return (
     <div className="cal-legend" aria-label="Leyenda">
       {present.map((d) => <span key={d} className="cal-legend-item"><i style={{ background: DISCIPLINE_VAR[d] }} aria-hidden />{DISCIPLINE_NAME[d]}</span>)}
+      {hasEvents && <span className="cal-legend-item"><TrophyIcon className="cal-legend-trophy" aria-hidden />Evento</span>}
       <span className="cal-legend-sep" aria-hidden />
       {(["completed", "pending", "missed", "skipped"] as const).map((st) => <span key={st} className="cal-legend-item"><i className={`cal-st-${st}`} style={{ "--d": "var(--cu-ink2)" } as React.CSSProperties} aria-hidden />{STATUS_TEXT[st]}</span>)}
     </div>
