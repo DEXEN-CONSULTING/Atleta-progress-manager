@@ -66,12 +66,12 @@ describe("buildAthleteWeek", () => {
       row({ discipline: "strength", athleteStatus: "completed", rpe: 8, estimate: null }),
     ], range)
     const run = of(w, "run")
-    assert.deepEqual(run.rpe, { count: 2, mean: 6.5 })
+    assert.deepEqual(run.rpe, { count: 2, mean: 6.5, ecs: 3.3 })
     assert.deepEqual(run.srpe, { sessions: 2, total: 675 })
     const s = of(w, "strength")
-    assert.deepEqual(s.rpe, { count: 1, mean: 8 })
+    assert.deepEqual(s.rpe, { count: 1, mean: 8, ecs: 4 })
     assert.deepEqual(s.srpe, { sessions: 0, total: null })
-    assert.deepEqual(w.totals.rpe, { count: 3, mean: 7 })
+    assert.deepEqual(w.totals.rpe, { count: 3, mean: 7, ecs: 3.5 })
     assert.deepEqual(w.totals.srpe, { sessions: 2, total: 675 })
     assert.equal(of(w, "swim").rpe.mean, null)
   })
@@ -103,7 +103,7 @@ describe("buildAthleteWeek", () => {
       ["done", "completed"], ["skip", "skipped"], ["miss", "missed"], ["coach", "cancelled"], ["today", "pending"], ["force", "pending"], ["late", "pending"],
     ])
     assert.equal(w.totals.sessions.planned, 6) // la cancelada por el coach no cuenta
-    assert.deepEqual(w.sessions[0], { id: "done", date: "2026-12-01", discipline: "run", name: "Sesión", status: "completed", rpe: 7, comment: "ok", estimate: { durationSeconds: 3600, distanceMeters: 10000, estimated: false } })
+    assert.deepEqual(w.sessions[0], { id: "done", date: "2026-12-01", discipline: "run", name: "Sesión", status: "completed", rpe: 7, ecs: 3.5, comment: "ok", estimate: { durationSeconds: 3600, distanceMeters: 10000, estimated: false } })
     assert.equal(w.sessions.find((s) => s.id === "force")!.estimate, null)
   })
 })

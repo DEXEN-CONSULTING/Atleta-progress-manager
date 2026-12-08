@@ -125,7 +125,7 @@
 .coach-ui .te-wk-skel { display: grid; gap: 10px; }
 .coach-ui .te-wk table { min-width: 980px; }
 .coach-ui .te-wk .te-wk-sticky { position: sticky; left: 0; z-index: 2; background: var(--cu-card); min-width: 210px; text-align: left; border-right: 1px solid var(--cu-line-hair); }
-.coach-ui .te-wk thead th.te-wk-sticky { z-index: 4; }
+.coach-ui .te-wk thead th.te-wk-sticky { z-index: 5; }
 .coach-ui .te-wk tbody th.te-wk-sticky { top: auto; padding: 10px 14px; border-bottom: 1px solid var(--cu-line-hair); font-weight: 400; }
 .coach-ui .te-wk td.te-wk-cell { padding: 8px 6px; vertical-align: top; min-width: 118px; }
 .coach-ui .te-wk-cell-empty { background: var(--cu-soft); }

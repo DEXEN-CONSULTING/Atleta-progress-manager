@@ -4,12 +4,14 @@
 // a la izquierda y detalle a la derecha. Carga es T2.2; Zonas es T2.3.
 
 import { Card, Pill, StatusMark } from "@/components/coach-ui"
+import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import { CargaSection } from "./carga/carga-section"
 import { PublicadasSection, usePublished } from "./publicadas/publicadas-section"
 import { publishedStatus } from "./publicadas/logic"
+import { McpSection } from "./mcp/mcp-section"
 import { ModoSection } from "./modo/modo-section"
 import { ZonasSection } from "./zonas/zonas-section"
 import { SECTIONS, type SectionKey, type StatusSummary, loadStatus, zonesStatus } from "./status"
@@ -20,9 +22,12 @@ export function AjustesView({ teamId }: { teamId: string }) {
   const model = q.data?.model
   const pub = usePublished(teamId)
   const mode = useTeamSportMode(teamId)
+  const mcpEnabled = useFeature("mcp")
+  const sections = SECTIONS.filter((s) => s.key !== "mcp" || mcpEnabled)
 
   const status = (key: SectionKey): StatusSummary | null => {
     if (key === "miembros") return null
+    if (key === "mcp") return null
     if (key === "modo") return { configured: true, text: mode.mode === "multisport" ? "Multideporte" : mode.mode === "classic" ? "Clásico" : "Cargando…" }
     if (key === "publicadas") {
       if (pub.isLoading) return { configured: false, text: "Cargando…" }
@@ -37,7 +42,7 @@ export function AjustesView({ teamId }: { teamId: string }) {
   return (
     <div className="cu-ajustes">
       <nav className="cu-ajustes-list" aria-label="Secciones de ajustes">
-        {SECTIONS.map((s) => {
+        {sections.map((s) => {
           const st = status(s.key)
           return (
             <button
@@ -54,7 +59,7 @@ export function AjustesView({ teamId }: { teamId: string }) {
                   {st.text}
                 </span>
               ) : (
-                <span className="cu-ajustes-item-status">Miembros e invitaciones</span>
+                <span className="cu-ajustes-item-status">{s.key === "mcp" ? "URL, apps conectadas y tokens" : "Miembros e invitaciones"}</span>
               )}
             </button>
           )
@@ -66,6 +71,7 @@ export function AjustesView({ teamId }: { teamId: string }) {
         {sel === "zonas" && <ZonasSection teamId={teamId} />}
         {sel === "modo" && <ModoSection teamId={teamId} />}
         {sel === "publicadas" && <PublicadasSection teamId={teamId} />}
+        {sel === "mcp" && mcpEnabled && <McpSection />}
         {sel === "miembros" && (
           <>
             <h2 className="cu-ajustes-h">Miembros</h2>

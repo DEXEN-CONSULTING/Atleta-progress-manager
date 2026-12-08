@@ -1,0 +1,2 @@
+ALTER TABLE "team_load_model" DROP CONSTRAINT "team_load_model_zone_count";--> statement-breakpoint
+ALTER TABLE "team_load_model" ADD CONSTRAINT "team_load_model_zone_count" CHECK ("team_load_model"."zone_count" IN (5, 7, 8, 10));

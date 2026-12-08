@@ -31,7 +31,7 @@ export const teamLoadModel = pgTable(
   },
   (t) => [
     unique("team_load_model_version_unq").on(t.teamId, t.effectiveFrom),
-    check("team_load_model_zone_count", sql`${t.zoneCount} IN (5, 7, 8)`),
+    check("team_load_model_zone_count", sql`${t.zoneCount} IN (5, 7, 8, 10)`),
     check("team_load_model_scores_len", sql`jsonb_typeof(${t.zoneScores}) = 'array' AND jsonb_array_length(${t.zoneScores}) = ${t.zoneCount}`),
   ],
 )

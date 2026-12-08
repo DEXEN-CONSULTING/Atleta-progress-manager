@@ -6,6 +6,9 @@ export const teamRoleEnum = pgEnum("team_role", ["coach", "athlete"])
 // Modo del equipo: classic = solo fuerza; multisport = suma natación, ciclismo y carrera (zonas, tests)
 export const teamSportModeEnum = pgEnum("team_sport_mode", ["classic", "multisport"])
 
+// Método de zonas del equipo: generic = plantilla genérica (`defaultZoneTemplate`); aiym = método AIYM (anclas Z2/Z4/Z6)
+export const teamZoneMethodEnum = pgEnum("team_zone_method", ["generic", "aiym"])
+
 export type BrandColor = { color: string }
 
 export const team = pgTable("team", {
@@ -16,6 +19,7 @@ export const team = pgTable("team", {
   logoDataUrl: text("logo_data_url"),
   brandPalette: jsonb("brand_palette").$type<BrandColor>(),
   sportMode: teamSportModeEnum("sport_mode").notNull().default("classic"),
+  zoneMethod: teamZoneMethodEnum("zone_method").notNull().default("generic"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 

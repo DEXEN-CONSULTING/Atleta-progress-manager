@@ -6,6 +6,7 @@
 import { z } from "zod"
 import { enduranceContentInputSchema, ROUTINE_DISCIPLINES } from "./endurance-content-input"
 import { routineContentInputSchema } from "./routine-content-input"
+import { templateAttributesInputSchema } from "./template-attributes"
 
 // ─── Límites v1 ────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,13 @@ const weekday = z.number().int().min(1).max(7).describe("Día ISO: 1 = lunes …
 const routineKey = z.string().trim().min(1).max(MAX_ROUTINE_KEY_CHARS)
 
 export const planStatusSchema = z.enum(["draft", "active", "archived"])
+/** Tipo de plantilla: mesociclo (1..16 semanas) o plantilla de semana (siempre 1 semana). Mismos valores que `training_plan_kind`. */
+export const planKindSchema = z.enum(["meso", "week"])
+/** Fase de periodización. Mismos valores que `season_phase_kind`. */
+export const planPhaseSchema = z.enum(["transition", "base", "build", "specific", "competition"])
+export const MAX_PLAN_LEVEL_CHARS = 60
+const planLevel = z.string().trim().min(1).max(MAX_PLAN_LEVEL_CHARS)
+const WEEK_KIND_MESSAGE = "Una plantilla de semana (kind \"week\") tiene una sola semana: usa kind \"meso\" para más"
 
 export const planWeekMetaInputSchema = z
   .object({
@@ -150,10 +158,29 @@ export const planCreateShapeWith = <T extends z.ZodTypeAny>(inlineRoutine: T) =>
 /** Shape completo (router tRPC): rutinas inline de fuerza o resistencia. */
 export const planCreateShape = planCreateShapeWith(planInlineRoutineInputSchema)
 
-type PlanCreateFields = z.infer<z.ZodObject<typeof planCreateShape>>
+/**
+ * Campos de plantilla que solo usa la web (constructor y biblioteca): tipo, fase y nivel. No entran en las
+ * herramientas MCP (el peso de tools/list tiene presupuesto); las herramientas los ignoran.
+ */
+export const planTemplateCreateFields = {
+  kind: planKindSchema.optional(),
+  phase: planPhaseSchema.optional(),
+  level: planLevel.optional(),
+  /** Deporte, distancia, nivel por disciplina y contenido (D59). Exige el flag `endurance`. */
+  attributes: templateAttributesInputSchema.optional(),
+}
+export const planTemplateUpdateFields = {
+  kind: planKindSchema.optional(),
+  phase: planPhaseSchema.nullable().optional(),
+  level: planLevel.nullable().optional(),
+  attributes: templateAttributesInputSchema.optional(),
+}
+
+type PlanCreateFields = z.infer<z.ZodObject<typeof planCreateShape>> & { kind?: "meso" | "week" }
 
 export function checkPlanCreate(v: PlanCreateFields, ctx: z.RefinementCtx) {
   checkKeysAndWeekMeta({ routines: v.routines, weekMeta: v.weekMeta, workoutLists: [["workouts", v.workouts]] }, ctx)
+  if (v.kind === "week" && v.weeks > 1) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["weeks"], message: WEEK_KIND_MESSAGE })
   for (const [i, w] of v.workouts.entries()) {
     if (w.week > v.weeks) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["workouts", i, "week"], message: `La semana ${w.week} excede las ${v.weeks} del plan` })
   }
@@ -163,7 +190,7 @@ export function checkPlanCreate(v: PlanCreateFields, ctx: z.RefinementCtx) {
 }
 
 export const planCreateInputSchema = z
-  .object({ teamId: z.string().uuid(), ...planCreateShape })
+  .object({ teamId: z.string().uuid(), ...planCreateShape, ...planTemplateCreateFields })
   .strict()
   .superRefine(checkPlanCreate)
 
@@ -216,13 +243,14 @@ export const planUpdateShapeWith = <T extends z.ZodTypeAny>(inlineRoutine: T) =>
 })
 export const planUpdateShape = planUpdateShapeWith(planInlineRoutineInputSchema)
 
-type PlanUpdateFields = z.infer<z.ZodObject<typeof planUpdateShape>>
+type PlanUpdateFields = z.infer<z.ZodObject<typeof planUpdateShape>> & { kind?: "meso" | "week"; phase?: string | null; level?: string | null; attributes?: unknown }
 
 export function checkPlanUpdate(v: PlanUpdateFields, ctx: z.RefinementCtx) {
   if (v.replaceWorkouts && (v.addWorkouts || v.removeWorkoutIds)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["replaceWorkouts"], message: "replaceWorkouts no se combina con addWorkouts ni removeWorkoutIds" })
   }
-  const changes = (["name", "description", "goal", "weeks", "status", "weekMeta", "addWorkouts", "removeWorkoutIds", "replaceWorkouts"] as const)
+  if (v.kind === "week" && v.weeks !== undefined && v.weeks > 1) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["weeks"], message: WEEK_KIND_MESSAGE })
+  const changes = (["name", "description", "goal", "weeks", "status", "kind", "phase", "level", "attributes", "weekMeta", "addWorkouts", "removeWorkoutIds", "replaceWorkouts"] as const)
     .filter((k) => v[k] !== undefined)
   if (changes.length === 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "No hay cambios: indica al menos un campo a modificar" })
   checkKeysAndWeekMeta(
@@ -231,7 +259,7 @@ export function checkPlanUpdate(v: PlanUpdateFields, ctx: z.RefinementCtx) {
   )
 }
 
-export const planUpdateInputSchema = z.object(planUpdateShape).strict().superRefine(checkPlanUpdate)
+export const planUpdateInputSchema = z.object({ ...planUpdateShape, ...planTemplateUpdateFields }).strict().superRefine(checkPlanUpdate)
 
 export const planDuplicateShape = {
   planId: z.string().uuid(),

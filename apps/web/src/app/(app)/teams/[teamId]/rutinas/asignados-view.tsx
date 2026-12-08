@@ -1,13 +1,15 @@
 "use client"
 
-// Asignados (coach): sesiones asignadas por día, con filtros de estado, atleta, disciplina y fechas.
-// Una fila por atleta y sesión; lo que hay detrás es `sessions.page` (cursor + filtros en el servidor) y `sessions.cancel`.
+// Historial (coach, antes "Asignados"): registro de las sesiones de los atletas, de lo más reciente a lo más antiguo,
+// con filtros de estado, atleta, disciplina y fechas. Una fila por atleta y sesión; abrir una lleva a su detalle.
+// Ya no es un punto de entrada para asignar (eso vive en Calendario y Biblioteca). Detrás: `sessions.page` con
+// `order: "desc"` (cursor + filtros en el servidor) y `sessions.cancel`.
 
 import { Button, Card, DateRangeField, FilterSelect, Pill, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
-import { Link2Icon, PlusIcon } from "lucide-react"
+import { Link2Icon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { DISCIPLINE_NAME, type HomeDiscipline } from "../coach/inicio/inicio-logic"
@@ -21,16 +23,27 @@ import "./asignados.css"
 
 const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
 
-export function AsignadosView({ teamId }: { teamId: string }) {
+export function HistorialView({ teamId }: { teamId: string }) {
   const today = useMemo(() => localToday(), [])
   const { isMultisport } = useTeamSportMode(teamId)
-  const [f, setF] = useState<Filters>(() => defaultFilters(today))
+  // Los filtros sobreviven a abrir una sesión y volver (misma pestaña)
+  const storeKey = `atleta:historial:${teamId}`
+  const [f, setF] = useState<Filters>(() => {
+    try {
+      const saved = typeof window !== "undefined" ? window.sessionStorage.getItem(storeKey) : null
+      if (saved) return { ...defaultFilters(today), ...(JSON.parse(saved) as Partial<Filters>) }
+    } catch { /* sin almacenamiento: filtros por defecto */ }
+    return defaultFilters(today)
+  })
+  useEffect(() => {
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify(f)) } catch { /* sin almacenamiento */ }
+  }, [f, storeKey])
   const set = (p: Partial<Filters>) => setF((c) => ({ ...c, ...p }))
 
   const members = trpc.teams.members.useQuery({ teamId })
   const filtersKey = serverFilters(f, today)
   const q = trpc.sessions.page.useInfiniteQuery(
-    { teamId, ...filtersKey, limit: PAGE_LIMIT },
+    { teamId, ...filtersKey, limit: PAGE_LIMIT, order: "desc" },
     { getNextPageParam: (last) => last.nextCursor ?? undefined, placeholderData: (prev) => prev },
   )
   const shares = trpc.share.listForTeam.useQuery({ teamId }, { refetchInterval: 15000 })
@@ -67,7 +80,6 @@ export function AsignadosView({ teamId }: { teamId: string }) {
     <Reveal>
       <div className="as-head">
         <span className="as-count" aria-live="polite">{loading ? "Cargando…" : rowsLabel(rows.length)}{!loading && q.hasNextPage && " · hay más"}</span>
-        <Button href={`/teams/${teamId}/sesiones/new`}><PlusIcon aria-hidden />Asignar sesión</Button>
       </div>
 
       <div className="as-filters">
@@ -90,25 +102,25 @@ export function AsignadosView({ teamId }: { teamId: string }) {
       </div>
 
       {loading ? (
-        <div aria-busy="true" aria-label="Cargando asignaciones" className="as-skel">
+        <div aria-busy="true" aria-label="Cargando historial" className="as-skel">
           {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={46} />)}
         </div>
       ) : failed ? (
         <Card className="at-empty">
-          <p className="ci-muted">No pudimos cargar las sesiones asignadas.</p>
+          <p className="ci-muted">No pudimos cargar el historial.</p>
           <Button variant="secondary" onClick={() => { void q.refetch() }}>Reintentar</Button>
         </Card>
       ) : rows.length === 0 && !q.hasNextPage ? (
         <Card className="at-empty">
           <strong>{filtered ? "Ninguna sesión coincide con los filtros" : "No hay sesiones en estas fechas"}</strong>
-          <p className="ci-muted">{filtered ? "Prueba con otro estado o atleta, o amplía el rango de fechas." : "Asigna un entrenamiento a tus atletas o amplía el rango de fechas."}</p>
+          <p className="ci-muted">{filtered ? "Prueba con otro estado o atleta, o amplía el rango de fechas." : "Amplía el rango de fechas para ver sesiones anteriores."}</p>
           {filtered
             ? <Button variant="secondary" onClick={() => set({ status: null, athleteId: null, discipline: null })}>Limpiar filtros</Button>
-            : <Button href={`/teams/${teamId}/sesiones/new`}>Asignar sesión</Button>}
+            : <Button variant="secondary" href={`/teams/${teamId}/coach/calendario`}>Ir al calendario</Button>}
         </Card>
       ) : (
         <>
-          <Table label="Sesiones asignadas" className="as-wrap">
+          <Table label="Historial de sesiones" className="as-wrap">
             <thead>
               <tr>
                 <th scope="col">Atleta</th>
@@ -125,7 +137,7 @@ export function AsignadosView({ teamId }: { teamId: string }) {
               </tbody>
             ))}
           </Table>
-          <div className="as-cards" aria-label="Sesiones asignadas">
+          <div className="as-cards" aria-label="Historial de sesiones">
             {groups.map((g) => (
               <section key={g.date}>
                 <h3 className="as-cday" data-today={g.date === today}>{dayLabel(g.date, today)}</h3>

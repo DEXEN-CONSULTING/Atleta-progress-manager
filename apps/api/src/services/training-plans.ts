@@ -44,6 +44,7 @@ import { normalizeEnduranceContent } from "./endurance-content-input"
 import { normalizeRoutineContent } from "./routine-content-input"
 import { cloneRoutineContent, flattenContent } from "./routine-content"
 import { notifyWorkoutAssigned } from "./push"
+import { assertTemplateAttributesAccess, attributeConditions, attributesToColumns, hasAttributeChanges, hasAttributeFilters, toAttributes, type TemplateAttributeFilters } from "./template-attributes"
 import { assertAssignableAthletes, createAssignedSessions, type Tx } from "./session-assign"
 import {
   MAX_PLAN_WORKOUTS,
@@ -185,7 +186,7 @@ export type ListPlansFilters = {
   phase?: "transition" | "base" | "build" | "specific" | "competition"
   /** true = solo publicadas al equipo; false = solo no publicadas */
   published?: boolean
-}
+} & TemplateAttributeFilters
 
 export async function listPlans(
   actor: PlanActor,
@@ -193,7 +194,9 @@ export async function listPlans(
   opts: { templateMeta?: boolean } = {},
 ) {
   await assertMember(actor.id, input.teamId)
-  const conditions = [eq(trainingPlan.teamId, input.teamId)]
+  if (hasAttributeFilters(input)) assertTemplateAttributesAccess(actor)
+  const canSeeAttributes = hasFeature(actor, "endurance")
+  const conditions = [eq(trainingPlan.teamId, input.teamId), ...attributeConditions(trainingPlan, input)]
   if (!input.includeArchived) conditions.push(ne(trainingPlan.status, "archived"))
   if (input.kind) conditions.push(eq(trainingPlan.kind, input.kind))
   if (input.visibility) conditions.push(eq(trainingPlan.visibility, input.visibility))
@@ -257,6 +260,8 @@ export async function listPlans(
         publishedAt: plan.publishedAt?.toISOString() ?? null,
         disciplines: (disciplinesByPlan.get(plan.id) ?? []).sort(),
       }),
+      // Atributos de plantilla (D59): solo con el flag `endurance`; sin él la salida no cambia
+      ...(canSeeAttributes && { attributes: toAttributes(plan) }),
     })),
   }
 }
@@ -273,6 +278,22 @@ export async function setPlanPublished(actor: PlanActor, input: { planId: string
     .where(eq(trainingPlan.id, plan.id))
     .returning()
   return { planId: row!.id, visibility: row!.visibility, publishedAt: row!.publishedAt?.toISOString() ?? null }
+}
+
+/**
+ * Archiva un plan (sale de la biblioteca y no se puede programar) o lo restaura al estado indicado (por defecto "active").
+ * No toca lo ya programado: las sesiones y asignaciones existentes siguen. Devuelve el estado previo para poder deshacer.
+ */
+export async function setPlanArchived(actor: PlanActor, input: { planId: string; restoreStatus?: "draft" | "active" }, archived: boolean) {
+  const plan = await loadPlan(input.planId)
+  await assertCoach(actor.id, plan.teamId)
+  const status = archived ? "archived" : (input.restoreStatus ?? "active")
+  const [row] = await db
+    .update(trainingPlan)
+    .set({ status, updatedAt: nextUpdatedAt(plan.updatedAt) })
+    .where(eq(trainingPlan.id, plan.id))
+    .returning()
+  return { planId: row!.id, status: row!.status, previousStatus: plan.status }
 }
 
 export async function getPlan(actor: PlanActor, input: { planId: string }) {
@@ -334,6 +355,13 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
     goal: plan.goal,
     weeks: plan.weeksCount,
     status: plan.status,
+    // Aditivos (constructor): tipo, fase, nivel y publicación de la plantilla
+    kind: plan.kind,
+    phase: plan.phase,
+    level: plan.level,
+    visibility: plan.visibility,
+    publishedAt: plan.publishedAt?.toISOString() ?? null,
+    ...(canSeeEndurance && { attributes: toAttributes(plan) }),
     createdAt: plan.createdAt.toISOString(),
     updatedAt: plan.updatedAt.toISOString(),
     schedule,
@@ -404,6 +432,7 @@ export function planKindForWeeks(weeks: number): "meso" | "week" {
 
 export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
   await assertCoach(actor.id, input.teamId)
+  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(actor)
   const prepared = await prepareInlineRoutines(actor, input.teamId, input.routines)
   await loadUsableRoutines(db, actor, input.teamId, input.workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))
 
@@ -419,6 +448,9 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
         goal: input.goal || null,
         weeksCount: input.weeks,
         kind: planKindForWeeks(input.weeks),
+        ...(input.phase !== undefined && { phase: input.phase }),
+        ...(input.level !== undefined && { level: input.level }),
+        ...(input.attributes && attributesToColumns(input.attributes)),
         createdAt: now,
         updatedAt: now,
       })
@@ -443,6 +475,7 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
 export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
   const current = await loadPlan(input.planId)
   await assertCoach(actor.id, current.teamId)
+  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(actor)
   const teamId = current.teamId
   const prepared = await prepareInlineRoutines(actor, teamId, input.routines)
   const incoming = [...(input.addWorkouts ?? []), ...(input.replaceWorkouts ?? [])]
@@ -468,6 +501,7 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
     const kept: WorkoutRow[] = input.replaceWorkouts ? [] : existing.filter((w) => !removeIds.has(w.id))
     const added = input.replaceWorkouts ?? input.addWorkouts ?? []
     const weeks = input.weeks ?? plan.weeksCount
+    // El tipo (semana / mesociclo) sale de la duración: 1 semana = "week"; más = "meso"
 
     if (kept.length + added.length > MAX_PLAN_WORKOUTS) throw badRequest(`Un plan admite como máximo ${MAX_PLAN_WORKOUTS} entrenamientos`)
     const outside = [...kept.map((w) => w.weekNumber), ...added.map((w) => w.week), ...(input.weekMeta ?? []).map((m) => m.week)]
@@ -517,6 +551,9 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
         ...(input.description !== undefined && { description: input.description || null }),
         ...(input.goal !== undefined && { goal: input.goal || null }),
         ...(input.status !== undefined && { status: input.status }),
+        ...(input.phase !== undefined && { phase: input.phase }),
+        ...(input.level !== undefined && { level: input.level }),
+        ...(input.attributes && attributesToColumns(input.attributes)),
         weeksCount: weeks,
         kind: planKindForWeeks(weeks),
         updatedAt,
@@ -549,7 +586,7 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
         const name = `${r.name} (copia)`
         const [copy] = await tx
           .insert(routine)
-          .values({ name, teamId: r.teamId, createdBy: actor.id, category: r.category, kind: r.kind, discipline: r.discipline, content: cloneRoutineContent(r.content), createdAt: now, updatedAt: now })
+          .values({ name, teamId: r.teamId, createdBy: actor.id, category: r.category, kind: r.kind, discipline: r.discipline, content: cloneRoutineContent(r.content), sport: r.sport, distance: r.distance, levelSwim: r.levelSwim, levelBike: r.levelBike, levelRun: r.levelRun, contentTags: r.contentTags, createdAt: now, updatedAt: now })
           .returning({ id: routine.id })
         routineMap.set(r.id, copy!.id)
         createdRoutines.push({ sourceRoutineId: r.id, routineId: copy!.id, name })
@@ -566,7 +603,12 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
         description: source.description,
         goal: source.goal,
         weeksCount: source.weeksCount,
+        // La copia conserva la fase y el nivel; el tipo sale de la duración; nace personal
         kind: planKindForWeeks(source.weeksCount),
+        phase: source.phase,
+        level: source.level,
+        // Los atributos de plantilla también se copian
+        sport: source.sport, distance: source.distance, levelSwim: source.levelSwim, levelBike: source.levelBike, levelRun: source.levelRun, contentTags: source.contentTags,
         status: "draft",
         createdAt: now,
         updatedAt: now,
@@ -738,8 +780,9 @@ export async function schedulePlan(
         positions: routines.get(routineId)!.category === "training" ? indexes.map((i) => entries[i]!.position) : undefined,
         today: opts.today,
       })
-      created.forEach((s, j) => {
-        const i = indexes[j]!
+      // Una sesión por atleta y fecha (fecha primero): el resultado del plan lleva la del primer atleta
+      indexes.forEach((i, j) => {
+        const s = created[j * athleteIds.length]!
         out[i] = { ...out[i]!, sessionId: s.id, status: s.status === "scheduled" ? "scheduled" : "active" }
       })
     }

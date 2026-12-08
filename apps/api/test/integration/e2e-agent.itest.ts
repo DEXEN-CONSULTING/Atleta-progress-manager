@@ -280,16 +280,19 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
 
   it("6. assign_routine → list_assignments", async () => {
     const assigned = await ok(coach, "assign_routine", { routineId, athleteIds: [fx.users.athleteA.id, athlete2.id] })
-    assert.equal(assigned.sessions.length, 1)
-    assert.equal(assigned.sessions[0].status, "active")
+    // Una sesión por atleta: cada uno tiene la suya (editable sin afectar al otro)
+    assert.equal(assigned.sessions.length, 2)
+    assert.ok(assigned.sessions.every((x: S) => x.status === "active"))
     // Una sesión solo para el atleta 2 (el atleta 1 no debe verla)
     const only2 = await ok(coach, "assign_routine", { routineId, athleteIds: [athlete2.id], dates: [addDays(today, 3)] })
     assert.equal(only2.sessions[0].status, "scheduled")
     const list = await ok(coach, "list_assignments", {})
     const ids = list.assignments.map((a: S) => a.sessionId)
     assert.ok(ids.includes(assigned.sessions[0].sessionId) && ids.includes(only2.sessions[0].sessionId))
-    const s = list.assignments.find((a: S) => a.sessionId === assigned.sessions[0].sessionId)
-    assert.deepEqual(s.athletes.map((a: S) => a.athleteId).sort(), [fx.users.athleteA.id, athlete2.id].sort())
+    const mineIds = assigned.sessions.map((x: S) => x.sessionId)
+    const rows = list.assignments.filter((a: S) => mineIds.includes(a.sessionId))
+    assert.deepEqual(rows.map((r: S) => r.athletes.map((a: S) => a.athleteId)).flat().sort(), [fx.users.athleteA.id, athlete2.id].sort())
+    assert.ok(rows.every((r: S) => r.athletes.length === 1))
   })
 
   it("7. create_plan 6 semanas × 4 días con rutinas por key → get_plan", async () => {
@@ -341,7 +344,8 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
     assert.equal(real.sessions.length, 24)
     assert.ok(real.sessions.every((s: S) => s.sessionId && s.status === "scheduled"))
     assert.deepEqual(real.sessions.map((s: S) => s.date), dry.sessions.map((s: S) => s.date))
-    assert.equal(await countSessions(), before + 24)
+    // Una sesión por atleta y hueco: 24 huecos × 2 atletas
+    assert.equal(await countSessions(), before + 48)
   })
 
   it("9. el atleta, con su propio token OAuth, ve sus sesiones (y no las de otros)", async () => {
@@ -373,14 +377,14 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
 
   it("10. cancel_plan_assignment cancela lo no iniciado", async () => {
     const res = await ok(coach, "cancel_plan_assignment", { assignmentId: planAssignmentId })
-    assert.equal(res.cancelledSessions, 24)
+    assert.equal(res.cancelledSessions, 48)
     assert.equal(res.keptSessions, 0)
     assert.equal(res.status, "cancelled")
     const left = await ok(coach, "list_assignments", { planAssignmentId, status: ["scheduled", "active"] })
     assert.equal(left.assignments.length, 0)
     const plan = await ok(coach, "get_plan", { planId })
     assert.equal(plan.assignments[0].status, "cancelled")
-    assert.equal(plan.assignments[0].sessions.cancelled, 24)
+    assert.equal(plan.assignments[0].sessions.cancelled, 48)
   })
 
   it("11. search / fetch (forma de ChatGPT)", async () => {

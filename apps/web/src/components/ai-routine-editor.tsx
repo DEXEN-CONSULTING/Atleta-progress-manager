@@ -203,7 +203,7 @@ export function AiRoutineEditor({ teamId, routineName, content, nameOf, onPrevie
   return (
     <>
       {!open && (
-        <div className="fixed inset-x-0 bottom-0 z-30 px-3 pb-3 pointer-events-none" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
+        <div className="ai-bar fixed inset-x-0 bottom-0 z-30 px-3 pb-3 pointer-events-none" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
           <button
             type="button"
             onClick={() => setOpen(true)}

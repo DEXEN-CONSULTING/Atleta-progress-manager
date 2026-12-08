@@ -33,9 +33,8 @@
 .coach-ui .zn-test:first-child { border-top: 0; }
 .coach-ui .zn-ref-sm { font-family: var(--cu-f-num); font-weight: 700; }
 .coach-ui .zn-tag-ok { background: var(--cu-z2); color: var(--cu-ink); }
-.coach-ui .zn-back { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 33, .45); display: grid; place-items: center; padding: 16px; }
-.coach-ui .zn-dlg { background: var(--cu-card); color: var(--cu-ink); border-radius: var(--cu-r-card); width: min(680px, 100%); max-height: min(90vh, 760px); overflow: auto; padding: 20px; display: grid; gap: 14px; }
-.coach-ui .zn-dlg-h { margin: 0; font-size: 18px; }
+.coach-ui .cu-sh-dialog.zn-dlg { width: min(680px, 92vw); max-height: min(90vh, 760px); grid-template-rows: auto minmax(0, 1fr) auto; }
+.coach-ui .zn-dlg .cu-sh-dialog-body { overflow: auto; }
 .coach-ui .zn-cmp { width: 100%; border-collapse: collapse; font-size: 13px; }
 .coach-ui .zn-cmp th, .coach-ui .zn-cmp td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--cu-line); }
 .coach-ui .zn-cmp thead th { border-top: 0; color: var(--cu-ink2); font-weight: 600; }
@@ -61,3 +60,13 @@
 .coach-ui .zt-chip { flex: none; white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .coach-ui .zt-chip-old { background: var(--cu-bad-bg); color: var(--cu-bad); }
 .coach-ui .zt-chip-none { background: var(--cu-soft); border: 1px solid var(--cu-line); color: var(--cu-ink2); }
+
+/* Método AIYM (D60) */
+.coach-ui .zn-aiym-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.coach-ui .zn-aiym-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 10px 0; }
+.coach-ui .zn-aiym-lab { font-weight: 700; font-size: 14px; min-width: 110px; padding-bottom: 8px; }
+.coach-ui .zn-aiym-f { display: grid; gap: 4px; font-size: 12px; color: var(--cu-ink2); }
+.coach-ui .zn-aiym-f .zn-in { width: 96px; }
+.coach-ui .zn-aiym-sel .zn-in { width: auto; min-width: 220px; }
+.coach-ui .zn-aiym-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0; }
+@media (max-width: 640px) { .coach-ui .zn-aiym-f .zn-in { width: 84px; min-height: 44px; } .coach-ui .zn-aiym-sel .zn-in { min-width: 0; width: 100%; } }

@@ -63,9 +63,11 @@ describe("validateLoadModel", () => {
   const ok = (m: LoadModel) => assert.deepEqual(validateLoadModel(m), [])
   const bad = (m: LoadModel, path: string) => assert.ok(validateLoadModel(m).some((i) => i.path.startsWith(path)), path)
   it("modelo válido", () => ok(model()))
-  it("zoneCount 7 y 8 válidos; 6 no", () => {
+  it("zoneCount 7, 8 y 10 válidos; 6 y 9 no", () => {
     ok(model({ zoneCount: 7, zoneScores: [1, 2, 3, 4, 5, 6, 7] }))
     ok(model({ zoneCount: 8, zoneScores: [1, 2, 3, 4, 5, 6, 7, 8] }))
+    ok(model({ zoneCount: 10, zoneScores: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }))
+    bad(model({ zoneCount: 9 as never, zoneScores: [1, 2, 3, 4, 5, 6, 7, 8, 9] }), "zoneCount")
     bad(model({ zoneCount: 6 as never, zoneScores: [1, 2, 3, 4, 5, 6] }), "zoneCount")
   })
   it("longitud distinta de zoneCount", () => bad(model({ zoneScores: [1, 2, 3] }), "zoneScores"))

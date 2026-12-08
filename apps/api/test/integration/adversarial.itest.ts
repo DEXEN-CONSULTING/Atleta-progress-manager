@@ -651,7 +651,7 @@ describe("QA adversarial del conector MCP", { skip: integrationSkip }, () => {
     try {
       const { tools } = await c.listTools()
       const size = JSON.stringify(tools).length
-      assert.ok(size < 80_000, `tools/list pesa ${size} caracteres`)
+      assert.ok(size < 84_000, `tools/list pesa ${size} caracteres`)
       const names = new Set<string>()
       for (const t of tools) {
         assert.ok(!names.has(t.name), `nombre repetido ${t.name}`)

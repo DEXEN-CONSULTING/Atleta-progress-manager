@@ -4,10 +4,10 @@ import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
 import { Suspense, use } from "react"
 import { CoachShell } from "../coach-shell"
-import { CalendarioView } from "./calendario-view"
+import { CalendarioRoot } from "./calendario-root"
 
-// Calendario del equipo (flag `coach_dashboard`): atletas × días de la semana, con foco por atleta y por día,
-// asignación desde las celdas y cajón de detalle. Estado en la URL (?semana=&atletas=&dia=).
+// Calendario del coach (flag `coach_dashboard`): por defecto el equipo (atletas × días, ?semana=&atletas=); con
+// ?atleta= el zoom de ese atleta (mesociclo → semana → día con línea de tiempo, ?atleta=&nivel=&semana=&dia=).
 export default function CalendarioPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
   return (
@@ -23,7 +23,7 @@ function CoachOnly({ teamId }: { teamId: string }) {
   return (
     <CoachShell teamId={teamId} title="Calendario">
       <Suspense fallback={null}>
-        <CalendarioView teamId={teamId} />
+        <CalendarioRoot teamId={teamId} />
       </Suspense>
     </CoachShell>
   )

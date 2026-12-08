@@ -19,6 +19,7 @@ import { McpToolError } from "../errors"
 import { toRoutineSummary, toRoutineView } from "../format"
 import { registerAtletaTool } from "../tool"
 import type { McpToolContext } from "../types"
+import { attributeFiltersInput, attributesField, attributesInput } from "./template-attributes"
 import {
   compactChanges,
   expectedUpdatedAtInput,
@@ -111,25 +112,26 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
     name: "list_routines",
     title: "Listar rutinas",
     description:
-      "Lista las rutinas (plantillas) de un equipo, de la editada más recientemente a la más antigua, con su id, categoría, tipo (kind), updatedAt y tamaño. `query` filtra por nombre (sin distinguir acentos ni mayúsculas). Las archivadas solo salen con includeArchived." + (ctx.features.has("endurance") ? " Las de resistencia traen su disciplina (discipline filtra por ella)." : ""),
+      "Lista las rutinas (plantillas) de un equipo, de la editada más recientemente a la más antigua, con su id, categoría, tipo (kind), updatedAt y tamaño. `query` filtra por nombre (sin distinguir acentos ni mayúsculas). Las archivadas solo salen con includeArchived." + (ctx.features.has("endurance") ? " Las de resistencia traen su disciplina (discipline filtra por ella); attributeFilters filtra por attributes (deporte, distancia, nivel, contenido)." : ""),
     scope: "atleta:read",
     input: {
       teamId: teamIdInput,
       category: category.optional(),
       kind: kindInput.optional().describe("Solo entrenamientos de este tipo"),
       ...onlyWithEndurance(ctx, { discipline: z.enum(ROUTINE_DISCIPLINES).optional().describe("Solo rutinas de esta disciplina (strength, swim, bike, run)") }),
+      ...attributeFiltersInput(ctx),
       query: z.string().max(80).optional(),
       includeArchived: z.boolean().optional(),
       limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional().describe(`Por defecto ${DEFAULT_LIST_LIMIT}`),
     },
     async run(args, ctx) {
       const teamId = await resolveTeamId(ctx, args.teamId, "member")
-      const rows = await ctx.caller.routines.list({ teamId, category: args.category, kind: args.kind, includeArchived: args.includeArchived, discipline: args.discipline })
+      const rows = await ctx.caller.routines.list({ teamId, category: args.category, kind: args.kind, includeArchived: args.includeArchived, discipline: args.discipline, ...args.attributeFilters })
       const needle = args.query ? normalizeText(args.query) : ""
       const matching = rows
         .filter((r) => !needle || normalizeText(r.name).includes(needle))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-      return { teamId, total: matching.length, routines: matching.slice(0, args.limit ?? DEFAULT_LIST_LIMIT).map(toRoutineSummary) }
+      return { teamId, total: matching.length, routines: matching.slice(0, args.limit ?? DEFAULT_LIST_LIMIT).map((r) => ({ ...toRoutineSummary(r), ...attributesField(ctx, r) })) }
     },
   })
 
@@ -149,7 +151,7 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
       const format = args.format ?? "outline"
       // Las zonas solo importan en el outline de resistencia; fuerza y detail no hacen la consulta
       const view = r.endurance && format === "outline" ? await enduranceViewFor(ctx, { ...r, endurance: r.endurance }, args.athleteId) : undefined
-      return toRoutineView(r, format, { view })
+      return { ...toRoutineView(r, format, { view }), ...attributesField(ctx, r) }
     },
   })
 
@@ -167,6 +169,7 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
       kind: kindInput.optional().describe("Solo entrenamientos; por defecto \"main\""),
       content: routineContentInputSchema.optional(),
       ...enduranceInputs(ctx, { discipline: true }),
+      ...attributesInput(ctx),
     },
     async run(args, ctx) {
       const teamId = await resolveTeamId(ctx, args.teamId, "coach")
@@ -178,8 +181,8 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
         if (!args.endurance) throw new McpToolError("INVALID_INPUT", `Una rutina de ${discipline} requiere \`endurance\` con sus pasos (formato en atleta://guia/resistencia).`)
       }
       const r = discipline === "strength"
-        ? await ctx.caller.routines.create({ teamId, name: args.name, category: args.category ?? "training", kind: args.kind, content: args.content ? normalizeRoutineContent(args.content) : undefined })
-        : await ctx.caller.routines.create({ teamId, name: args.name, category: args.category ?? "training", kind: args.kind, discipline, content: normalizeEndurance(args.endurance, discipline) })
+        ? await ctx.caller.routines.create({ teamId, name: args.name, category: args.category ?? "training", kind: args.kind, content: args.content ? normalizeRoutineContent(args.content) : undefined, attributes: args.attributes })
+        : await ctx.caller.routines.create({ teamId, name: args.name, category: args.category ?? "training", kind: args.kind, discipline, content: normalizeEndurance(args.endurance, discipline), attributes: args.attributes })
       return {
         routineId: r!.id, teamId, name: r!.name, kind: r!.kind, ...(r!.endurance && { discipline: r!.discipline }),
         updatedAt: r!.updatedAt.toISOString(), itemCount: r!.endurance ? r!.endurance.steps.length : r!.content.items.length,
@@ -201,10 +204,11 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
       kind: kindInput.optional().describe("Cambia el tipo (solo entrenamientos)"),
       content: routineContentInputSchema.optional(),
       ...enduranceInputs(ctx, { discipline: false }),
+      ...attributesInput(ctx),
     },
     async run(args, ctx) {
-      if (args.name === undefined && args.content === undefined && args.endurance === undefined && args.kind === undefined) {
-        throw new McpToolError("INVALID_INPUT", ctx.features.has("endurance") ? "Indica name, kind, content, endurance o varios." : "Indica name, kind, content o varios.")
+      if (args.name === undefined && args.content === undefined && args.endurance === undefined && args.kind === undefined && args.attributes === undefined) {
+        throw new McpToolError("INVALID_INPUT", ctx.features.has("endurance") ? "Indica name, kind, content, endurance, attributes o varios." : "Indica name, kind, content o varios.")
       }
       if (args.content !== undefined && args.endurance !== undefined) {
         throw new McpToolError("INVALID_INPUT", "Usa `content` (fuerza) o `endurance` (natación, ciclismo, carrera), no los dos.")
@@ -227,9 +231,10 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
             content,
             name: args.name,
             kind: args.kind,
+            attributes: args.attributes,
             expectedUpdatedAt: args.expectedUpdatedAt,
           })
-        : await ctx.caller.routines.rename({ id: args.routineId, name: args.name, kind: args.kind, expectedUpdatedAt: args.expectedUpdatedAt })
+        : await ctx.caller.routines.rename({ id: args.routineId, name: args.name, kind: args.kind, attributes: args.attributes, expectedUpdatedAt: args.expectedUpdatedAt })
       return {
         routineId: updated.id, name: updated.name, kind: updated.kind, ...(updated.endurance && { discipline: updated.discipline }),
         updatedAt: updated.updatedAt.toISOString(), itemCount: updated.endurance ? updated.endurance.steps.length : updated.content.items.length,

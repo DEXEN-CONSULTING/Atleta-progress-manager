@@ -84,7 +84,7 @@ export type AssignSessionsInput = {
 }
 
 /**
- * Crea una sesión por fecha con todos los atletas. Debe correr dentro de una
+ * Crea una sesión por fecha y por atleta (nunca compartida). Orden: fecha y, dentro de cada fecha, atleta. Debe correr dentro de una
  * transacción (`db.transaction`). Devuelve las sesiones en el orden de `dates`.
  */
 export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput): Promise<(typeof trainingSession.$inferSelect)[]> {
@@ -121,63 +121,66 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
   for (const [i, originalDate] of a.dates.entries()) {
     // "Ahora" (sin fecha) se planea para hoy y queda congelada en ese día: si pasa el día sin hacerla,
     // hay que volver a esa fecha en el calendario para empezarla (ya no se mueve a "hoy").
-    const date = originalDate ?? a.today
-    let position = 0
-    if (isTraining) {
-      const explicit = a.positions?.[i] ?? a.position
-      if (explicit !== undefined) {
-        position = explicit
-      } else {
-        // Orden dentro del día: el pedido (insertIndex) o, por defecto, al final. Se serializa por equipo y día.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${a.teamId}:${date}`}))`)
-        const plan = await loadDayPlan(tx, { teamId: a.teamId, athleteIds: a.athleteIds, date, today: a.today })
-        if (a.insertIndex !== undefined) position = await openSlot(tx, plan, toRealIndex(plan, a.insertIndex, a.hideEndurance === true), a.today, a.hideEndurance === true)
-        else position = plan.length === 0 ? 0 : Math.max(...plan.map((s) => s.position)) + 1
+    // Una sesión por atleta y fecha: nunca se comparte entre atletas, así se puede editar sin afectar a otros.
+    for (const athleteId of a.athleteIds) {
+      const date = originalDate ?? a.today
+      let position = 0
+      if (isTraining) {
+        const explicit = a.positions?.[i] ?? a.position
+        if (explicit !== undefined) {
+          position = explicit
+        } else {
+          // Orden dentro del día: el pedido (insertIndex) o, por defecto, al final. Se serializa por equipo y día.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${a.teamId}:${date}`}))`)
+          const plan = await loadDayPlan(tx, { teamId: a.teamId, athleteIds: [athleteId], date, today: a.today })
+          if (a.insertIndex !== undefined) position = await openSlot(tx, plan, toRealIndex(plan, a.insertIndex, a.hideEndurance === true), a.today, a.hideEndurance === true)
+          else position = plan.length === 0 ? 0 : Math.max(...plan.map((s) => s.position)) + 1
+        }
       }
-    }
-    const isScheduled = date > a.today
-    const [session] = await tx
-      .insert(trainingSession)
-      .values({
-        routineId: a.routine.id,
-        // La sesión hereda la disciplina de la rutina (antes quedaba siempre en el default `strength`)
-        discipline: a.routine.discipline,
-        teamId: a.teamId,
-        startedBy: a.startedBy,
-        scheduledDate: date,
-        status: isScheduled ? "scheduled" : "active",
-        // Snapshot tal cual: para resistencia es contenido v2 (`EnduranceContent`). La columna se sigue
-        // tipando v1 (D18) y las filas ya llegan con ese tipo, así que no hace falta cast; se lee con `isEnduranceContent`.
-        content: a.routine.content,
-        planAssignmentId: a.planAssignmentId ?? null,
-        planWorkoutId: a.planWorkoutIds?.[i] ?? null,
-        kind,
-        position,
-        scheduledTime: a.scheduledTime ?? null,
-      })
-      .returning()
+      const isScheduled = date > a.today
+      const [session] = await tx
+        .insert(trainingSession)
+        .values({
+          routineId: a.routine.id,
+          // La sesión hereda la disciplina de la rutina (antes quedaba siempre en el default `strength`)
+          discipline: a.routine.discipline,
+          teamId: a.teamId,
+          startedBy: a.startedBy,
+          scheduledDate: date,
+          status: isScheduled ? "scheduled" : "active",
+          // Snapshot tal cual: para resistencia es contenido v2 (`EnduranceContent`). La columna se sigue
+          // tipando v1 (D18) y las filas ya llegan con ese tipo, así que no hace falta cast; se lee con `isEnduranceContent`.
+          content: a.routine.content,
+          planAssignmentId: a.planAssignmentId ?? null,
+          planWorkoutId: a.planWorkoutIds?.[i] ?? null,
+          kind,
+          position,
+          scheduledTime: a.scheduledTime ?? null,
+        })
+        .returning()
 
-    // Snapshot exercises + set targets desde el content JSON. Los ids se generan aquí
-    // para insertar todo en dos sentencias (antes era un insert por ejercicio).
-    if (allExercises.length > 0) {
-      const rows = allExercises.map((ex, position) => ({
-        id: crypto.randomUUID(),
-        sessionId: session!.id,
-        exerciseId: ex.exerciseId,
-        order: position,
-      }))
-      await tx.insert(sessionExercise).values(rows)
+      // Snapshot exercises + set targets desde el content JSON. Los ids se generan aquí
+      // para insertar todo en dos sentencias (antes era un insert por ejercicio).
+      if (allExercises.length > 0) {
+        const rows = allExercises.map((ex, position) => ({
+          id: crypto.randomUUID(),
+          sessionId: session!.id,
+          exerciseId: ex.exerciseId,
+          order: position,
+        }))
+        await tx.insert(sessionExercise).values(rows)
 
-      const targets = allExercises.flatMap((ex, position) =>
-        targetsForExercise(ex.sets).map((t) => ({ ...t, sessionExerciseId: rows[position]!.id })),
+        const targets = allExercises.flatMap((ex, position) =>
+          targetsForExercise(ex.sets).map((t) => ({ ...t, sessionExerciseId: rows[position]!.id })),
+        )
+        if (targets.length > 0) await tx.insert(sessionSetTarget).values(targets)
+      }
+
+      await tx.insert(athleteSession).values(
+        [{ sessionId: session!.id, athleteId, status: athleteInitialStatus }],
       )
-      if (targets.length > 0) await tx.insert(sessionSetTarget).values(targets)
+      sessions.push({ ...session!, scheduledTime: toHHMM(session!.scheduledTime) })
     }
-
-    await tx.insert(athleteSession).values(
-      a.athleteIds.map((athleteId) => ({ sessionId: session!.id, athleteId, status: athleteInitialStatus })),
-    )
-    sessions.push({ ...session!, scheduledTime: toHHMM(session!.scheduledTime) })
   }
   return sessions
 }
