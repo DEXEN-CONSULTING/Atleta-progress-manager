@@ -2,6 +2,7 @@
 
 // Pestaña "Entrenamientos" de la Biblioteca: sesiones/rutinas como tarjetas (o lista) con acciones de fila.
 
+import { routineEditHref, routinePreviewHref } from "@/lib/workout-routes"
 import { Button, MenuButton, Reveal, Skeleton, toast, useConfirm } from "@/components/coach-ui"
 import { ZoneBar } from "@/components/zone-profile"
 import { DISCIPLINE_LABELS, formatEstimateInline } from "@/lib/endurance-format"
@@ -100,7 +101,7 @@ export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { 
   }
 
   const actions = (r: { id: string; name: string }) => ({
-    edit: () => router.push(`/teams/${teamId}/plantillas/${r.id}`),
+    edit: () => router.push(routineEditHref(teamId, r.id)),
     duplicate: () => duplicate.mutate({ id: r.id }),
     assign: () => router.push(`/teams/${teamId}/sesiones/new?routineId=${r.id}`),
     remove: () => { void askDelete(r) },
@@ -112,7 +113,7 @@ export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { 
         {filtered.map((r, i) => {
           const est = formatEstimateInline(r.estimate)
           const kind = kindLabel(r.kind, r.category)
-          const href = `/teams/${teamId}/plantillas/${r.id}`
+          const href = routinePreviewHref(teamId, r.id)
           const act = actions(r)
           const discName = DISCIPLINE_LABELS[(r.discipline ?? "strength") as keyof typeof DISCIPLINE_LABELS] ?? "Resistencia"
           const meta = [discName, est].filter(Boolean).join(" · ")
