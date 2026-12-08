@@ -2,7 +2,7 @@
 
 Registro de lo que tiene el producto y en qué estado está, para no perder el rastro. Cubre la web y menciona la app móvil.
 
-> **Última revisión:** 2026-12-06.
+> **Última revisión:** 2026-12-08.
 > **Cómo mantenerlo:** cuando una función cambie de estado, muévela de sección y actualiza la fecha. Las limitadas por usuario viven en `apps/api/src/lib/features.ts` (ver [feature-flags.md](feature-flags.md)); los nombres visibles, en [terminologia-ui.md](terminologia-ui.md).
 
 ## Estados
@@ -90,7 +90,7 @@ Huecos conocidos del portal nuevo:
 - Asignados no tiene "reprogramar".
 - Atletas en equipos clásicos solo muestra nombre y búsqueda (`dashboard.home` exige `endurance`).
 - "RPE medio" se compara contra la semana anterior; no hay RPE esperado.
-- Crear mesociclo crea un plan vacío de 4 semanas.
+- Crear mesociclo crea un plan vacío de 4 semanas; Crear semana, uno de 1 semana. El tipo (Semana o Mesociclo) se deduce de la duración: 1 semana = Semana, más = Mesociclo (al crear, editar y duplicar). Los planes ya existentes conservan su tipo hasta que se editen.
 
 Pendientes ya detectados en el producto:
 - Decidir qué hacer con un invitado que abre un enlace de invitación y no se une: hoy recibe "Mi equipo" al entrar al dashboard.

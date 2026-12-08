@@ -397,6 +397,11 @@ async function assignmentsOf(planId: string) {
 
 // ─── Escritura ────────────────────────────────────────────────────────────────
 
+/** El tipo de plantilla sale de la duración: 1 semana = "week"; más = "meso". */
+export function planKindForWeeks(weeks: number): "meso" | "week" {
+  return weeks === 1 ? "week" : "meso"
+}
+
 export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
   await assertCoach(actor.id, input.teamId)
   const prepared = await prepareInlineRoutines(actor, input.teamId, input.routines)
@@ -413,6 +418,7 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
         description: input.description || null,
         goal: input.goal || null,
         weeksCount: input.weeks,
+        kind: planKindForWeeks(input.weeks),
         createdAt: now,
         updatedAt: now,
       })
@@ -512,6 +518,7 @@ export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
         ...(input.goal !== undefined && { goal: input.goal || null }),
         ...(input.status !== undefined && { status: input.status }),
         weeksCount: weeks,
+        kind: planKindForWeeks(weeks),
         updatedAt,
       })
       .where(eq(trainingPlan.id, plan.id))
@@ -559,6 +566,7 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
         description: source.description,
         goal: source.goal,
         weeksCount: source.weeksCount,
+        kind: planKindForWeeks(source.weeksCount),
         status: "draft",
         createdAt: now,
         updatedAt: now,

@@ -65,9 +65,10 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const createPlan = trpc.plans.create.useMutation({
     onSuccess: (res) => router.push(`/teams/${teamId}/coach/constructor/${(res as { planId?: string; id?: string }).planId ?? (res as { id?: string }).id}`),
   })
-  const create = (what: "entrenamiento" | "mesociclo" | "ejercicio") => {
+  const create = (what: "entrenamiento" | "semana" | "mesociclo" | "ejercicio") => {
     if (what === "entrenamiento") router.push(`/teams/${teamId}/plantillas/nueva`)
     else if (what === "ejercicio") goTab("ejercicios", { nuevo: "1" })
+    else if (what === "semana") createPlan.mutate({ teamId, name: "Nueva semana", weeks: 1, workouts: [] })
     else createPlan.mutate({ teamId, name: "Nuevo mesociclo", weeks: 4, workouts: [] })
   }
 
@@ -187,7 +188,7 @@ function Chips({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function CreateMenu({ onPick, pending }: { onPick: (w: "entrenamiento" | "mesociclo" | "ejercicio") => void; pending: boolean }) {
+function CreateMenu({ onPick, pending }: { onPick: (w: "entrenamiento" | "semana" | "mesociclo" | "ejercicio") => void; pending: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -198,7 +199,7 @@ function CreateMenu({ onPick, pending }: { onPick: (w: "entrenamiento" | "mesoci
     document.addEventListener("keydown", esc)
     return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc) }
   }, [open])
-  const item = (label: string, w: "entrenamiento" | "mesociclo" | "ejercicio") => (
+  const item = (label: string, w: "entrenamiento" | "semana" | "mesociclo" | "ejercicio") => (
     <button type="button" role="menuitem" onClick={() => { setOpen(false); onPick(w) }}>{label}</button>
   )
   return (
@@ -209,6 +210,7 @@ function CreateMenu({ onPick, pending }: { onPick: (w: "entrenamiento" | "mesoci
       {open && (
         <div className="bib-menu-pop" role="menu">
           {item("Entrenamiento", "entrenamiento")}
+          {item("Semana", "semana")}
           {item("Mesociclo", "mesociclo")}
           {item("Ejercicio", "ejercicio")}
         </div>
