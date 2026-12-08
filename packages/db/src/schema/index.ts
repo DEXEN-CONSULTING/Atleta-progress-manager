@@ -1,4 +1,5 @@
 export * from "./auth"
+export * from "./events"
 export * from "./exercise-catalogs"
 export * from "./exercises"
 export * from "./guest"

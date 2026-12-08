@@ -25,6 +25,8 @@ export const FEATURES = [
   "coach_dashboard",
   // Temporada del coach (F4): router seasons/events/tests y plantillas de temporada
   "seasons",
+  // Eventos globales: vista Eventos del coach, inscripción de atletas y su marca en el calendario
+  "events",
 ] as const
 export type FeatureKey = (typeof FEATURES)[number]
 
@@ -35,6 +37,8 @@ const REQUIRES: Partial<Record<FeatureKey, FeatureKey[]>> = {
   training_plans: ["scheduled_sessions"],
   // La temporada periodiza resistencia y asigna planes
   seasons: ["endurance", "training_plans"],
+  // La vista vive en el portal del coach
+  events: ["coach_dashboard"],
 }
 
 type FeatureUser = { id: string; email: string }

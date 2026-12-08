@@ -80,7 +80,7 @@ function StrengthCatalog({ exercises, content, routineName, isEvaluation, onAddE
       <Head title="Ejercicios" count={`${pool.length} en el catálogo`} />
       <label className="we-cat-search">
         <SearchIcon aria-hidden />
-        <input ref={searchRef} type="search" aria-label="Buscar ejercicios" placeholder="Buscar" value={finder.filters.query} onChange={(e) => finder.setQuery(e.target.value)} data-autofocus />
+        <input ref={searchRef} type="search" aria-label="Buscar ejercicios" placeholder="Buscar" value={finder.filters.query} onChange={(e) => finder.setQuery(e.target.value)} data-autofocus data-tour={searchRef ? "exercise-picker" : undefined} />
       </label>
       <div className="we-chips" role="group" aria-label="Filtrar ejercicios">
         {STRENGTH_CHIPS.filter((c) => !(c.key === "blocks" && isEvaluation)).map((c) => (
@@ -159,7 +159,7 @@ function PieceCatalog({ discipline, content, zoneCount, onAddPiece, draggable = 
       <Head title="Piezas" count={`${all.length} en el catálogo`} />
       <label className="we-cat-search">
         <SearchIcon aria-hidden />
-        <input ref={searchRef} type="search" aria-label="Buscar piezas" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} data-autofocus />
+        <input ref={searchRef} type="search" aria-label="Buscar piezas" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} data-autofocus data-tour={searchRef ? "exercise-picker" : undefined} />
       </label>
       <div className="we-chips" role="group" aria-label="Filtrar piezas">
         {PIECE_GROUPS.map((g) => <button key={g.key} type="button" className="we-chip" aria-pressed={chip === g.key} onClick={() => setChip(g.key)}>{g.label}</button>)}
