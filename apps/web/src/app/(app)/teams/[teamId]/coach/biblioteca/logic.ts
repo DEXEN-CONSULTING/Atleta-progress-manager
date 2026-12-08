@@ -165,6 +165,12 @@ export const emptyFilters = (level: Level = "meso"): Filters => ({ level, scope:
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()
 
+/** Igualdad de conjuntos: el plan tiene exactamente las disciplinas seleccionadas. */
+export function exactDisciplines(planDisciplines: Discipline[], selected: Discipline[]): boolean {
+  const set = new Set(planDisciplines)
+  return set.size === selected.length && selected.every((d) => set.has(d))
+}
+
 /** Aplica nivel, ámbito, disciplina, fase, duración y búsqueda. Dentro de cada filtro es "o"; entre filtros, "y". */
 export function filterItems(items: TemplateItem[], f: Filters): TemplateItem[] {
   const q = norm(f.query)
@@ -172,7 +178,8 @@ export function filterItems(items: TemplateItem[], f: Filters): TemplateItem[] {
     if (it.level !== f.level) return false
     if (f.scope === "team" && !it.published) return false
     if (f.scope === "mine" && it.published) return false
-    if (f.disciplines.length && !it.disciplines.some((d) => f.disciplines.includes(d))) return false
+    // Planes: la disciplina es exacta, el plan debe tener exactamente las seleccionadas (ni más ni menos)
+    if (f.disciplines.length && !exactDisciplines(it.disciplines, f.disciplines)) return false
     if (f.phases.length && !(it.phase && f.phases.includes(it.phase))) return false
     // La duración solo aplica a planes; una sesión no tiene semanas
     if (f.durations.length && !(it.weeks !== null && f.durations.includes(durationBucket(it.weeks)))) return false

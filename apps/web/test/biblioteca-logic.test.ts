@@ -34,7 +34,12 @@ describe("biblioteca logic", () => {
     assert.deepEqual(filterItems(items, f).map((i) => i.id), ["p1", "p2"])
     assert.deepEqual(filterItems(items, { ...f, scope: "team" }).map((i) => i.id), ["p2"])
     assert.deepEqual(filterItems(items, { ...f, scope: "mine" }).map((i) => i.id), ["p1"])
-    assert.deepEqual(filterItems(items, { ...f, disciplines: ["run"] }).map((i) => i.id), ["p1"])
+    // Disciplina exacta en planes: p1 es natación + carrera, así que "solo carrera" no lo incluye
+    assert.deepEqual(filterItems(items, { ...f, disciplines: ["run"] }).map((i) => i.id), [])
+    assert.deepEqual(filterItems(items, { ...f, disciplines: ["swim", "run"] }).map((i) => i.id), ["p1"])
+    assert.deepEqual(filterItems(items, { ...f, disciplines: ["run", "swim"] }).map((i) => i.id), ["p1"])
+    assert.deepEqual(filterItems(items, { ...f, disciplines: ["swim"] }).map((i) => i.id), [])
+    assert.deepEqual(filterItems(items, { ...f, disciplines: ["swim", "run", "bike"] }).map((i) => i.id), [])
     assert.deepEqual(filterItems(items, { ...f, phases: ["build"] }).map((i) => i.id), ["p2"])
     assert.deepEqual(filterItems(items, { ...f, durations: ["9+"] }).map((i) => i.id), ["p2"])
     assert.deepEqual(filterItems(items, { ...f, query: "CONSTRUCCION" }).map((i) => i.id), ["p2"])
