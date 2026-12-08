@@ -268,19 +268,24 @@ export function ExerciseFinderBar({ finder, placeholder = "Busca por nombre, mú
   )
 }
 
-/** Botón "Filtros" + panel, para barras que ya traen su propio buscador (p. ej. la Biblioteca). */
-export function ExerciseFinderFilterButton({ finder }: { finder: ExerciseFinderState }) {
-  const [open, setOpen] = useState(false)
-  const active = finder.activeFilterCount
-  return (
-    <>
-      <button type="button" className="bib-chip" aria-haspopup="dialog" aria-pressed={active > 0} onClick={() => setOpen(true)}>
-        <SlidersHorizontalIcon width={14} height={14} aria-hidden />
-        Filtros{active > 0 ? ` · ${active}` : ""}
-      </button>
-      {open && <FilterSheet finder={finder} onClose={() => setOpen(false)} />}
-    </>
-  )
+/** Facetas del buscador en forma neutra (compatible con `Facet` de la Biblioteca), para barras con su propio popover de filtros. */
+export type FinderFacetConfig = { key: FacetKey; type: "multi"; label: string; options: { value: string; label: string }[]; value: string[]; onChange: (v: string[]) => void; searchable?: boolean }
+
+/** Una faceta por criterio (Movimiento, Nivel, Equipo); mismo criterio que el panel: con menos de dos opciones no ayuda, salvo que esté elegida. */
+export function finderFacets(finder: ExerciseFinderState): FinderFacetConfig[] {
+  return FACETS.filter((f) => finder.facets[f].length >= 2 || finder.facets[f].some((o) => o.selected)).map((f) => ({
+    key: f,
+    type: "multi" as const,
+    label: FACET_LABELS[f],
+    options: finder.facets[f].map((o) => ({ value: o.key, label: o.label })),
+    value: finder.filters[f],
+    // El hook solo expone `toggle`: se alterna cada clave que difiere de la selección actual
+    onChange: (next: string[]) => {
+      const cur = finder.filters[f]
+      for (const k of [...next.filter((k) => !cur.includes(k)), ...cur.filter((k) => !next.includes(k))]) finder.toggle(f, k)
+    },
+    searchable: f === "equipment",
+  }))
 }
 
 // ── Panel de filtros ──────────────────────────────────────────────────────────

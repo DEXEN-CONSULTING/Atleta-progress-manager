@@ -6,7 +6,7 @@
 
 import { Button } from "@/components/coach-ui"
 import { CheckIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { LibraryToolbar, type ToolbarSearch } from "./library-toolbar"
 import "./filter-bar.css"
 
@@ -56,6 +56,8 @@ export function FilterBar({ search, primary, leading, facets, onClearAll, traili
   const [current, setCurrent] = useState(facets[0]?.key ?? "")
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const addWrap = useRef<HTMLDivElement>(null)
+  const [alignRight, setAlignRight] = useState(false)
   const id = useId()
 
   const active = useMemo(() => facets.map((f) => ({ f, vals: facetValues(f) })).filter((a) => a.vals.length > 0), [facets])
@@ -69,6 +71,14 @@ export function FilterBar({ search, primary, leading, facets, onClearAll, traili
     if (key) setCurrent(key)
     setOpen(true)
   }
+
+  // Si el popover no cabe hacia la derecha desde el botón, se ancla por el borde derecho (sigue siendo absolute)
+  useLayoutEffect(() => {
+    if (!open) return
+    const left = addWrap.current?.getBoundingClientRect().left ?? 0
+    const width = Math.min(520, window.innerWidth - 32)
+    setAlignRight(left + width > window.innerWidth - 16)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -110,7 +120,7 @@ export function FilterBar({ search, primary, leading, facets, onClearAll, traili
               </div>
             )}
             {facets.length > 0 && (
-              <div className="fb-addwrap">
+              <div className="fb-addwrap" ref={addWrap}>
                 <button
                   ref={trigger}
                   type="button"
@@ -122,8 +132,9 @@ export function FilterBar({ search, primary, leading, facets, onClearAll, traili
                 >
                   <PlusIcon width={14} height={14} aria-hidden /> Filtro
                 </button>
+                {open && <button type="button" className="fb-backdrop" tabIndex={-1} aria-label="Cerrar filtros" onClick={() => close()} />}
                 {open && (
-                  <Popover id={`${id}-pop`} facets={facets} current={current} setCurrent={setCurrent} onDone={() => close()} onKeyDown={onPopKey} />
+                  <Popover id={`${id}-pop`} align={alignRight ? "right" : "left"} facets={facets} current={current} setCurrent={setCurrent} onDone={() => close()} onKeyDown={onPopKey} />
                 )}
               </div>
             )}
@@ -154,8 +165,9 @@ export function FilterBar({ search, primary, leading, facets, onClearAll, traili
   )
 }
 
-function Popover({ id, facets, current, setCurrent, onDone, onKeyDown }: {
+function Popover({ id, align, facets, current, setCurrent, onDone, onKeyDown }: {
   id: string
+  align: "left" | "right"
   facets: Facet[]
   current: string
   setCurrent: (k: string) => void
@@ -183,7 +195,7 @@ function Popover({ id, facets, current, setCurrent, onDone, onKeyDown }: {
   }
 
   return (
-    <div id={id} className="fb-pop" role="dialog" aria-label="Filtros" onKeyDown={onKeyDown}>
+    <div id={id} className={`fb-pop${align === "right" ? " fb-pop--right" : ""}`} role="dialog" aria-label="Filtros" onKeyDown={onKeyDown}>
       <div className="fb-pop-body">
         <div className="fb-facets" role="tablist" aria-orientation="vertical" aria-label="Filtrar por" onKeyDown={onTabKey}>
           {facets.map((f) => {

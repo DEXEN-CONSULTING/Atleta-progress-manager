@@ -16,7 +16,6 @@ import { CatalogoView } from "./catalogo-view"
 import { EntrenamientosTab, type SessionView } from "./entrenamientos-tab"
 import { rememberLibraryUrl } from "./last-url"
 import { FilterBar, type Facet, type PrimaryFacet } from "./filter-bar"
-import { LibraryToolbar } from "./library-toolbar"
 import {
   BIB_TABS, DISCIPLINES, emptyAttrFilters, DURATIONS, KINDS, PHASES, emptyFilters, libraryParams, parseLibraryParams, parseTab, toggle, type AttrFilters, type ExerciseSource, type Level, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
 } from "./logic"
@@ -163,8 +162,8 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
         {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} attrs={endurance ? attrs : undefined} level={planLevel} onLevelChange={setPlanLevel} />}
         {tab === "ejercicios" && (
           exView === "propios"
-            ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" renderToolbar={(search, filtersNode) => (
-                <LibraryToolbar search={search} filters={<>{exSeg}{filtersNode}</>} action={exAction} />
+            ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" renderToolbar={(search, bar) => (
+                <FilterBar search={search} leading={exSeg} facets={bar.facets} onClearAll={bar.onClearAll} action={exAction} />
               )} />
             : <CatalogoView key={exView} scope={exView} leading={exSeg} action={exAction} />
         )}

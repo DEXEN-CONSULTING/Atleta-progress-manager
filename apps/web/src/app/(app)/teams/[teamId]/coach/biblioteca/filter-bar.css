@@ -20,6 +20,8 @@
   background: var(--cu-card); border: 1px solid var(--cu-line); border-radius: 16px; box-shadow: 0 12px 32px rgba(17, 17, 17, .14);
   animation: fb-in 160ms var(--cu-ease) backwards; display: grid;
 }
+.coach-ui .fb-pop--right { left: auto; right: 0; }
+.coach-ui .fb-backdrop { display: none; }
 .coach-ui .fb-pop-body { display: grid; grid-template-columns: 170px minmax(0, 1fr); min-height: 220px; max-height: 340px; }
 .coach-ui .fb-facets { display: grid; align-content: start; gap: 2px; padding: 8px; border-right: 1px solid var(--cu-line); overflow-y: auto; }
 .coach-ui .fb-facet { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 0; background: transparent; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; color: var(--cu-ink2); text-align: left; cursor: pointer; }
@@ -67,13 +69,16 @@
 @media (max-width: 599px) {
   .coach-ui .bib-toolbar .bib-search { flex: 1 1 100%; width: 100%; }
   .coach-ui .fb-addwrap { position: static; }
+  .coach-ui .fb-backdrop { display: block; position: fixed; inset: 0; z-index: 29; border: 0; padding: 0; background: rgba(17, 17, 17, .28); cursor: default; animation: fb-fade-in 160ms var(--cu-ease) backwards; }
+  .coach-ui .fb-pop--right { left: 0; right: 0; }
   .coach-ui .fb-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: 80vh; overflow-y: auto; border-radius: 18px 18px 0 0; animation-name: fb-sheet-in; }
   .coach-ui .fb-pop-body { grid-template-columns: 120px minmax(0, 1fr); max-height: none; }
   .coach-ui .fb-mrow { grid-template-columns: 70px repeat(var(--fb-cols, 4), minmax(0, 1fr)); }
 }
+@keyframes fb-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fb-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .coach-ui .fb-pop { animation: none; }
+  .coach-ui .fb-pop, .coach-ui .fb-backdrop { animation: none; }
   .coach-ui .fb-pchip, .coach-ui .fb-add { transition: none; }
 }

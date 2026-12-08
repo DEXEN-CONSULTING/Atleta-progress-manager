@@ -2,7 +2,7 @@
 
 import { CoachExerciseDetail } from "@/components/coach-ui/exercise-detail"
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
-import { ExerciseFinderBar, ExerciseFinderFilterButton, FinderEmptyResults, useExerciseFinder } from "@/components/exercise-finder"
+import { ExerciseFinderBar, FinderEmptyResults, finderFacets, type FinderFacetConfig, useExerciseFinder } from "@/components/exercise-finder"
 import { toast, useConfirm } from "@/components/coach-ui"
 import { YouTubeThumb } from "@/components/youtube-player"
 import { trpc } from "@/lib/trpc/client"
@@ -69,7 +69,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
   openCreateNonce?: number
   fixedView?: CollectionView
   /** Biblioteca: sustituye la barra propia por la barra única (recibe el buscador y el botón de filtros). */
-  renderToolbar?: (search: { value: string; onChange: (v: string) => void; placeholder: string; label: string }, filters: ReactNode) => ReactNode
+  renderToolbar?: (search: { value: string; onChange: (v: string) => void; placeholder: string; label: string }, bar: { facets: FinderFacetConfig[]; onClearAll: () => void }) => ReactNode
 }) {
   // "Todos" por defecto: los guardados también cuentan para llegar a un ejercicio en ≤3 toques
   const [view, setView] = useState<CollectionView>(fixedView ?? "todos")
@@ -193,7 +193,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
 
   const toolbar = renderToolbar?.(
     { value: finder.filters.query, onChange: finder.setQuery, placeholder: "Buscar ejercicio propio", label: "Buscar ejercicio propio" },
-    <ExerciseFinderFilterButton finder={finder} />,
+    { facets: finderFacets(finder), onClearAll: finder.clearFacets },
   )
 
   const isPending = createMutation.isPending || updateMutation.isPending
