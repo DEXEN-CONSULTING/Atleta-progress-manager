@@ -7,7 +7,6 @@ import { toast } from "@/components/coach-ui/toast"
 import { useConfirm } from "@/components/coach-ui/confirm-dialog"
 import { Modal, Sheet } from "@/components/coach-ui/sheet"
 import { Button } from "@/components/coach-ui/button"
-import { AiRoutineEditor } from "@/components/ai-routine-editor"
 import { AiRoutineGenerator, type AiRoutineResult } from "@/components/ai-routine-generator"
 import type { PickerExercise } from "@/components/exercise-picker"
 import { YouTubePlayer } from "@/components/youtube-player"
@@ -42,7 +41,7 @@ export type StrengthWorkspaceProps = {
   compact?: boolean
   /** Encabezado completo (ruta, título, acciones) y todo lo que va encima del resumen. */
   header?: ReactNode
-  /** IA: generador (vacío) y "Ajustar con IA" (resumen); solo en modo plantilla. */
+  /** IA: generador (vacío); solo en modo plantilla. */
   ai?: { generator: boolean; tweaks: boolean }
   /** Lo que muestra el pie del flujo (errores). */
   footer?: ReactNode
@@ -54,7 +53,6 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
   const [preview, setPreview] = useState<ExerciseInfo | null>(null)
   const [replaceId, setReplaceId] = useState<string | null>(null)
   const [catalogSheet, setCatalogSheet] = useState(false)
-  const [aiOpenTick, setAiOpenTick] = useState(0)
   const [genOpen, setGenOpen] = useState(false)
   const [aiSummary, setAiSummary] = useState<string | null>(null)
   const [suggestedRest, setSuggestedRest] = useState(DEFAULT_SUGGESTED_REST_SECONDS)
@@ -112,7 +110,6 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
   const minutes = estimateMinutes(content)
   const exerciseTotal = content.items.reduce((n, i) => n + (i.type === "exercise" ? 1 : i.exercises.length), 0)
   const empty = content.items.length === 0
-  const showAiBar = !!p.ai?.tweaks && !p.isEvaluation && !empty && !p.readOnly
 
   const catalogProps = {
     kind: "strength" as const, exercises: p.catalog, content, routineName: p.routineName, isEvaluation: p.isEvaluation,
@@ -155,7 +152,6 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
               <p>{profile.shares.slice(0, 4).map((s) => `${ZONE_CHIP_LABEL[s.zone]} ${Math.round(s.share * 100)} %`).join(" · ")}</p>
             </div>
           )}
-          {showAiBar && <Button variant="secondary" onClick={() => setAiOpenTick((n) => n + 1)}><SparklesIcon aria-hidden />Ajustar con IA</Button>}
         </section>
       )}
       {aiSummary && (
@@ -232,12 +228,6 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
         <Modal title={preview.name} onClose={() => setPreview(null)} footer={<Button variant="secondary" onClick={() => setPreview(null)}>Cerrar</Button>}>
           <div className="we-video"><YouTubePlayer videoId={preview.youtubeVideoId} title={preview.name} orientation={preview.videoOrientation} autoStart /></div>
         </Modal>
-      )}
-      {showAiBar && (
-        <div className="wu-light">
-          <AiRoutineEditor teamId={p.teamId} routineName={p.routineName} content={content} nameOf={(id) => infoFor(id).name} onPreview={() => {}}
-            onAccept={(proposed) => { onChange(proposed); setOpenId(null) }} openSignal={aiOpenTick} />
-        </div>
       )}
       {confirmNode}
     </FlowDnd>
