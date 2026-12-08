@@ -3,13 +3,13 @@
 // Catálogo de ejercicios de la Biblioteca (públicos/sistema y guardados): paginado en servidor,
 // búsqueda y filtros en una fila, miniaturas de YouTube cargadas bajo demanda.
 
-import { Button, FilterSelect, Skeleton, Table } from "@/components/coach-ui"
+import { Button, Skeleton, Table } from "@/components/coach-ui"
 import { CoachExerciseDetail } from "@/components/coach-ui/exercise-detail"
 import type { ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { trpc } from "@/lib/trpc/client"
 import { BookmarkIcon } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { LibraryToolbar } from "./library-toolbar"
+import { FilterBar } from "./filter-bar"
 import { PATTERN_LABELS, PATTERN_KEYS, DIFFICULTY_LABELS, ZONE_OPTIONS, primaryMuscleNames } from "./catalogo-logic"
 
 type Row = ExerciseDetail & { isSaved: boolean }
@@ -66,17 +66,15 @@ export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "s
 
   return (
     <div className="bib-cat bib">
-      <LibraryToolbar
+      <FilterBar
         search={{ value: query, onChange: setQuery, placeholder: "Buscar ejercicio", label: "Buscar ejercicio" }}
-        filters={
-          <>
-            {leading}
-            <FilterSelect label="Patrón" value={pattern || null} onChange={(v) => setPattern(v ?? "")} options={PATTERN_KEYS.map((k) => ({ value: k, label: PATTERN_LABELS[k] }))} />
-            <FilterSelect label="Músculo" value={zone || null} onChange={(v) => setZone(v ?? "")} options={ZONE_OPTIONS.map((z) => ({ value: z.key, label: z.label }))} />
-            <FilterSelect label="Equipo" value={equipmentId || null} onChange={(v) => setEquipmentId(v ?? "")} options={(equipmentList ?? []).map((e) => ({ value: e.id, label: e.name }))} />
-            {filtered && <button type="button" className="bib-clear" onClick={() => { setQuery(""); setPattern(""); setZone(""); setEquipmentId("") }}>Limpiar</button>}
-          </>
-        }
+        leading={leading}
+        facets={[
+          { key: "pattern", type: "single", label: "Patrón", value: pattern || null, onChange: (v) => setPattern(v ?? ""), options: PATTERN_KEYS.map((k) => ({ value: k, label: PATTERN_LABELS[k] ?? k })) },
+          { key: "zone", type: "single", label: "Músculo", value: zone || null, onChange: (v) => setZone(v ?? ""), options: ZONE_OPTIONS.map((z) => ({ value: z.key, label: z.label })) },
+          { key: "equipment", type: "single", label: "Equipo", value: equipmentId || null, onChange: (v) => setEquipmentId(v ?? ""), options: (equipmentList ?? []).map((e) => ({ value: e.id, label: e.name })), searchable: true },
+        ]}
+        onClearAll={() => { setPattern(""); setZone(""); setEquipmentId("") }}
         action={action}
       />
 

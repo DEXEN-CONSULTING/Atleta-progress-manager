@@ -3,7 +3,7 @@
 // Biblioteca única del coach: Entrenamientos (sesiones), Planes (semana/mesociclo), Ejercicios (Catálogo | Propios | Guardados).
 // La pestaña vive en `?tab=entrenamientos|planes|ejercicios` (router.replace); barra única LibraryToolbar en las tres.
 
-import { FilterSelect, Tabs } from "@/components/coach-ui"
+import { Tabs } from "@/components/coach-ui"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
@@ -11,13 +11,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import "./biblioteca.css"
 import { EjerciciosView } from "../../ejercicios/ejercicios-view"
-import { AttrFilterSelects } from "./attr-filters"
+import { attrFacets } from "./attr-filters"
 import { CatalogoView } from "./catalogo-view"
 import { EntrenamientosTab, type SessionView } from "./entrenamientos-tab"
 import { rememberLibraryUrl } from "./last-url"
+import { FilterBar, type Facet, type PrimaryFacet } from "./filter-bar"
 import { LibraryToolbar } from "./library-toolbar"
 import {
-  BIB_TABS, DISCIPLINES, attrFilterCount, emptyAttrFilters, DURATIONS, KINDS, PHASES, emptyFilters, libraryParams, parseLibraryParams, parseTab, toggle, type AttrFilters, type ExerciseSource, type Level, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
+  BIB_TABS, DISCIPLINES, emptyAttrFilters, DURATIONS, KINDS, PHASES, emptyFilters, libraryParams, parseLibraryParams, parseTab, toggle, type AttrFilters, type ExerciseSource, type Level, type BibTab, type DurationBucket, type Discipline, type Filters, type Kind, type Phase, type Scope,
 } from "./logic"
 import { PlanesTab } from "./planes-tab"
 
@@ -93,30 +94,24 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   }
 
   const isSessions = tab === "entrenamientos"
-  const activeCount = filters.disciplines.length + (filters.scope !== "all" ? 1 : 0) + (isSessions ? kinds.length : filters.phases.length + filters.durations.length) + (endurance ? attrFilterCount(attrs) : 0)
   const clear = () => { setFilters((f) => ({ ...emptyFilters(f.level), query: f.query })); setKinds([]); setAttrs(emptyAttrFilters()) }
-  const one = <T extends string>(arr: T[]) => arr[0] ?? null
-  const pick = <T extends string>(v: string | null): T[] => (v ? [v as T] : [])
 
-  // Filtros de las pestañas de lista: mismos FilterSelect, solo cambian las opciones
-  const listFilters = (
-    <>
-      {isMultisport && (
-        <FilterSelect label="Disciplina" value={one(filters.disciplines)} onChange={(v) => set({ disciplines: pick<Discipline>(v) })} options={DISCIPLINES.map((d) => ({ value: d.key, label: d.label }))} />
-      )}
-      <FilterSelect label="Ámbito" value={filters.scope === "all" ? null : filters.scope} onChange={(v) => set({ scope: (v ?? "all") as Scope })} options={SCOPES.filter((s) => s.key !== "all").map((s) => ({ value: s.key, label: s.label }))} />
-      {isSessions ? (
-        <FilterSelect label="Tipo" value={one(kinds)} onChange={(v) => setKinds(pick<Kind>(v))} options={KINDS.map((k) => ({ value: k.key, label: k.label }))} />
-      ) : (
-        <>
-          <FilterSelect label="Fase" value={one(filters.phases)} onChange={(v) => set({ phases: pick<Phase>(v) })} options={PHASES.map((p) => ({ value: p.key, label: p.label }))} />
-          <FilterSelect label="Duración" value={one(filters.durations)} onChange={(v) => set({ durations: pick<DurationBucket>(v) })} options={DURATIONS.map((d) => ({ value: d.key, label: d.label }))} />
-        </>
-      )}
-      {endurance && <AttrFilterSelects value={attrs} onChange={(patch) => setAttrs((a) => ({ ...a, ...patch }))} />}
-      {activeCount > 0 && <button type="button" className="bib-clear" onClick={clear}>Limpiar</button>}
-    </>
-  )
+  // Facetas de las pestañas de lista: Disciplina va como chips principales; el resto en el popover "+ Filtro"
+  const patchAttrs = (patch: Partial<AttrFilters>) => setAttrs((a) => ({ ...a, ...patch }))
+  const primary: PrimaryFacet | undefined = isMultisport
+    ? { label: "Disciplina", options: DISCIPLINES.map((d) => ({ value: d.key, label: d.label, dot: d.key })), value: filters.disciplines, onChange: (v) => set({ disciplines: v as Discipline[] }) }
+    : undefined
+  const facets: Facet[] = [
+    { key: "scope", type: "single", label: "Ámbito", value: filters.scope === "all" ? null : filters.scope, onChange: (v) => set({ scope: (v ?? "all") as Scope }), options: SCOPES.filter((s) => s.key !== "all").map((s) => ({ value: s.key, label: s.label })) },
+    ...(isSessions
+      ? [{ key: "kinds", type: "multi", label: "Tipo", value: kinds, onChange: (v) => setKinds(v as Kind[]), options: KINDS.map((k) => ({ value: k.key, label: k.label })) } satisfies Facet]
+      : [
+          { key: "phases", type: "multi", label: "Fase", value: filters.phases, onChange: (v) => set({ phases: v as Phase[] }), options: PHASES.map((p) => ({ value: p.key, label: p.label })) } satisfies Facet,
+          { key: "durations", type: "multi", label: "Duración", value: filters.durations, onChange: (v) => set({ durations: v as DurationBucket[] }), options: DURATIONS.map((d) => ({ value: d.key, label: d.label })) } satisfies Facet,
+        ]),
+    ...(endurance ? attrFacets(attrs, patchAttrs) : []),
+  ]
+  const listBar = { primary, facets, onClearAll: clear }
 
   const exAction = { label: "Nuevo ejercicio", onClick: () => { setExView("propios"); setCreateNonce((n) => n + 1) } }
   const exSeg = (
@@ -133,9 +128,9 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
       {createPlan.isError && <p className="bib-err" role="alert">No se pudo crear el plan. Intenta de nuevo.</p>}
 
       {tab === "entrenamientos" && (
-        <LibraryToolbar
+        <FilterBar
+          {...listBar}
           search={{ value: filters.query, onChange: (query) => set({ query }), placeholder: "Buscar entrenamiento", label: "Buscar entrenamiento" }}
-          filters={listFilters}
           trailing={
             <div className="bib-seg" role="group" aria-label="Vista">
               <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Tarjetas</button>
@@ -146,9 +141,9 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
         />
       )}
       {tab === "planes" && (
-        <LibraryToolbar
+        <FilterBar
+          {...listBar}
           search={{ value: filters.query, onChange: (query) => set({ query }), placeholder: "Buscar plan", label: "Buscar plan" }}
-          filters={listFilters}
           action={planLevel === "week"
             ? { label: "Nueva semana", onClick: () => create("semana"), pending: createPlan.isPending }
             : { label: "Nuevo mesociclo", onClick: () => create("mesociclo"), pending: createPlan.isPending }}
