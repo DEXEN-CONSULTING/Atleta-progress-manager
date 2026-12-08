@@ -19,6 +19,21 @@
 | **Sesión asignada** | Misma ruta con `?sesion=<id>` (Calendario › Editar) | Edita solo la copia (§2.1): franja de contexto, título de solo lectura, sin tipo, sin IA, sin Asignar. "Guardar" regresa al calendario. **Se extiende a las cuatro disciplinas** (hoy solo fuerza). Mismas reglas: un solo atleta, planeada y sin empezar. |
 | **Constructor de planes** | Hoja de sesión (`coach/constructor/session-sheet.tsx`, modo `edit`) | Reemplaza el formulario de `EnduranceEditor` por el flujo nuevo en **modo compacto** (§7). La hoja pasa de 480 a **640 px** (ancho de "editores complejos" en reglas-ui §3.2). |
 
+### 2.0 Cómo se entra al editor
+
+La vista del entrenamiento **es** el editor: no hay ficha intermedia de solo lectura ni botón "Editar" aparte dentro de ella.
+
+| Desde | Acción | Abre |
+|---|---|---|
+| Biblioteca › Entrenamientos | Clic en la tarjeta, la portada o el nombre (tarjeta o lista) | Editor en modo plantilla, cualquier disciplina (`/plantillas/<id>`) |
+| Biblioteca › Entrenamientos | Menú ⋯ › **Editar** (se mantiene como atajo) | Lo mismo |
+| Calendario del coach | Botón **Editar** del cajón de la sesión (y de la tarjeta, como hoy) | Editor en modo asignado (`/plantillas/<routineId>?sesion=<id>`), cualquier disciplina |
+| Constructor de planes | Abrir una sesión en la hoja (modo `edit`) | Editor compacto (§7) |
+
+- Se quita la ficha de solo lectura de resistencia (`FichaSesion` / `EnduranceReadOnly` en `plantillas/[routineId]/page.tsx`) como destino de la biblioteca; solo se usa para mostrar un asignado que ya no se puede editar (en curso o hecho) si hace falta.
+- En el Calendario, el botón **Editar** deja de estar limitado a fuerza: `canEdit` acepta las cuatro disciplinas (sigue exigiendo planeada, sin empezar y con `routineId`), y el tooltip cambia a "Solo se editan sesiones planeadas".
+- Un atleta (no coach) que llega a `/plantillas/<id>` sigue sin poder editar: la API ya lo rechaza; la vista se muestra en solo lectura.
+
 ### 2.1 Plantilla y asignado: nunca se afectan entre sí
 
 Regla del dueño (2026-12-08), que coincide con el modelo de datos (V33: lo asignado es copia):
