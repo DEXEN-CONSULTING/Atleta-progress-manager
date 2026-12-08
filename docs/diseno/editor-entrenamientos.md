@@ -16,8 +16,38 @@
 | Contexto | Ruta / lugar | Diferencias |
 |---|---|---|
 | **Entrenamiento de la biblioteca** | `/teams/[teamId]/plantillas/[routineId]` (dentro del portal del coach) | Completo: título editable, tipo, IA (solo fuerza, como hoy), Asignar, menú ⋯. Reemplaza la ficha de solo lectura de resistencia y el editor de fuerza actual. |
-| **Sesión asignada** | Misma ruta con `?sesion=<id>` (Calendario › Editar) | Sin título editable, sin chip de tipo, sin IA, sin Asignar. "Guardar" regresa al calendario. **Se extiende a las cuatro disciplinas** (hoy solo fuerza). Mismas reglas: un solo atleta, planeada y sin empezar. |
+| **Sesión asignada** | Misma ruta con `?sesion=<id>` (Calendario › Editar) | Edita solo la copia (§2.1): franja de contexto, título de solo lectura, sin tipo, sin IA, sin Asignar. "Guardar" regresa al calendario. **Se extiende a las cuatro disciplinas** (hoy solo fuerza). Mismas reglas: un solo atleta, planeada y sin empezar. |
 | **Constructor de planes** | Hoja de sesión (`coach/constructor/session-sheet.tsx`, modo `edit`) | Reemplaza el formulario de `EnduranceEditor` por el flujo nuevo en **modo compacto** (§7). La hoja pasa de 480 a **640 px** (ancho de "editores complejos" en reglas-ui §3.2). |
+
+### 2.1 Plantilla y asignado: nunca se afectan entre sí
+
+Regla del dueño (2026-12-08), que coincide con el modelo de datos (V33: lo asignado es copia):
+
+| Edito… | Cambia | No cambia |
+|---|---|---|
+| **La plantilla** (Biblioteca) | La plantilla y lo que se asigne **después** con ella, incluidos los planes que se apliquen después | Ninguna sesión ya asignada, ni las sesiones de planes ya aplicados |
+| **Un asignado** (Calendario › Editar) | Solo esa sesión de ese atleta | La plantilla de la biblioteca ni otras sesiones creadas con ella |
+
+En la API ya es así: al asignar (suelto o desde un plan) el contenido se copia a la sesión (`createAssignedSessions`), `routines.updateContent` solo escribe la rutina y `sessions.updateContent` solo escribe la copia. **No se debe agregar ninguna sincronización entre las dos.** Las pruebas de integración deben cubrir ambos sentidos (editar la plantilla → la sesión asignada conserva su contenido; editar la sesión → la plantilla conserva el suyo, también en resistencia).
+
+Como la pantalla es la misma, **el modo debe verse claro**, para que el coach nunca dude qué está editando:
+
+**Modo plantilla (Biblioteca)**
+- Ruta: "Demo Club Triatlón / Biblioteca /". Encabezado completo (§3.1).
+- Línea bajo el encabezado (13 px, `--cu-ink2`, icono ⓘ), solo si aplica. Junta las dos consultas de uso:
+  "Asignado a **5 atletas** y en **2 planes**. Lo ya asignado no cambia; los cambios se usarán en lo que asignes desde ahora."
+  Cada parte en negritas es enlace a un popover con nombres (atletas: `routines.usage`, que ya existe; planes: consulta nueva, §10).
+
+**Modo asignado (`?sesion=<id>`)**
+- Ruta: "Demo Club Triatlón / Calendario /" (el último segmento regresa al calendario).
+- Arriba del título, una **franja de contexto** a todo el ancho del contenido: fondo `--cu-warn-bg` (#fff6e5), texto `--cu-warn` (#6b4a00), radio 12, padding 10 × 14, icono de persona:
+  "**Asignado a Ana López · jueves 12 de diciembre.** Estás editando solo esta sesión; el entrenamiento de la biblioteca no cambia."
+  A la derecha, enlace "Ver original" (abre la plantilla en la biblioteca, si sigue existiendo).
+- Título de solo lectura (sin estilo de campo), con un chip "Copia" de 26 px junto al de disciplina. Sin chip de tipo editable, sin IA, sin Asignar.
+- Primaria: **"Guardar cambios de la sesión"**; al guardar, aviso "Sesión de Ana actualizada" y regreso al calendario.
+- Si la sesión ya empezó, se completó o está compartida con varios atletas, el editor abre en solo lectura con la razón en la franja (las mismas reglas que hoy aplica `sessions.updateContent`).
+
+**Desde el constructor de planes** se edita la plantilla que usa el plan (modo plantilla, compacto). Los planes no guardan copia: aplicar un plan copia el contenido en ese momento. La hoja muestra la misma línea: "Lo ya aplicado a atletas no cambia."
 
 ## 3. Estructura de la pantalla (escritorio ≥ 1024 px)
 
@@ -49,7 +79,7 @@
 
 Ruta (el último segmento es "atrás", al estado guardado de la Biblioteca con `libraryUrl`), título editable en línea (Barlow 34/700), chip de disciplina con punto de color (`--cu-strength/swim/bike/run`) y chip de tipo editable ("Principal ▾": Calentamiento, Principal, Recuperación). A la derecha: estado de guardado (`✓ Guardado` en `--cu-good`, `● Sin guardar` en `--cu-warn`) → **Guardar** (secundario, habilitado solo con cambios válidos; `Ctrl/⌘+S`) → **Asignar** (primaria) → ⋯ (Duplicar, Archivar al final en rojo).
 
-**Aviso de planes (nuevo):** si el entrenamiento está dentro de uno o más planes, debajo del encabezado va una línea discreta (13 px, `--cu-ink2`, icono ⓘ): **"Está en 2 planes: los cambios también se verán ahí. Lo ya asignado a atletas no cambia."** con "2 planes" como enlace a un popover con los nombres. Los planes apuntan a la rutina (`training_plan_workout.routine_id`), así que editarla **sí** cambia el plan; las sesiones ya asignadas son copias y no cambian. No aparece en modo sesión asignada ni dentro del constructor.
+**Aviso de uso:** ver §2.1 (línea "Asignado a 5 atletas y en 2 planes…"). No aparece en modo asignado.
 
 ### 3.2 Resumen
 
@@ -159,6 +189,6 @@ Falta en la API:
 1. **E1 · Editor en la biblioteca:** esqueleto común (catálogo + encabezado + flujo), fuerza y resistencia con perfil editable y estado vacío. Reemplaza `StrengthEditor` y la ficha de solo lectura.
 2. **E2 · Sesión asignada:** modo `?sesion=` para las cuatro disciplinas (incluye el cambio de API 2).
 3. **E3 · Constructor de planes:** modo compacto en la hoja de 640 px; retira `endurance-editor.tsx`.
-4. **E4 · Aviso de planes:** consulta de API 1 y la línea bajo el encabezado.
+4. **E4 · Aviso de uso:** consulta de API 1 y la línea bajo el encabezado (atletas y planes).
 
 Fuera de alcance: fichas editables en filas cerradas (opción C), escribir en notación, IA para resistencia (salvo que ya exista el flag), ciclismo/carrera con métricas de reloj (`.FIT`).
