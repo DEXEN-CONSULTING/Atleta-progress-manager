@@ -7,6 +7,7 @@
 // Datos: `sessions.athleteRange` (una consulta por semana) y `sessions.athleteTimeline` (bloques de 26 semanas).
 // Sin temporada la vista funciona igual: las semanas fuera de una temporada se ven sin fases.
 
+import { routineEditHref } from "@/lib/workout-routes"
 import { Button, Card, Skeleton } from "@/components/coach-ui"
 import { addDays, mondayOf } from "@/lib/week"
 import { ArrowLeftIcon, ArrowUpIcon } from "lucide-react"
@@ -117,7 +118,7 @@ export function ZoomView({ teamId, teamHref }: { teamId: string; /** URL de la v
   const dayActions = {
     onView: (s: ZoomSession) => setUi((u) => ({ ...u, detail: s })),
     // Abre el editor sobre la copia de la sesión (la plantilla no se toca)
-    onEdit: (s: ZoomSession) => { if (s.routineId) router.push(`/teams/${teamId}/plantillas/${s.routineId}?sesion=${s.id}`) },
+    onEdit: (s: ZoomSession) => { if (s.routineId) router.push(routineEditHref(teamId, s.routineId, s.id)) },
     onMove: (s: ZoomSession) => athleteId && setUi((u) => ({ ...u, dlg: { kind: "move", session: { ...s, athleteId } } })),
     onDuplicate: (s: ZoomSession) => athleteId && setUi((u) => ({ ...u, dlg: { kind: "duplicate", session: { ...s, athleteId } } })),
     onDelete: (s: ZoomSession) => athleteId && setUi((u) => ({ ...u, dlg: { kind: "delete", session: { ...s, athleteId } } })),

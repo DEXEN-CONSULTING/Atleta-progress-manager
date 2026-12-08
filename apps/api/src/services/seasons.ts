@@ -1,8 +1,8 @@
 // Acceso a season, season_phase, team_event, season_event y athlete_test (T4.2). Las reglas puras viven en season-rules.ts.
 import { db } from "@atleta/db/client"
-import { athleteTest, season, seasonEvent, seasonPhase, teamEvent, trainingPlan, trainingPlanAssignment } from "@atleta/db/schema"
+import { athleteSession, athleteTest, season, seasonEvent, seasonPhase, teamEvent, trainingPlan, trainingPlanAssignment, trainingSession } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm"
 import { mesoEndDate } from "./athlete-range"
 import { conflictingA, sortPhases, validatePhases, type PhaseInput } from "./season-rules"
 
@@ -194,6 +194,40 @@ export async function listTeamEvents(teamId: string, opts: { from?: string; to?:
  * y mesociclos (planes programados dentro de la temporada, con su fase). Tres consultas fijas, sin N+1.
  */
 export async function listSeasonsOverlapping(teamId: string, athleteId: string, from: string, to: string) {
+  const [real, loose] = await Promise.all([listRealSeasons(teamId, athleteId, from, to), listLooseMesocycles(teamId, athleteId, from, to)])
+  return [...real, ...loose]
+}
+
+/**
+ * Mesociclos asignados al atleta sin temporada (`season_id` nulo): se devuelven como pseudo-temporadas de un solo
+ * mesociclo (`id` `loose:<asignación>`, nombre "Sin temporada", sin fases ni competencias) para que la línea de tiempo
+ * los dibuje igual que los de una temporada. El atleta se deduce de las sesiones de la asignación.
+ */
+async function listLooseMesocycles(teamId: string, athleteId: string, from: string, to: string) {
+  const rows = await db
+    .selectDistinct({ assignmentId: trainingPlanAssignment.id, planId: trainingPlan.id, name: trainingPlan.name, startDate: trainingPlanAssignment.startDate, weeks: trainingPlan.weeksCount, phase: trainingPlanAssignment.phase })
+    .from(trainingPlanAssignment)
+    .innerJoin(trainingPlan, eq(trainingPlan.id, trainingPlanAssignment.planId))
+    .innerJoin(trainingSession, eq(trainingSession.planAssignmentId, trainingPlanAssignment.id))
+    .innerJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id))
+    .where(and(eq(trainingPlanAssignment.teamId, teamId), isNull(trainingPlanAssignment.seasonId), eq(trainingPlanAssignment.status, "active"), eq(athleteSession.athleteId, athleteId)))
+    .orderBy(asc(trainingPlanAssignment.startDate))
+  return rows
+    .map((a) => ({ ...a, endDate: mesoEndDate(a.startDate, a.weeks) }))
+    .filter((a) => a.startDate <= to && a.endDate >= from)
+    .map((a) => ({
+      id: `loose:${a.assignmentId}`,
+      name: "Sin temporada",
+      startDate: a.startDate,
+      endDate: a.endDate,
+      status: "active" as const,
+      phases: [] as { id: string; kind: "transition" | "base" | "build" | "specific" | "competition"; startDate: string; endDate: string }[],
+      events: [] as { eventId: string; name: string; eventDate: string; modality: string; priority: "A" | "B" | "C" }[],
+      mesocycles: [{ assignmentId: a.assignmentId, planId: a.planId, name: a.name, startDate: a.startDate, endDate: a.endDate, phase: a.phase }],
+    }))
+}
+
+async function listRealSeasons(teamId: string, athleteId: string, from: string, to: string) {
   const seasons = await db
     .select({ id: season.id, name: season.name, startDate: season.startDate, endDate: season.endDate, status: season.status })
     .from(season)

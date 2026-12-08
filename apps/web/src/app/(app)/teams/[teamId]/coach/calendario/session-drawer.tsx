@@ -3,6 +3,7 @@
 // Detalle de una sesión en un cajón lateral (sin salir del calendario): resumen del contenido, resultados si ya se hizo
 // y las mismas acciones que la tarjeta del día. `sessions.get` trae el snapshot de la sesión.
 
+import { routinePreviewHref } from "@/lib/workout-routes"
 import { Button, Skeleton, StatusMark } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { formatEstimateInline } from "@/lib/endurance-format"
@@ -86,7 +87,7 @@ export function SessionDrawer({ teamId, session, athleteName, onClose, onEdit, o
       </section>
 
       <div className="cal-links">
-        {session.routineId && <Link className="cal-linkbtn" href={`/teams/${teamId}/plantillas/${session.routineId}`}>Abrir rutina<ExternalLinkIcon aria-hidden /></Link>}
+        {session.routineId && <Link className="cal-linkbtn" href={routinePreviewHref(teamId, session.routineId)}>Abrir rutina<ExternalLinkIcon aria-hidden /></Link>}
         <Link className="cal-linkbtn" href={`/teams/${teamId}/sesiones/${session.id}`}>Abrir sesión<ExternalLinkIcon aria-hidden /></Link>
       </div>
     </Drawer>
