@@ -4,6 +4,7 @@
 // asignar desde las celdas vacías, cajón de detalle y mover por arrastre. Estado compartible en la URL.
 // Datos: `sessions.teamRange` (una consulta por semana, la vecina se precarga); mover y eliminar son optimistas.
 
+import { routineEditHref } from "@/lib/workout-routes"
 import { Button, Card, Reveal, Skeleton } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
@@ -172,7 +173,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
 
       {liveDetail && (
         <SessionDrawer teamId={teamId} session={liveDetail} athleteName={nameOf(liveDetail.athleteId)} onClose={() => setDetail(null)}
-          onEdit={() => { if (liveDetail.routineId) router.push(`/teams/${teamId}/plantillas/${liveDetail.routineId}?sesion=${liveDetail.id}`) }}
+          onEdit={() => { if (liveDetail.routineId) router.push(routineEditHref(teamId, liveDetail.routineId, liveDetail.id)) }}
           onMove={() => setDlg({ kind: "move", session: liveDetail })} onDuplicate={() => setDlg({ kind: "duplicate", session: liveDetail })} onDelete={() => setDlg({ kind: "delete", session: liveDetail })} />
       )}
       {assign && (

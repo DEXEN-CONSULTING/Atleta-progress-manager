@@ -10,23 +10,22 @@ import { Button } from "@/components/coach-ui/button"
 import { AiRoutineGenerator, type AiRoutineResult } from "@/components/ai-routine-generator"
 import type { PickerExercise } from "@/components/exercise-picker"
 import { YouTubePlayer } from "@/components/youtube-player"
-import { estimateMinutes } from "@/lib/ai-routine-diff"
-import { zoneProfileFromContent, type BodyZone } from "@/lib/body-zones"
 import type { RoutineContent } from "@atleta/db/schema"
 import { PlusIcon, RepeatIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 import { applyAutoRestOnLastItem, byOrder, DEFAULT_SUGGESTED_REST_SECONDS } from "../../app/(app)/teams/[teamId]/plantillas/[routineId]/editor/logic"
 import { CatalogPanel, CatalogPopoverButton } from "./catalog"
-import { ZONE_CHIP_LABEL, exerciseZone } from "./catalog-logic"
+import { EditorShell, useRevealCatalog } from "./editor-shell"
+import { exerciseZone } from "./catalog-logic"
 import { FlowDnd, type DragPayload } from "./dnd"
 import {
-  insertStrength, moveStrength, newStrengthBlock, newStrengthExercise, removeStrength, ROOT, setCount, type DropTarget,
+  insertStrength, moveStrength, newStrengthBlock, newStrengthExercise, removeStrength, ROOT, type DropTarget,
 } from "./flow-logic"
 import "./editor.css"
 import { StrengthFlow, type ExerciseInfo } from "./strength-flow"
+import { StrengthSummary } from "./strength-summary"
 
 const uuid = () => crypto.randomUUID()
-const TONES: Record<BodyZone, string> = { lower: "#7b3fc4", upper: "#a275dc", core: "#c9a8ee", full_body: "#56308f" }
 
 export type StrengthWorkspaceProps = {
   teamId: string
@@ -39,6 +38,8 @@ export type StrengthWorkspaceProps = {
   isEvaluation: boolean
   readOnly: boolean
   compact?: boolean
+  /** Salir del editor (respeta los cambios sin guardar); lo pinta la barra del catálogo. */
+  onExit?: () => void
   /** Encabezado completo (ruta, título, acciones) y todo lo que va encima del resumen. */
   header?: ReactNode
   /** IA: generador (vacío); solo en modo plantilla. */
@@ -57,6 +58,8 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
   const [aiSummary, setAiSummary] = useState<string | null>(null)
   const [suggestedRest, setSuggestedRest] = useState(DEFAULT_SUGGESTED_REST_SECONDS)
   const searchRef = useRef<HTMLInputElement>(null)
+  const openSheet = useCallback(() => setCatalogSheet(true), [])
+  const revealCatalog = useRevealCatalog(searchRef, openSheet)
   const { confirm, node: confirmNode } = useConfirm()
 
   const infoFor = useCallback((id: string): ExerciseInfo => {
@@ -106,9 +109,7 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
     toast(`«${name}» quitado`, { action: { label: "Deshacer", onClick: () => onChange(before) } })
   }
 
-  const profile = useMemo(() => zoneProfileFromContent(content, (id) => infoFor(id).zone), [content, infoFor])
-  const minutes = estimateMinutes(content)
-  const exerciseTotal = content.items.reduce((n, i) => n + (i.type === "exercise" ? 1 : i.exercises.length), 0)
+  const zoneOf = useCallback((id: string) => infoFor(id).zone, [infoFor])
   const empty = content.items.length === 0
 
   const catalogProps = {
@@ -129,7 +130,7 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
       {p.compact ? (
         <CatalogPopoverButton {...catalogProps} label="Ejercicio" className="we-add" />
       ) : (
-        <button type="button" className="we-add" onClick={() => searchRef.current?.focus()}><PlusIcon aria-hidden />Ejercicio</button>
+        <button type="button" className="we-add" onClick={revealCatalog}><PlusIcon aria-hidden />Ejercicio</button>
       )}
       {!p.isEvaluation && <button type="button" className="we-add" onClick={appendBlock}><RepeatIcon aria-hidden />Circuito</button>}
     </div>
@@ -137,23 +138,7 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
 
   const body = (
     <>
-      {!p.compact && (
-        <section className="we-summary" aria-label="Resumen">
-          <dl className="we-stats">
-            <div><dt>Duración</dt><dd>{minutes ? `≈ ${minutes} min` : "—"}</dd></div>
-            <div><dt>Ejercicios</dt><dd>{exerciseTotal}</dd></div>
-            <div><dt>Series</dt><dd>{setCount(content) || "—"}</dd></div>
-          </dl>
-          {profile.shares.length > 0 && (
-            <div className="we-zbar">
-              <div className="we-zbar-bar" role="img" aria-label={`Zonas del cuerpo: ${profile.shares.map((s) => `${ZONE_CHIP_LABEL[s.zone]} ${Math.round(s.share * 100)} %`).join(", ")}`}>
-                {profile.shares.map((s) => <i key={s.zone} style={{ flexGrow: s.share, background: TONES[s.zone] }} />)}
-              </div>
-              <p>{profile.shares.slice(0, 4).map((s) => `${ZONE_CHIP_LABEL[s.zone]} ${Math.round(s.share * 100)} %`).join(" · ")}</p>
-            </div>
-          )}
-        </section>
-      )}
+      {!p.compact && <StrengthSummary content={content} zoneOf={zoneOf} />}
       {aiSummary && (
         <div className="we-ai-summary" role="status">
           <SparklesIcon aria-hidden />
@@ -169,7 +154,7 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
             <div className="we-empty-opts">
               {p.compact
                 ? <CatalogPopoverButton {...catalogProps} label="Agregar del catálogo" className="we-opt we-opt-main" />
-                : <button type="button" className="we-opt we-opt-main" onClick={() => { searchRef.current?.focus(); setCatalogSheet(typeof window !== "undefined" && window.innerWidth < 768) }}><b>Agregar del catálogo</b><span>Busca un ejercicio y pulsa +</span></button>}
+                : <button type="button" className="we-opt we-opt-main" onClick={revealCatalog}><b>Agregar del catálogo</b><span>Busca un ejercicio y pulsa +</span></button>}
               {p.ai?.generator && !p.isEvaluation && <button type="button" className="we-opt" onClick={() => setGenOpen(true)}><b><SparklesIcon aria-hidden />Generar con IA</b><span>Una propuesta que ajustas después</span></button>}
             </div>
           )}
@@ -202,14 +187,11 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
       {p.compact ? (
         <div className="we-compact">{body}</div>
       ) : (
-        <div className="we-root">
-          <aside className="we-catalog" aria-label="Catálogo de ejercicios" data-tour="editor-add"><CatalogPanel {...catalogProps} searchRef={searchRef} /></aside>
-          <div className="we-main">
-            <div className="we-head">{p.header}</div>
-            <div className="we-scroll">{body}</div>
-          </div>
-          {!p.readOnly && <button type="button" className="we-fab" onClick={() => setCatalogSheet(true)}><PlusIcon aria-hidden />Agregar</button>}
-        </div>
+        <EditorShell label="Catálogo de ejercicios" header={p.header} onExit={p.onExit} readOnly={p.readOnly} onReveal={revealCatalog}
+          catalog={<CatalogPanel {...catalogProps} searchRef={searchRef} />}
+          fab={!p.readOnly && <button type="button" className="we-fab" onClick={() => setCatalogSheet(true)}><PlusIcon aria-hidden />Agregar</button>}>
+          <div className="we-scroll">{body}</div>
+        </EditorShell>
       )}
       {catalogSheet && (
         <Sheet title="Ejercicios" width={420} onClose={() => setCatalogSheet(false)}>

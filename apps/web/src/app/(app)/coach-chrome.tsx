@@ -10,6 +10,7 @@ import { signOut } from "@/lib/auth"
 import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
+import { isWorkoutEditorPath } from "@/lib/workout-routes"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
@@ -68,6 +69,8 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
   const { data: teams } = trpc.teams.list.useQuery()
   const teamName = teams?.find((t) => t.team.id === teamId)?.team.name
   const [more, setMore] = useState(false)
+  // El editor de entrenamientos ocupa toda la pantalla: sin riel ni barra inferior (su catálogo es la barra lateral)
+  const editorMode = isWorkoutEditorPath(pathname)
 
   // Sesión por sección: guarda la última URL de cada una (con su query) para volver donde se quedó.
   const storeKey = `coach-nav:${teamId}`
@@ -94,7 +97,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
 
   return (
     <div className="coach-ui cu-shell">
-      <div className="cu-side-slot">
+      {!editorMode && <div className="cu-side-slot">
       <aside className="cu-side" aria-label="Navegación del coach">
         <div className="cu-brand">
           <AtletaMark className="w-8 h-8 shrink-0" />
@@ -115,7 +118,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
         </nav>
         <SignOutButton style={{ marginTop: "auto" }} />
       </aside>
-      </div>
+      </div>}
 
       <main className={`cu-main${legacy ? " cu-main-legacy" : ""}`}>
         <div key={pathname} className="cu-route">
@@ -123,7 +126,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
         </div>
       </main>
 
-      <nav className="cu-bottom" aria-label="Navegación del coach">
+      {!editorMode && <nav className="cu-bottom" aria-label="Navegación del coach">
         {primary.map((item) => (
           <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} />
         ))}
@@ -131,9 +134,9 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
           <EllipsisIcon aria-hidden />
           Más
         </button>
-      </nav>
+      </nav>}
 
-      {more && (
+      {more && !editorMode && (
         <div className="cu-sheet-wrap" role="dialog" aria-modal="true" aria-label="Más opciones">
           <button type="button" className="cu-sheet-scrim" aria-label="Cerrar" onClick={() => setMore(false)} />
           <div className="cu-sheet">
