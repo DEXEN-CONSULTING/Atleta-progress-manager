@@ -95,6 +95,7 @@
 .coach-ui .we-profile { padding: 16px 20px; display: grid; gap: 10px; }
 .coach-ui .we-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 0; }
 .coach-ui .we-stats > div { display: grid; gap: 0; }
+.coach-ui .we-stats-foot { padding-top: 10px; border-top: 1px solid var(--cu-line); }
 .coach-ui .we-stats dt { font-size: 12px; color: var(--cu-ink2); }
 .coach-ui .we-stats dd { margin: 0; font: 700 26px/1.1 var(--cu-f-num); }
 .coach-ui .we-stats dd .we-pill-btn { font: 600 13px/1 var(--cu-f-ui); }

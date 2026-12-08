@@ -128,20 +128,6 @@ export function EnduranceProfile({ content, zoneCount, openId, onSelect, onChang
   return (
     <section className="we-profile" aria-label="Perfil de intensidad">
       <div className="we-prof-top">
-        <dl className="we-stats">
-          <div><dt>Duración</dt><dd>{totals.durationSeconds > 0 ? `${totals.estimated ? "≈ " : ""}${Math.max(1, Math.round(totals.durationSeconds / 60))} min` : "—"}</dd></div>
-          <div><dt>Distancia</dt><dd>{totals.distanceMeters > 0 ? `${totals.estimated ? "≈ " : ""}${formatKm(totals.distanceMeters)}` : "—"}</dd></div>
-          <div><dt>Ambiente</dt>
-            <dd>
-              <MenuButton label="Ambiente" className="we-pill-btn" disabled={readOnly} items={[
-                { label: "Sin indicar", checked: !content.environment, onSelect: () => onEnvironment(null) },
-                ...envs.map((o) => ({ label: environmentLabel(o.key, content.discipline) ?? o.label, checked: content.environment === o.key, onSelect: () => onEnvironment(o.key as EnduranceContent["environment"]) })),
-              ]}>
-                {environmentLabel(content.environment, content.discipline) ?? "Sin indicar"}<ChevronDownIcon aria-hidden />
-              </MenuButton>
-            </dd>
-          </div>
-        </dl>
         {!compact && !readOnly && !empty && <p className="we-help">Toca una barra para editar el paso. Arrastra su borde superior para cambiar la zona.</p>}
       </div>
 
@@ -194,6 +180,21 @@ export function EnduranceProfile({ content, zoneCount, openId, onSelect, onChang
           </p>
         </div>
       )}
+
+      <dl className="we-stats we-stats-foot">
+        <div><dt>Duración</dt><dd>{totals.durationSeconds > 0 ? `${totals.estimated ? "≈ " : ""}${Math.max(1, Math.round(totals.durationSeconds / 60))} min` : "—"}</dd></div>
+        <div><dt>Distancia</dt><dd>{totals.distanceMeters > 0 ? `${totals.estimated ? "≈ " : ""}${formatKm(totals.distanceMeters)}` : "—"}</dd></div>
+        <div><dt>Ambiente</dt>
+          <dd>
+            <MenuButton label="Ambiente" className="we-pill-btn" disabled={readOnly} items={[
+              { label: "Sin indicar", checked: !content.environment, onSelect: () => onEnvironment(null) },
+              ...envs.map((o) => ({ label: environmentLabel(o.key, content.discipline) ?? o.label, checked: content.environment === o.key, onSelect: () => onEnvironment(o.key as EnduranceContent["environment"]) })),
+            ]}>
+              {environmentLabel(content.environment, content.discipline) ?? "Sin indicar"}<ChevronDownIcon aria-hidden />
+            </MenuButton>
+          </dd>
+        </div>
+      </dl>
     </section>
   )
 }
