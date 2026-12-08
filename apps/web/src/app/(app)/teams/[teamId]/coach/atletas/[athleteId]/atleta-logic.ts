@@ -12,10 +12,12 @@ export type WeekSession = {
   name: string | null
   status: SessionStatus
   rpe: number | null
+  /** ECS 0–5 derivada del RPE (API); opcional por compatibilidad. */
+  ecs?: number | null
   comment: string | null
   estimate: { durationSeconds: number; distanceMeters: number; estimated: boolean } | null
 }
-export type WeekComment = { date: string; sessionId: string; name: string | null; discipline: Disc; rpe: number | null; comment: string }
+export type WeekComment = { date: string; sessionId: string; name: string | null; discipline: Disc; rpe: number | null; ecs?: number | null; comment: string }
 export type ZoneRow = { zone: number; plannedMinutes: number; plannedMeters: number; completedMinutes: number; completedMeters: number }
 export type DisciplineWeek = {
   discipline: Disc
@@ -24,7 +26,7 @@ export type DisciplineWeek = {
   minutes: { planned: number; completed: number } | null
   meters: { planned: number; completed: number } | null
   byZone: ZoneRow[] | null
-  rpe: { count: number; mean: number | null }
+  rpe: { count: number; mean: number | null; ecs?: number | null }
   srpe: { sessions: number; total: number | null }
   estimated: boolean
 }
@@ -38,7 +40,7 @@ export type AthleteWeek = {
     compliancePct: number | null
     minutes: { planned: number; completed: number }
     meters: { planned: number; completed: number }
-    rpe: { count: number; mean: number | null }
+    rpe: { count: number; mean: number | null; ecs?: number | null }
     srpe: { sessions: number; total: number | null }
     estimated: boolean
   }

@@ -8,7 +8,7 @@ export const MAX_NAME_CHARS = 120
 export const MAX_NOTES_CHARS = 2000
 
 export const PHASE_KINDS = ["transition", "base", "build", "specific", "competition"] as const
-export const EVENT_MODALITIES = ["triathlon", "duathlon", "aquathlon", "swim", "bike", "run", "other"] as const
+export const EVENT_MODALITIES = ["triathlon", "duathlon", "aquathlon", "swim", "bike", "run", "other", "hyrox"] as const
 export const EVENT_PRIORITIES = ["A", "B", "C"] as const
 export const TEST_KINDS = ["ftp", "threshold_pace", "css", "hr_max", "other"] as const
 

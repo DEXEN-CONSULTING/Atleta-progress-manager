@@ -3,9 +3,10 @@
 // Expediente del atleta · pestaña Plan (T1.4): plan activo, semana N de M, tira de semanas con carga
 // programada vs hecha (ECO con modelo vigente, si no minutos) y sesiones de la semana en curso.
 
-import { Button, Card, PlannedDoneBars, Reveal, Skeleton as Skel, StatusMark } from "@/components/coach-ui"
+import { Button, Card, MenuButton, PlannedDoneBars, Reveal, Skeleton as Skel, StatusMark, toast, useConfirm } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { trpc } from "@/lib/trpc/client"
+import { Trash2Icon } from "lucide-react"
 import type { LoadModel } from "@atleta/endurance"
 import type { DashboardHome } from "../../../inicio/inicio-logic"
 import { shortDate } from "../../../inicio/inicio-logic"
@@ -70,6 +71,7 @@ function PlanBody({ teamId, athleteId, home, meso }: {
         </div>
         <div className="pl-grow" />
         {href && <Button variant="secondary" href={href}>Editar plantilla</Button>}
+        <CancelPlanMenu athleteId={athleteId} planName={meso.planName} assignments={planQ.data?.assignments ?? []} />
       </Card></Reveal>
 
       <Reveal index={1}><Card aria-labelledby="pl-semanas">
@@ -133,5 +135,39 @@ function ErrorCard({ onRetry }: { onRetry: () => void }) {
       <p className="pl-muted">Revisa tu conexión e inténtalo de nuevo.</p>
       <div><Button variant="secondary" onClick={onRetry}>Reintentar</Button></div>
     </Card>
+  )
+}
+
+type PlanAssignment = { assignmentId: string; status: string; athletes: { athleteId: string; name: string }[]; sessions: { total: number; completed: number; cancelled: number } }
+
+/** Cancelar el plan aplicado a este atleta (N2: afecta a sesiones ya entregadas; sin deshacer). */
+function CancelPlanMenu({ athleteId, planName, assignments }: { athleteId: string; planName: string; assignments: PlanAssignment[] }) {
+  const utils = trpc.useUtils()
+  const cancel = trpc.plans.cancelAssignment.useMutation()
+  const { confirm, node } = useConfirm()
+  const current = assignments.find((a) => a.status === "active" && a.athletes.some((x) => x.athleteId === athleteId))
+  if (!current) return null
+  const pending = Math.max(0, current.sessions.total - current.sessions.completed - current.sessions.cancelled)
+  const others = current.athletes.filter((x) => x.athleteId !== athleteId)
+  const ask = async () => {
+    const ok = await confirm({
+      title: `¿Cancelar el plan «${planName}»?`,
+      body: `Se cancelan las sesiones pendientes del plan (${pending}) y dejan de verse en el calendario. Las sesiones ya hechas o iniciadas se conservan. No se puede deshacer.`,
+      warning: others.length > 0 ? `Esta aplicación del plan también incluye a ${others.map((x) => x.name).join(", ")}: se cancela para todos.` : undefined,
+      note: "La plantilla sigue en tu biblioteca.",
+      confirmLabel: pending > 0 ? `Cancelar ${pending} ${pending === 1 ? "sesión" : "sesiones"}` : "Cancelar plan",
+    })
+    if (!ok) return
+    try {
+      const r = await cancel.mutateAsync({ assignmentId: current.assignmentId })
+      await Promise.all([utils.plans.get.invalidate(), utils.dashboard.home.invalidate(), utils.sessions.invalidate(), utils.insights.invalidate()])
+      toast(`Plan cancelado: ${r.cancelledSessions} ${r.cancelledSessions === 1 ? "sesión cancelada" : "sesiones canceladas"}`)
+    } catch { toast("No se pudo cancelar el plan", { tone: "error" }) }
+  }
+  return (
+    <>
+      <MenuButton label="Acciones del plan" items={[{ label: "Cancelar plan", icon: <Trash2Icon />, danger: true, onSelect: () => { void ask() } }]} />
+      {node}
+    </>
   )
 }

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { user } from "./auth"
 import { team } from "./teams"
@@ -137,6 +138,25 @@ export type RoutineKind = (typeof routineKindEnum.enumValues)[number]
 export const disciplineEnum = pgEnum("discipline", ["strength", "swim", "bike", "run"])
 export type Discipline = (typeof disciplineEnum.enumValues)[number]
 
+// Modalidad de una competencia o de una plantilla (atributo `sport`). `hyrox` se agregó con los atributos de plantilla (D59).
+export const eventModalityEnum = pgEnum("event_modality", ["triathlon", "duathlon", "aquathlon", "swim", "bike", "run", "other", "hyrox"])
+
+// Atributos de plantilla (D59): reemplazan los códigos compuestos de AIYM. Mismas columnas en `training_plan`,
+// `season_template` y `routine`; el catálogo de valores vive en `@atleta/endurance` (template-attributes.ts) y la API
+// valida con él. Todo es opcional; `level` (texto libre) sigue siendo una etiqueta aparte, no se migra a estos códigos.
+export const templateAttributeColumns = () => ({
+  // Deporte/modalidad: reutiliza `event_modality` (ciclismo, natación, carrera, triatlón, duatlón, acuatlón, hyrox, otro)
+  sport: eventModalityEnum("sport"),
+  // Código del catálogo de distancias (SPR, OLI, 10K, 42K…): texto para poder extender el catálogo sin migrar
+  distance: text("distance"),
+  // Nivel por disciplina (EI, EN, N2, N1, A2, A1, B2, B1, IN, SE)
+  levelSwim: text("level_swim"),
+  levelBike: text("level_bike"),
+  levelRun: text("level_run"),
+  // Contenido (multivalor): Z1–Z10, T1, T2, CA, DT
+  contentTags: text("content_tags").array().notNull().default(sql`'{}'::text[]`),
+})
+
 export const routine = pgTable("routine", {
   id:        uuid("id").primaryKey().defaultRandom(),
   name:      text("name").notNull(),
@@ -157,4 +177,5 @@ export const routine = pgTable("routine", {
   visibility: templateVisibilityEnum("visibility").notNull().default("personal"),
   publishedAt: timestamp("published_at"),
   publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
+  ...templateAttributeColumns(),
 })

@@ -6,7 +6,7 @@ import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, eq } from "drizzle-orm"
-import { callerFor, catalogExerciseIds, createFixtures, FIXTURE_EMAILS, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, FIXTURE_EMAILS, signUp, type Caller, type Fixtures } from "./fixtures"
 import { mcpClientFor, type McpTestClient } from "./mcp-inmemory"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
@@ -225,7 +225,8 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     const { db } = await import("@atleta/db/client")
     const { athleteSession } = await import("@atleta/db/schema")
     await db.insert(athleteSession).values({ sessionId: e!.id, athleteId: flaglessAthleteId, status: "scheduled" })
-    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId, flaglessAthleteId], dates: [date] })
+    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date] })
+    await shareSessionWith(s!.id, [flaglessAthleteId]) // sesión compartida heredada
 
     const range = { from: date, to: date }
     // Atleta con flag
@@ -300,7 +301,8 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     const date = today()
     const [e] = await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position: 0 })
     await db.insert(athleteSession).values({ sessionId: e!.id, athleteId: flaglessAthleteId, status: "scheduled" })
-    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId, athleteId], dates: [date], position: 1 })
+    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId], dates: [date], position: 1 })
+    await shareSessionWith(s!.id, [athleteId]) // sesión compartida heredada
     const mine = (await flaglessAthlete.sessions.myList({ teamId })).find((x) => x.id === s!.id)
     assert.equal(mine?.locked, false)
     assert.equal(mine?.lockReason, null)

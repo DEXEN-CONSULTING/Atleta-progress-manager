@@ -46,7 +46,8 @@ Reglas:
 export const MCP_ENDURANCE_INSTRUCTIONS = `Resistencia (natación, ciclismo y carrera), función activa en esta cuenta:
 - Rutinas de resistencia: create_routine con discipline (swim, bike, run) y endurance (no content); edición fina con edit_endurance_routine; get_routine devuelve lines (notación) y estimate. Formato y ejemplos en atleta://guia/resistencia; reglas para planificar en atleta://guia/periodizacion-resistencia.
 - Antes de planificar o ajustar: get_athlete_zones y get_athlete_history; con las herramientas de planes, estimate_plan para ver minutos por zona antes de create_plan.
-- No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE. Confirma antes de guardar rutinas, zonas o planes.`
+- No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE. Confirma antes de guardar rutinas, zonas o planes.
+- Equipos con método AIYM de zonas: pide Z2, Z4 y Z6 (y máxima o marca de 1 min / 5 s según el criterio de Z7–Z10) y guarda con set_athlete_zones y aiym.`
 
 /** Párrafo que se añade a las instrucciones con el flag `seasons` (T5.1). */
 export const MCP_SEASONS_INSTRUCTIONS = `Temporadas (por atleta), función activa en esta cuenta:

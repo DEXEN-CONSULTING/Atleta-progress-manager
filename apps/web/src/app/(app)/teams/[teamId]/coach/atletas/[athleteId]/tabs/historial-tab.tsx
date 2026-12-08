@@ -112,7 +112,7 @@ function HistoryBody({ history }: { history: AthleteHistory }) {
                   </span>
                   <span className="hi-cell cu-num">{p.compliancePct === null ? "—" : `${Math.round(p.compliancePct)}%`}<small>cumplimiento</small></span>
                   <span className="hi-cell cu-num">{loadText(p.load, p.load.method)}<small>{hasEstimated(p) ? "carga hecha (estimada)" : "carga hecha"}</small></span>
-                  <span className="hi-cell cu-num">{p.rpe.mean === null ? "—" : p.rpe.mean.toLocaleString("es-MX")}<small>RPE medio</small></span>
+                  <span className="hi-cell cu-num">{p.rpe.mean === null ? "—" : p.rpe.mean.toLocaleString("es-MX")}<small>RPE medio{p.rpe.ecs != null ? ` · ECS ${p.rpe.ecs.toLocaleString("es-MX")}` : ""}</small></span>
                   <span className="hi-chev" aria-hidden>▾</span>
                 </button>
                 {expanded && <PeriodDetail id={`hi-d-${key}`} period={p} />}
@@ -151,7 +151,7 @@ function PeriodDetail({ id, period: p }: { id: string; period: HistoryPeriod }) 
       <ul className="hi-ses" aria-label="Sesiones">
         {p.sessionList.map((s) => {
           const mark = markOf(s.status)
-          const meta = [durationText(s.estimate?.durationSeconds), distanceText(s.estimate?.distanceMeters), s.rpe !== null ? `RPE ${s.rpe}` : null, s.load && s.load.completed !== null && s.status === "completed" ? loadText(s.load, p.load.method) : null].filter(Boolean)
+          const meta = [durationText(s.estimate?.durationSeconds), distanceText(s.estimate?.distanceMeters), s.rpe !== null ? `RPE ${s.rpe}${s.ecs != null ? ` · ECS ${s.ecs}` : ""}` : null, s.load && s.load.completed !== null && s.status === "completed" ? loadText(s.load, p.load.method) : null].filter(Boolean)
           return (
             <li key={s.id}>
               <span className="hi-ses-date cu-num">{s.date.slice(8)}/{s.date.slice(5, 7)}</span>

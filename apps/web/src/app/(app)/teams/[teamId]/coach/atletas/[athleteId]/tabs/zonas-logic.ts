@@ -134,7 +134,7 @@ export function buildZoneRows(list: ZonesList, modelCount: number | null, today?
 }
 
 export function asZoneCount(n: number): ZoneCount | null {
-  return n === 5 || n === 7 || n === 8 ? n : null
+  return n === 5 || n === 7 || n === 8 || n === 10 ? n : null
 }
 
 export function staleMessage(rows: ZoneRowData[], modelCount: number | null): string | null {

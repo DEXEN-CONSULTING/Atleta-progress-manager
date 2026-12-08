@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
-  applyMove, applyRemove, calQuery, canMove, dayColumns, filterAthletes, localToday, parseCalState, rowSize, sortSessions, weekDays, weekLabel, weeksToPatch,
+  applyMove, applyRemove, calQuery, canMove, filterAthletes, localToday, parseCalState, rowSize, sortSessions, weekDays, weekLabel, weeksToPatch,
   type CalData, type CalSession,
 } from "../src/app/(app)/teams/[teamId]/coach/calendario/logic"
 
@@ -14,19 +14,18 @@ const data = (sessions: CalSession[]): CalData => ({ athletes: [{ athleteId: "a1
 
 describe("estado en la URL del calendario", () => {
   const get = (q: string) => (k: string) => new URLSearchParams(q).get(k)
-  it("sin parámetros: la semana de hoy, todos los atletas, sin día", () => {
-    assert.deepEqual(parseCalState(get(""), TODAY), { from: "2026-11-30", athleteIds: [], day: null })
+  it("sin parámetros: la semana de hoy, todos los atletas", () => {
+    assert.deepEqual(parseCalState(get(""), TODAY), { from: "2026-11-30", athleteIds: [] })
   })
-  it("normaliza semana a lunes, lee atletas y acepta el día solo si está en la semana", () => {
-    assert.deepEqual(parseCalState(get("semana=2026-12-09&atletas=a,b,a&dia=2026-12-10"), TODAY), { from: "2026-12-07", athleteIds: ["a", "b"], day: "2026-12-10" })
-    assert.equal(parseCalState(get("semana=2026-12-09&dia=2026-12-20"), TODAY).day, null)
-    assert.equal(parseCalState(get("semana=basura&dia=2026-02-31"), TODAY).from, "2026-11-30")
+  it("normaliza semana a lunes y lee atletas", () => {
+    assert.deepEqual(parseCalState(get("semana=2026-12-09&atletas=a,b,a"), TODAY), { from: "2026-12-07", athleteIds: ["a", "b"] })
+    assert.equal(parseCalState(get("semana=basura"), TODAY).from, "2026-11-30")
   })
   it("calQuery omite los valores por defecto y es reversible", () => {
-    assert.equal(calQuery({ from: "2026-11-30", athleteIds: [], day: null }, TODAY), "")
-    const st = { from: "2026-12-07", athleteIds: ["a", "b"], day: "2026-12-08" }
+    assert.equal(calQuery({ from: "2026-11-30", athleteIds: [] }, TODAY), "")
+    const st = { from: "2026-12-07", athleteIds: ["a", "b"] }
     const q = calQuery(st, TODAY)
-    assert.equal(q, "?semana=2026-12-07&atletas=a,b&dia=2026-12-08")
+    assert.equal(q, "?semana=2026-12-07&atletas=a,b")
     assert.deepEqual(parseCalState(get(q.slice(1)), TODAY), st)
   })
 })
@@ -39,14 +38,6 @@ describe("presentación", () => {
   })
   it("las filas crecen cuando hay pocos atletas", () => {
     assert.deepEqual([1, 2, 3, 5, 6, 12, 13, 80].map(rowSize), ["xl", "xl", "lg", "lg", "md", "md", "sm", "sm"])
-  })
-  it("columnas: iguales sin foco; el día enfocado crece", () => {
-    const days = weekDays("2026-11-30")
-    assert.equal(dayColumns(days, null), Array(7).fill("minmax(0, 1fr)").join(" "))
-    const cols = dayColumns(days, "2026-12-02").split(/(?<=\)) /)
-    assert.equal(cols.length, 7)
-    assert.match(cols[2]!, /4\.6fr/)
-    assert.match(cols[0]!, /0\.55fr/)
   })
   it("solo se mueven las pendientes o vencidas", () => {
     assert.deepEqual((["pending", "missed", "completed", "skipped"] as const).map((status) => canMove({ status })), [true, true, false, false])

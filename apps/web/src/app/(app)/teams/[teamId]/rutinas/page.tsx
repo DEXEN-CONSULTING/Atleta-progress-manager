@@ -8,10 +8,12 @@ import { useFeature } from "@/lib/features"
 import { compareByPosition, KindBadge } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
-import { CheckIcon, ChevronDownIcon, Link2Icon, PlusIcon, SearchIcon, UserIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, Link2Icon, SearchIcon, UserIcon, XIcon } from "lucide-react"
 import Link from "next/link"
+import { BackLink } from "@/components/workout-ui/smart-back"
+import "@/components/workout-ui/workout-ui.css"
 import { CoachShell } from "../coach/coach-shell"
-import { AsignadosView } from "./asignados-view"
+import { HistorialView } from "./asignados-view"
 import { use, useEffect, useMemo, useRef, useState, Suspense } from "react"
 
 const sc = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
@@ -351,15 +353,6 @@ function SesionesContent({ teamId }: { teamId: string }) {
       <EntrenamientosHeader
         teamId={teamId}
         active="asignados"
-        action={isCoach && (
-          <Link
-            href={`/teams/${teamId}/sesiones/new`}
-            className="flex items-center gap-1.5 text-sm bg-primary text-primary-foreground px-3.5 py-2 rounded-xl font-medium hover:bg-primary/90 transition-colors cursor-pointer shrink-0"
-          >
-            <PlusIcon className="w-4 h-4" />
-            Asignar
-          </Link>
-        )}
       />
 
       {/* Filtro por atleta (solo entrenador) */}
@@ -400,14 +393,6 @@ function SesionesContent({ teamId }: { teamId: string }) {
               ? `${selectedAthleteName} no tiene entrenamientos asignados en curso o programados.`
               : "Sin entrenamientos asignados en curso o programados."}
           </p>
-          {isCoach && (
-            <Link
-              href={`/teams/${teamId}/sesiones/new`}
-              className="text-xs text-primary hover:underline cursor-pointer mt-1"
-            >
-              Asignar un entrenamiento
-            </Link>
-          )}
         </div>
       )}
 
@@ -451,11 +436,12 @@ export default function RutinasPage({ params }: { params: Promise<{ teamId: stri
   const { teamId } = use(params)
   const portal = useCoachPortal(teamId)
   if (portal.loading) return null
-  // Portal del coach: Asignados en el diseño nuevo; atletas y coaches sin portal conservan la vista clásica
+  // Portal del coach: Historial (antes Asignados) en el diseño nuevo; atletas y coaches sin portal conservan la vista clásica
   if (portal.active) {
     return (
-      <CoachShell teamId={teamId} title="Asignados">
-        <AsignadosView teamId={teamId} />
+      <CoachShell teamId={teamId} title="Historial">
+        <div><BackLink fallback={`/teams/${teamId}/coach/calendario`} label="Calendario" /></div>
+        <HistorialView teamId={teamId} />
       </CoachShell>
     )
   }

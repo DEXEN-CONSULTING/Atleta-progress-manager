@@ -2,10 +2,11 @@
 
 // Aplicar plantilla a atletas (T3.4, V22): cada atleta recibe una copia independiente vía `plans.schedule`
 // (dryRun para la vista previa, sin dryRun para confirmar). La plantilla no cambia.
+// Hoja superpuesta compartida (`Sheet`, reglas-ui §3): Esc, scrim, ✕ y Atrás cierran; foco atrapado.
 
-import { Pill } from "@/components/coach-ui"
+import { Button, Sheet } from "@/components/coach-ui"
 import { trpc } from "@/lib/trpc/client"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import "./aplicar.css"
 import {
   canPreview, conflicts, describeApplyError, expedienteHref, nextMonday, overlapWarning, previewSummary, previewWeeks, shortDate,
@@ -25,12 +26,6 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
   const [step, setStep] = useState<Step>("form")
   const [preview, setPreview] = useState<DryRunLike | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose])
 
   const home = homeQ.data
   const options = useMemo(() => (home ? toOptions(home.athletes, home.week.from) : []), [home])
@@ -57,14 +52,26 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
   const issues = preview ? conflicts(preview, warned.map((o) => o.name)) : []
   const blocked = issues.some((i) => i.blocking)
 
-  return (
-    <div className="apl-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="apl" role="dialog" aria-modal="true" aria-label="Aplicar a atletas">
-        <h2 className="apl-h">Aplicar a atletas{planQ.data ? ` · ${planQ.data.name}` : ""}</h2>
+  const footer =
+    step === "form" ? (
+      <div className="apl-foot">
+        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+        <Button disabled={!check.ok || busy} onClick={() => void run(true)}>{busy ? "Calculando…" : "Vista previa"}</Button>
+      </div>
+    ) : step === "preview" ? (
+      <div className="apl-foot">
+        <Button variant="secondary" onClick={() => { setStep("form"); setError(null) }}>Volver</Button>
+        <Button disabled={blocked || busy} onClick={() => void run(false)}>{busy ? "Aplicando…" : "Confirmar"}</Button>
+      </div>
+    ) : (
+      <div className="apl-foot"><Button onClick={onClose}>Cerrar</Button></div>
+    )
 
+  return (
+    <Sheet title="Aplicar a atletas" subtitle={planQ.data?.name} width={560} onClose={onClose} footer={footer}>
         {step === "form" && (
           <>
-            <p className="apl-muted">Cada atleta recibe su propia copia: editarla después no cambia la plantilla ni a los demás.</p>
+            <p className="apl-muted">Cada atleta recibe su propia copia: editar la plantilla después no cambia lo ya aplicado ni a los demás.</p>
             <div className="apl-sec">
               <label className="apl-lbl" htmlFor="apl-start">Inicio (lunes)</label>
               <input id="apl-start" className="apl-date" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -73,7 +80,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
             <div className="apl-sec">
               <span className="apl-lbl">Atletas ({ids.length} elegidos)</span>
               {homeQ.isLoading ? <p className="apl-muted" role="status">Cargando atletas…</p> : homeQ.isError ? (
-                <p className="apl-err" role="alert">No se pudo cargar la lista de atletas. <Pill onClick={() => void homeQ.refetch()}>Reintentar</Pill></p>
+                <p className="apl-err" role="alert">No se pudo cargar la lista de atletas. <Button variant="secondary" className="cu-btn-sm" onClick={() => void homeQ.refetch()}>Reintentar</Button></p>
               ) : options.length === 0 ? <p className="apl-muted">El equipo aún no tiene atletas.</p> : (
                 <ul className="apl-list" aria-label="Atletas del equipo">
                   {options.map((o) => {
@@ -92,10 +99,6 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
               )}
             </div>
             {error && <p className="apl-err" role="alert">{error}</p>}
-            <div className="apl-foot">
-              <Pill onClick={onClose}>Cancelar</Pill>
-              <Pill variant="cta" disabled={!check.ok || busy} onClick={() => void run(true)}>{busy ? "Calculando…" : "Vista previa"}</Pill>
-            </div>
           </>
         )}
 
@@ -123,10 +126,6 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
               <p className="apl-muted">Omitidos: {[...new Set(preview.skipped.map((s) => skipText(s.reason)))].join("; ")}.</p>
             )}
             {error && <p className="apl-err" role="alert">{error}</p>}
-            <div className="apl-foot">
-              <Pill onClick={() => { setStep("form"); setError(null) }}>Volver</Pill>
-              <Pill variant="cta" disabled={blocked || busy} onClick={() => void run(false)}>{busy ? "Aplicando…" : "Confirmar"}</Pill>
-            </div>
           </>
         )}
 
@@ -136,10 +135,8 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
             <ul className="apl-links">
               {chosen.map((o) => <li key={o.athleteId}><a href={expedienteHref(teamId, o.athleteId)}>{o.name}</a></li>)}
             </ul>
-            <div className="apl-foot"><Pill variant="cta" onClick={onClose}>Cerrar</Pill></div>
           </>
         )}
-      </div>
-    </div>
+    </Sheet>
   )
 }

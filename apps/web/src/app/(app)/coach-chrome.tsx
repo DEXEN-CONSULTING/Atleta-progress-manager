@@ -5,17 +5,28 @@
 // rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
 
 import { AtletaMark } from "@/components/atleta-mark"
+<<<<<<< HEAD
 import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
+=======
+import { ToastHost } from "@/components/coach-ui/toast"
+import { signOut } from "@/lib/auth"
+import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
+>>>>>>> 9e25a24652b1af7de67322332870dcd698364497
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
-  LibraryIcon, SettingsIcon, UsersIcon, XIcon,
+  LibraryIcon, LogOutIcon, SettingsIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
+<<<<<<< HEAD
 import { usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useState, type ElementType, type ReactNode } from "react"
+=======
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState, type CSSProperties, type ElementType, type ReactNode } from "react"
+>>>>>>> 9e25a24652b1af7de67322332870dcd698364497
 import "./teams/[teamId]/coach/coach-ui.css"
 
 const ICONS: Record<CoachNavKey, ElementType> = {
@@ -34,8 +45,22 @@ function NavLink({ item, active, href, onNavigate }: { item: CoachNavItem; activ
   return (
     <Link href={href} className="cu-nav" aria-current={active ? "page" : undefined} onClick={onNavigate}>
       <Icon aria-hidden />
-      {item.label}
+      <span className="cu-label">{item.label}</span>
     </Link>
+  )
+}
+
+function SignOutButton({ style }: { style?: CSSProperties }) {
+  const router = useRouter()
+  async function handleSignOut() {
+    await signOut()
+    router.push("/login")
+  }
+  return (
+    <button type="button" className="cu-nav" style={style} onClick={handleSignOut}>
+      <LogOutIcon aria-hidden />
+      <span className="cu-label">Cerrar sesión</span>
+    </button>
   )
 }
 
@@ -78,10 +103,11 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
 
   return (
     <div className="coach-ui cu-shell">
+      <div className="cu-side-slot">
       <aside className="cu-side" aria-label="Navegación del coach">
         <div className="cu-brand">
           <AtletaMark className="w-8 h-8 shrink-0" />
-          <div>
+          <div className="cu-brand-text">
             Atleta
             {teamName && <small>{teamName}</small>}
           </div>
@@ -96,7 +122,9 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             </div>
           ))}
         </nav>
+        <SignOutButton style={{ marginTop: "auto" }} />
       </aside>
+      </div>
 
       <main className={`cu-main${legacy ? " cu-main-legacy" : ""}`}>
         <div key={pathname} className="cu-route">
@@ -127,9 +155,12 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             {rest.map((item) => (
               <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} onNavigate={() => setMore(false)} />
             ))}
+            <SignOutButton />
           </div>
         </div>
       )}
+      {/* Aviso global (toast) del portal: sobrevive a la navegación entre vistas */}
+      <ToastHost />
     </div>
   )
 }

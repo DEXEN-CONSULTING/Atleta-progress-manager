@@ -1,12 +1,13 @@
 // Lógica pura de las tarjetas de estado de Ajustes del equipo (V43). Sin React: probada con node:test.
 
-export type SectionKey = "carga" | "zonas" | "modo" | "publicadas" | "miembros"
+export type SectionKey = "carga" | "zonas" | "modo" | "publicadas" | "mcp" | "miembros"
 
 export const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: "carga", label: "Carga (ECOs)" },
   { key: "zonas", label: "Zonas" },
   { key: "modo", label: "Modo del equipo" },
   { key: "publicadas", label: "Plantillas publicadas" },
+  { key: "mcp", label: "Conectar IA (MCP)" },
   { key: "miembros", label: "Miembros" },
 ]
 

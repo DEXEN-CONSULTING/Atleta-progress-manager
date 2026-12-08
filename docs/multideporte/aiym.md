@@ -1,9 +1,9 @@
 # AIYM (All In Your Mind) — Análisis del sistema de referencia
 
 > **Estado:** Investigación. Base para decisiones del módulo multideporte ([README.md](README.md), [decisiones.md](decisiones.md)).
-> **Última revisión:** 2026-12-02.
+> **Última revisión:** 2026-12-07.
 > **Fuentes:** demo con el cliente (24-nov-2026, filial Yucatán), notas y capturas en Notion ("App de entrenamiento")
-> e investigación pública (al final). Se marca **[inferencia]** lo que deducimos y no está confirmado.
+> recorrido de solo lectura del panel web (7-dic-2026) e investigación pública (al final). Se marca **[inferencia]** lo que deducimos y no está confirmado.
 >
 > Las capturas no se copian al repositorio porque contienen datos personales de atletas (nombres, correos,
 > teléfonos). Viven solo en Notion.
@@ -19,8 +19,8 @@ de esa red, no un producto pensado para cualquier entrenador.
 
 - **Fortaleza real:** el método (ECOs, zonas, programado vs. real por zona, plantillas de mesociclo por nivel).
   Está validado en publicaciones y se usó para preparar a un triatleta olímpico (Tokio 2020).
-- **Debilidad real:** la ejecución del producto (accesos compartidos, interfaz densa de escritorio, prescripción
-  en texto, códigos crípticos, multi-tenencia improvisada).
+- **Debilidad real:** la ejecución del producto (accesos compartidos, interfaz densa de escritorio, códigos
+  crípticos, multi-tenencia improvisada, errores de cálculo).
 
 Para Atleta, la oportunidad es **ofrecer el mismo rigor metodológico con un producto moderno**, sin copiar su
 modelo de franquicia.
@@ -53,9 +53,14 @@ ECOs de una sesión = Σ por zona ( minutos en la zona × puntaje de la zona ) �
 ```
 
 - **Puntaje por zona:** de 1 a 50 según la zona (8 zonas). La tabla exacta está en Cejuela y Esteve-Lanao
-  (2011, 2020); **falta conseguirla**.
+  (2011, 2020). En el panel se confirmaron las zonas 1, 2 y 3 (1, 2 y 3 puntos por minuto en bloques
+  continuos de carrera y ciclismo). **De la zona 4 en adelante sigue faltando:** en zona 4 las muestras van de
+  4.3 a 5 puntos y no son concluyentes.
 - **Factor por deporte:** carrera 1.0, natación 0.75, ciclismo 0.5. Refleja el distinto daño muscular, el costo
-  energético y la dificultad de mantener la técnica.
+  energético y la dificultad de mantener la técnica. Los tres factores coinciden con lo que calcula el panel.
+- **Cálculo en el panel:** los ECOs programados salen solos de los bloques de la sesión (series, repeticiones,
+  distancia o tiempo, zona, pausa y recuperación). Las pausas no suman ECOs. En series, las zonas 2 y 3 dan
+  entre 87 % y 96 % del puntaje nominal, así que hay un factor de ajuste que no se ha deducido.
 - **Referencias de escala:** un triatleta de clase mundial promedió ~1,186 ECOs por semana, con un pico de 1,757.
 - **ECS (escala subjetiva de carga):** el atleta califica de 0 a 5 cómo sintió la carga; se compara con los ECOs.
   En el panel, el "Comentario atleta" de la semana es probablemente la entrada de esto **[inferencia]**.
@@ -70,9 +75,50 @@ mesociclo muestra un total (p. ej. "779 ECOs" en la semana 1).
 - Las zonas salen de pruebas (de lactato o de campo). En natación se usa el ritmo por 100 m.
 - La edición por atleta es por deporte y guarda zona, velocidad, FC, kcal/min y ritmo calculado, más la "FC más
   alta vista en el último año".
+- En el formulario se capturan las zonas **2, 4 y 6**; para las zonas 7 a 10 se elige un criterio (tabla abajo).
 - **Modelo trifásico** (Skinner y McLellan): Fase 1 < VT1, Fase 2 entre VT1 y VT2, Fase 3 > VT2. Es la tabla
   "Fase 1/2/3 — % Tiempo / % Carga" del panel. Sirve para ver si la semana fue **polarizada** o **piramidal**
   (con un índice de polarización).
+
+#### Criterios de las zonas 7 a 10 (deducidos el 7-dic-2026)
+
+Se obtuvieron probando con valores ficticios la consulta de cálculo del formulario. Natación usa los mismos
+criterios que carrera, convertidos a ritmo.
+
+| Criterio (carrera / ciclismo) | Base | Z7 / Z8 | Z9 / Z10 |
+|---|---|---|---|
+| % VAM / % PAM | Zona 6 | 107 % / 115.5 % | — |
+| % de la reserva (RVA / RPA) | Zona 6 + % de (máxima − zona 6) | 30 % / 62 % | 79.5 % / 95 % |
+| % marca / % potencia de 1 min | Marca o potencia | 82.5 % / 93 % | — |
+| % velocidad / potencia máxima | Máxima | — | 96 % / 99 % |
+| % marca / % potencia de 5 s | Marca o potencia | — | 96 % / 99 % |
+
+**Implementado (decisión 60, 2026-12-07):** el generador `aiymZones` (`packages/endurance/src/zones-aiym.ts`) aplica estos criterios como método de zonas por equipo (`team.zone_method = aiym`), tomando cada porcentaje como límite superior de la zona **[inferencia]**; ver [decisiones.md](decisiones.md) D60. El ECS (0–5) se calcula como RPE ÷ 2 (`ecsFromRpe`).
+
+Errores observados en AIYM (no copiarlos):
+
+- Ciclismo, % RPA en Z7 y Z8: devuelve solo el 30 % y 62 % de la zona 6 (ignora la potencia máxima).
+- Natación, % marca en Z7: con algunas marcas da unos 30 s de más.
+
+#### Tabla de zonas que ve el coach
+
+Por deporte muestra rangos de FC, ritmo o velocidad (natación y carrera) o potencia (ciclismo) y RPE:
+
+- Las zonas 2, 4 y 6 son el valor capturado ±3 % aproximadamente. Las zonas 3 y 5 son el hueco entre ellas.
+- En carrera y ciclismo, la zona 1 empieza cerca del 80 % del valor de la zona 2.
+- RPE por zona: Z1 1–2, Z2 3–4, Z3 5–6, Z4 7, Z5 8–9, Z6 9–10; Z7 y Z8 sin dato.
+- En el ciclismo de un atleta, las zonas 9 y 10 sin capturar muestran rangos invertidos ("60 a 35 W").
+
+#### Zonas dinámicas estimadas
+
+El tablero del atleta tiene un módulo que estima zonas a partir de mejores marcas (de 2 a 6 distancias y
+tiempos), con velocidad crítica (VC), D' y R2'. El coach puede elegir criterios:
+
+- **Umbral 1:** 84.2 % VC, 85 % Z4, 83.2 % VC o 71 % VAM.
+- **Umbral 2:** 104 % VC, 107 % VC, Z4 u 81 % VAM.
+- **VAM/PAM:** 116 % Z4, 117 % Z4, VAM o 120 % VC.
+
+Junto a este módulo hay una consulta de "sostenibilidad" por deporte (4 semanas a 1 año).
 
 ### 3.3 Periodización
 
@@ -116,11 +162,37 @@ Ejemplos vistos: `MI1ME2C10KA1COM`, `ME1C10KB2COM`, `MA1C42KB2COM`, `ME1TSPRNB2C
 | `COM` | Contenido (el filtro pide "Contenido" por disciplina) |
 | `NA…`, `BA…`, `C…` | Bloques por disciplina dentro de un código multideporte |
 
-Es decir, **el código es una clave compuesta legible solo para expertos**. En Atleta serían atributos con filtros.
+Es decir, **el código es una clave compuesta legible solo para expertos**. En Atleta serían atributos con filtros. Implementado como atributos de plantilla (deporte, distancia, nivel por disciplina, contenido): ver decisión D59.
+
+### 4.2 Biblioteca y editor de sesiones (7-dic-2026)
+
+- **Volumen visible para la cuenta revisada:** 1074 sesiones, 138 mesociclos, 7 macrociclos, 597 ejercicios
+  (27 carpetas) y 25 carpetas de circuitos. Sin microciclos, progresiones, drills ni librería personal.
+- **Vista previa de mesociclo:** semana × día con ECOs semanales; cada sesión muestra ECOs, ECSs, km y minutos.
+- **Atributos de una sesión:** número, ECSs, perfil de referencia (p. ej. "Triatleta hombre A2"), deporte,
+  distancia, disciplina, nivel y contenido.
+- **Deportes:** ciclismo, natación, carrera, triatlón, duatlón, acuatlón, Hyrox y otro.
+- **Distancias de triatlón:** SSP, SPR, OLI, MIM, IMN, MPT, BSSP, BSPR, BOLI, BMIM, BIMN.
+- **Niveles:** EI, EN, N2, N1, A2, A1, B2, B1, IN, SE.
+- **Contenido:** Z1–Z10, T1, T2, CA, DT.
+- **Bloques:** calentamiento, drills de técnica, continuo, pausa entre fases, circuito, progresivo, intervalos,
+  intermitente, repeticiones, secuencias, fartlek, sprints repetidos, vuelta a la calma, comentario y transición.
 
 ---
 
 ## 5. Inventario de pantallas y funciones
+
+Vistas en el panel el 7-dic-2026, además de las de la tabla:
+
+- **Forma / Fatiga / Recuperación:** gráfica de programado, realizado y proyectado, con proyección a una fecha, y
+  otra de ECOs contra ECSs semanales por fase.
+- **Informes:** de lactato y ergoespirométrico por atleta, y carga de datos `.csv` (reposo, constante y
+  progresivo).
+- **Totales semanales:** además de ECOs, calorías por disciplina.
+- **Ficha del atleta:** datos de contacto, empresa, deporte, tipo de contrato, valores iniciales de forma, fatiga
+  y recuperación, control de zonas por deporte, datos de emergencia y médicos, y afiliación a la federación.
+- **Otros en el tablero:** logros, mensaje de inicio para la app (felicitación, aviso de cuenta o patrocinador),
+  actividades de Strava y patrocinadores. Hay indicios de un filtro de Garmin que no se vio en pantalla.
 
 | Pantalla | Qué muestra / permite | Notas |
 |---|---|---|
@@ -150,13 +222,16 @@ Es decir, **el código es una clave compuesta legible solo para expertos**. En A
    puede revocar a una persona.
 2. **Multi-tenencia improvisada:** "una filial por estado" es una regla de negocio metida en el modelo. Entre
    filiales se comparten datos sin permisos finos.
-3. **Prescripción en texto libre:** "4 x 25 Mts Zona 4 r'=20 Seg" está escrito a mano. No se puede validar, ni
-   mandar al reloj, y es dudoso que los ECOs programados salgan del texto (¿se capturan a mano? **por confirmar**).
+3. **Prescripción estructurada, pero poco legible:** el editor arma la sesión por bloques (sección 4.2) y calcula
+   los ECOs; la vista semanal la muestra como texto abreviado ("4 x 25 Mts Zona 4 r'=20 Seg"). No se vio que se
+   pueda mandar al reloj.
 4. **Interfaz:** códigos crípticos, pantallas muy densas, solo escritorio, mezcla de idiomas y textos con
    mayúsculas rotas (p. ej. "JOSé … LEóN").
 5. **Experiencia del atleta:** casi no la conocemos. La app existe, pero el cliente no la mostró.
 6. **Dependencia de integraciones:** "lo real" depende de Strava y Garmin, ambas hoy con riesgos (sección 7).
-7. **Tecnología antigua:** PHP monolítico **[inferencia]**, sin API pública visible ni MCP/IA.
+7. **Tecnología antigua:** PHP con el framework Yii, sin API pública visible ni MCP/IA.
+8. **Errores y seguridad:** fallos en el cálculo de zonas (sección 3.2) y mensajes de error del servidor que
+   exponen detalles internos. Conviene avisar al cliente.
 
 ---
 
@@ -193,7 +268,7 @@ Otros competidores para comparar después: TrainingPeaks, Intervals.icu, Final S
 
 ## 9. Preguntas abiertas (para el cliente)
 
-1. ¿Los ECOs programados se calculan solos o se capturan a mano? ¿Tienen la tabla de puntajes por zona?
+1. ¿Tienen la tabla de puntajes ECOs por zona (de la 4 en adelante)? ¿Qué factor ajustan en las series?
 2. ¿Qué significan exactamente los códigos y los niveles (A1, B2, N1…)? ¿Cuántas plantillas existen?
 3. ¿Cómo llegan hoy los datos reales (Strava, Garmin, carga manual)? ¿Qué porcentaje de atletas usa Garmin?
 4. ¿Qué hace la app del atleta y qué tanto se usa?
@@ -206,6 +281,7 @@ Otros competidores para comparar después: TrainingPeaks, Intervals.icu, Final S
 ## 10. Fuentes
 
 - Notion: página "App de entrenamiento" (notas y capturas de la demo, 24-nov-2026).
+- Panel web de AIYM, recorrido de solo lectura (7-dic-2026).
 - Cejuela R., Sellés-Pérez S. (2022). *Road to Tokyo 2020 Olympic Games: Training Characteristics of a World Class
   Male Triathlete.* Frontiers in Physiology. doi:10.3389/fphys.2022.835705 — fórmula de ECOs, factores por deporte,
   8 zonas, modelo trifásico, ECS 0–5, y el software "All in your mind Training system®, Mexico".

@@ -126,3 +126,14 @@
 .coach-ui .bib-line { display: block; font-size: 12px; color: var(--cu-ink2); min-height: 6px; }
 .coach-ui .bib-segwrap { margin-bottom: 12px; }
 @media (max-width: 640px) { .coach-ui .bib-hide-sm { display: none; } .coach-ui .bib-select { max-width: 120px; } }
+
+/* Barra única de la Biblioteca: misma altura y posiciones en las tres pestañas */
+.coach-ui .bib-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 40px; }
+.coach-ui .bib-toolbar .bib-search { flex: 0 1 280px; width: 280px; height: 36px; box-sizing: border-box; }
+.coach-ui .bib-toolbar-spacer { flex: 1 1 0; }
+.coach-ui .bib-toolbar .bib-seg { margin-left: 0; }
+.coach-ui .bib-toolbar .bib-toolbar-cta { display: inline-flex; align-items: center; gap: 6px; }
+.coach-ui .bib-prow { display: flex; align-items: center; gap: 12px; padding-right: 8px; }
+.coach-ui .bib-prow:hover { background: var(--cu-soft); }
+.coach-ui .bib-prow .bib-row { flex: 1; min-width: 0; text-decoration: none; }
+.coach-ui .bib-prow .bib-row:hover { background: transparent; }
