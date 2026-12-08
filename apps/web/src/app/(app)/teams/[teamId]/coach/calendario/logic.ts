@@ -18,7 +18,6 @@ export type CalSession = {
   kind: string | null
   position: number
   status: CalStatus
-  athleteCount: number
   rpe: number | null
 }
 export type CalAthlete = { athleteId: string; name: string }
@@ -99,9 +98,9 @@ export function sessionLabel(s: CalSession, athleteName: string): string {
 }
 
 /** Se puede mover o editar: no hecha ni saltada (la API rechaza las completadas y las canceladas). */
-/** Editar la copia: solo entrenamientos de fuerza planeados y de un único atleta (el servidor lo vuelve a validar). */
-export const canEdit = (s: Pick<CalSession, "status" | "athleteCount" | "category" | "discipline" | "routineId">): boolean =>
-  (s.status === "pending" || s.status === "missed") && s.athleteCount === 1 && s.category === "training" && s.discipline === "strength" && !!s.routineId
+/** Editar la copia: solo entrenamientos de fuerza planeados (el servidor lo vuelve a validar). */
+export const canEdit = (s: Pick<CalSession, "status" | "category" | "discipline" | "routineId">): boolean =>
+  (s.status === "pending" || s.status === "missed") && s.category === "training" && s.discipline === "strength" && !!s.routineId
 
 export const canMove = (s: Pick<CalSession, "status">): boolean => s.status === "pending" || s.status === "missed"
 
@@ -136,7 +135,7 @@ export function toggleId(ids: readonly string[], id: string): string[] {
 }
 
 /**
- * Mueve una sesión (todas las filas con ese id: una sesión compartida aparece una vez por atleta) a `date`/`time`.
+ * Mueve una sesión (sus filas con ese id) a `date`/`time`.
  * Si la fecha cae fuera del rango la quita; si cae dentro la agrega con el estado recalculado (vencida ↔ pendiente).
  * `source` son las filas originales (de cualquier semana en caché).
  */

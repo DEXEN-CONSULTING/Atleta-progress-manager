@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import { TRPCError } from "@trpc/server"
 import type { RoutineContent } from "@atleta/db/schema"
-import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, signUp, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -98,7 +98,7 @@ describe("sesión por atleta y edición de la copia", { skip: integrationSkip },
     assert.deepEqual((await rowsOf(other!.id)).exercises.map((e) => e.exerciseId).sort(), [ids[0], ids[1]].sort())
   })
 
-  it("updateContent rechaza sesiones iniciadas, compartidas heredadas, canceladas y de otro equipo", async () => {
+  it("updateContent rechaza sesiones iniciadas, canceladas y de otro equipo; la BD no admite dos atletas en una sesión", async () => {
     const { coachA, coachB, athleteA } = fx.callers
     const content = contentWith([ids[1]!])
 
@@ -107,10 +107,10 @@ describe("sesión por atleta y edición de la copia", { skip: integrationSkip },
     await athleteA.sessions.activate({ id: started!.id })
     await assert.rejects(coachA.sessions.updateContent({ id: started!.id, content }), isTrpc("BAD_REQUEST"))
 
-    // Compartida (fila heredada con dos atletas): no se edita
-    const [shared] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: [athleteId], dates: [day(8)] })
-    await shareSessionWith(shared!.id, [otherId])
-    await assert.rejects(coachA.sessions.updateContent({ id: shared!.id, content }), isTrpc("BAD_REQUEST"))
+    // Una sesión no admite un segundo atleta: la BD lo rechaza (índice único)
+    const [single] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: [athleteId], dates: [day(8)] })
+    const [{ db }, { athleteSession }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema")])
+    await assert.rejects(db.insert(athleteSession).values({ sessionId: single!.id, athleteId: otherId, status: "scheduled" }))
 
     // Cancelada
     const [cancelled] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: [athleteId], dates: [day(9)] })

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { check, date, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core"
+import { check, date, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, time, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import { user } from "./auth"
 import { exercise } from "./exercises"
 import { trainingPlanAssignment, trainingPlanWorkout } from "./plans"
@@ -84,6 +84,8 @@ export const athleteSession = pgTable("athlete_session", {
   comment: text("comment"),
 }, (t) => [
   check("athlete_session_rpe_range", sql`${t.rpe} IS NULL OR ${t.rpe} BETWEEN 1 AND 10`),
+  // Una sesión es de un solo atleta: no hay sesiones compartidas (las antiguas se separaron en la migración 0018).
+  uniqueIndex("athlete_session_session_unique").on(t.sessionId),
 ])
 
 export const athleteExerciseRm = pgTable("athlete_exercise_rm", {

@@ -11,7 +11,7 @@ import { SEGMENT_STATUS_HINT, SEGMENT_STATUS_TEXT, type SegmentFill, type ZoomSe
 const FILLS: SegmentFill[] = ["done", "partial", "pending", "skipped", "missed"]
 const sample = (fill: SegmentFill): ZoomSession => ({
   id: `legend-${fill}`, date: "2000-01-01", scheduledTime: null, discipline: "run", routineId: null, routineName: null, category: "training", kind: "main", position: 0,
-  status: fill === "done" ? "completed" : fill === "partial" ? "pending" : fill, athleteCount: 1, rpe: null, partial: fill === "partial", hasComment: false, durationMinutes: null,
+  status: fill === "done" ? "completed" : fill === "partial" ? "pending" : fill, rpe: null, partial: fill === "partial", hasComment: false, durationMinutes: null,
 })
 
 export function ZoomLegend() {

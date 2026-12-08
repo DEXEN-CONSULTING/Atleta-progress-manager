@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -47,11 +47,8 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     const [r] = await (await db()).select({ status: trainingSession.status }).from(trainingSession).where(eq(trainingSession.id, sessionId))
     return r!.status
   }
-  const assign = async (routineId: string, date: string, opts: { position?: number; ids?: string[] } = {}) => {
-    const ids = opts.ids ?? [athleteId]
-    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: [ids[0]!], dates: [date], position: opts.position ?? 0 })
-    // Cada asignación es de un solo atleta; la sesión compartida es una fila heredada que se arma a mano
-    if (ids.length > 1) await shareSessionWith(s!.id, ids.slice(1))
+  const assign = async (routineId: string, date: string, opts: { position?: number; athlete?: string } = {}) => {
+    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: [opts.athlete ?? athleteId], dates: [date], position: opts.position ?? 0 })
     return s!.id
   }
   const refusal = async (p: Promise<unknown>) => {
@@ -207,18 +204,10 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     assert.equal(await parentStatus(id), "completed")
   })
 
-  it("el padre se cierra cuando el último atleta completa (con varios atletas)", async () => {
-    const id = await assign(runRoutine, day(), { ids: [athleteId, athlete2Id] })
-    await fx.callers.athleteA.sessions.completeMySession({ sessionId: id, rpe: 3 })
-    assert.equal(await parentStatus(id), "active")
-    await athlete2.sessions.completeMySession({ sessionId: id, rpe: 8 })
-    assert.equal(await parentStatus(id), "completed")
-    // El coach ve a ambos; el atleta no ve el rpe del otro
-    const coachView = await fx.callers.coachA.sessions.get({ id })
-    assert.deepEqual(coachView.athletes.map((a) => a.rpe).sort(), [3, 8])
-    const own = await fx.callers.athleteA.sessions.get({ id })
-    assert.equal(own.athletes.find((a) => a.athleteId === athlete2Id)?.rpe, null)
-    assert.equal(own.athletes.find((a) => a.athleteId === athleteId)?.rpe, 3)
+  it("una sesión no admite un segundo atleta (índice único en la BD)", async () => {
+    const id = await assign(runRoutine, day())
+    const { athleteSession } = await import("@atleta/db/schema")
+    await assert.rejects((await db()).insert(athleteSession).values({ sessionId: id, athleteId: athlete2Id, status: "scheduled" }))
   })
 
   it("validación: rpe 0, 11 o decimal y comment > 500 son BAD_REQUEST; 500 exactos se aceptan", async () => {
@@ -252,9 +241,10 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
   })
 
   it("sin flag endurance: FORBIDDEN; atleta no asignado: NOT_FOUND", async () => {
+    // Sesión asignada cuando el atleta tenía el flag y que ya no lo tiene: se simula pasándole la fila
     const id = await assign(runRoutine, day())
-    const { athleteSession } = await import("@atleta/db/schema")
-    await (await db()).insert(athleteSession).values({ sessionId: id, athleteId: flaglessId, status: "scheduled" })
+    const [{ athleteSession }, { eq }] = await Promise.all([import("@atleta/db/schema"), import("drizzle-orm")])
+    await (await db()).update(athleteSession).set({ athleteId: flaglessId }).where(eq(athleteSession.sessionId, id))
     await assert.rejects(flagless.sessions.completeMySession({ sessionId: id, rpe: 5 }), isTrpc("FORBIDDEN"))
     assert.equal((await rowOf(id, flaglessId)).status, "scheduled")
     // athlete2 tiene el flag pero no está asignado
@@ -279,22 +269,19 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     assert.equal((await athleteA.sessions.completeMySession({ sessionId: id, comment: "   " })).comment, null)
   })
 
-  it("con varios atletas, get y lists de otro atleta no muestran rpe/comment ajenos", async () => {
+  it("otro atleta del equipo no ve el rpe/comment ajenos ni la tiene en su lista", async () => {
     const { athleteA, coachA } = fx.callers
-    const id = await assign(runRoutine, day(), { ids: [athleteId, athlete2Id] })
+    const id = await assign(runRoutine, day())
     await athleteA.sessions.completeMySession({ sessionId: id, rpe: 4, comment: "secreto A" })
-    await athlete2.sessions.completeMySession({ sessionId: id, rpe: 9, comment: "secreto 2" })
     const asAthlete2 = await athlete2.sessions.get({ id })
-    const other = asAthlete2.athletes.find((a) => a.athleteId === athleteId)!
-    assert.deepEqual([other.rpe, other.comment, other.completedAt], [null, null, null])
-    assert.equal(asAthlete2.athletes.find((a) => a.athleteId === athlete2Id)?.comment, "secreto 2")
-    // list: el coach ve ambos; el atleta no ve atletas ajenos
-    const coachRow = (await coachA.sessions.list({ teamId })).find((x) => x.id === id)!
-    assert.deepEqual(coachRow.athletes.map((a) => a.comment).sort(), ["secreto 2", "secreto A"])
+    const other = asAthlete2.athletes.find((a) => a.athleteId === athleteId)
+    assert.deepEqual([other?.rpe ?? null, other?.comment ?? null, other?.completedAt ?? null], [null, null, null])
     const athleteRow = (await athlete2.sessions.list({ teamId })).find((x) => x.id === id)
     assert.deepEqual(athleteRow?.athletes ?? [], [])
-    const mine = (await athlete2.sessions.myList({ teamId })).find((x) => x.id === id)
-    assert.deepEqual([mine?.rpe, mine?.comment], [9, "secreto 2"])
+    assert.equal((await athlete2.sessions.myList({ teamId })).find((x) => x.id === id), undefined)
+    // El coach sí lo ve
+    const coachRow = (await coachA.sessions.list({ teamId })).find((x) => x.id === id)!
+    assert.deepEqual(coachRow.athletes.map((a) => a.comment), ["secreto A"])
   })
 
   it("re-completar tras cancelar el coach (D36) actualiza solo rpe/comment; el padre cancelado no pasa a completed", async () => {

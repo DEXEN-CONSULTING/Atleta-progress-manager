@@ -8,7 +8,7 @@ import {
 const TODAY = "2026-12-06" // domingo
 const s = (o: Partial<CalSession>): CalSession => ({
   id: "s1", athleteId: "a1", date: "2026-12-02", scheduledTime: null, discipline: "strength", routineId: "r", routineName: "Fuerza", category: "training",
-  kind: "main", position: 0, status: "pending", athleteCount: 1, rpe: null, ...o,
+  kind: "main", position: 0, status: "pending", rpe: null, ...o,
 })
 const data = (sessions: CalSession[]): CalData => ({ athletes: [{ athleteId: "a1", name: "Ana" }], sessions })
 
@@ -65,10 +65,8 @@ describe("cambios optimistas", () => {
     const next = applyMove(data([]), d.sessions, "x", "2026-12-09", undefined, { from: "2026-12-07", to: "2026-12-13" }, TODAY)
     assert.equal(next.sessions[0]!.date, "2026-12-09")
   })
-  it("una sesión compartida se mueve para todos sus atletas; quitar elimina todas las filas", () => {
-    const d = data([s({ id: "x", athleteId: "a1", athleteCount: 2 }), s({ id: "x", athleteId: "a2", athleteCount: 2 })])
-    assert.equal(applyMove(d, d.sessions, "x", "2026-12-05", undefined, range, "2026-12-01").sessions.filter((q) => q.date === "2026-12-05").length, 2)
-    assert.equal(applyRemove(d, "x").sessions.length, 0)
+  it("quitar elimina la sesión", () => {
+    assert.equal(applyRemove(data([s({ id: "x" })]), "x").sessions.length, 0)
   })
   it("no toca las completadas y ordena", () => {
     const out = applyMove(data([s({ id: "x", status: "completed" })]), [s({ id: "x", status: "completed" })], "x", "2026-12-05", undefined, range, "2026-12-01")

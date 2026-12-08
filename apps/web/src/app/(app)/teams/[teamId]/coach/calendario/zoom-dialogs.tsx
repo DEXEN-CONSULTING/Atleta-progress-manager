@@ -64,8 +64,7 @@ export function ZoomDialogs({ teamId, athleteId, athleteName, athletes, ui, setU
             const kind = ui.dlg!.kind
             close("dlg")
             if (kind === "move") {
-              const shared = s.athleteCount > 1 ? ` (${s.athleteCount} atletas)` : ""
-              await run(actions.move(s, date, time), `Movida al ${dayTitle(date)}${shared}`)
+              await run(actions.move(s, date, time), `Movida al ${dayTitle(date)}`)
             } else if (kind === "duplicate") {
               await run(actions.duplicate(s, date, time), `Duplicada al ${dayTitle(date)}`)
             } else {

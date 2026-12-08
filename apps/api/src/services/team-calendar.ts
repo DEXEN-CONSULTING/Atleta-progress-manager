@@ -27,7 +27,6 @@ export type TeamRangeRow = {
   sessionStatus: "scheduled" | "active" | "completed" | "cancelled"
   athleteStatus: "scheduled" | "active" | "completed" | "cancelled"
   /** Atletas asignados a la sesión (mover o eliminar la afecta a todos). */
-  athleteCount: number
   rpe: number | null
 }
 
@@ -44,7 +43,6 @@ export type TeamRangeSession = {
   kind: string | null
   position: number
   status: Exclude<WeekSessionStatus, "cancelled">
-  athleteCount: number
   rpe: number | null
 }
 
@@ -61,7 +59,7 @@ export function buildTeamRange(rows: TeamRangeRow[], range: { from: string; to: 
     out.push({
       id: r.sessionId, athleteId: r.athleteId, date, scheduledTime: r.scheduledTime, discipline: r.discipline,
       routineId: r.routineId, routineName: r.routineName, category: r.category, kind: r.kind, position: r.position,
-      status, athleteCount: r.athleteCount, rpe: r.rpe,
+      status, rpe: r.rpe,
     })
   }
   return out.sort((a, b) =>

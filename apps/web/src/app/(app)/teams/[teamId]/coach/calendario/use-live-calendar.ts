@@ -87,5 +87,5 @@ export function useChangeHalo(scope: string, items: HaloItem[] | undefined, say:
   }, [scope, items])
 }
 
-export const haloSig = (s: { date: string; scheduledTime: string | null; status: string; position: number; routineName: string | null; athleteCount?: number }) =>
-  `${s.date}|${s.scheduledTime ?? ""}|${s.status}|${s.position}|${s.routineName ?? ""}|${s.athleteCount ?? ""}`
+export const haloSig = (s: { date: string; scheduledTime: string | null; status: string; position: number; routineName: string | null }) =>
+  `${s.date}|${s.scheduledTime ?? ""}|${s.status}|${s.position}|${s.routineName ?? ""}`

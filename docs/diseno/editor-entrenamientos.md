@@ -45,7 +45,7 @@ Como la pantalla es la misma, **el modo debe verse claro**, para que el coach nu
   A la derecha, enlace "Ver original" (abre la plantilla en la biblioteca, si sigue existiendo).
 - Título de solo lectura (sin estilo de campo), con un chip "Copia" de 26 px junto al de disciplina. Sin chip de tipo editable, sin IA, sin Asignar.
 - Primaria: **"Guardar cambios de la sesión"**; al guardar, aviso "Sesión de Ana actualizada" y regreso al calendario.
-- Si la sesión ya empezó, se completó o está compartida con varios atletas, el editor abre en solo lectura con la razón en la franja (las mismas reglas que hoy aplica `sessions.updateContent`).
+- Si la sesión ya empezó o se completó, el editor abre en solo lectura con la razón en la franja (las mismas reglas que hoy aplica `sessions.updateContent`).
 
 **Desde el constructor de planes** se edita la plantilla que usa el plan (modo plantilla, compacto). Los planes no guardan copia: aplicar un plan copia el contenido en ese momento. La hoja muestra la misma línea: "Lo ya aplicado a atletas no cambia."
 

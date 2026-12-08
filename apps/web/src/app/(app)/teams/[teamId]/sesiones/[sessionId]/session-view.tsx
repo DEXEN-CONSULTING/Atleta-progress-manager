@@ -65,7 +65,6 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
   const { data: auth } = useSession()
   const today = localToday()
 
-  const [selectedAthleteId, setSelectedAthleteId] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<"complete" | "cancel" | null>(null)
 
   const q = trpc.sessions.get.useQuery({ id: sessionId, localDate: today }, { refetchInterval: 4000, retry: false })
@@ -110,7 +109,7 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
     relativeDay(dayIso, today),
     session.scheduledTime ? `a las ${session.scheduledTime}` : null,
     isEndurance(session) ? disciplineLabel(session.discipline) : kindLabel(session.kind, session.routineCategory),
-    athletes.length === 1 ? athletes[0]!.athleteName : athletes.length > 1 ? `${athletes.length} atletas` : null,
+    athletes[0]?.athleteName ?? null,
   ].filter(Boolean) as string[]
 
   const isScheduled = session.status === "scheduled"
@@ -172,12 +171,9 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
     )
   }
 
-  const activeAthleteId = selectedAthleteId
-    ?? athletes.find((a) => a.status === "active")?.athleteId
-    ?? athletes.find((a) => a.status !== "cancelled")?.athleteId
-    ?? athletes[0]?.athleteId
-    ?? null
-  const activeAthlete = athletes.find((a) => a.athleteId === activeAthleteId) ?? null
+  // Una sesión es de un solo atleta
+  const activeAthlete = athletes[0] ?? null
+  const activeAthleteId = activeAthlete?.athleteId ?? null
   const showLog = !isScheduled && athletes.length > 0
 
   return (
@@ -198,15 +194,6 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
             <section className="wu-card ss-log" aria-label="Registro por atleta">
               <div className="ss-log-head">
                 <h2 className="wu-h">Registro</h2>
-                {athletes.length > 1 && (
-                  <div className="wu-seg" role="radiogroup" aria-label="Atleta">
-                    {athletes.map((a) => (
-                      <button key={a.athleteId} type="button" role="radio" aria-checked={a.athleteId === activeAthleteId} onClick={() => setSelectedAthleteId(a.athleteId)} data-cancelled={a.status === "cancelled" || undefined}>
-                        {a.athleteName ?? "Atleta"}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
               {activeAthlete?.status === "cancelled" ? (
                 <p className="wu-muted ss-pad">{activeAthlete.athleteName ?? "Este atleta"} no hizo esta sesión.</p>
@@ -262,7 +249,7 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
         <p>
           {confirming === "complete"
             ? isEvaluation ? "Se cierra la evaluación con lo registrado hasta ahora." : "Se guarda el progreso de todos los atletas hasta este punto. No se calculan récords."
-            : athletes.length > 1 ? `Se cancela para los ${athletes.length} atletas asignados.` : "Una vez cancelada, la sesión no se puede retomar."}
+            : "Una vez cancelada, la sesión no se puede retomar."}
         </p>
         {(completeSession.isError || cancelSession.isError) && <p className="wu-err" role="alert">No se pudo guardar. Inténtalo de nuevo.</p>}
       </Dialog>

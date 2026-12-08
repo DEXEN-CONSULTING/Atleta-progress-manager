@@ -78,8 +78,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   }
 
   const moveTo = async (s: CalSession, date: string, time: string | null | undefined) => {
-    const shared = s.athleteCount > 1 ? ` (${s.athleteCount} atletas)` : ""
-    await run(actions.move(s, date, time), `Movida al ${dayTitle(date)}${shared}`)
+    await run(actions.move(s, date, time), `Movida al ${dayTitle(date)}`)
   }
 
   const onDrop = (athleteId: string, date: string) => {

@@ -6,7 +6,7 @@ let n = 0
 const row = (o: Partial<AthleteRangeRow>): AthleteRangeRow => ({
   sessionId: `s${++n}`, athleteId: "a1", routineId: "r1", routineName: "Fuerza A", category: "training", kind: "main", discipline: "strength",
   scheduledDate: "2026-12-02", scheduledTime: null, startedAt: new Date("2026-11-20T10:00:00Z"), position: 0,
-  sessionStatus: "scheduled", athleteStatus: "scheduled", athleteStartedAt: null, athleteCount: 1, rpe: null, hasComment: false, durationSeconds: null, ...o,
+  sessionStatus: "scheduled", athleteStatus: "scheduled", athleteStartedAt: null, rpe: null, hasComment: false, durationSeconds: null, ...o,
 })
 const range = { from: "2026-11-30", to: "2026-12-06", today: "2026-12-03" }
 

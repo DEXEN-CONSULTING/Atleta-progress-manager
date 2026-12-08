@@ -1,6 +1,6 @@
 "use client"
 
-// Diálogo de mover, duplicar o eliminar una sesión (fecha y hora de destino, aviso de sesión compartida). Lo usan el
+// Diálogo de mover, duplicar o eliminar una sesión (fecha y hora de destino). Lo usan el
 // calendario del equipo y la vista de un atleta.
 
 import { Button, ConfirmDialog } from "@/components/coach-ui"
@@ -17,12 +17,11 @@ export function ActionDialog({ dlg, athleteName, onClose, onConfirm }: { dlg: Dl
   const [time, setTime] = useState(s.scheduledTime ?? "")
   const [busy, setBusy] = useState(false)
   const name = s.routineName ?? DISCIPLINE_NAME[s.discipline]
-  const shared = s.athleteCount > 1
   const submit = async () => { setBusy(true); await onConfirm(date, time || null) }
   if (dlg.kind === "delete") {
     return (
       <ConfirmDialog title={`¿Eliminar «${name}» del ${dayTitle(s.date)}?`} busy={busy} confirmLabel="Eliminar sesión" onCancel={onClose} onConfirm={() => void submit()}
-        body={`Se quita la sesión del calendario de ${athleteName}.${shared ? ` También está asignada a ${s.athleteCount - 1} ${s.athleteCount === 2 ? "atleta más" : "atletas más"}: se eliminará para todos.` : ""}`}
+        body={`Se quita la sesión del calendario de ${athleteName}.`}
         note="El entrenamiento sigue en tu biblioteca. Esta acción no se puede deshacer." />
     )
   }
@@ -40,7 +39,6 @@ export function ActionDialog({ dlg, athleteName, onClose, onConfirm }: { dlg: Dl
       <>
           <label className="cal-field"><span className="cal-h3">{dlg.kind === "move" ? "Nueva fecha" : "Fecha de la copia"}</span><input data-autofocus type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <label className="cal-field"><span className="cal-h3">Hora <span className="cal-muted">(opcional)</span></span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-          {dlg.kind === "move" && shared && <p className="cal-note">Se moverá también para los otros {s.athleteCount - 1} {s.athleteCount === 2 ? "atleta" : "atletas"} de la sesión.</p>}
           {dlg.kind === "duplicate" && <p className="cal-muted">La copia lleva el contenido de esta sesión (con sus cambios), solo para {athleteName}.</p>}
       </>
     </Dialog>

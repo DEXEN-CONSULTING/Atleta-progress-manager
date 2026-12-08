@@ -92,7 +92,6 @@ function RoutineCard({ s, index, athleteName, actions }: { s: ZoomSession; index
           {s.durationMinutes ? <span>{formatMinutes(s.durationMinutes)}</span> : null}
           {s.rpe ? <span className="zm-rpe">RPE <b>{s.rpe}</b></span> : null}
           {s.hasComment && <span className="zm-cmt"><MessageSquareIcon aria-hidden />Con comentario</span>}
-          {s.athleteCount > 1 && <span>Compartida con {s.athleteCount - 1} {s.athleteCount === 2 ? "atleta" : "atletas"}</span>}
         </p>
       </div>
       <div className="zm-rc-acts">

@@ -83,7 +83,6 @@ async function loadAthleteRangeRows(u: Parameters<typeof hasFeature>[0], teamId:
       athleteStartedAt: athleteSession.startedAt,
       rpe: athleteSession.rpe,
       hasComment: sql<boolean>`(${athleteSession.comment} is not null and ${athleteSession.comment} <> '')`,
-      athleteCount: sql<number>`(select count(*)::int from ${athleteSession} a2 where a2.session_id = ${trainingSession.id})`,
     })
     .from(athleteSession)
     .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
@@ -891,7 +890,6 @@ export const sessionsRouter = router({
           sessionStatus: trainingSession.status,
           athleteStatus: athleteSession.status,
           rpe: athleteSession.rpe,
-          athleteCount: sql<number>`(select count(*)::int from ${athleteSession} a2 where a2.session_id = ${trainingSession.id})`,
         })
         .from(athleteSession)
         .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
@@ -1006,11 +1004,9 @@ export const sessionsRouter = router({
         if (session.status !== "scheduled" && session.status !== "active") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Solo se pueden editar sesiones planeadas que aún no empiezan" })
         }
-        const athletes = await tx.select({ id: athleteSession.id, status: athleteSession.status }).from(athleteSession).where(eq(athleteSession.sessionId, session.id))
-        if (athletes.length !== 1) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Esta sesión es compartida por varios atletas y no se puede editar; vuelve a asignarla a cada atleta" })
-        }
-        if (athletes[0]!.status !== "scheduled") {
+        // Cada sesión es de un solo atleta (índice único athlete_session_session_unique)
+        const [athlete] = await tx.select({ id: athleteSession.id, status: athleteSession.status }).from(athleteSession).where(eq(athleteSession.sessionId, session.id)).limit(1)
+        if (!athlete || athlete.status !== "scheduled") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Solo se pueden editar sesiones programadas que aún no empiezan" })
         }
 

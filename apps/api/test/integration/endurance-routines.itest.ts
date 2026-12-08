@@ -6,7 +6,7 @@ import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, eq } from "drizzle-orm"
-import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, FIXTURE_EMAILS, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, FIXTURE_EMAILS, signUp, type Caller, type Fixtures } from "./fixtures"
 import { mcpClientFor, type McpTestClient } from "./mcp-inmemory"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
@@ -216,17 +216,22 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     assert.equal((copied[0]!.content as unknown as EnduranceContent).v, 2)
   })
 
+  /** Sesión de resistencia del atleta sin flag: asignada cuando tenía el flag (se simula pasándole la fila por BD). */
+  const flaglessEndurance = async (date: string, position?: number): Promise<string> => {
+    const [{ db }, { athleteSession }, { eq: eqOp }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
+    const [e] = await fx.callers.coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position })
+    await db.update(athleteSession).set({ athleteId: flaglessAthleteId }).where(eqOp(athleteSession.sessionId, e!.id))
+    return e!.id
+  }
+
   it("el atleta sin flag no ve ni abre la sesión endurance; con flag sí; fuerza intacta", async () => {
     const { coachA, athleteA } = fx.callers
     const date = addDays(today(), 10)
     const [e] = await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date] })
     // Asignarla al atleta sin flag se rechaza (D31); aquí se simula una sesión previa (o un flag retirado) por BD
     await assert.rejects(coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [flaglessAthleteId], dates: [date] }), isTrpc("BAD_REQUEST"))
-    const { db } = await import("@atleta/db/client")
-    const { athleteSession } = await import("@atleta/db/schema")
-    await db.insert(athleteSession).values({ sessionId: e!.id, athleteId: flaglessAthleteId, status: "scheduled" })
-    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date] })
-    await shareSessionWith(s!.id, [flaglessAthleteId]) // sesión compartida heredada
+    const ef = await flaglessEndurance(date)
+    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId], dates: [date] })
 
     const range = { from: date, to: date }
     // Atleta con flag
@@ -234,11 +239,11 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     assert.ok((await athleteA.sessions.myPending()).some((x) => x.id === e!.id))
     assert.ok((await athleteA.sessions.myCalendar(range)).some((x) => x.sessionId === e!.id))
     // Atleta sin flag
-    assert.ok(!(await flaglessAthlete.sessions.myList({ teamId })).some((x) => x.id === e!.id))
-    assert.ok(!(await flaglessAthlete.sessions.myPending()).some((x) => x.id === e!.id))
-    assert.ok(!(await flaglessAthlete.sessions.myCalendar(range)).some((x) => x.sessionId === e!.id))
-    await assert.rejects(flaglessAthlete.sessions.get({ id: e!.id }), isTrpc("FORBIDDEN"))
-    await assert.rejects(flaglessAthlete.sessions.myProgress({ sessionId: e!.id }), isTrpc("FORBIDDEN"))
+    assert.ok(!(await flaglessAthlete.sessions.myList({ teamId })).some((x) => x.id === ef))
+    assert.ok(!(await flaglessAthlete.sessions.myPending()).some((x) => x.id === ef))
+    assert.ok(!(await flaglessAthlete.sessions.myCalendar(range)).some((x) => x.sessionId === ef))
+    await assert.rejects(flaglessAthlete.sessions.get({ id: ef }), isTrpc("FORBIDDEN"))
+    await assert.rejects(flaglessAthlete.sessions.myProgress({ sessionId: ef }), isTrpc("FORBIDDEN"))
     // La de fuerza se ve igual
     assert.ok((await flaglessAthlete.sessions.myList({ teamId })).some((x) => x.id === s!.id))
     assert.ok((await flaglessAthlete.sessions.myPending()).some((x) => x.id === s!.id))
@@ -299,22 +304,23 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     const { db } = await import("@atleta/db/client")
     const { athleteSession } = await import("@atleta/db/schema")
     const date = today()
-    const [e] = await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position: 0 })
-    await db.insert(athleteSession).values({ sessionId: e!.id, athleteId: flaglessAthleteId, status: "scheduled" })
+    // Atleta sin flag: resistencia (heredada) y después fuerza
+    const ef = await flaglessEndurance(date, 0)
     const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId], dates: [date], position: 1 })
-    await shareSessionWith(s!.id, [athleteId]) // sesión compartida heredada
     const mine = (await flaglessAthlete.sessions.myList({ teamId })).find((x) => x.id === s!.id)
     assert.equal(mine?.locked, false)
     assert.equal(mine?.lockReason, null)
     // Con el flag, la de fuerza sí espera a la de resistencia
-    const flagged = (await fx.callers.athleteA.sessions.myList({ teamId })).find((x) => x.id === s!.id)
+    await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position: 0 })
+    const [s2] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date], position: 1 })
+    const flagged = (await fx.callers.athleteA.sessions.myList({ teamId })).find((x) => x.id === s2!.id)
     assert.equal(flagged?.lockReason, "PREVIOUS_STEP_PENDING")
     // La de resistencia activa del atleta sin flag tampoco da ANOTHER_ACTIVE
-    await db.update(athleteSession).set({ status: "active", startedAt: new Date() }).where(and(eq(athleteSession.sessionId, e!.id), eq(athleteSession.athleteId, flaglessAthleteId)))
+    await db.update(athleteSession).set({ status: "active", startedAt: new Date() }).where(and(eq(athleteSession.sessionId, ef), eq(athleteSession.athleteId, flaglessAthleteId)))
     const afterActive = (await flaglessAthlete.sessions.myList({ teamId })).find((x) => x.id === s!.id)
     assert.equal(afterActive?.lockReason, null)
     // myMomentum no cuenta resistencia terminada sin flag
-    await db.update(athleteSession).set({ status: "completed", completedAt: new Date() }).where(and(eq(athleteSession.sessionId, e!.id), eq(athleteSession.athleteId, flaglessAthleteId)))
+    await db.update(athleteSession).set({ status: "completed", completedAt: new Date() }).where(and(eq(athleteSession.sessionId, ef), eq(athleteSession.athleteId, flaglessAthleteId)))
     assert.equal((await flaglessAthlete.sessions.myMomentum()).length, 0)
   })
 

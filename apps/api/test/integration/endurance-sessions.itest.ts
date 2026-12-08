@@ -1,12 +1,12 @@
 // Lecturas de sesiones de resistencia (P3b): estimate/lines con las zonas vigentes del atleta (por fecha, equipo y
-// versión), %FTP a W, calendario, vista del coach con varios atletas, proyección del content (D27) e insertIndex
+// versión), %FTP a W, calendario, vista del coach, proyección del content (D27) e insertIndex
 // del coach sin flag (hueco de P3a).
 
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -73,10 +73,8 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     await coachA.zones.set({ teamId, athleteId, discipline: "run", zones: runZones(270, 160), effectiveFrom: addDays(T, -10) })
     await coachA.zones.set({ teamId, athleteId, discipline: "bike", zones: [{ zone: 1, powerMin: 0, powerMax: 150 }], reference: { ftp: 240 }, effectiveFrom: addDays(T, -60) })
 
-    const one = async (key: string, routineId: string, date: string, ids = [athleteId]) => {
-      const [s] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: [ids[0]!], dates: [date] })
-      // Cada asignación es de un solo atleta; la sesión compartida es una fila heredada que se arma a mano
-      if (ids.length > 1) await shareSessionWith(s!.id, ids.slice(1))
+    const one = async (key: string, routineId: string, date: string, who = athleteId) => {
+      const [s] = await coachA.sessions.createMany({ routineId, teamId, athleteIds: [who], dates: [date] })
       sessions[key] = s!.id
     }
     await one("pre", runRoutine, dPre)
@@ -86,7 +84,7 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     await one("bikePre", bikeRoutine, dPre)
     await one("bike", bikeRoutine, dV2)
     await one("strength", strengthRoutine, dV2)
-    await one("multi", runRoutine, dV2, [athleteId, athlete2Id])
+    await one("other", runRoutine, dV2, athlete2Id)
   })
 
   after(async () => {
@@ -192,39 +190,30 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     assert.deepEqual(cancelled?.endurance, runContent)
   })
 
-  it("coach con varios atletas: sin athleteId no hay zonas; con athleteId, las de ese atleta", async () => {
+  it("coach: cada sesión usa las zonas de su atleta; athleteId ajeno es BAD_REQUEST o FORBIDDEN", async () => {
     const { coachA, athleteA } = fx.callers
-    // Un solo atleta: se usan sus zonas sin pedir athleteId
+    // La sesión es de un solo atleta: se usan sus zonas sin pedir athleteId
     assert.equal((await coachA.sessions.get({ id: sessions.v2! })).estimate?.durationSeconds, 270)
-    // Varios: sin zonas, marcado estimated
-    const none = await coachA.sessions.get({ id: sessions.multi! })
-    assert.equal(none.estimate?.estimated, true)
-    assert.equal(none.estimate?.durationSeconds, 360)
-    assert.deepEqual(none.lines, ["1 km Z3"])
-    // Con athleteId
-    const withA = await coachA.sessions.get({ id: sessions.multi!, athleteId })
-    assert.equal(withA.estimate?.estimated, false)
-    assert.equal(withA.estimate?.durationSeconds, 270)
-    assert.deepEqual(withA.lines, ["1 km Z3 (160–170 lpm)"])
-    // Un atleta sin zonas definidas sigue estimated
-    assert.equal((await coachA.sessions.get({ id: sessions.multi!, athleteId: athlete2Id })).estimate?.estimated, true)
-    // Atleta no asignado
+    // Un atleta sin zonas definidas queda estimated
+    const other = await coachA.sessions.get({ id: sessions.other! })
+    assert.equal(other.estimate?.estimated, true)
+    assert.deepEqual(other.lines, ["1 km Z3"])
+    assert.equal((await coachA.sessions.get({ id: sessions.other!, athleteId: athlete2Id })).estimate?.estimated, true)
+    // Atleta que no es el de la sesión
     await assert.rejects(coachA.sessions.get({ id: sessions.v2!, athleteId: athlete2Id }), isTrpc("BAD_REQUEST"))
     // Un atleta no puede pedir las zonas de otro; las suyas, sí
-    await assert.rejects(athleteA.sessions.get({ id: sessions.multi!, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
-    assert.equal((await athleteA.sessions.get({ id: sessions.multi!, athleteId })).estimate?.durationSeconds, 270)
-    // Sin athleteId un atleta usa las suyas aunque la sesión tenga más gente
-    assert.equal((await athleteA.sessions.get({ id: sessions.multi! })).estimate?.durationSeconds, 270)
+    await assert.rejects(athleteA.sessions.get({ id: sessions.v2!, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
+    assert.equal((await athleteA.sessions.get({ id: sessions.v2!, athleteId })).estimate?.durationSeconds, 270)
 
-    // list: con varios atletas sin zonas; con el filtro athleteId, las de ese atleta; con uno solo, las suyas
+    // list: cada fila con las zonas de su atleta; con el filtro athleteId, solo las de ese atleta
     const range = { teamId, from: dV2, to: dV2 }
     const listed = await coachA.sessions.list(range)
-    assert.equal(listed.find((r) => r.id === sessions.multi!)?.estimate?.estimated, true)
+    assert.equal(listed.find((r) => r.id === sessions.other!)?.estimate?.estimated, true)
     assert.equal(listed.find((r) => r.id === sessions.v2!)?.estimate?.durationSeconds, 270)
     assert.ok(listed.every((r) => !("content" in r)))
     const filtered = await coachA.sessions.list({ ...range, athleteId })
-    assert.equal(filtered.find((r) => r.id === sessions.multi!)?.estimate?.durationSeconds, 270)
-    assert.deepEqual(filtered.find((r) => r.id === sessions.multi!)?.lines, ["1 km Z3 (160–170 lpm)"])
+    assert.deepEqual(filtered.find((r) => r.id === sessions.v2!)?.lines, ["1 km Z3 (160–170 lpm)"])
+    assert.equal(filtered.find((r) => r.id === sessions.other!), undefined)
   })
 
   it("myProgress de una sesión de resistencia devuelve el shape vacío sin tocar el contenido v2; fuerza intacta", async () => {
@@ -308,14 +297,14 @@ describe("lecturas de resistencia con zonas (P3b)", { skip: integrationSkip }, (
     await assert.rejects(athleteA.sessions.list({ ...range, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
     const own = await athleteA.sessions.list({ ...range, athleteId })
     assert.equal(own.find((r) => r.id === sessions.v2!)?.estimate?.durationSeconds, 270)
-    // Sin filtro, el atleta usa sus zonas aunque la sesión sea de varios
+    // Sin filtro, el atleta usa sus zonas en su sesión
     const all = await athleteA.sessions.list(range)
-    assert.equal(all.find((r) => r.id === sessions.multi!)?.estimate?.durationSeconds, 270)
+    assert.equal(all.find((r) => r.id === sessions.v2!)?.estimate?.durationSeconds, 270)
   })
 
   it("get: atleta no asignado con su propio athleteId es BAD_REQUEST", async () => {
     await assert.rejects(athlete2.sessions.get({ id: sessions.v2!, athleteId: athlete2Id }), isTrpc("BAD_REQUEST"))
-    await assert.rejects(fx.callers.athleteA.sessions.get({ id: sessions.multi!, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
+    await assert.rejects(fx.callers.athleteA.sessions.get({ id: sessions.v2!, athleteId: athlete2Id }), isTrpc("FORBIDDEN"))
   })
 
   it("activate de evaluación y cancel devuelven la proyección (endurance null en fuerza)", async () => {

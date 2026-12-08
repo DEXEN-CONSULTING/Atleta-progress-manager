@@ -19,7 +19,7 @@ const season = (o: Partial<ZoomSeason> = {}): ZoomSeason => ({
 let n = 0
 const s = (o: Partial<ZoomSession>): ZoomSession => ({
   id: `s${++n}`, date: "2026-12-01", scheduledTime: null, discipline: "strength", routineId: "r", routineName: "Fuerza", category: "training", kind: "main",
-  position: 0, status: "pending", athleteCount: 1, rpe: null, partial: false, hasComment: false, durationMinutes: null, ...o,
+  position: 0, status: "pending", rpe: null, partial: false, hasComment: false, durationMinutes: null, ...o,
 })
 const get = (q: string) => (k: string) => new URLSearchParams(q).get(k)
 

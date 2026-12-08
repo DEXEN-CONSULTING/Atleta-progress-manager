@@ -3,7 +3,7 @@
 -- Generado por packages/db/scripts/build-sql.ts — no editar a mano.
 -- Idempotente: seguro de re-ejecutar.
 -- ═══════════════════════════════════════════════════════════════════════════
--- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus, 0016_template_attributes, 0017_clammy_marrow
+-- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus, 0016_template_attributes, 0017_clammy_marrow, 0018_single_athlete_sessions
 -- La API también corre el migrador de Drizzle al arrancar; como aquí se registra el hash,
 -- no intentará volver a crear las tablas.
 
@@ -909,5 +909,70 @@ BEGIN
   EXECUTE $stmt$CREATE TYPE "public"."team_zone_method" AS ENUM('generic', 'aiym')$stmt$;
   EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "zone_method" "team_zone_method" DEFAULT 'generic' NOT NULL$stmt$;
   INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('be9ca7e8043fa494d936c4d59613b4205667f77baca84e57407e5ff749399682', 1796676177591);
+END
+$migration$;
+
+-- Migración 0018_single_athlete_sessions
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = 'b374b808323d6481f860f89b909d959b714d878e88d1fc9d2520cfb542eb1af0') THEN
+    RAISE NOTICE 'Migración 0018_single_athlete_sessions ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$-- Sesiones compartidas heredadas (antes del 2026-12-07 una asignación a varios atletas creaba una sola
+-- training_session con varios athlete_session). Cada atleta extra pasa a su propia sesión: copia de la
+-- sesión, de sus ejercicios y de sus series objetivo; sus registros (set_record), ejercicios cancelados y
+-- RM obtenidos en esa sesión se reapuntan a la copia. El primer atleta (por id) se queda en la original.
+-- Al final, un índice único impide volver a tener dos atletas en una sesión.
+DO $$
+DECLARE
+  a RECORD;
+  new_sid uuid;
+BEGIN
+  CREATE TEMP TABLE _split_ex (old_id uuid PRIMARY KEY, new_id uuid NOT NULL) ON COMMIT DROP;
+  CREATE TEMP TABLE _split_tg (old_id uuid PRIMARY KEY, new_id uuid NOT NULL) ON COMMIT DROP;
+  CREATE TEMP TABLE _split_sessions (id uuid PRIMARY KEY) ON COMMIT DROP;
+  FOR a IN
+    SELECT ats.id AS as_id, ats.athlete_id, ats.session_id
+    FROM "athlete_session" ats
+    WHERE ats.id NOT IN (SELECT DISTINCT ON (session_id) id FROM "athlete_session" ORDER BY session_id, id)
+    ORDER BY ats.session_id, ats.id
+  LOOP
+    new_sid := gen_random_uuid();
+    INSERT INTO _split_sessions (id) VALUES (new_sid), (a.session_id) ON CONFLICT DO NOTHING;
+    INSERT INTO "training_session" (id, routine_id, team_id, started_by, started_at, scheduled_date, kind, discipline, position, scheduled_time, status, content, plan_assignment_id, plan_workout_id)
+      SELECT new_sid, routine_id, team_id, started_by, started_at, scheduled_date, kind, discipline, position, scheduled_time, status, content, plan_assignment_id, plan_workout_id
+      FROM "training_session" WHERE id = a.session_id;
+
+    DELETE FROM _split_ex;
+    DELETE FROM _split_tg;
+    INSERT INTO _split_ex (old_id, new_id) SELECT id, gen_random_uuid() FROM "session_exercise" WHERE session_id = a.session_id;
+    INSERT INTO "session_exercise" (id, session_id, exercise_id, "order")
+      SELECT m.new_id, new_sid, se.exercise_id, se."order" FROM "session_exercise" se JOIN _split_ex m ON m.old_id = se.id;
+    INSERT INTO _split_tg (old_id, new_id)
+      SELECT t.id, gen_random_uuid() FROM "session_set_target" t JOIN _split_ex m ON m.old_id = t.session_exercise_id;
+    INSERT INTO "session_set_target" (id, session_exercise_id, set_number, set_type, target_reps, target_duration_seconds, target_percent)
+      SELECT tm.new_id, em.new_id, t.set_number, t.set_type, t.target_reps, t.target_duration_seconds, t.target_percent
+      FROM "session_set_target" t JOIN _split_tg tm ON tm.old_id = t.id JOIN _split_ex em ON em.old_id = t.session_exercise_id;
+
+    UPDATE "athlete_session" SET session_id = new_sid WHERE id = a.as_id;
+    UPDATE "set_record" r SET session_exercise_id = m.new_id FROM _split_ex m WHERE r.athlete_session_id = a.as_id AND r.session_exercise_id = m.old_id;
+    UPDATE "set_record" r SET session_set_target_id = m.new_id FROM _split_tg m WHERE r.athlete_session_id = a.as_id AND r.session_set_target_id = m.old_id;
+    UPDATE "athlete_session_exercise_cancelled" c SET session_exercise_id = m.new_id FROM _split_ex m WHERE c.athlete_session_id = a.as_id AND c.session_exercise_id = m.old_id;
+    UPDATE "athlete_exercise_rm" SET session_id = new_sid WHERE session_id = a.session_id AND athlete_id = a.athlete_id;
+  END LOOP;
+
+  -- La sesión compartida seguía abierta mientras algún atleta no terminaba; ya separada, cada sesión sigue
+  -- el estado de su único atleta (igual que completeMySession / skipMyStep con un atleta).
+  UPDATE "training_session" s
+    SET status = CASE WHEN ats.status = 'completed' THEN 'completed'::session_status ELSE 'cancelled'::session_status END
+    FROM "athlete_session" ats
+    WHERE ats.session_id = s.id
+      AND s.id IN (SELECT id FROM _split_sessions)
+      AND s.status IN ('active', 'scheduled')
+      AND ats.status IN ('completed', 'cancelled');
+END $$$stmt$;
+  EXECUTE $stmt$CREATE UNIQUE INDEX "athlete_session_session_unique" ON "athlete_session" USING btree ("session_id")$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('b374b808323d6481f860f89b909d959b714d878e88d1fc9d2520cfb542eb1af0', 1796749272383);
 END
 $migration$;

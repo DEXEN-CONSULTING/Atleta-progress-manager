@@ -6,7 +6,7 @@ import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { estimate } from "@atleta/endurance"
 import { TRPCError } from "@trpc/server"
-import { callerFor, catalogExerciseIds, createFixtures, shareSessionWith, signUp, type Caller, type Fixtures } from "./fixtures"
+import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
 import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
@@ -44,10 +44,8 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
   const V2_FROM = addDays(T, -7)
   let sessionIds: Record<string, string> = {}
 
-  const assign = async (routineId: string, date: string, ids = [athleteId]) => {
-    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: [ids[0]!], dates: [date], position: 0 })
-    // Cada asignación es de un solo atleta; la sesión compartida es una fila heredada que se arma a mano
-    if (ids.length > 1) await shareSessionWith(s!.id, ids.slice(1))
+  const assign = async (routineId: string, date: string, who = athleteId) => {
+    const [s] = await fx.callers.coachA.sessions.createMany({ routineId, teamId, athleteIds: [who], dates: [date], position: 0 })
     return s!.id
   }
   const week = (c: Caller, from = FROM, to = TO, who = athleteId) => c.insights.athleteWeek({ teamId, athleteId: who, from, to })
@@ -94,7 +92,7 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
       runFuture: await assign(routines.Carrera!, d(3)),
     }
     // Otro atleta del equipo: no debe mezclarse con el primero
-    await assign(routines.Carrera!, d(-2), [athlete2Id])
+    await assign(routines.Carrera!, d(-2), athlete2Id)
 
     await athleteA.sessions.completeMySession({ sessionId: sessionIds.swim!, rpe: 6, comment: "Brazada fluida" })
     await athleteA.sessions.completeMySession({ sessionId: sessionIds.bike!, rpe: 8, comment: "Viento en contra" })
@@ -321,14 +319,14 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
   it("cancelaciones: cancelada por el coach fuera; tras un salto o con cancelAthlete cuenta como saltada (D38)", async () => {
     const { coachA, athlete2: _ } = { ...fx.callers, athlete2 }
     const d4 = addDays(T, -4)
-    const a = await assign(routines.Carrera!, d4, [athlete2Id])
+    const a = await assign(routines.Carrera!, d4, athlete2Id)
     await athlete2.sessions.skipMyStep({ sessionId: a })
     assert.equal(dis(await week(coachA, d4, d4, athlete2Id), "run").sessions.skipped, 1)
     // Saltar ya cerró el padre como cancelado; que el coach lo cancele después no cambia nada (sigue saltada)
     await coachA.sessions.cancel({ id: a })
     assert.deepEqual(dis(await week(coachA, d4, d4, athlete2Id), "run").sessions, { planned: 1, completed: 0, skipped: 1, pending: 0, overdue: 0 })
     // Cancelada por el coach sin que el atleta la haya saltado: fuera
-    const b = await assign(routines.Carrera!, d4, [athlete2Id])
+    const b = await assign(routines.Carrera!, d4, athlete2Id)
     await coachA.sessions.cancel({ id: b })
     assert.equal(dis(await week(coachA, d4, d4, athlete2Id), "run").sessions.planned, 1)
 
@@ -344,10 +342,11 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     assert.equal(dis(await week(coachA, d1, d1, athlete2Id), "strength").sessions.skipped, 1)
   })
 
-  it("varias personas en la misma sesión: solo cuenta el atleta pedido", async () => {
+  it("el mismo entrenamiento a dos atletas: cada uno cuenta solo el suyo", async () => {
     const { coachA, athleteA } = fx.callers
     const d = addDays(T, -12)
-    const id = await assign(routines.Carrera!, d, [athleteId, athlete2Id])
+    const id = await assign(routines.Carrera!, d)
+    await assign(routines.Carrera!, d, athlete2Id)
     await athleteA.sessions.completeMySession({ sessionId: id, rpe: 9, comment: "Solo mío" })
     const mine = await week(coachA, d, d)
     assert.deepEqual(mine.totals.sessions, { planned: 1, completed: 1, skipped: 0, pending: 0, overdue: 0 })
@@ -392,16 +391,17 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     assert.equal(onCreated.totals.sessions.planned, 0)
   })
 
-  it("sesión compartida (uno salta, otro completa): estados independientes en athleteWeek y cifras coherentes en teamWeek", async () => {
+  it("mismo día, dos atletas (uno salta, otro completa): estados independientes en athleteWeek y cifras coherentes en teamWeek", async () => {
     const { coachA, athleteA } = fx.callers
     const d = addDays(T, -22)
-    const id = await assign(routines.Carrera!, d, [athleteId, athlete2Id])
-    await athleteA.sessions.skipMyStep({ sessionId: id })
-    await athlete2.sessions.completeMySession({ sessionId: id, rpe: 6 })
+    const idA = await assign(routines.Carrera!, d)
+    const idB = await assign(routines.Carrera!, d, athlete2Id)
+    await athleteA.sessions.skipMyStep({ sessionId: idA })
+    await athlete2.sessions.completeMySession({ sessionId: idB, rpe: 6 })
     const a = await week(coachA, d, d)
     const b = await week(coachA, d, d, athlete2Id)
-    assert.deepEqual(a.sessions.map((x) => [x.id, x.status, x.rpe]), [[id, "skipped", null]])
-    assert.deepEqual(b.sessions.map((x) => [x.id, x.status, x.rpe]), [[id, "completed", 6]])
+    assert.deepEqual(a.sessions.map((x) => [x.id, x.status, x.rpe]), [[idA, "skipped", null]])
+    assert.deepEqual(b.sessions.map((x) => [x.id, x.status, x.rpe]), [[idB, "completed", 6]])
     const team = await coachA.insights.teamWeek({ teamId, from: d, to: d })
     const ra = team.find((r) => r.athleteId === athleteId)!
     const rb = team.find((r) => r.athleteId === athlete2Id)!

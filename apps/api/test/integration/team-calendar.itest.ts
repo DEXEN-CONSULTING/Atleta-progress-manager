@@ -31,7 +31,7 @@ describe("Calendario del equipo", { skip: integrationSkip }, () => {
     assert.ok(out.athletes.some((a) => a.athleteId === fx.users.athleteA.id))
     const mine = out.sessions.find((x) => x.id === s!.id)
     assert.ok(mine)
-    assert.deepEqual([mine.date, mine.scheduledTime, mine.status, mine.athleteCount, mine.routineName], [date, "07:30", "pending", 1, "Fuerza A"])
+    assert.deepEqual([mine.date, mine.scheduledTime, mine.status, mine.routineName], [date, "07:30", "pending", "Fuerza A"])
     const filtered = await coach().sessions.teamRange({ teamId: teamId(), from: utcDate(0), to: utcDate(6), athleteIds: ["otro"] })
     assert.equal(filtered.sessions.length, 0)
     await assert.rejects(athlete().sessions.teamRange({ teamId: teamId(), from: utcDate(0), to: utcDate(6) }))

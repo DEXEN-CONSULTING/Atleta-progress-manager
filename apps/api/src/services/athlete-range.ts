@@ -28,7 +28,6 @@ export type AthleteRangeRow = {
   athleteStatus: "scheduled" | "active" | "completed" | "cancelled"
   /** `athlete_session.started_at`: el atleta ya la empezó. */
   athleteStartedAt: Date | null
-  athleteCount: number
   rpe: number | null
   hasComment: boolean
   /** Duración estimada en segundos (resistencia con el flag `endurance`); null si no hay. */
@@ -48,7 +47,6 @@ export type AthleteRangeSession = {
   status: Exclude<WeekSessionStatus, "cancelled">
   /** "A medias": la empezó y no la ha terminado (el estado sigue siendo `pending`, o `missed` si es de un día pasado). */
   partial: boolean
-  athleteCount: number
   rpe: number | null
   hasComment: boolean
   /** Minutos estimados (resistencia con `endurance`); fuerza o sin flag: null. */
@@ -85,7 +83,7 @@ export function buildAthleteRange(rows: AthleteRangeRow[], range: { from: string
       id: r.sessionId, date, scheduledTime: r.scheduledTime, discipline: r.discipline, routineId: r.routineId, routineName: r.routineName,
       category: r.category, kind: r.kind, position: r.position, status,
       partial: (status === "pending" || status === "missed") && r.athleteStatus === "active" && r.athleteStartedAt !== null,
-      athleteCount: r.athleteCount, rpe: r.rpe, hasComment: r.hasComment, durationMinutes: minutesOf(r.durationSeconds),
+      rpe: r.rpe, hasComment: r.hasComment, durationMinutes: minutesOf(r.durationSeconds),
     }))
     .sort((a, b) =>
       a.date !== b.date ? (a.date < b.date ? -1 : 1)

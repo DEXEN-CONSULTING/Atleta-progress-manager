@@ -26,7 +26,6 @@ export function SessionDrawer({ teamId, session, athleteName, onClose, onEdit, o
   const q = trpc.sessions.get.useQuery({ id: session.id, athleteId: session.athleteId }, { staleTime: 15_000 })
   const d = q.data
   const mine = d?.athletes.find((a) => a.athleteId === session.athleteId)
-  const others = (d?.athletes ?? []).filter((a) => a.athleteId !== session.athleteId)
   const est = formatEstimateInline(d?.estimate)
   const name = session.routineName ?? DISCIPLINE_NAME[session.discipline]
   const movable = canMove(session)
@@ -51,10 +50,6 @@ export function SessionDrawer({ teamId, session, athleteName, onClose, onEdit, o
         {session.category === "evaluation" && <span className="cal-tag-plain">Evaluación</span>}
         {est && <span className="cal-muted">{est}</span>}
       </div>
-
-      {session.athleteCount > 1 && (
-        <p className="cal-note">Sesión compartida con {session.athleteCount - 1} {session.athleteCount === 2 ? "atleta más" : "atletas más"}{others.length > 0 ? `: ${others.map((a) => a.athleteName ?? a.athleteEmail).join(", ")}` : ""}. Mover o eliminar la afecta a todos.</p>
-      )}
 
       {session.status === "completed" && (
         <section className="cal-section" aria-label="Resultado">
