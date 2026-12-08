@@ -51,4 +51,14 @@ describe("estimatePlanLoad", () => {
     assert.equal(e.withoutRoutine, 1)
     assert.equal(e.totals.sessions, 0)
   })
+
+  it("reparte los minutos de resistencia por día (lun = índice 0); fuerza cuenta 0", () => {
+    const e = estimatePlanLoad({ weeks: 1, startDate: "2026-12-02", workouts: [w(1, 1), w(1, 1), w(1, 7), w(1, 3, "strength")], zonesFor: () => zonesA })
+    assert.equal(e.weeks[0]!.days.length, 7)
+    assert.equal(e.weeks[0]!.days[0]! > 0, true)
+    assert.equal(e.weeks[0]!.days[2], 0)
+    assert.equal(e.weeks[0]!.days[6]! > 0, true)
+    const sum = e.weeks[0]!.days.reduce((s, m) => s + m, 0)
+    assert.ok(Math.abs(sum - e.weeks[0]!.disciplines[0]!.minutes!) < 0.5)
+  })
 })

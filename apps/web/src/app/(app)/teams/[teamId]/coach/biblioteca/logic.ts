@@ -156,12 +156,22 @@ export function activeFilterCount(f: Filters): number {
 
 // ---------- Curva de carga ----------
 
-type WeekEstimate = { week: number; disciplines: { minutes?: number; sessions: number }[] }
+type WeekEstimate = { week: number; days?: number[]; disciplines: { minutes?: number; sessions: number }[] }
 
 /** Minutos por semana (resistencia); si una semana solo tiene fuerza cuenta como 0. Vacío si no hay semanas. */
 export function curveMinutes(weeks: WeekEstimate[] | undefined | null): number[] {
   if (!weeks) return []
   return [...weeks].sort((a, b) => a.week - b.week).map((w) => w.disciplines.reduce((s, d) => s + (d.minutes ?? 0), 0))
+}
+
+/**
+ * Curva de un plan de una sola semana: minutos de lunes a domingo (7 valores), para no dibujar un solo punto.
+ * Null si el plan tiene más de una semana o no llegan los días; entonces se usa `curveMinutes`.
+ */
+export function curveDays(weeks: WeekEstimate[] | undefined | null): number[] | null {
+  if (!weeks || weeks.length !== 1) return null
+  const days = weeks[0]!.days
+  return days && days.length === 7 ? days : null
 }
 
 /** Puntos SVG de la curva en un recuadro w×h con padding; escala al máximo. Un solo valor se dibuja como línea plana. */

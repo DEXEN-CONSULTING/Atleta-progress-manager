@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { muscleSummary } from "../src/app/(app)/teams/[teamId]/coach/biblioteca/catalogo-logic"
 import { describe, it } from "node:test"
 import {
-  activeFilterCount, countByLevel, curveMinutes, curvePoints, durationBucket, emptyFilters, filterItems, formatMinutes, formatWeeks,
+  activeFilterCount, countByLevel, curveDays, curveMinutes, curvePoints, durationBucket, emptyFilters, filterItems, formatMinutes, formatWeeks,
   planToItem, pointsToPath, routineToItem, toggle,
 } from "../src/app/(app)/teams/[teamId]/coach/biblioteca/logic"
 
@@ -61,6 +61,10 @@ describe("biblioteca logic", () => {
     assert.equal(pointsToPath(pts), "M0.0 25.0 L100.0 0.0")
     assert.deepEqual(curvePoints([0], 100, 50, 0), [{ x: 50, y: 50 }])
     assert.deepEqual(curvePoints([], 10, 10), [])
+    assert.deepEqual(curveDays([{ week: 1, days: [0, 30, 0, 0, 0, 0, 45], disciplines: [] }]), [0, 30, 0, 0, 0, 0, 45])
+    assert.equal(curveDays([{ week: 1, disciplines: [] }, { week: 2, days: [1, 1, 1, 1, 1, 1, 1], disciplines: [] }]), null)
+    assert.equal(curveDays([{ week: 1, days: [1, 2], disciplines: [] }]), null)
+    assert.equal(curveDays(undefined), null)
   })
 
   it("formatos", () => {

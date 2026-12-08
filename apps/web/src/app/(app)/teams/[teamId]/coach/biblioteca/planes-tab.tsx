@@ -10,7 +10,7 @@ import "./biblioteca.css"
 import { AplicarDialog } from "../aplicar/aplicar-dialog"
 import {
   activeFilterCount, countByLevel, defaultPlanLevel, paginate, curveMinutes, curvePoints, disciplineLabel,
-  filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, weekdayLabel,
+  curveDays, filterItems, formatMinutes, formatWeeks, phaseLabel, planToItem, pointsToPath, WEEKDAYS, weekdayLabel,
   LEVELS, type Discipline, type Filters, type Level, type TemplateItem,
 } from "./logic"
 
@@ -127,9 +127,11 @@ function Dots({ disciplines }: { disciplines: Discipline[] }) {
 // ---------- Curva de carga ----------
 
 function usePlanCurve(planId: string) {
-  // Requiere el flag endurance: si falla o no hay resistencia se muestra "sin curva", no un error
+  // Requiere el flag endurance: si falla o no hay resistencia se muestra "sin curva", no un error.
+  // Un plan de una semana se dibuja por días (lun–dom) en vez de un único punto.
   const q = trpc.plans.estimate.useQuery({ planId }, { staleTime: 60_000, retry: false })
-  return { values: curveMinutes(q.data?.weeks), loading: q.isLoading }
+  const days = curveDays(q.data?.weeks)
+  return { values: days ?? curveMinutes(q.data?.weeks), byDay: days !== null, loading: q.isLoading }
 }
 
 function MiniCurve({ planId }: { planId: string }) {
@@ -204,14 +206,14 @@ function Detail({ teamId, item, onClose }: { teamId: string; item: TemplateItem;
 }
 
 function DetailCurve({ planId }: { planId: string }) {
-  const { values, loading } = usePlanCurve(planId)
+  const { values, byDay, loading } = usePlanCurve(planId)
   return (
     <div className="bib-curve">
-      <p className="bib-curve-h">Carga semanal estimada (min)</p>
+      <p className="bib-curve-h">{byDay ? "Carga diaria estimada (min)" : "Carga semanal estimada (min)"}</p>
       {loading ? <p className="bib-p" role="status">Calculando…</p> : values.some((v) => v > 0) ? (
         <>
           <Curve values={values} w={360} h={90} className="bib-big" />
-          <div className="bib-curve-x" aria-hidden><span>S1</span><span>S{values.length}</span></div>
+          <div className="bib-curve-x" aria-hidden>{byDay ? WEEKDAYS.map((d) => <span key={d}>{d}</span>) : <><span>S1</span><span>S{values.length}</span></>}</div>
         </>
       ) : <p className="bib-p">Sin curva: la plantilla no tiene sesiones de resistencia con duración.</p>}
     </div>

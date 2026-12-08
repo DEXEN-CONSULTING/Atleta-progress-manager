@@ -39,6 +39,8 @@ export type PlanWeekEstimate = {
   from: string
   to: string
   sessions: number
+  /** Minutos de resistencia por día: 7 valores, de lunes (índice 0) a domingo. Fuerza cuenta 0. */
+  days: number[]
   disciplines: PlanDisciplineLoad[]
 }
 
@@ -98,6 +100,7 @@ export function estimatePlanLoad(input: { weeks: number; startDate: string; work
   const perWeek = Array.from({ length: weeks }, () => new Map<Discipline, Acc>())
   const total = new Map<Discipline, Acc>()
   const weekSessions = Array.from({ length: weeks }, () => 0)
+  const weekDaySeconds = Array.from({ length: weeks }, () => Array.from({ length: 7 }, () => 0))
   let withoutRoutine = 0
 
   for (const w of input.workouts) {
@@ -115,6 +118,7 @@ export function estimatePlanLoad(input: { weeks: number; startDate: string; work
       map.set(discipline, acc)
     }
     weekSessions[w.week - 1]!++
+    if (e && w.weekday >= 1 && w.weekday <= 7) weekDaySeconds[w.week - 1]![w.weekday - 1]! += e.durationSeconds
   }
 
   return {
@@ -124,6 +128,7 @@ export function estimatePlanLoad(input: { weeks: number; startDate: string; work
       from: addDays(first, i * 7),
       to: addDays(first, i * 7 + 6),
       sessions: weekSessions[i]!,
+      days: weekDaySeconds[i]!.map((sec) => round1(sec / 60)),
       disciplines: loads(map),
     })),
     totals: { sessions: weekSessions.reduce((a, b) => a + b, 0), disciplines: loads(total) },
