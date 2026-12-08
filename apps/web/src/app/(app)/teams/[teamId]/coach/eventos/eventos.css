@@ -30,11 +30,11 @@
 .coach-ui .ev-badge svg { width: 11px; height: 11px; }
 .coach-ui .ev-badge-private { background: transparent; border: 1px solid var(--cu-ink); color: var(--cu-ink); }
 
-/* ---------- Portada: imagen o degradado del deporte con sus emojis ---------- */
+/* ---------- Portada: imagen o degradado del deporte con sus iconos ---------- */
 .coach-ui .ev-cover { position: relative; height: 150px; display: grid; place-items: center; overflow: hidden; color: #fff; }
 .coach-ui .ev-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.coach-ui .ev-cover-emoji { font-size: 44px; line-height: 1; letter-spacing: 6px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); user-select: none; }
-.coach-ui .ev-cover-emoji[data-many="true"] { font-size: 36px; letter-spacing: 4px; }
+.coach-ui .ev-cover-icons { display: inline-flex; align-items: center; gap: 14px; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.25)); user-select: none; }
+.coach-ui .ev-cover-icons svg { display: block; }
 
 /* ---------- Estados ---------- */
 .coach-ui .ev-state { margin: 24px 0; font-size: 14px; color: var(--cu-ink2); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -104,6 +104,8 @@
 .coach-ui .ev-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .coach-ui .ev-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: var(--cu-r-pill); padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--cu-ink); }
 .coach-ui .ev-chip[aria-pressed="true"] { background: var(--cu-ink); color: #fff; border-color: var(--cu-ink); }
+.coach-ui .ev-chip-icons { display: inline-flex; align-items: center; gap: 2px; }
+.coach-ui .ev-chip-icons svg { display: block; }
 .coach-ui .ev-chip-custom { background: var(--cu-soft); }
 .coach-ui .ev-chip-custom svg { width: 12px; height: 12px; }
 .coach-ui .ev-custom { display: flex; gap: 8px; align-items: center; }

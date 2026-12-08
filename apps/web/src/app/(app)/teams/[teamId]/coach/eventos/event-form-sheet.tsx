@@ -4,6 +4,7 @@
 // descripción opcional, visibilidad, etiquetas (deporte y combinaciones + libres) e imagen opcional.
 
 import { Button, Sheet, useUnsavedGuard } from "@/components/coach-ui"
+import { DisciplineIcon } from "@/components/discipline-icon"
 import { imageFileError, processEventImage } from "@/lib/event-image"
 import {
   describeEventError, isPresetTag, MAX_TAGS, normalizeTags, TAG_PRESETS, tagLabel, toggleTag, VISIBILITIES,
@@ -157,7 +158,7 @@ export function EventFormSheet({ teamId, today, event, onClose, onSaved }: Props
         <div className="ev-chips" role="group" aria-label="Deporte">
           {TAG_PRESETS.map((p) => (
             <button key={p.key} type="button" className="ev-chip" aria-pressed={tags.includes(p.key)} onClick={() => setTags(toggleTag(tags, p.key))}>
-              <span aria-hidden>{p.emoji}</span>{p.label}
+              <span className="ev-chip-icons" aria-hidden>{p.sports.map((s) => <DisciplineIcon key={s} d={s} size={16} />)}</span>{p.label}
             </button>
           ))}
         </div>

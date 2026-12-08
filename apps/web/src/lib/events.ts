@@ -4,17 +4,17 @@
 export type EventSport = "swim" | "bike" | "run"
 export type EventVisibility = "public" | "team" | "athlete"
 
-export type TagPreset = { key: string; label: string; sports: EventSport[]; emoji: string }
+export type TagPreset = { key: string; label: string; sports: EventSport[] }
 
 /** Deporte y sus combinaciones, en el orden en que se ofrecen. */
 export const TAG_PRESETS: TagPreset[] = [
-  { key: "swim", label: "Natación", sports: ["swim"], emoji: "🏊" },
-  { key: "bike", label: "Ciclismo", sports: ["bike"], emoji: "🚴" },
-  { key: "run", label: "Carrera", sports: ["run"], emoji: "🏃" },
-  { key: "triathlon", label: "Triatlón", sports: ["swim", "bike", "run"], emoji: "🏊🚴🏃" },
-  { key: "bike_run", label: "Duatlón", sports: ["run", "bike"], emoji: "🏃🚴" },
-  { key: "swim_run", label: "Acuatlón", sports: ["swim", "run"], emoji: "🏊🏃" },
-  { key: "swim_bike", label: "Natación + ciclismo", sports: ["swim", "bike"], emoji: "🏊🚴" },
+  { key: "swim", label: "Natación", sports: ["swim"] },
+  { key: "bike", label: "Ciclismo", sports: ["bike"] },
+  { key: "run", label: "Carrera", sports: ["run"] },
+  { key: "triathlon", label: "Triatlón", sports: ["swim", "bike", "run"] },
+  { key: "bike_run", label: "Duatlón", sports: ["run", "bike"] },
+  { key: "swim_run", label: "Acuatlón", sports: ["swim", "run"] },
+  { key: "swim_bike", label: "Natación + ciclismo", sports: ["swim", "bike"] },
 ]
 const PRESET_BY_KEY = new Map(TAG_PRESETS.map((p) => [p.key, p]))
 
@@ -54,9 +54,10 @@ export function toggleTag(tags: readonly string[], tag: string): string[] {
   return tags.length >= MAX_TAGS ? [...tags] : normalizeTags([...tags, tag])
 }
 
-// ─── Portada: deporte → emojis y color ──────────────────────────────────────────
+// ─── Portada: deporte → iconos y color ──────────────────────────────────────────
 
-export type Cover = { emojis: string; from: string; to: string; label: string }
+/** `sports` son los iconos de la portada (vacío = bandera neutra). */
+export type Cover = { sports: EventSport[]; from: string; to: string; label: string }
 
 /** Colores de combinaciones (el triatlón y sus parientes), nuevos respecto de los de disciplina. */
 const COMBO_COLOR: Record<string, string> = {
@@ -71,14 +72,14 @@ const NEUTRAL = "#56564f"
 const grad = (c: string) => ({ from: c, to: `color-mix(in srgb, ${c} 55%, #111)` })
 
 /**
- * Portada para un evento sin imagen: según su primera etiqueta predefinida (los emojis del deporte y su color).
+ * Portada para un evento sin imagen: según su primera etiqueta predefinida (los iconos del deporte y su color).
  * Sin etiqueta de deporte: una bandera de meta sobre gris.
  */
 export function coverFor(tags: readonly string[]): Cover {
   const preset = tags.map((t) => PRESET_BY_KEY.get(t)).find((p): p is TagPreset => !!p)
-  if (!preset) return { emojis: "🏁", label: "Evento", ...grad(NEUTRAL) }
+  if (!preset) return { sports: [], label: "Evento", ...grad(NEUTRAL) }
   const color = preset.sports.length === 1 ? SPORT_VAR[preset.sports[0]!] : COMBO_COLOR[preset.key]!
-  return { emojis: preset.emoji, label: preset.label, ...grad(color) }
+  return { sports: preset.sports, label: preset.label, ...grad(color) }
 }
 export const coverBackground = (c: Cover): string => `linear-gradient(135deg, ${c.from} 0%, ${c.to} 100%)`
 

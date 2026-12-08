@@ -4,6 +4,7 @@
 
 import { routineEditHref, routinePreviewHref } from "@/lib/workout-routes"
 import { Button, MenuButton, Reveal, Skeleton, toast, useConfirm } from "@/components/coach-ui"
+import { DisciplineIcon } from "@/components/discipline-icon"
 import { ZoneBar } from "@/components/zone-profile"
 import { DISCIPLINE_LABELS, formatEstimateInline } from "@/lib/endurance-format"
 import { kindLabel } from "@/lib/routine-kinds"
@@ -19,15 +20,6 @@ export type SessionFilters = { query: string; scope: Scope; disciplines: Discipl
 export type SessionView = "grid" | "list"
 
 const sc = (s: string) => s.charAt(0).toUpperCase() + (s === s.toUpperCase() ? s.slice(1).toLowerCase() : s.slice(1))
-
-function DisciplineIcon({ d }: { d: string }) {
-  // Iconos simples en SVG (sin dependencias): nadar, bici, correr, pesa
-  const p = { width: 28, height: 28, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const
-  if (d === "swim") return <svg {...p}><path d="M2 17c2 0 2-1.5 5-1.5s3 1.5 5 1.5 3-1.5 5-1.5 2 1.5 5 1.5" /><path d="M2 21c2 0 2-1.5 5-1.5s3 1.5 5 1.5 3-1.5 5-1.5 2 1.5 5 1.5" /><circle cx="16" cy="6" r="2" /><path d="M7 13l4-4 3 2 2-1" /></svg>
-  if (d === "bike") return <svg {...p}><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="M6 16l4-7h5l3 7M10 9l3 7M9 6h3" /></svg>
-  if (d === "run") return <svg {...p}><circle cx="14" cy="5" r="2" /><path d="M10 21l2-5-3-3 2-4 4 2 3 1M9 9l-3 3" /></svg>
-  return <svg {...p}><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" /></svg>
-}
 
 export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { teamId: string; filters: SessionFilters; attrs?: AttrFilters; view: SessionView; onCreate: () => void }) {
   const router = useRouter()

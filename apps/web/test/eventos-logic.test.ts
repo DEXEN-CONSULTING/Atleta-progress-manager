@@ -27,22 +27,22 @@ describe("etiquetas", () => {
 })
 
 describe("portada", () => {
-  it("un deporte usa su emoji y el color de su disciplina", () => {
+  it("un deporte usa su icono y el color de su disciplina", () => {
     const c = coverFor(["Nacional", "swim"])
-    assert.equal(c.emojis, "🏊")
+    assert.deepEqual(c.sports, ["swim"])
     assert.match(c.from, /--cu-swim/)
   })
-  it("las combinaciones llevan varios emojis y un color propio", () => {
+  it("las combinaciones llevan varios iconos y un color propio", () => {
     const tri = coverFor(["triathlon"])
-    assert.equal(tri.emojis, "🏊🚴🏃")
+    assert.deepEqual(tri.sports, ["swim", "bike", "run"])
     assert.match(tri.from, /^#/)
     assert.notEqual(eventColor(["triathlon"]), eventColor(["bike_run"]))
-    assert.equal(coverFor(["bike_run"]).emojis, "🏃🚴")
+    assert.deepEqual(coverFor(["bike_run"]).sports, ["run", "bike"])
   })
-  it("sin etiqueta de deporte, una bandera neutra; manda la primera predefinida", () => {
-    assert.equal(coverFor([]).emojis, "🏁")
-    assert.equal(coverFor(["Nacional"]).emojis, "🏁")
-    assert.equal(coverFor(["Nacional", "run", "swim"]).emojis, "🏃")
+  it("sin etiqueta de deporte, sin iconos (bandera neutra); manda la primera predefinida", () => {
+    assert.deepEqual(coverFor([]).sports, [])
+    assert.deepEqual(coverFor(["Nacional"]).sports, [])
+    assert.deepEqual(coverFor(["Nacional", "run", "swim"]).sports, ["run"])
   })
 })
 
