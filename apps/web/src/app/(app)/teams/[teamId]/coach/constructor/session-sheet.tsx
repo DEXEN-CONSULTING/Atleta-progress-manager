@@ -1,8 +1,9 @@
 "use client"
 
-// Hoja de sesión del constructor (reglas-ui §9.7): una sola hoja superpuesta de 480 px con tres modos
+// Hoja de sesión del constructor (reglas-ui §9.7): una sola hoja superpuesta de 640 px con tres modos
 // que se reemplazan dentro de la misma hoja (sin cerrar y abrir):
-//  - edit: editar la sesión (guardado explícito con routines.updateContent + expectedUpdatedAt). Los
+//  - edit: editar la sesión con el editor unificado en modo compacto (docs/diseno/editor-entrenamientos.md §7;
+//    guardado explícito con routines.updateContent + expectedUpdatedAt). Los
 //    cambios sin guardar pasan por useUnsavedGuard al cerrar (✕, Esc, scrim, Atrás) o al salir.
 //  - add: agregar una sesión desde cero o desde tus entrenamientos; al elegir pasa a modo edit.
 //  - weeks: elegir una plantilla de semana de la biblioteca para insertarla.
@@ -14,8 +15,9 @@ import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { ZONE_COUNTS, type LoadModel } from "@atleta/endurance"
 import { CheckIcon, ExternalLinkIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react"
+import Link from "next/link"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { EnduranceEditor } from "./endurance-editor"
+import { EnduranceWorkspace } from "@/components/workout-editor/endurance-workspace"
 import { contentTotals, emptyContent, isEnduranceDiscipline, validateContent, type EnduranceDiscipline } from "./endurance-logic"
 import {
   DISCIPLINE_NAMES, WEEKDAYS, describeError, findWorkout, formatHM, formatLoad, routineUses, sessionLoad, weekdayLong,
@@ -154,6 +156,9 @@ export function SessionSheet(p: Props) {
             <Trash2Icon aria-hidden />Quitar del plan
           </Button>
         )}
+        {routineId && r && (
+          <Link className="cons-full" href={`/teams/${p.teamId}/plantillas/${routineId}`}>Abrir en el editor completo<ExternalLinkIcon aria-hidden /></Link>
+        )}
         <span className="cons-spacer" />
         {!p.readOnly && r && (
           <span className="cons-saved" aria-live="polite">
@@ -194,7 +199,7 @@ export function SessionSheet(p: Props) {
 
   return (
     <>
-      <Sheet title={title} heading={heading} width={480} onClose={close} footer={footer}>
+      <Sheet title={title} heading={heading} width={640} onClose={close} footer={footer}>
         {body}
       </Sheet>
       {node}
@@ -228,13 +233,16 @@ function EditBody({ teamId, schedule, weeks, isMeso, model, zoneCount, readOnly,
   return (
     <>
       {uses > 1 && (
-        <p className="cons-note-box">Este entrenamiento aparece <b>{uses} veces</b> en el plan: el cambio aplica a todas. Lo ya aplicado a atletas no cambia.</p>
+        <p className="cons-note-box">Este entrenamiento aparece <b>{uses} veces</b> en el plan: el cambio aplica a todas.</p>
       )}
 
       <section className="cons-sh-sec">
         <h3 className="cons-sec-h">Pasos</h3>
+        <p className="cons-edit-note">Lo ya aplicado a atletas no cambia.</p>
         {draft && isEnduranceDiscipline(discipline) && validation ? (
-          <EnduranceEditor content={draft} onChange={onDraft} zoneCount={zoneCount} validation={validation} disabled={disabled} />
+          <div className="we-scope" data-disc={discipline}>
+            <EnduranceWorkspace compact content={draft} onChange={onDraft} zoneCount={zoneCount} readOnly={disabled} issues={validation.ok ? [] : validation.issues} />
+          </div>
         ) : (
           <div className="cons-note-box cons-strength">
             <span>Las sesiones de fuerza se editan en su editor completo (ejercicios, series y pesos).</span>

@@ -172,7 +172,7 @@
 .coach-ui .cons-skel-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .coach-ui .cons-skel-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 
-/* Campos y editor de resistencia (endurance-editor.tsx) */
+/* Campos de la hoja (el editor de pasos es el de components/workout-editor, en modo compacto) */
 .coach-ui .cons-field { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--cu-ink2); min-width: 0; }
 .coach-ui .cons-field select, .coach-ui .cons-field input, .coach-ui .cons-field textarea {
   border: 1px solid var(--cu-line); background: var(--cu-card); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 14px; font-weight: 400;
@@ -180,31 +180,6 @@
 }
 .coach-ui .cons-field textarea { resize: vertical; }
 .coach-ui .cons-field input[aria-invalid="true"] { border-color: var(--cu-bad); }
-.coach-ui .cons-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.coach-ui .cons-wide { grid-column: 1 / -1; }
-.coach-ui .cons-end { display: grid; gap: 10px; }
-.coach-ui .cons-end-top { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
-.coach-ui .cons-end-total { margin: 0; font-weight: 600; font-size: 13px; }
-.coach-ui .cons-nodes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.coach-ui .cons-node { background: var(--cu-soft); border-radius: 10px; padding: 10px; display: grid; gap: 8px; border: 1px solid transparent; }
-.coach-ui .cons-node.is-bad { border-color: var(--cu-bad); }
-.coach-ui .cons-repeat { background: transparent; border: 1px dashed #c9c9c3; border-radius: 12px; }
-.coach-ui .cons-repeat .cons-nodes { padding-left: 0; }
-.coach-ui .cons-node-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
-.coach-ui .cons-node-n { font-weight: 600; font-size: 13px; align-self: center; }
-.coach-ui .cons-node-sum { color: var(--cu-ink2); font-size: 12.5px; align-self: center; }
-.coach-ui .cons-tools { display: flex; gap: 2px; margin-left: auto; align-self: center; }
-.coach-ui .cons-ico { border: 0; background: transparent; border-radius: 8px; width: 28px; height: 28px; display: grid; place-items: center; color: var(--cu-ink2); cursor: pointer; }
-.coach-ui .cons-ico:hover:not(:disabled) { background: var(--cu-card); color: var(--cu-ink); }
-.coach-ui .cons-ico:disabled { opacity: 0.4; cursor: default; }
-.coach-ui .cons-ico svg { width: 16px; height: 16px; }
-.coach-ui .cons-end-add { display: flex; flex-wrap: wrap; gap: 6px; }
-.coach-ui .cons-btn { display: inline-flex; gap: 6px; align-items: center; border: 1px solid #cfcfc9; background: var(--cu-card); border-radius: var(--cu-r-btn); padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--cu-ink); cursor: pointer; }
-.coach-ui .cons-btn:hover:not(:disabled) { border-color: var(--cu-ink2); background: var(--cu-soft); }
-.coach-ui .cons-btn:disabled { opacity: 0.5; cursor: default; }
-.coach-ui .cons-btn svg { width: 14px; height: 14px; }
-.coach-ui .cons-issues { margin: 0; padding: 8px 12px 8px 28px; background: var(--cu-bad-bg); border-radius: 10px; color: var(--cu-bad); font-size: 12.5px; }
-
 /* Móvil (< 1024 px): solo consulta; la rejilla L–D pasa a lista por día */
 @media (max-width: 1023px) {
   .coach-ui .cons-card { padding: 16px; }
@@ -227,3 +202,10 @@
 .coach-ui .cons-attrs-tags button[aria-pressed="true"] { background: var(--cu-tint); border-color: var(--cu-accent); color: var(--cu-accent); }
 .coach-ui .cons-attrs-tags button:focus-visible { outline: none; box-shadow: var(--cu-ring); }
 @media (max-width: 640px) { .coach-ui .cons-attrs-levels { grid-template-columns: 1fr; } }
+
+/* Hoja de sesión con el editor compacto (docs/diseno/editor-entrenamientos.md §7) */
+.coach-ui .cons-edit-note { margin: 0; font-size: 13px; color: var(--cu-ink2); }
+.coach-ui .cons-sh-sec .we-compact { margin: 0 -4px; }
+.coach-ui .cons-sh-foot .cons-full { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--cu-accent); text-decoration: none; }
+.coach-ui .cons-sh-foot .cons-full:hover { text-decoration: underline; }
+.coach-ui .cons-sh-foot .cons-full svg { width: 14px; height: 14px; }
