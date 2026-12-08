@@ -12,6 +12,7 @@ import { useMemo, useState } from "react"
 import { athleteChoices } from "../temporada/plantilla-logic"
 import { EventCover } from "./event-cover"
 import type { EventDetail } from "./types"
+import "./eventos.css"
 
 type Props = { teamId: string; eventId: string; today: string; onClose: () => void; onEdit: (e: EventDetail) => void; onDeleted: () => void }
 
