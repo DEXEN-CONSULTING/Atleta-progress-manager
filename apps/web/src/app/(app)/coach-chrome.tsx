@@ -5,13 +5,9 @@
 // rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
 
 import { AtletaMark } from "@/components/atleta-mark"
-<<<<<<< HEAD
-import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
-=======
 import { ToastHost } from "@/components/coach-ui/toast"
 import { signOut } from "@/lib/auth"
-import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
->>>>>>> 9e25a24652b1af7de67322332870dcd698364497
+import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
@@ -20,13 +16,8 @@ import {
   LibraryIcon, LogOutIcon, SettingsIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
-<<<<<<< HEAD
-import { usePathname, useSearchParams } from "next/navigation"
-import { useEffect, useState, type ElementType, type ReactNode } from "react"
-=======
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState, type CSSProperties, type ElementType, type ReactNode } from "react"
->>>>>>> 9e25a24652b1af7de67322332870dcd698364497
 import "./teams/[teamId]/coach/coach-ui.css"
 
 const ICONS: Record<CoachNavKey, ElementType> = {
