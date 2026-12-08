@@ -45,7 +45,8 @@ export function EnduranceProfile({ content, zoneCount, openId, onSelect, onChang
   content: EnduranceContent
   zoneCount: number
   openId: string | null
-  onSelect: (stepId: string) => void
+  /** Sin `onSelect` (vista previa) las barras no son botones: solo tooltip. */
+  onSelect?: (stepId: string) => void
   onChangeStep: (stepId: string, fn: (s: EnduranceStep) => EnduranceStep) => void
   onEnvironment: (env: EnduranceContent["environment"] | null) => void
   readOnly: boolean
@@ -146,10 +147,16 @@ export function EnduranceProfile({ content, zoneCount, openId, onSelect, onChang
             const step = findStep(content.steps, b.stepId)
             const isSel = selected.has(b.stepId)
             const z = b.zone
+            const style = { flexGrow: Math.max(1, b.seconds), height: `${b.kind === "rest" ? 6 : barHeightPct(z, zoneCount)}%`, background: b.kind === "rest" ? undefined : z === null ? undefined : zoneColorVar(count, Math.min(z, zoneCount)) }
+            const tip = `${barLabel(step, b)} · ${formatDuration(b.seconds)}`
+            // Vista previa: la barra no se selecciona; solo informa (tooltip y lectores de pantalla)
+            if (!onSelect) {
+              return <div key={b.key} role="img" className="we-bar we-bar-ro" data-kind={b.kind} data-approx={b.approx || undefined} style={style} aria-label={tip} title={tip} />
+            }
             return (
               <button key={b.key} type="button" className="we-bar" data-kind={b.kind} data-sel={isSel || undefined} data-dim={hasSel && !isSel || undefined} data-approx={b.approx || undefined}
-                style={{ flexGrow: Math.max(1, b.seconds), height: `${b.kind === "rest" ? 6 : barHeightPct(z, zoneCount)}%`, background: b.kind === "rest" ? undefined : z === null ? undefined : zoneColorVar(count, Math.min(z, zoneCount)) }}
-                aria-label={barLabel(step, b)} aria-pressed={isSel} title={`${barLabel(step, b)} · ${formatDuration(b.seconds)}`}
+                style={style}
+                aria-label={barLabel(step, b)} aria-pressed={isSel} title={tip}
                 onClick={() => onSelect(b.stepId)} onKeyDown={(e) => onKey(e, b)}>
                 {isSel && b.kind === "work" && !readOnly && (
                   <>
@@ -186,12 +193,12 @@ export function EnduranceProfile({ content, zoneCount, openId, onSelect, onChang
         <div><dt>Distancia</dt><dd>{totals.distanceMeters > 0 ? `${totals.estimated ? "≈ " : ""}${formatKm(totals.distanceMeters)}` : "—"}</dd></div>
         <div><dt>Ambiente</dt>
           <dd>
-            <MenuButton label="Ambiente" className="we-pill-btn" disabled={readOnly} items={[
+            {readOnly ? (environmentLabel(content.environment, content.discipline) ?? "Sin indicar") : <MenuButton label="Ambiente" className="we-pill-btn" disabled={readOnly} items={[
               { label: "Sin indicar", checked: !content.environment, onSelect: () => onEnvironment(null) },
               ...envs.map((o) => ({ label: environmentLabel(o.key, content.discipline) ?? o.label, checked: content.environment === o.key, onSelect: () => onEnvironment(o.key as EnduranceContent["environment"]) })),
             ]}>
               {environmentLabel(content.environment, content.discipline) ?? "Sin indicar"}<ChevronDownIcon aria-hidden />
-            </MenuButton>
+            </MenuButton>}
           </dd>
         </div>
       </dl>

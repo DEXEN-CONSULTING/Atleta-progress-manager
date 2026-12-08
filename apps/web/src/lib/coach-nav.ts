@@ -1,12 +1,13 @@
 // Navegación del portal del coach (lógica pura, sin React): secciones, ítems y ítem activo por URL.
 
-export type CoachNavKey = "inicio" | "calendario" | "atletas" | "biblioteca" | "miembros" | "ajustes"
+export type CoachNavKey = "inicio" | "calendario" | "atletas" | "biblioteca" | "eventos" | "miembros" | "ajustes"
 
-export type CoachNavItem = { key: CoachNavKey; label: string; path: string; multisportOnly?: boolean }
+export type CoachNavItem = { key: CoachNavKey; label: string; path: string; multisportOnly?: boolean; eventsOnly?: boolean }
 export type CoachNavSection = { title: string; items: CoachNavItem[] }
 
 
-export function coachNavSections(teamId: string, multisport: boolean): CoachNavSection[] {
+/** `events`: el coach tiene el flag de eventos globales (muestra "Eventos"). */
+export function coachNavSections(teamId: string, multisport: boolean, events = false): CoachNavSection[] {
   const base = `/teams/${teamId}`
   const all: CoachNavSection[] = [
     { title: "", items: [
@@ -14,13 +15,14 @@ export function coachNavSections(teamId: string, multisport: boolean): CoachNavS
       { key: "calendario", label: "Calendario", path: `${base}/coach/calendario` },
       { key: "atletas", label: "Atletas", path: `${base}/atletas` },
       { key: "biblioteca", label: "Biblioteca", path: `${base}/coach/biblioteca` },
+      { key: "eventos", label: "Eventos", path: `${base}/coach/eventos`, eventsOnly: true },
     ] },
     { title: "Cuenta", items: [
       { key: "miembros", label: "Miembros", path: `${base}/equipo` },
       { key: "ajustes", label: "Ajustes", path: `${base}/coach/ajustes` },
     ] },
   ]
-  return all.map((s) => ({ ...s, items: s.items.filter((i) => multisport || !i.multisportOnly) }))
+  return all.map((s) => ({ ...s, items: s.items.filter((i) => (multisport || !i.multisportOnly) && (events || !i.eventsOnly)) }))
 }
 
 // Ítems de la barra inferior móvil (el resto va en "Más")
@@ -47,6 +49,7 @@ const BY_COACH_SECTION = new Map<string, CoachNavKey>(Object.entries({
   aplicar: "calendario",
   biblioteca: "biblioteca",
   constructor: "biblioteca",
+  eventos: "eventos",
   ajustes: "ajustes",
 } as Record<string, CoachNavKey>))
 

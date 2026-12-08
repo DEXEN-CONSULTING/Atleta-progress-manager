@@ -3,6 +3,7 @@
 // Crear entrenamiento (diseño del coach): nombre, tipo (con evaluaciones activas) y momento del día. Al crear abre
 // el editor reemplazando esta pantalla, así que "Salir" del editor vuelve a donde se pulsó "Crear" (la Biblioteca).
 
+import { routineEditHref } from "@/lib/workout-routes"
 import { Button } from "@/components/coach-ui"
 import { BackLink, useSmartBack } from "@/components/workout-ui/smart-back"
 import { WorkoutPage } from "@/components/workout-ui/workout-page"
@@ -43,7 +44,7 @@ function NuevoEntrenamiento({ teamId }: { teamId: string }) {
   const [kind, setKind] = useState<RoutineKind>("main")
 
   const create = trpc.routines.create.useMutation({
-    onSuccess: (r) => router.replace(`/teams/${teamId}/plantillas/${r.id}`),
+    onSuccess: (r) => router.replace(routineEditHref(teamId, r.id)),
   })
 
   function submit(e: FormEvent) {
