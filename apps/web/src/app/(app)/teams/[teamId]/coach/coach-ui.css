@@ -528,7 +528,7 @@
 .coach-ui .cu-fs-trigger svg { width: 14px; height: 14px; flex: none; color: var(--cu-ink2); }
 .coach-ui .cu-fs-label { font-size: 12px; font-weight: 600; color: var(--cu-ink2); }
 .coach-ui .cu-fs-value { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
-.coach-ui .cu-pop {
+.coach-ui .cu-fs-pop {
   position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; margin: 0; padding: 4px;
   background: var(--cu-card); border: 1px solid var(--cu-line); border-radius: 12px; box-shadow: 0 8px 24px rgba(17, 17, 17, 0.12);
   animation: cu-rise 160ms var(--cu-ease) backwards;

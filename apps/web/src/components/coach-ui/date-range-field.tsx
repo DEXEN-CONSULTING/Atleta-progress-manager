@@ -67,7 +67,7 @@ export function DateRangeField({ label = "Fechas", from, to, onChange, today, cl
         <CalendarIcon aria-hidden />
       </button>
       {open && (
-        <div id={id} className="cu-pop cu-dr-pop" role="dialog" aria-label={label}>
+        <div id={id} className="cu-fs-pop cu-dr-pop" role="dialog" aria-label={label}>
           <div className="cu-dr-presets">
             {presets.map((p) => (
               <button key={p.key} type="button" className="cu-dr-preset" data-on={p.from === from && p.to === to} onClick={() => { onChange({ from: p.from, to: p.to }); setOpen(false); trigger.current?.focus() }}>{p.label}</button>
