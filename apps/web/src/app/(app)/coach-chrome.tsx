@@ -5,7 +5,7 @@
 // rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
 
 import { AtletaMark } from "@/components/atleta-mark"
-import { activeCoachNavKey, coachNavSections, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
+import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
@@ -14,7 +14,7 @@ import {
   LibraryIcon, SettingsIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useState, type ElementType, type ReactNode } from "react"
 import "./teams/[teamId]/coach/coach-ui.css"
 
@@ -27,10 +27,12 @@ const ICONS: Record<CoachNavKey, ElementType> = {
   ajustes: SettingsIcon,
 }
 
-function NavLink({ item, active, onNavigate }: { item: CoachNavItem; active: boolean; onNavigate?: () => void }) {
+type SavedSessions = Partial<Record<CoachNavKey, string>>
+
+function NavLink({ item, active, href, onNavigate }: { item: CoachNavItem; active: boolean; href: string; onNavigate?: () => void }) {
   const Icon = ICONS[item.key]
   return (
-    <Link href={item.path} className="cu-nav" aria-current={active ? "page" : undefined} onClick={onNavigate}>
+    <Link href={href} className="cu-nav" aria-current={active ? "page" : undefined} onClick={onNavigate}>
       <Icon aria-hidden />
       {item.label}
     </Link>
@@ -39,6 +41,7 @@ function NavLink({ item, active, onNavigate }: { item: CoachNavItem; active: boo
 
 export function CoachChrome({ teamId, legacy, children }: { teamId: string; legacy: boolean; children: ReactNode }) {
   const pathname = usePathname()
+  const search = useSearchParams().toString()
   // Multideporte = equipo en modo multisport y coach con la función `endurance` (la API la exige)
   const endurance = useFeature("endurance")
   const { isMultisport } = useTeamSportMode(teamId)
@@ -49,6 +52,24 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
   const { data: teams } = trpc.teams.list.useQuery()
   const teamName = teams?.find((t) => t.team.id === teamId)?.team.name
   const [more, setMore] = useState(false)
+
+  // Sesión por sección: guarda la última URL de cada una (con su query) para volver donde se quedó.
+  const storeKey = `coach-nav:${teamId}`
+  const [saved, setSaved] = useState<SavedSessions>({})
+  useEffect(() => {
+    try { setSaved(JSON.parse(sessionStorage.getItem(storeKey) ?? "{}")) } catch { setSaved({}) }
+  }, [storeKey])
+  useEffect(() => {
+    if (!active) return
+    const url = search ? `${pathname}?${search}` : pathname
+    setSaved((prev) => {
+      if (prev[active] === url) return prev
+      const next = { ...prev, [active]: url }
+      try { sessionStorage.setItem(storeKey, JSON.stringify(next)) } catch {}
+      return next
+    })
+  }, [active, pathname, search, storeKey])
+  const hrefFor = (item: CoachNavItem) => coachNavTarget(item, active, saved)
   useEffect(() => setMore(false), [pathname])
 
   const primary = MOBILE_PRIMARY.map((k) => flat.find((i) => i.key === k)).filter((i): i is CoachNavItem => !!i)
@@ -70,7 +91,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             <div key={s.title || "principal"} className="cu-nav-group">
               {s.title && <p className="cu-nav-head">{s.title}</p>}
               {s.items.map((item) => (
-                <NavLink key={item.key} item={item} active={item.key === active} />
+                <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} />
               ))}
             </div>
           ))}
@@ -85,7 +106,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
 
       <nav className="cu-bottom" aria-label="Navegación del coach">
         {primary.map((item) => (
-          <NavLink key={item.key} item={item} active={item.key === active} />
+          <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} />
         ))}
         <button type="button" className="cu-nav" aria-current={moreActive ? "page" : undefined} aria-expanded={more} onClick={() => setMore(true)}>
           <EllipsisIcon aria-hidden />
@@ -104,7 +125,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
               </button>
             </div>
             {rest.map((item) => (
-              <NavLink key={item.key} item={item} active={item.key === active} onNavigate={() => setMore(false)} />
+              <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} onNavigate={() => setMore(false)} />
             ))}
           </div>
         </div>

@@ -62,3 +62,12 @@ export function activeCoachNavKey(pathname: string): CoachNavKey | null {
 export function teamIdFromPath(pathname: string): string | null {
   return pathname.match(/^\/teams\/([^/]+)/)?.[1] ?? null
 }
+
+/**
+ * Destino al pulsar un ítem de la barra: si ya estás en esa sección vuelves a su inicio;
+ * si vienes de otra, regresas a donde la dejaste (última URL guardada de esa sección).
+ */
+export function coachNavTarget(item: { key: CoachNavKey; path: string }, active: CoachNavKey | null, saved: Partial<Record<CoachNavKey, string>>): string {
+  if (item.key === active) return item.path
+  return saved[item.key] ?? item.path
+}
