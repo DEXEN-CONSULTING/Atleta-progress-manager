@@ -82,11 +82,18 @@ function outOfOrder(ids: string[], pos: Map<string, number>): Set<string> {
 
 const REP_SECONDS = 40
 
-function exerciseSeconds(ex: RoutineExerciseContent): number {
+export function exerciseSeconds(ex: RoutineExerciseContent): number {
   // "Por cada lado" hace cada serie dos veces (lado 1 y lado 2).
   const sides = ex.perSide ? 2 : 1
   const work = ex.sets.reduce((t, s) => t + (s.setType === "time" ? (s.targetDurationSeconds ?? 30) : REP_SECONDS), 0) * sides
   return work + ex.sets.length * (ex.restSeconds ?? 0)
+}
+
+/** Segundos estimados de un elemento de la raíz: un ejercicio suelto o un circuito completo (vueltas y descansos). */
+export function itemSeconds(it: RoutineContent["items"][number]): number {
+  if (it.type === "exercise") return exerciseSeconds(it)
+  const round = it.exercises.reduce((t, e) => t + exerciseSeconds(e), 0)
+  return round * it.rounds + (it.restBetweenRoundsSeconds ?? 0) * Math.max(0, it.rounds - 1)
 }
 
 /** Estimación gruesa en minutos (≈40 s por serie de repeticiones + descansos); null si no hay nada que medir. */

@@ -80,7 +80,7 @@ function errorText(e: unknown): string {
   return "La IA no pudo responder esta vez. Inténtalo de nuevo."
 }
 
-export function AiRoutineEditor({ teamId, routineName, content, nameOf, onPreview, onAccept }: {
+export function AiRoutineEditor({ teamId, routineName, content, nameOf, onPreview, onAccept, openSignal }: {
   teamId: string
   routineName: string
   content: RoutineContent
@@ -88,6 +88,8 @@ export function AiRoutineEditor({ teamId, routineName, content, nameOf, onPrevie
   /** Vista previa de la propuesta abierta sobre las tarjetas del editor (null = ninguna). */
   onPreview: (preview: Map<string, ItemPreview> | null) => void
   onAccept: (proposed: RoutineContent, changedIds: string[]) => void
+  /** Cada vez que cambia (y no es 0), abre la hoja: lo usa el botón "Ajustar con IA" del resumen del editor. */
+  openSignal?: number
 }) {
   const tweak = trpc.routines.tweakWithAI.useMutation()
   const [open, setOpen]       = useState(false)
@@ -100,6 +102,8 @@ export function AiRoutineEditor({ teamId, routineName, content, nameOf, onPrevie
 
   const contentKey = useMemo(() => JSON.stringify(content), [content])
   const exerciseCount = content.items.reduce((n, i) => n + (i.type === "exercise" ? 1 : i.exercises.length), 0)
+
+  useEffect(() => { if (openSignal) setOpen(true) }, [openSignal])
 
   const proposal = phase.name === "proposal" ? phase.proposal : null
   const stale = !!proposal && proposal.base !== contentKey

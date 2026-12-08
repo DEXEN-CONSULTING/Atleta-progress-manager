@@ -119,7 +119,7 @@ export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { 
           if (view === "list") {
             return (
               <Reveal key={r.id} index={Math.min(i, 8)} className="bib-lrow">
-                <span className="bib-lcover" style={{ background: coverGradient(r.discipline) }}><DisciplineIcon d={r.discipline} /></span>
+                <Link href={href} className="bib-lcover" style={{ background: coverGradient(r.discipline) }} aria-label={`Abrir ${sc(r.name)}`} tabIndex={-1}><DisciplineIcon d={r.discipline} /></Link>
                 <Link href={href} className="bib-lmain"><b>{sc(r.name)}</b><small>{meta}</small></Link>
                 {kind && <span className="bib-badge">{kind}</span>}
                 <div className="bib-lbar"><Intensity profile={r.zoneProfile} discipline={r.discipline} /></div>
