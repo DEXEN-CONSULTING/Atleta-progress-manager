@@ -7,7 +7,7 @@
 
 import { Button, Card, DateRangeField, FilterSelect, Pill, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useTeamSportMode } from "@/lib/team-mode"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { Link2Icon } from "lucide-react"
 import Link from "next/link"
@@ -25,7 +25,7 @@ const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
 
 export function HistorialView({ teamId }: { teamId: string }) {
   const today = useMemo(() => localToday(), [])
-  const { isMultisport } = useTeamSportMode(teamId)
+  const isMultisport = useSports().hasEndurance
   // Los filtros sobreviven a abrir una sesión y volver (misma pestaña)
   const storeKey = `atleta:historial:${teamId}`
   const [f, setF] = useState<Filters>(() => {
@@ -131,7 +131,7 @@ export function HistorialView({ teamId }: { teamId: string }) {
               </tr>
             </thead>
             {groups.map((g) => (
-              <tbody key={g.date}>
+              <tbody key={g.date} data-stagger>
                 <tr className="as-day"><th colSpan={5} scope="colgroup" data-today={g.date === today}>{dayLabel(g.date, today)}</th></tr>
                 {g.rows.map((r) => <Row key={r.key} r={r} teamId={teamId} busy={cancel.isPending} multisport={isMultisport} onCancel={onCancel} />)}
               </tbody>
@@ -139,7 +139,7 @@ export function HistorialView({ teamId }: { teamId: string }) {
           </Table>
           <div className="as-cards" aria-label="Historial de sesiones">
             {groups.map((g) => (
-              <section key={g.date}>
+              <section key={g.date} data-stagger>
                 <h3 className="as-cday" data-today={g.date === today}>{dayLabel(g.date, today)}</h3>
                 {g.rows.map((r) => <CardRow key={r.key} r={r} teamId={teamId} busy={cancel.isPending} multisport={isMultisport} onCancel={onCancel} />)}
               </section>
@@ -157,7 +157,7 @@ export function HistorialView({ teamId }: { teamId: string }) {
       {(shares.data?.length ?? 0) > 0 && !f.athleteId && (
         <section className="as-shares" aria-label="Enlaces activos">
           <h2 className="as-h">Enlaces activos</h2>
-          <ul>
+          <ul data-stagger>
             {shares.data!.map((sh) => (
               <li key={sh.routineId}>
                 <Link href={`/teams/${teamId}/rutinas/enlace/${sh.routineId}`}><Link2Icon aria-hidden />{sh.routineName}</Link>

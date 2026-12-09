@@ -1,6 +1,6 @@
 // Registro de herramientas MCP con las reglas comunes de Atleta. Toda herramienta se
 // registra con registerAtletaTool; el wrapper:
-//   - no la registra si al principal le falta el scope o el usuario no tiene el flag
+//   - no la registra si al principal le falta el scope o el deporte que exige no está habilitado
 //     (el cliente ni siquiera la ve en tools/list);
 //   - revalida el scope dentro del handler (defensa en profundidad → INSUFFICIENT_SCOPE);
 //   - valida los argumentos con zod (objeto estricto: un campo desconocido es INVALID_INPUT, no
@@ -16,7 +16,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
 import { zodToJsonSchema } from "zod-to-json-schema"
-import type { FeatureKey } from "../lib/features"
+import { hasEnduranceSports } from "../lib/sports"
 import { McpToolError, describeToolError, toToolError } from "./errors"
 import type { McpScope, McpToolContext } from "./types"
 
@@ -27,8 +27,8 @@ export type AtletaToolDef<S extends z.ZodRawShape> = {
   /** En español: qué hace, cuándo usarla y qué devuelve. */
   description: string
   scope: McpScope
-  /** Flag requerido además de `mcp` (p. ej. "training_plans"). */
-  feature?: FeatureKey
+  /** Solo se registra si el entorno tiene algún deporte de resistencia habilitado (ENABLED_SPORTS). */
+  endurance?: boolean
   /** Escritura: cuenta para limiters.write. Por defecto, true si scope es atleta:write. */
   write?: boolean
   annotations?: ToolAnnotations
@@ -37,8 +37,8 @@ export type AtletaToolDef<S extends z.ZodRawShape> = {
 }
 
 /** ¿Se registraría la herramienta para este contexto? (útil para tests y para whoami) */
-export function isToolAvailable(ctx: McpToolContext, def: { scope: McpScope; feature?: FeatureKey }): boolean {
-  return ctx.principal.scopes.has(def.scope) && (!def.feature || ctx.features.has(def.feature))
+export function isToolAvailable(ctx: McpToolContext, def: { scope: McpScope; endurance?: boolean }): boolean {
+  return ctx.principal.scopes.has(def.scope) && (!def.endurance || hasEnduranceSports())
 }
 
 // El SDK valida los argumentos antes del handler y, si fallan, responde con su propio

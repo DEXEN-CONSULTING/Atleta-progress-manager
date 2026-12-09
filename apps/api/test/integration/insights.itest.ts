@@ -52,7 +52,7 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
   const dis = (w: Awaited<ReturnType<typeof week>>, d: string) => w.disciplines.find((x) => x.discipline === d)!
 
   before(async () => {
-    server = await startTestServer({ env: { FEATURE_ENDURANCE_USERS: "atleta-2-insights@test.local" } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     teamId = fx.teams.a.id
     athleteId = fx.users.athleteA.id
@@ -284,7 +284,7 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     await assert.rejects(coachA.insights.athleteWeek({ teamId, athleteId, from: "2026-13-01", to: "2026-13-02" }), isTrpc("BAD_REQUEST"))
   })
 
-  it("permisos: coach del equipo y el propio atleta sí; otro equipo, atleta a otro y sin flag no", async () => {
+  it("permisos: coach del equipo y el propio atleta sí; otro equipo y atleta a otro no", async () => {
     const { coachA, coachB, athleteA, noMcp } = fx.callers
     assert.equal((await week(athleteA)).totals.sessions.planned, 8)
     assert.deepEqual(await week(athleteA), await week(coachA))
@@ -293,10 +293,10 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     await assert.rejects(week(athleteA, FROM, TO, fx.users.coachA.id), isTrpc("FORBIDDEN"))
     // Coach de otro equipo
     await assert.rejects(week(coachB), isTrpc("FORBIDDEN"))
-    // Atleta del equipo sin el flag (athlete2 sí lo tiene; noMcp no tiene ninguno) y atleta fuera del equipo
+    // Usuario fuera del equipo y atleta fuera del equipo
     await assert.rejects(week(noMcp), isTrpc("FORBIDDEN"))
     await assert.rejects(week(coachA, FROM, TO, fx.users.coachB.id), isTrpc("NOT_FOUND"))
-    // Otro atleta con flag lee lo suyo pero no lo del primero
+    // Otro atleta lee lo suyo pero no lo del primero
     await assert.rejects(week(athlete2), isTrpc("FORBIDDEN"))
     assert.equal((await week(athlete2, FROM, TO, athlete2Id)).totals.sessions.planned, 2)
   })
@@ -336,8 +336,6 @@ describe("insights.athleteWeek", { skip: integrationSkip }, () => {
     const [es] = await coachA.sessions.createMany({ routineId: ev.id, teamId, athleteIds: [athlete2Id], dates: [d1] })
     const base = (await week(coachA, d1, d1, athlete2Id)).disciplines.find((x) => x.discipline === "strength")!.sessions
     assert.equal(base.planned, 1)
-    // El propio atleta sin el flag `evaluation` no la ve
-    assert.equal(dis(await week(athlete2, d1, d1, athlete2Id), "strength").sessions.planned, 0)
     await coachA.sessions.cancelAthlete({ sessionId: es!.id, athleteId: athlete2Id })
     assert.equal(dis(await week(coachA, d1, d1, athlete2Id), "strength").sessions.skipped, 1)
   })

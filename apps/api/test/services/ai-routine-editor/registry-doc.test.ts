@@ -3,9 +3,7 @@ import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
-import { INTENTS } from "../../../src/services/ai-routine-editor/intents"
 import { mcpSkillTools } from "../../../src/services/ai-routine-editor/adapters/mcp"
-import { finishTool } from "../../../src/services/ai-routine-editor/adapters/openai"
 import { getSkill, isRunnable, SKILLS } from "../../../src/services/ai-routine-editor/skills"
 
 const DOC = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../docs/habilidades-ia-rutinas.md")
@@ -23,7 +21,7 @@ function docRows(): Row[] {
     if (!header || /^-+$/.test(cells[0]!.replace(/[:\s]/g, ""))) continue
     const get = (name: string) => cells[header!.indexOf(name)] ?? ""
     const id = /^`([a-z_]+)`$/.exec(cells[0]!)?.[1]
-    if (id) rows.push({ id, ejecucion: get("ejecución"), alcance: get("alcance"), estado: get("estado"), flag: get("flag"), mcp: get("mcp") })
+    if (id) rows.push({ id, ejecucion: get("ejecución"), alcance: get("alcance"), estado: get("estado"), mcp: get("mcp") })
   }
   return rows
 }
@@ -45,25 +43,24 @@ describe("registro de habilidades vs docs/habilidades-ia-rutinas.md", () => {
     assert.deepEqual(inDoc.filter((id) => !inCode.includes(id)), [], "habilidades del documento que no existen en el código")
   })
 
-  it("estado, ejecución, alcance, flag y MCP coinciden", () => {
+  it("estado, ejecución, alcance y MCP coinciden", () => {
     for (const s of SKILLS) {
       const row = rows.find((r) => r.id === s.id)!
       assert.equal(row.estado, ESTADO[s.status], `${s.id}: estado`)
       assert.equal(row.ejecucion, EJECUCION[s.execution], `${s.id}: ejecución`)
       assert.equal(row.alcance, ALCANCE[s.scope], `${s.id}: alcance`)
       assert.equal(row.mcp, MCP[s.mcp], `${s.id}: MCP`)
-      assert.equal(row.flag, s.flag ? `\`${s.flag}\`` : "—", `${s.id}: flag`)
     }
   })
 })
 
 describe("coherencia del registro", () => {
-  it("las habilidades no planeadas declaran entrada y flag; las planeadas no son ejecutables", () => {
+  it("las habilidades no planeadas declaran entrada; las planeadas no son ejecutables", () => {
     for (const s of SKILLS) {
       if (s.status === "planned") {
         assert.ok(!s.run && !s.inputSchema, `${s.id}: una planeada no puede tener código ejecutable`)
       } else {
-        assert.ok(s.inputSchema && s.parameters && s.flag, `${s.id}: falta inputSchema, parameters o flag`)
+        assert.ok(s.inputSchema && s.parameters, `${s.id}: falta inputSchema o parameters`)
         if (s.execution === "deterministic") assert.ok(isRunnable(s), `${s.id}: determinista sin run`)
       }
     }
@@ -73,18 +70,6 @@ describe("coherencia del registro", () => {
     for (const s of SKILLS.filter((x) => x.execution === "llm" && x.status !== "planned")) {
       assert.ok(s.composedOf?.length, `${s.id}: falta composedOf`)
       for (const id of s.composedOf!) assert.ok(getSkill(id) && isRunnable(getSkill(id)!), `${s.id}: ${id} no es ejecutable`)
-    }
-  })
-
-  it("cada intención referencia habilidades ejecutables del registro", () => {
-    for (const intent of Object.values(INTENTS)) {
-      assert.ok(intent.skillIds.length > 0)
-      for (const id of intent.skillIds) {
-        const skill = getSkill(id)
-        assert.ok(skill, `${intent.id}: ${id} no existe`)
-        assert.equal(skill!.flag, "ai_routine_tweaks")
-        assert.ok(skill!.parameters, `${intent.id}: ${id} sin parameters`)
-      }
     }
   })
 
@@ -106,10 +91,5 @@ describe("coherencia del registro", () => {
     for (const id of ["create_routine", "duplicate_routine", "rename_routine", "list_routines", "list_athletes", "propose_new_exercise"]) {
       assert.equal(getSkill(id), undefined, `${id} sigue en el registro`)
     }
-  })
-
-  it("el cierre del agente no choca con el id de una habilidad", () => {
-    const name = finishTool.type === "function" ? finishTool.function.name : ""
-    assert.equal(getSkill(name), undefined)
   })
 })

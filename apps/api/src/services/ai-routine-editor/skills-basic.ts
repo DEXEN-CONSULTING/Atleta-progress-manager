@@ -8,7 +8,6 @@ import { matchesAvoid } from "./avoid"
 import { bodyZones, levels, patterns } from "./catalog-constants"
 import { defineSkill, type AnySkill, type JsonSchema, type SkillDef, type SkillRuntime } from "./types"
 
-const FLAG = "ai_routine_tweaks"
 const REVIEWED = "2026-10-06"
 
 // ─── JSON Schema compartido ──────────────────────────────────────────────────
@@ -44,7 +43,7 @@ export const searchExercisesSkill = defineSkill({
   id: "search_exercises",
   name: "Buscar ejercicios",
   description: "Busca ejercicios en el catálogo disponible para el equipo (la mayoría de los nombres están en inglés: prefiere filtrar por movementPattern o bodyZone, y si usas query que sea una o dos palabras en inglés). Devuelve hasta 12 resultados; excluye lo que el mensaje pidió evitar.",
-  category: "catalog", execution: "deterministic", scope: "read", status: "limited", risk: "low", mcp: "yes", flag: FLAG, reviewedAt: REVIEWED,
+  category: "catalog", execution: "deterministic", scope: "read", status: "limited", risk: "low", mcp: "yes", reviewedAt: REVIEWED,
   notes: "Aplica `avoid` (nombre o equipamiento, sin acentos ni mayúsculas) antes de registrar ids válidos.",
   inputSchema: searchInput,
   parameters: params({
@@ -82,7 +81,7 @@ export const findAlternativesSkill = defineSkill({
   id: "find_alternatives",
   name: "Buscar alternativas",
   description: "Devuelve hasta 8 ejercicios equivalentes a uno de la rutina (mismo patrón de movimiento y músculo primario, dificultad no mayor, equipo permitido), ya ordenados del mejor al peor, sin reemplazar nada.",
-  category: "catalog", execution: "deterministic", scope: "read", status: "limited", risk: "low", mcp: "yes", flag: FLAG, reviewedAt: REVIEWED,
+  category: "catalog", execution: "deterministic", scope: "read", status: "limited", risk: "low", mcp: "yes", reviewedAt: REVIEWED,
   notes: "Consulta el catálogo por metadatos (patrón, músculo primario, dificultad, equipo), no por nombre: el catálogo está en inglés. Excluye lo ya presente en la rutina y lo evitado (`avoid`, con equivalentes español→inglés y «sin equipo»); un hold isométrico o un salto solo sustituye a uno de su misma naturaleza; prioriza la misma familia de ejercicio (remo con remo); con «más fácil» exige menor dificultad; descarta ejercicios que cargan una molestia dicha en el mensaje (rodilla, lumbar, hombro, muñeca, codo, tobillo); registra los ids devueltos como válidos.",
   inputSchema: z.object({ itemId: z.string().uuid() }),
   parameters: params({ itemId: uuidProp("id del ejercicio de la rutina para el que se buscan alternativas") }, ["itemId"]),
@@ -124,7 +123,7 @@ function editSkill(op: EditOpType, def: Pick<SkillDef, "name" | "description" | 
     id: op,
     name: def.name,
     description: def.description,
-    category: "edit", execution: "deterministic", scope: "draft", status: "limited", risk: def.risk ?? "low", mcp: "yes", flag: FLAG, reviewedAt: REVIEWED,
+    category: "edit", execution: "deterministic", scope: "draft", status: "limited", risk: def.risk ?? "low", mcp: "yes", reviewedAt: REVIEWED,
     notes: def.notes,
     inputSchema: inputOf(op) as unknown as z.ZodType<Record<string, unknown>, z.ZodTypeDef, unknown>,
     parameters: def.parameters,

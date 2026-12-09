@@ -15,6 +15,7 @@ import { db } from "@atleta/db/client"
 import { athleteSession, routine, trainingSession } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, eq, inArray, ne, sql } from "drizzle-orm"
+import { enabledSports } from "../lib/sports"
 import { ErrorDetails } from "../mcp/errors"
 
 export type SessionLockReason = "FUTURE" | "PREVIOUS_STEP_PENDING" | "ANOTHER_ACTIVE"
@@ -57,9 +58,6 @@ export async function computeSessionLocks(
   candidates: LockCandidate[],
   today: string,
   reader: Pick<typeof db, "select"> = db,
-  // Sin el flag `endurance` el atleta no ve ni completa las sesiones de resistencia (D28): no deben
-  // bloquear (ni ser bloqueadas por) las de fuerza (D31)
-  canSeeEndurance = true,
 ): Promise<Map<string, SessionLockReason | null>> {
   const out = new Map<string, SessionLockReason | null>()
   const pendingTraining = candidates.filter((c) => c.pending && c.isTraining)
@@ -78,7 +76,8 @@ export async function computeSessionLocks(
           inArray(trainingSession.scheduledDate, dates),
           ne(trainingSession.status, "cancelled"),
           sql`coalesce(${routine.category}, 'training') = 'training'`,
-          canSeeEndurance ? undefined : eq(trainingSession.discipline, "strength"),
+          // Las sesiones de un deporte no habilitado en el entorno no se ven ni se completan (D28): no bloquean (D31)
+          inArray(trainingSession.discipline, enabledSports()),
         ))
 
   // Sesiones de entrenamiento en curso del atleta (suelen ser 0 o 1)
@@ -99,7 +98,8 @@ export async function computeSessionLocks(
           eq(athleteSession.status, "active"),
           ne(trainingSession.status, "cancelled"),
           sql`coalesce(${routine.category}, 'training') = 'training'`,
-          canSeeEndurance ? undefined : eq(trainingSession.discipline, "strength"),
+          // Las sesiones de un deporte no habilitado en el entorno no se ven ni se completan (D28): no bloquean (D31)
+          inArray(trainingSession.discipline, enabledSports()),
         ))
   const activeDays = actives.map((a) => ({ id: a.sessionId, day: a.scheduledDate ?? utcDate(a.startedAt) ?? utcDate(a.sessionStartedAt) }))
 
@@ -118,6 +118,6 @@ export async function computeSessionLocks(
 }
 
 /** Atajo para una sola sesión (activate, get, skip). */
-export async function lockForSession(athleteId: string, candidate: LockCandidate, today: string, canSeeEndurance = true): Promise<SessionLockReason | null> {
-  return (await computeSessionLocks(athleteId, [candidate], today, db, canSeeEndurance)).get(candidate.sessionId) ?? null
+export async function lockForSession(athleteId: string, candidate: LockCandidate, today: string): Promise<SessionLockReason | null> {
+  return (await computeSessionLocks(athleteId, [candidate], today, db)).get(candidate.sessionId) ?? null
 }

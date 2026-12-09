@@ -10,7 +10,7 @@ Gestionadas internamente por better-auth. No modificar manualmente.
 
 | Tabla | Descripción |
 |---|---|
-| `user` | Usuarios del sistema (coach y atletas). Además de las columnas de better-auth: `is_admin` (rol global, acceso al panel `/admin`), `access_status` (enum `user_access_status`: `approved` por defecto, `pending`, `rejected`), `access_decided_at` y `access_decided_by` (rastro de la decisión del administrador). Migración 0019 |
+| `user` | Usuarios del sistema (coach y atletas). Además de las columnas de better-auth: `is_admin` (rol global, acceso al panel `/admin`), `access_status` (enum `user_access_status`: `approved` por defecto, `pending`, `rejected`), `access_decided_at` y `access_decided_by` (rastro de la decisión del administrador). Migración 0021 |
 | `session` | Sesiones activas de autenticación |
 | `account` | Cuentas de proveedor (email/password, OAuth futuro) |
 | `verification` | Tokens de verificación de email |
@@ -26,8 +26,8 @@ Agrupa entrenadores y atletas.
 |---|---|---|
 | `id` | uuid PK | `gen_random_uuid()` |
 | `name` | text | Nombre del equipo (en el panel de administración se muestra como "filial") |
-| `city` | text null | Ubicación de la filial: ciudad (migración 0019) |
-| `address` | text null | Ubicación de la filial: dirección (migración 0019) |
+| `city` | text null | Ubicación de la filial: ciudad (migración 0021) |
+| `address` | text null | Ubicación de la filial: dirección (migración 0021) |
 | `sport_mode` | enum `team_sport_mode` | `classic` (solo fuerza, por defecto) o `multisport` (suma natación, ciclismo y carrera). La migración 0014 deja en `multisport` los equipos con rutinas no de fuerza |
 | `created_at` | timestamp | |
 

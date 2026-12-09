@@ -277,7 +277,7 @@ INSERT INTO "routine" ("id", "name", "team_id", "created_by", "category", "kind"
 
   return `
 -- Equipo "${RESISTANCE_TEAM.name}": zonas de ejemplo (natación y carrera) y dos rutinas de resistencia
--- Las rutinas y zonas solo se usan con el flag endurance activo (FEATURE_ENDURANCE_USERS).${zoneSet("zones:swim", SWIM_ATHLETE_EMAIL, "swim", swimZones, { cssSecondsPer100m: 100 })}${zoneSet("zones:run", TRIATHLON_ATHLETE_EMAIL, "run", runZones, { hrMax: 190, thresholdPaceSecondsPerKm: 270 })}${routine("routine:swim", "Natación: técnica y series de 200", "swim", swimContent)}${routine("routine:run", "Carrera: 4 × 5 min en umbral", "run", runContent)}`
+-- Las rutinas y zonas solo se usan si el entorno habilita deportes de resistencia (ENABLED_SPORTS).${zoneSet("zones:swim", SWIM_ATHLETE_EMAIL, "swim", swimZones, { cssSecondsPer100m: 100 })}${zoneSet("zones:run", TRIATHLON_ATHLETE_EMAIL, "run", runZones, { hrMax: 190, thresholdPaceSecondsPerKm: 270 })}${routine("routine:swim", "Natación: técnica y series de 200", "swim", swimContent)}${routine("routine:run", "Carrera: 4 × 5 min en umbral", "run", runContent)}`
 }
 
 // ─── 04 · Ejercicios ──────────────────────────────────────────────────────────

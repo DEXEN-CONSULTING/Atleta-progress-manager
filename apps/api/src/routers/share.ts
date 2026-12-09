@@ -21,7 +21,7 @@ import { randomBytes } from "node:crypto"
 import { z } from "zod"
 import { flattenContent, targetsForExercise } from "../services/routine-content"
 import { countAthletePlazas } from "../services/team-setup"
-import { featureProcedure, protectedProcedure, publicProcedure, router } from "../trpc"
+import { protectedProcedure, publicProcedure, router } from "../trpc"
 import { assertCoach } from "./teams"
 
 // ─── Códigos ──────────────────────────────────────────────────────────────────
@@ -244,7 +244,7 @@ export const shareRouter = router({
 
   /** Crea el enlace (o devuelve el vigente). Solo rutinas de entrenamiento: las
    *  de evaluación las registra el coach en persona. */
-  createLink: featureProcedure("share_links")
+  createLink: protectedProcedure
     .input(z.object({ routineId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const [r] = await db.select().from(routine).where(eq(routine.id, input.routineId)).limit(1)

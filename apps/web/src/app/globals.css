@@ -211,3 +211,26 @@
     background: hsl(var(--muted-foreground) / 0.6);
   }
 }
+
+/* ── Entrada escalonada de listas ─────────────────────────────────────────
+   Cualquier contenedor con `data-stagger` anima sus hijos directos al aparecer:
+   fundido + 8 px de subida, 220 ms ease-out, cada fila 40 ms después de la anterior
+   (el paso se comprime para que la lista entera no pase de ~300 ms; ver
+   `components/stagger-observer.tsx`, que escribe `--delay`). Sin JS rige el respaldo
+   por :nth-child. La salida no se escalona: al desmontar todo se va junto.
+   Solo anima las filas nuevas: al terminar, el observador les pone `data-seen`. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes stagger-in { from { opacity: 0; transform: translateY(8px); } }
+  [data-stagger] > :not([data-seen]) {
+    animation: stagger-in 220ms ease-out backwards;
+    animation-delay: var(--delay, 300ms);
+  }
+  [data-stagger] > :nth-child(1) { --delay: 0ms; }
+  [data-stagger] > :nth-child(2) { --delay: 40ms; }
+  [data-stagger] > :nth-child(3) { --delay: 80ms; }
+  [data-stagger] > :nth-child(4) { --delay: 120ms; }
+  [data-stagger] > :nth-child(5) { --delay: 160ms; }
+  [data-stagger] > :nth-child(6) { --delay: 200ms; }
+  [data-stagger] > :nth-child(7) { --delay: 240ms; }
+  [data-stagger] > :nth-child(8) { --delay: 280ms; }
+}

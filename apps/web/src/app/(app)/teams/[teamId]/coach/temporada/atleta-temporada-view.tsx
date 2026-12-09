@@ -5,7 +5,7 @@
 
 import { Button, Card, KpiCard, MenuButton, Reveal, Table, toast, useConfirm } from "@/components/coach-ui"
 import { formatHero, linearScale, niceMax } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { CalendarCheckIcon, FlagIcon, GaugeIcon, LayersIcon, Trash2Icon } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -95,7 +95,7 @@ function SeasonBody({ teamId, athleteId, name, today, season, back }: {
   season: SeasonDetail
   back: React.ReactNode
 }) {
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
   const range = seasonHistoryRange(season)
   // Mismo contrato que el Expediente · Historial (carga programada vs hecha); sin el flag no hay datos de carga
   const histQ = trpc.insights.athleteHistory.useQuery({ teamId, athleteId, from: range.from, to: range.to }, { enabled: endurance })

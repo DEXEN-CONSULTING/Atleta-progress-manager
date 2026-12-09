@@ -10,11 +10,12 @@ import { trpc } from "@/lib/trpc/client"
 import { BookmarkIcon } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { FilterBar } from "./filter-bar"
+import { ExerciseTile } from "./exercise-tile"
 import { PATTERN_LABELS, PATTERN_KEYS, DIFFICULTY_LABELS, ZONE_OPTIONS, primaryMuscleNames } from "./catalogo-logic"
 
 type Row = ExerciseDetail & { isSaved: boolean }
 
-export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "saved"; leading: ReactNode; action: { label: string; onClick: () => void } }) {
+export function CatalogoView({ scope, leading, trailing, view = "list", action }: { scope: "catalog" | "saved"; leading: ReactNode; trailing?: ReactNode; view?: "grid" | "list"; action: { label: string; onClick: () => void } }) {
   const [query, setQuery] = useState("")
   const [debounced, setDebounced] = useState("")
   const [pattern, setPattern] = useState("")
@@ -69,6 +70,7 @@ export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "s
       <FilterBar
         search={{ value: query, onChange: setQuery, placeholder: "Buscar ejercicio", label: "Buscar ejercicio" }}
         leading={leading}
+        trailing={trailing}
         facets={[
           { key: "pattern", type: "single", label: "Patrón", value: pattern || null, onChange: (v) => setPattern(v ?? ""), options: PATTERN_KEYS.map((k) => ({ value: k, label: PATTERN_LABELS[k] ?? k })) },
           { key: "zone", type: "single", label: "Músculo", value: zone || null, onChange: (v) => setZone(v ?? ""), options: ZONE_OPTIONS.map((z) => ({ value: z.key, label: z.label })) },
@@ -91,11 +93,31 @@ export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "s
         </div>
       ) : (
         <>
+          {view === "grid" ? (
+            <div data-stagger className="bib-cards" aria-label={scope === "saved" ? "Ejercicios guardados" : "Catálogo de ejercicios"}>
+              {rows.map((r) => (
+                <ExerciseTile
+                  key={r.id}
+                  name={r.name}
+                  youtubeVideoId={r.youtubeVideoId ?? null}
+                  meta={[r.movementPatterns.map((p) => PATTERN_LABELS[p] ?? p).join(", "), primaryMuscleNames(r.muscles)].filter(Boolean).join(" · ")}
+                  badge={r.difficulty ? DIFFICULTY_LABELS[r.difficulty] : null}
+                  onOpen={() => setSelected(r)}
+                  actions={
+                    <button type="button" className="bib-menu-btn" disabled={mutating} aria-pressed={r.isSaved}
+                      aria-label={r.isSaved ? `Quitar ${r.name} de guardados` : `Guardar ${r.name}`} onClick={() => toggleSave(r)}>
+                      <BookmarkIcon width={18} height={18} fill={r.isSaved ? "currentColor" : "none"} aria-hidden />
+                    </button>
+                  }
+                />
+              ))}
+            </div>
+          ) : (
           <Table label={scope === "saved" ? "Ejercicios guardados" : "Catálogo de ejercicios"}>
             <thead>
               <tr><th style={{ width: 72 }} aria-label="Video" /><th>Ejercicio</th><th className="bib-hide-sm">Patrón</th><th className="bib-hide-sm">Músculo principal</th><th className="bib-hide-sm">Nivel</th><th style={{ width: 48 }} aria-label="Guardar" /></tr>
             </thead>
-            <tbody>
+            <tbody data-stagger>
               {rows.map((r) => (
                 <tr key={r.id} className="bib-xrow" tabIndex={0} onClick={() => setSelected(r)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(r) }}>
                   <td>
@@ -124,6 +146,7 @@ export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "s
               ))}
             </tbody>
           </Table>
+          )}
           {q.hasNextPage && (
             <div className="bib-more" ref={sentinel}>
               <Button variant="secondary" disabled={q.isFetchingNextPage} onClick={() => { void q.fetchNextPage() }}>{q.isFetchingNextPage ? "Cargando…" : "Cargar más"}</Button>

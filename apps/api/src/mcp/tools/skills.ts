@@ -5,7 +5,7 @@
 //   2. valida que los exerciseId nuevos del input sean visibles y los precarga como conocidos;
 //   3. ejecuta la habilidad con createRuntime (el coach dirige: se admiten % RM y kg);
 //   4. guarda con routines.updateContent (FOR UPDATE + CONFLICT si la versión cambió).
-// No exigen el flag ai_routine_tweaks (ese protege la UI y el costo del LLM interno; aquí no hay
+// No usan el LLM interno (ese protege la UI y el costo del LLM interno; aquí no hay
 // LLM): basta con el acceso MCP. Ver docs/habilidades-ia-rutinas.md §5 y docs/mcp.md.
 // Además registra find_alternatives (habilidad de catálogo, solo lectura: no guarda nada).
 // También exporta los pasos comunes que usa edit_routine (tools/routines.ts).

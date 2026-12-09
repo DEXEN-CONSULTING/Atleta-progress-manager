@@ -6,8 +6,8 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
-import { createFixtures, FIXTURE_EMAILS, type Fixtures } from "./fixtures"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { createFixtures, type Fixtures } from "./fixtures"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
 const T = new Date().toISOString().slice(0, 10)
@@ -24,8 +24,7 @@ describe("atributos de plantilla", { skip: integrationSkip }, () => {
   const routines: Record<string, string> = {}
 
   before(async () => {
-    // El usuario "sin mcp" tiene planes pero no `endurance`
-    server = await startTestServer({ env: { FEATURE_TRAINING_PLANS_USERS: FIXTURE_EMAILS.noMcp, FEATURE_SCHEDULED_SESSIONS_USERS: FIXTURE_EMAILS.noMcp } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     teamId = fx.teams.a.id
     const c = fx.callers.coachA
@@ -128,20 +127,22 @@ describe("atributos de plantilla", { skip: integrationSkip }, () => {
     assert.deepEqual(await list({ sports: ["hyrox"] }), [t2.id])
   })
 
-  it("sin el flag endurance: guardar o filtrar por atributos da FORBIDDEN y lo demás no cambia", async () => {
+  it("sin deportes de resistencia habilitados: guardar o filtrar por atributos da FORBIDDEN y lo demás no cambia", async () => {
     const n = fx.callers.noMcp
-    const team = await n.teams.create({ name: "Equipo sin endurance" })
-    const plan = await n.plans.create({ teamId: team.id, name: "Plan normal", weeks: 1, workouts: [] })
-    await assert.rejects(n.plans.create({ teamId: team.id, name: "X", weeks: 1, workouts: [], attributes: { sport: "run" } }), isTrpc("FORBIDDEN"))
-    const current = await n.plans.get({ planId: plan.planId })
-    await assert.rejects(n.plans.update({ planId: plan.planId, expectedUpdatedAt: current.updatedAt, attributes: { distance: "10K" } }), isTrpc("FORBIDDEN"))
-    await assert.rejects(n.plans.list({ teamId: team.id, sports: ["run"] }), isTrpc("FORBIDDEN"))
-    await assert.rejects(n.routines.create({ teamId: team.id, name: "R", attributes: { sport: "run" } }), isTrpc("FORBIDDEN"))
-    await assert.rejects(n.routines.list({ teamId: team.id, contentTags: ["Z1"] }), isTrpc("FORBIDDEN"))
-    // Atributos vacíos no exigen el flag, y la salida no trae `attributes`
-    await n.plans.update({ planId: plan.planId, expectedUpdatedAt: current.updatedAt, name: "Plan renombrado", attributes: {} })
-    assert.equal("attributes" in (await n.plans.get({ planId: plan.planId })), false)
-    assert.equal("attributes" in (await n.plans.list({ teamId: team.id })).plans[0]!, false)
+    const team = await n.teams.create({ name: "Equipo propio" })
+    await withSports("strength", async () => {
+      const plan = await n.plans.create({ teamId: team.id, name: "Plan normal", weeks: 1, workouts: [] })
+      await assert.rejects(n.plans.create({ teamId: team.id, name: "X", weeks: 1, workouts: [], attributes: { sport: "run" } }), isTrpc("FORBIDDEN"))
+      const current = await n.plans.get({ planId: plan.planId })
+      await assert.rejects(n.plans.update({ planId: plan.planId, expectedUpdatedAt: current.updatedAt, attributes: { distance: "10K" } }), isTrpc("FORBIDDEN"))
+      await assert.rejects(n.plans.list({ teamId: team.id, sports: ["run"] }), isTrpc("FORBIDDEN"))
+      await assert.rejects(n.routines.create({ teamId: team.id, name: "R", attributes: { sport: "run" } }), isTrpc("FORBIDDEN"))
+      await assert.rejects(n.routines.list({ teamId: team.id, contentTags: ["Z1"] }), isTrpc("FORBIDDEN"))
+      // Atributos vacíos no exigen resistencia, y la salida no trae `attributes`
+      await n.plans.update({ planId: plan.planId, expectedUpdatedAt: current.updatedAt, name: "Plan renombrado", attributes: {} })
+      assert.equal("attributes" in (await n.plans.get({ planId: plan.planId })), false)
+      assert.equal("attributes" in (await n.plans.list({ teamId: team.id })).plans[0]!, false)
+    })
     // El otro coach no puede tocar plantillas de otro equipo
     await assert.rejects(fx.callers.coachB.plans.list({ teamId, sports: ["run"] }), isTrpc("FORBIDDEN"))
   })

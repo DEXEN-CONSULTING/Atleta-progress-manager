@@ -14,9 +14,9 @@ import {
   type PatExpiryDays,
 } from "../mcp/personal-tokens"
 import { MCP_SCOPES, type McpScope } from "../mcp/types"
-import { featureProcedure, router } from "../trpc"
+import { protectedProcedure, router } from "../trpc"
 
-// Conector MCP (flag `mcp`): URL del conector, tokens personales (PAT) y apps OAuth
+// Conector MCP: URL del conector, tokens personales (PAT) y apps OAuth
 // conectadas. Lo usa la página web "Conectar IA" (/settings/conectar-ia). Ver docs/mcp.md.
 
 // Crear PAT: 10 por usuario al día (además del máximo de MAX_ACTIVE_PATS activos)
@@ -24,7 +24,7 @@ const createTokenLimiter = createRateLimiter({ max: 10, windowMs: 24 * 60 * 60_0
 
 // Un token MCP no administra tokens ni apps: estas rutas solo se usan con la sesión web.
 // (Las herramientas MCP llaman a tRPC con una sesión sintética `mcp_<kind>_<id>`.)
-const webOnlyProcedure = featureProcedure("mcp").use(({ ctx, next }) => {
+const webOnlyProcedure = protectedProcedure.use(({ ctx, next }) => {
   if (ctx.session.session.id.startsWith("mcp_")) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Los tokens del conector no pueden administrar tokens ni apps conectadas" })
   }

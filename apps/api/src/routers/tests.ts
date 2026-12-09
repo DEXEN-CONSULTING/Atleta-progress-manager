@@ -10,10 +10,10 @@ import { athleteZoneListSchema, validateZonesForDiscipline, type ZoneDiscipline 
 import { getEffectiveZones, saveZoneSet } from "../services/athlete-zones"
 import { getEffectiveLoadModel } from "../services/load-model"
 import { isoDate, testBaseSchema, testResultError, testResultSchema, zoneProposalError } from "../services/season-rules"
-import { featureProcedure, router } from "../trpc"
+import { protectedProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCoach, assertMember } from "./teams"
 
-// Tests del atleta (flag `seasons`): programar, registrar resultado y proponer/confirmar zonas (T4.3).
+// Tests del atleta: programar, registrar resultado y proponer/confirmar zonas (T4.3).
 // El enlace test → versión de zonas vive en `athlete_test.zone_set_id` (no necesita migración).
 const teamScope = z.object({ teamId: z.string().uuid() })
 const testScope = teamScope.extend({ testId: z.string().uuid() })
@@ -50,7 +50,7 @@ async function buildProposal(t: TestRow) {
 }
 
 export const testsRouter = router({
-  list: featureProcedure("seasons")
+  list: protectedProcedure
     .input(
       teamScope.extend({
         athleteId: z.string().min(1).optional(),
@@ -74,7 +74,7 @@ export const testsRouter = router({
       return db.select().from(athleteTest).where(and(...conds)).orderBy(asc(athleteTest.testDate))
     }),
 
-  get: featureProcedure("seasons")
+  get: protectedProcedure
     .input(testScope)
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
@@ -84,7 +84,7 @@ export const testsRouter = router({
     }),
 
   // Programa un test (estado planned). Si ya trae resultado, queda hecho.
-  schedule: featureProcedure("seasons")
+  schedule: protectedProcedure
     .input(
       teamScope.extend({
         athleteId: z.string().min(1),
@@ -109,7 +109,7 @@ export const testsRouter = router({
     }),
 
   // Cambia fecha, notas, temporada o tipo de un test que aún no está hecho
-  update: featureProcedure("seasons")
+  update: protectedProcedure
     .input(
       testScope.extend({
         seasonId: z.string().uuid().nullable().optional(),
@@ -131,7 +131,7 @@ export const testsRouter = router({
     }),
 
   // Registra el resultado: el test pasa a done (fecha opcional si se hizo otro día)
-  recordResult: featureProcedure("seasons")
+  recordResult: protectedProcedure
     .input(testScope.extend({ result: testResultSchema, testDate: isoDate.optional(), notes: testBaseSchema.shape.notes }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -147,7 +147,7 @@ export const testsRouter = router({
       return row!
     }),
 
-  cancel: featureProcedure("seasons")
+  cancel: protectedProcedure
     .input(testScope)
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -157,7 +157,7 @@ export const testsRouter = router({
       return row!
     }),
 
-  delete: featureProcedure("seasons")
+  delete: protectedProcedure
     .input(testScope)
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -167,7 +167,7 @@ export const testsRouter = router({
     }),
 
   // Propuesta de zonas desde un test hecho: rangos vigentes a la fecha del test contra los nuevos. Solo lectura.
-  proposeZones: featureProcedure("seasons")
+  proposeZones: protectedProcedure
     .input(testScope)
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -183,7 +183,7 @@ export const testsRouter = router({
     }),
 
   // Crea la versión de zonas (effective_from = fecha del test) y la enlaza al test. Una sola vez por test.
-  confirmZones: featureProcedure("seasons")
+  confirmZones: protectedProcedure
     .input(testScope.extend({ zones: athleteZoneListSchema.optional() }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)

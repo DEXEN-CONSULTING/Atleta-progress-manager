@@ -6,7 +6,7 @@
 //                                   proxea con el rewrite /.well-known/:path*)
 //
 // Orden de las comprobaciones de POST /mcp (hook onRequest, antes de leer el cuerpo):
-//   Origin (anti DNS-rebinding) → token (401 + WWW-Authenticate) → scopes (403) → flag `mcp`
+//   Origin (anti DNS-rebinding) → token (401 + WWW-Authenticate) → scopes (403) 
 //   (403, JSON-RPC -32001) → tasa por usuario (429 + Retry-After). Luego Fastify parsea el
 //   cuerpo (máx. 256 KB → 413), el handler rechaza los batches JSON-RPC (400, -32600) y entrega
 //   la request al transporte del SDK.
@@ -23,7 +23,6 @@ import { fromNodeHeaders } from "better-auth/node"
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify"
 import { auth } from "../auth"
 import { WEB_PROXY_HEADER } from "../lib/client-ip"
-import { activeFeatures, hasFeature } from "../lib/features"
 import { createRateLimiter, type RateLimiter } from "../lib/rate-limit"
 import { createAuthRepo, resolveMcpAuth, type AuthRepo } from "./auth"
 import {
@@ -42,8 +41,6 @@ import { MCP_SCOPES, type McpLimiters, type McpPrincipal, type McpToolContext } 
 
 /** Límite del cuerpo de POST /mcp. */
 export const MCP_BODY_LIMIT = 256 * 1024
-/** Código JSON-RPC cuando el usuario no tiene el flag `mcp`. */
-export const MCP_FEATURE_DISABLED_CODE = -32001
 
 export type McpHttpLimiters = McpLimiters & {
   /** Requests a /mcp por usuario (120/min). */
@@ -82,7 +79,6 @@ export function createMcpToolContext(
   return {
     principal,
     caller: createMcpCaller(principal, opts.log, now()),
-    features: new Set(activeFeatures(principal.user)),
     log: opts.log,
     now,
     limiters: { write: opts.limiters.write, exerciseCreate: opts.limiters.exerciseCreate, schedule: opts.limiters.schedule },
@@ -171,11 +167,6 @@ export async function registerMcpHttp(app: FastifyInstance, opts: McpHttpOptions
       req.log.warn({ mcp: { reason: "insufficient_scope", ...principalLog(p) } }, "[mcp] auth rechazada")
       reply.header("WWW-Authenticate", wwwAuthenticate("insufficient_scope"))
       return rpcError(reply, 403, -32000, "El token no tiene permisos de Atleta (atleta:read o atleta:write)")
-    }
-
-    if (!hasFeature(p.user, "mcp")) {
-      req.log.warn({ mcp: { reason: "feature_disabled", ...principalLog(p) } }, "[mcp] request rechazada")
-      return rpcError(reply, 403, MCP_FEATURE_DISABLED_CODE, "El conector MCP aún no está disponible para tu cuenta")
     }
 
     const limit = limiters.request.hit(p.user.id)

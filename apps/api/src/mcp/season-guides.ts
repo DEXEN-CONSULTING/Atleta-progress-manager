@@ -1,12 +1,12 @@
-// Guía de periodización de temporada del servidor MCP (T5.1), solo con el flag `seasons`:
+// Guía de periodización de temporada del servidor MCP (T5.1):
 //   - atleta://guia/periodizacion-temporada: cómo armar una temporada hacia atrás desde la competencia A.
-// Como las de resistencia, no se lista sin el flag y leerla sin él da FORBIDDEN (server.ts). Las reglas son orientativas
+// Como las de resistencia, siempre disponible. Las reglas son orientativas
 // (D50): manda lo que digan el coach o el atleta. Los topes se importan de season-rules (D19).
 
 import { MAX_PHASES, MAX_SEASON_DAYS, PHASE_KINDS } from "../services/season-rules"
 
 export const SEASON_GUIDE_URI = "atleta://guia/periodizacion-temporada"
-/** Resources que solo existen con el flag `seasons`. */
+/** Resources de temporadas. */
 export const SEASON_GUIDE_URIS: readonly string[] = [SEASON_GUIDE_URI]
 
 const bt = (text: string) => text.replaceAll("¤", "`")

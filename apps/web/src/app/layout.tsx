@@ -1,3 +1,4 @@
+import { StaggerObserver } from "@/components/stagger-observer"
 import { ThemeProvider } from "@/lib/theme-provider"
 import { TRPCProvider } from "@/lib/trpc/client"
 import type { Metadata, Viewport } from "next"
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <TRPCProvider>
           <ThemeProvider>{children}</ThemeProvider>
+          <StaggerObserver />
         </TRPCProvider>
       </body>
     </html>

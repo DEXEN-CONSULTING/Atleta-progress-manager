@@ -1,6 +1,6 @@
 // Calendario por atleta del coach ("zoom"): sesiones de un atleta en un rango (`sessions.athleteRange`) y línea de
 // tiempo continua por semanas (`sessions.athleteTimeline`). Puro, sin BD: el router lee las filas y las temporadas.
-// Funciona con y sin los flags `endurance` y `seasons` (sin ellos: sin minutos y sin temporadas).
+// Funciona con y sin deportes de resistencia (sin ellos: sin minutos).
 
 import type { Discipline } from "@atleta/db/schema"
 import { weekSessionStatus, type WeekSessionStatus } from "./athlete-week"
@@ -30,7 +30,7 @@ export type AthleteRangeRow = {
   athleteStartedAt: Date | null
   rpe: number | null
   hasComment: boolean
-  /** Duración estimada en segundos (resistencia con el flag `endurance`); null si no hay. */
+  /** Duración estimada en segundos (resistencia con deportes de resistencia habilitados); null si no hay. */
   durationSeconds: number | null
 }
 
@@ -49,7 +49,7 @@ export type AthleteRangeSession = {
   partial: boolean
   rpe: number | null
   hasComment: boolean
-  /** Minutos estimados (resistencia con `endurance`); fuerza o sin flag: null. */
+  /** Minutos estimados (resistencia); fuerza: null. */
   durationMinutes: number | null
 }
 

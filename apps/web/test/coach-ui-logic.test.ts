@@ -103,9 +103,10 @@ it("countUpValue llega al objetivo y es monótono", () => {
 })
 
 it("navegación del coach: secciones y activo por URL", () => {
-  const keys = (m: boolean) => coachNavSections("t", m).flatMap((s) => s.items.map((i) => i.key))
-  assert.deepEqual(keys(false), ["inicio", "calendario", "atletas", "biblioteca", "miembros", "ajustes"])
-  assert.deepEqual(keys(true), keys(false))
+  const keys = coachNavSections("t").flatMap((s) => s.items.map((i) => i.key))
+  // "Eventos" va después de Biblioteca
+  assert.deepEqual(keys, ["inicio", "calendario", "atletas", "biblioteca", "eventos", "miembros", "ajustes"])
+  assert.equal(activeCoachNavKey("/teams/t/coach/eventos"), "eventos")
   assert.equal(activeCoachNavKey("/teams/t/coach"), "inicio")
   assert.equal(activeCoachNavKey("/teams/t/coach/calendario"), "calendario")
   assert.equal(activeCoachNavKey("/teams/t/coach/temporada/atleta/a"), "calendario")

@@ -4,8 +4,8 @@
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
-import { callerFor, createFixtures, FIXTURE_EMAILS, signUp, type Caller, type Fixtures } from "./fixtures"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { createFixtures, type Fixtures } from "./fixtures"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
 const uuid = () => crypto.randomUUID()
 
@@ -21,14 +21,12 @@ describe("vistas genéricas de resistencia (P6d)", { skip: integrationSkip }, ()
   let server: TestServer
   let fx: Fixtures
   let teamId: string
-  let flagless: Caller
   let swimId: string
   let strengthId: string
   let planId: string
 
   before(async () => {
-    const PLAN_FLAGS = [FIXTURE_EMAILS.noMcp, "atleta-sin-flag-p6d@test.local"].join(",")
-    server = await startTestServer({ env: { FEATURE_TRAINING_PLANS_USERS: PLAN_FLAGS, FEATURE_SCHEDULED_SESSIONS_USERS: PLAN_FLAGS } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     teamId = fx.teams.a.id
     const { coachA } = fx.callers
@@ -39,12 +37,6 @@ describe("vistas genéricas de resistencia (P6d)", { skip: integrationSkip }, ()
       workouts: [{ week: 1, weekday: 1, routineId: swimId }, { week: 1, weekday: 1, routineId: strengthId }],
     })
     planId = plan.planId
-    const u = await signUp(server.baseUrl, "atleta-sin-flag-p6d@test.local", "Atleta sin flag")
-    flagless = await callerFor(u)
-    const [{ db }, { team }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
-    await db.update(team).set({ maxAthletes: 5 }).where(eq(team.id, teamId))
-    const { token } = await coachA.teams.generateInviteLink({ teamId })
-    await flagless.teams.joinViaInvite({ token })
   })
 
   after(async () => {
@@ -86,10 +78,12 @@ describe("vistas genéricas de resistencia (P6d)", { skip: integrationSkip }, ()
     assert.equal(st.estimate, null)
   })
 
-  it("sin el flag endurance el workout de resistencia no filtra disciplina ni estimación", async () => {
-    const seen = await flagless.plans.get({ planId })
-    const w = seen.schedule[0]!.days[0]!.workouts.find((x) => x.routineId === null)!
-    assert.equal(w.discipline, null)
-    assert.equal(w.estimate, null)
+  it("con la resistencia deshabilitada el workout de resistencia no filtra disciplina ni estimación", async () => {
+    await withSports("strength", async () => {
+      const seen = await fx.callers.athleteA.plans.get({ planId })
+      const w = seen.schedule[0]!.days[0]!.workouts.find((x) => x.routineId === null)!
+      assert.equal(w.discipline, null)
+      assert.equal(w.estimate, null)
+    })
   })
 })

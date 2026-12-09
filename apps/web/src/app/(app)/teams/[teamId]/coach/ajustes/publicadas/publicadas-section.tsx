@@ -33,7 +33,7 @@ function UsageBox({ item }: { item: TemplateItem }) {
     <div className="cu-pub-usage">
       <span>{usageSummary(q.data)}</span>
       {q.data.athletes.length > 0 && (
-        <ul className="cu-pub-users">
+        <ul className="cu-pub-users" data-stagger>
           {q.data.athletes.map((a) => (
             <li key={a.athleteId}><span>{a.name}</span><span>{usageLine(a)}</span></li>
           ))}
@@ -98,7 +98,7 @@ export function PublicadasSection({ teamId }: { teamId: string }) {
         groupByLevel(items).map((g) => (
           <section key={g.level} className="cu-pub-group" aria-label={g.label}>
             <h3 className="cu-pub-h3">{g.label} ({g.items.length})</h3>
-            <ul className="cu-pub-list">
+            <ul className="cu-pub-list" data-stagger>
               {g.items.map((it) => (
                 <li key={`${it.level}-${it.id}`} className="cu-pub-item">
                   <div className="cu-pub-row">

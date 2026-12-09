@@ -18,7 +18,7 @@ export const templateBaseSchema = z.object({
   description: z.string().trim().max(MAX_NOTES_CHARS).nullish(),
   level: z.string().trim().min(1).max(60).nullish(),
   visibility: z.enum(["personal", "team"]),
-  // Atributos de plantilla (D59): el router exige el flag `endurance` cuando traen algo
+  // Atributos de plantilla (D59): el router exige los deportes de resistencia habilitados cuando traen algo
   attributes: templateAttributesInputSchema.optional(),
 })
 export const templateApplyInputSchema = z.object({
@@ -163,7 +163,7 @@ export async function applyTemplate(actor: PlanActor, input: z.infer<typeof temp
         for (const b of applied.blocks) {
           const res = await schedulePlan(
             actor,
-            { planId: b.planId, athleteIds: [athleteId], startDate: b.startDate, dryRun: false },
+            { planId: b.planId, athleteIds: [athleteId], startDate: b.startDate, dryRun: false, replaceOverlap: false },
             { today: opts.today, tx, seasonLink: { seasonId: row!.id, phase: b.phase }, deferNotify: (send) => void own.push(send) },
           )
           if (res.assignmentId) assignmentIds.push(res.assignmentId)

@@ -6,7 +6,6 @@
 // vuelta a la app, con el código o con access_denied. Sin el flag `mcp` solo se puede cancelar.
 
 import { authClient, useSession } from "@/lib/auth"
-import { useFeatures } from "@/lib/features"
 import { MCP_SCOPE_LABELS, knownScopes } from "@/lib/mcp-scopes"
 import { CheckIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
@@ -32,8 +31,6 @@ function ConsentForm() {
   const scopes = knownScopes((searchParams.get("scope") ?? "").split(" "))
 
   const { data: session, isPending: sessionPending } = useSession()
-  const { has, isLoading: featuresLoading } = useFeatures()
-  const mcpEnabled = has("mcp")
 
   const [client, setClient] = useState<PublicClient | null>(null)
   const [clientError, setClientError] = useState(false)
@@ -94,7 +91,7 @@ function ConsentForm() {
 
   const name = client?.client_name?.trim() || "Una app"
   const host = hostOf(client?.client_uri)
-  const loading = sessionPending || featuresLoading || (!client && !clientError)
+  const loading = sessionPending || (!client && !clientError)
 
   return (
     <AuthShell tagline="Conectar una app de IA" title={`${name} quiere acceder a tu cuenta`}>
@@ -133,15 +130,9 @@ function ConsentForm() {
         </p>
       </div>
 
-      {!loading && !mcpEnabled && (
-        <div className="rounded-lg border border-border bg-muted/40 p-3">
-          <p className="text-sm text-foreground">El conector para apps de IA aún no está disponible para tu cuenta.</p>
-        </div>
-      )}
-
       {error && <p className="text-destructive text-sm">{error}</p>}
 
-      {mcpEnabled && !clientError && (
+      {!clientError && (
         <button
           type="button"
           onClick={() => decide(true)}

@@ -1,6 +1,6 @@
 // Atributos de plantilla (D59): validación (zod con los catálogos de @atleta/endurance), conversión a columnas,
 // filtros y proyección de salida. Compartido por plans.*, routines.* y seasonTemplates.* (y las herramientas MCP).
-// Todo lo que toca atributos exige el flag `endurance` (assertTemplateAttributesAccess): sin él nada cambia.
+// Todo lo que toca atributos exige los deportes de resistencia habilitados (assertTemplateAttributesAccess): sin él nada cambia.
 
 import {
   attributesFromColumns,
@@ -16,7 +16,7 @@ import {
 import { and, arrayOverlaps, inArray, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { z } from "zod"
-import { assertFeature } from "../lib/features"
+import { assertEnduranceSports } from "../lib/sports"
 
 const sport = z.enum(TEMPLATE_SPORTS)
 const distance = z.enum(TEMPLATE_DISTANCE_CODES)
@@ -57,9 +57,9 @@ export type TemplateAttributeFilters = z.infer<typeof templateAttributeFilterSch
 export const hasAttributeFilters = (f: TemplateAttributeFilters): boolean =>
   Boolean(f.sports?.length || f.distances?.length || f.levelsSwim?.length || f.levelsBike?.length || f.levelsRun?.length || f.contentTags?.length)
 
-/** Quien guarda o filtra por atributos necesita el flag `endurance` (la API rechaza con FORBIDDEN aunque la UI esté oculta). */
-export function assertTemplateAttributesAccess(user: { id: string; email: string }): void {
-  assertFeature(user, "endurance")
+/** Guardar o filtrar por atributos necesita algún deporte de resistencia habilitado (la API rechaza con FORBIDDEN aunque la UI esté oculta). */
+export function assertTemplateAttributesAccess(): void {
+  assertEnduranceSports()
 }
 
 /** Columnas a escribir (solo las enviadas). Contenido: sin repetidos y en el orden del catálogo. */
@@ -75,7 +75,7 @@ export function attributesToColumns(a: TemplateAttributesInput): TemplateAttribu
   return out
 }
 
-/** ¿El input cambia algo? (para validar "no hay cambios" y exigir el flag solo cuando hay atributos) */
+/** ¿El input cambia algo? (para validar "no hay cambios" y exigir deportes de resistencia solo cuando hay atributos) */
 export const hasAttributeChanges = (a: TemplateAttributesInput | undefined): boolean => a !== undefined && Object.keys(attributesToColumns(a)).length > 0
 
 type AttributeTable = {

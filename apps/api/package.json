@@ -4,7 +4,7 @@
   "private": true,
   "exports": {
     "./types": "./src/routers/index.ts",
-    "./features": "./src/lib/features.ts",
+    "./sports": "./src/lib/sports.ts",
     "./endurance-schema": "./src/services/endurance-content-schema.ts"
   },
   "scripts": {

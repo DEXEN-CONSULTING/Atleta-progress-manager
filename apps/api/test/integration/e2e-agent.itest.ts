@@ -26,9 +26,9 @@ const isoWeekday = (d: string) => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) 
 
 const EXPECTED_TOOLS = [
   "add_exercise", "adjust_difficulty", "adjust_rest", "archive_routine", "assign_routine", "assign_sequence", "cancel_assignment",
-  "cancel_plan_assignment", "create_exercise", "create_plan", "create_routine", "duplicate_plan", "duplicate_routine",
+  "cancel_plan_assignment", "create_event", "create_exercise", "create_plan", "create_routine", "create_season", "duplicate_plan", "duplicate_routine",
   "edit_endurance_routine", "edit_routine", "estimate_plan", "fetch", "find_alternatives", "get_athlete_history", "get_athlete_zones", "get_exercises", "get_plan", "get_routine", "list_assignments", "list_athletes", "list_plans",
-  "list_routines", "move_item", "remove_item", "replace_exercise", "schedule_plan", "search", "search_exercises", "set_athlete_zones",
+  "list_routines", "list_seasons", "move_item", "record_test_result", "remove_item", "replace_exercise", "schedule_plan", "schedule_test", "search", "search_exercises", "set_athlete_zones",
   "update_block", "update_item_fields", "update_plan", "update_routine", "update_sets", "whoami",
 ]
 
@@ -50,12 +50,10 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
   let planAssignmentId: string
 
   before(async () => {
-    server = await startTestServer({
-      env: { FEATURE_ALL_USERS: [FIXTURE_EMAILS.coachA, FIXTURE_EMAILS.coachB, FIXTURE_EMAILS.athleteA].join(",") },
-    })
+    server = await startTestServer()
     base = server.baseUrl
     fx = await createFixtures(base)
-    // Un segundo atleta en el equipo A (sin flags: no usa el conector)
+    // Un segundo atleta en el equipo A (no usa el conector)
     athlete2 = await signUp(base, ATHLETE2_EMAIL, "Atleta A2")
     const { callerFor } = await import("./fixtures")
     const c2 = await callerFor(athlete2)
@@ -189,7 +187,7 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
       assert.ok(t.annotations, `${t.name}: sin anotaciones`)
     }
     const { resources } = await coach.listResources()
-    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/programacion", "atleta://guia/resistencia"])
+    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/periodizacion-temporada", "atleta://guia/programacion", "atleta://guia/resistencia"])
     const guide = await coach.readResource({ uri: "atleta://guia/contenido-rutina" })
     assert.match((guide.contents[0] as { text: string }).text, /JSON Schema/)
     const enduranceGuide = await coach.readResource({ uri: "atleta://guia/resistencia" })
@@ -197,7 +195,7 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
     const { resourceTemplates } = await coach.listResourceTemplates()
     assert.deepEqual(resourceTemplates.map((r) => r.uriTemplate).sort(), ["atleta://planes/{planId}", "atleta://rutinas/{routineId}"])
     const { prompts } = await coach.listPrompts()
-    assert.deepEqual(prompts.map((p) => p.name).sort(), ["ajustar_entrenamiento", "ajustar_siguiente_bloque", "crear_entrenamiento", "planificar_mesociclo", "planificar_mesociclo_resistencia", "revisar_adherencia", "revisar_semana"])
+    assert.deepEqual(prompts.map((p) => p.name).sort(), ["ajustar_entrenamiento", "ajustar_siguiente_bloque", "crear_entrenamiento", "periodizar_hacia_atras_desde_a", "planificar_mesociclo", "planificar_mesociclo_resistencia", "revisar_adherencia", "revisar_semana"])
   })
 
   it("3. whoami → list_athletes → search_exercises", async () => {

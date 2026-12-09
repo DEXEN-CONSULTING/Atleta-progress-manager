@@ -1,5 +1,5 @@
 // Calendario del equipo (sessions.teamRange): sesiones de varios atletas en un rango, en una sola pasada. Puro, sin BD.
-// Funciona con y sin el flag `endurance` (sin él solo se listan las de fuerza; ver el router).
+// Funciona con y sin deportes de resistencia habilitados (sin él solo se listan las de fuerza; ver el router).
 
 import type { Discipline } from "@atleta/db/schema"
 import { weekSessionStatus, type WeekSessionStatus } from "./athlete-week"

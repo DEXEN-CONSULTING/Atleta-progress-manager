@@ -4,15 +4,12 @@
 // a la izquierda y detalle a la derecha. Carga es T2.2; Zonas es T2.3.
 
 import { Card, Pill, StatusMark } from "@/components/coach-ui"
-import { useFeature } from "@/lib/features"
-import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import { CargaSection } from "./carga/carga-section"
 import { PublicadasSection, usePublished } from "./publicadas/publicadas-section"
 import { publishedStatus } from "./publicadas/logic"
 import { McpSection } from "./mcp/mcp-section"
-import { ModoSection } from "./modo/modo-section"
 import { ZonasSection } from "./zonas/zonas-section"
 import { SECTIONS, type SectionKey, type StatusSummary, loadStatus, zonesStatus } from "./status"
 
@@ -21,14 +18,11 @@ export function AjustesView({ teamId }: { teamId: string }) {
   const q = trpc.loadModel.get.useQuery({ teamId })
   const model = q.data?.model
   const pub = usePublished(teamId)
-  const mode = useTeamSportMode(teamId)
-  const mcpEnabled = useFeature("mcp")
-  const sections = SECTIONS.filter((s) => s.key !== "mcp" || mcpEnabled)
+  const sections = SECTIONS
 
   const status = (key: SectionKey): StatusSummary | null => {
     if (key === "miembros") return null
     if (key === "mcp") return null
-    if (key === "modo") return { configured: true, text: mode.mode === "multisport" ? "Multideporte" : mode.mode === "classic" ? "Clásico" : "Cargando…" }
     if (key === "publicadas") {
       if (pub.isLoading) return { configured: false, text: "Cargando…" }
       if (pub.isError) return { configured: false, text: "No se pudo leer el estado" }
@@ -69,9 +63,8 @@ export function AjustesView({ teamId }: { teamId: string }) {
       <Card className="cu-ajustes-detail" aria-label={SECTIONS.find((s) => s.key === sel)?.label}>
         {sel === "carga" && <CargaSection teamId={teamId} />}
         {sel === "zonas" && <ZonasSection teamId={teamId} />}
-        {sel === "modo" && <ModoSection teamId={teamId} />}
         {sel === "publicadas" && <PublicadasSection teamId={teamId} />}
-        {sel === "mcp" && mcpEnabled && <McpSection />}
+        {sel === "mcp" && <McpSection />}
         {sel === "miembros" && (
           <>
             <h2 className="cu-ajustes-h">Miembros</h2>

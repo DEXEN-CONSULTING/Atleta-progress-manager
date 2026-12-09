@@ -9,7 +9,6 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import type { RoutineContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import type { FastifyBaseLogger } from "fastify"
-import { FEATURES, type FeatureKey } from "../../src/lib/features"
 import { createRateLimiter } from "../../src/lib/rate-limit"
 import { ENDURANCE_EDIT_OP_NAMES } from "../../src/services/endurance-edits"
 import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../../src/mcp/errors"
@@ -66,9 +65,14 @@ function fakeCaller(calls: Call[], overrides: Record<string, (input: never) => u
   return proxy([]) as AppCaller
 }
 
+// Los flags ya no existen: `features` solo decide si el entorno tiene deportes de resistencia ("endurance" en la lista)
+type FeatureKey = string
+const FEATURES = ["endurance"] as FeatureKey[]
+const withEndurance = new WeakMap<object, boolean>()
+
 function makeCtx(opts: { scopes?: McpScope[]; features?: FeatureKey[]; calls?: Call[]; overrides?: Record<string, (input: never) => unknown> } = {}): McpToolContext {
   const big = () => createRateLimiter({ max: 1000, windowMs: 60_000 })
-  return {
+  const ctx: McpToolContext = {
     principal: {
       kind: "pat",
       user: { id: "u1", email: "c@x.com", name: "Coach", emailVerified: true, image: null, createdAt: new Date(0), updatedAt: new Date(0) },
@@ -76,15 +80,17 @@ function makeCtx(opts: { scopes?: McpScope[]; features?: FeatureKey[]; calls?: C
       tokenId: "tok-1",
     },
     caller: fakeCaller(opts.calls ?? [], opts.overrides),
-    features: new Set(opts.features ?? ["mcp"]),
     log: silentLog,
     now: () => new Date("2026-10-05T12:00:00Z"),
     limiters: { write: big(), exerciseCreate: big(), schedule: big() },
     requestId: "req-1",
   }
+  withEndurance.set(ctx, (opts.features ?? []).includes("endurance"))
+  return ctx
 }
 
 async function connect(ctx: McpToolContext) {
+  process.env.ENABLED_SPORTS = withEndurance.get(ctx) ? "" : "strength"
   const server = createMcpServer(ctx)
   const [clientT, serverT] = InMemoryTransport.createLinkedPair()
   await server.connect(serverT)
@@ -131,26 +137,23 @@ const planView = () => ({
 describe("createMcpServer", () => {
   it("publica instructions en español", async () => {
     const client = await connect(makeCtx())
-    assert.equal(client.getInstructions(), MCP_INSTRUCTIONS)
+    assert.equal(client.getInstructions(), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
     assert.match(MCP_INSTRUCTIONS, /Confirma con el usuario antes de guardar, asignar/)
   })
 
-  it("sin el flag endurance las instrucciones son byte-idénticas a las de antes de P4d", async () => {
-    // sha256 del texto que publicaba el servidor en ece2462 (1977 caracteres)
+  it("sin deportes de resistencia las instrucciones no traen el párrafo de resistencia", async () => {
+    // sha256 del texto base que publicaba el servidor en ece2462 (1977 caracteres)
     const digest = (t: string) => createHash("sha256").update(t).digest("hex")
-    const before = "da2de9f40976e75490d0d9a4428addb02954dd6ffbe895608d4de5afb76b7005"
-    assert.equal(digest(MCP_INSTRUCTIONS), before)
-    for (const features of [["mcp"], ["mcp", "training_plans"], ["mcp", "evaluation", "scheduled_sessions", "training_plans"]] as FeatureKey[][]) {
-      const client = await connect(makeCtx({ features }))
-      assert.equal(digest(client.getInstructions()!), before, features.join(","))
-      assert.equal(mcpInstructions(new Set(features)), MCP_INSTRUCTIONS)
-    }
+    assert.equal(digest(MCP_INSTRUCTIONS), "da2de9f40976e75490d0d9a4428addb02954dd6ffbe895608d4de5afb76b7005")
+    const client = await connect(makeCtx())
+    assert.equal(client.getInstructions(), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
+    assert.equal(mcpInstructions(), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
   })
 
   it("con endurance las instrucciones añaden el párrafo de resistencia (herramientas, guías, confirmar, sin inventar ritmos)", async () => {
     const client = await connect(makeCtx({ features: ["mcp", "endurance"] }))
     const text = client.getInstructions()!
-    assert.equal(text, `${MCP_INSTRUCTIONS}\n\n${MCP_ENDURANCE_INSTRUCTIONS}`)
+    assert.equal(text, `${MCP_INSTRUCTIONS}\n\n${MCP_ENDURANCE_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
     assert.ok(text.startsWith(MCP_INSTRUCTIONS))
     for (const needle of ["edit_endurance_routine", "atleta://guia/resistencia", "atleta://guia/periodizacion-resistencia", "get_athlete_zones", "estimate_plan", "No inventes ritmos", "Confirma antes de guardar"]) {
       assert.ok(text.includes(needle), needle)
@@ -162,9 +165,9 @@ describe("createMcpServer", () => {
     const { tools } = await (await connect(makeCtx())).listTools()
     const names = tools.map((t) => t.name)
     assert.equal(new Set(names).size, names.length)
-    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort())
+    assert.deepEqual([...names].sort(), [...READ_TOOLS, ...WRITE_TOOLS, ...PLAN_READ_TOOLS, ...PLAN_WRITE_TOOLS, ...SEASON_READ_TOOLS, ...SEASON_WRITE_TOOLS].sort())
     for (const t of tools) {
-      assert.equal(t.annotations?.readOnlyHint, READ_TOOLS.includes(t.name), `${t.name}: readOnlyHint`)
+      assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...PLAN_READ_TOOLS, ...SEASON_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
       assert.equal(t.annotations?.openWorldHint, false)
       assert.ok(t.description && t.description.length > 20, `${t.name}: descripción`)
     }
@@ -176,7 +179,7 @@ describe("createMcpServer", () => {
     const calls: Call[] = []
     const client = await connect(makeCtx({ scopes: ["atleta:read"], calls }))
     const names = (await client.listTools()).tools.map((t) => t.name).sort()
-    assert.deepEqual(names, [...READ_TOOLS].sort())
+    assert.deepEqual(names, [...READ_TOOLS, ...PLAN_READ_TOOLS, ...SEASON_READ_TOOLS].sort())
     for (const name of ["create_routine", "update_sets", "assign_routine"]) {
       const r = await client.callTool({ name, arguments: {} })
       assert.equal(r.isError, true)
@@ -192,19 +195,10 @@ describe("createMcpServer", () => {
     assert.deepEqual(prompts, ["revisar_adherencia"])
   })
 
-  it("sin el flag evaluation la categoría solo admite training", async () => {
-    const calls: Call[] = []
-    const client = await connect(makeCtx({ calls }))
+  it("la categoría admite training y evaluation", async () => {
+    const client = await connect(makeCtx())
     const create = (await client.listTools()).tools.find((t) => t.name === "create_routine")!
-    const category = (create.inputSchema.properties as Record<string, { enum?: string[] }>).category!
-    assert.deepEqual(category.enum, ["training"])
-    const r = await client.callTool({ name: "create_routine", arguments: { name: "Eval", category: "evaluation" } })
-    assert.equal(errorOf(r).code, "INVALID_INPUT")
-    assert.equal(calls.some((c) => c.path === "routines.create"), false)
-
-    const withEval = await connect(makeCtx({ features: ["mcp", "evaluation"] }))
-    const create2 = (await withEval.listTools()).tools.find((t) => t.name === "create_routine")!
-    assert.deepEqual((create2.inputSchema.properties as Record<string, { enum?: string[] }>).category!.enum, ["training", "evaluation"])
+    assert.deepEqual((create.inputSchema.properties as Record<string, { enum?: string[] }>).category!.enum, ["training", "evaluation"])
   })
 
   describe("resistencia (flag endurance)", () => {
@@ -502,9 +496,9 @@ describe("createMcpServer", () => {
   it("resources y prompts", async () => {
     const client = await connect(makeCtx())
     const resources = (await client.listResources()).resources.map((r) => r.uri).sort()
-    assert.deepEqual(resources, ["atleta://guia/contenido-rutina", "atleta://guia/programacion"])
+    assert.deepEqual(resources, ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-temporada", "atleta://guia/programacion"])
     const templates = (await client.listResourceTemplates()).resourceTemplates.map((t) => t.uriTemplate)
-    assert.deepEqual(templates, ["atleta://rutinas/{routineId}"])
+    assert.deepEqual([...templates].sort(), ["atleta://planes/{planId}", "atleta://rutinas/{routineId}"])
     const guide = await client.readResource({ uri: "atleta://guia/contenido-rutina" })
     const text = (guide.contents[0] as { text: string }).text
     assert.match(text, /JSON Schema/)
@@ -513,19 +507,19 @@ describe("createMcpServer", () => {
     assert.equal(JSON.parse((rutina.contents[0] as { text: string }).text).id, ROUTINE)
 
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name).sort()
-    assert.deepEqual(prompts, ["ajustar_entrenamiento", "crear_entrenamiento", "revisar_adherencia"])
+    assert.deepEqual(prompts, ["ajustar_entrenamiento", "crear_entrenamiento", "periodizar_hacia_atras_desde_a", "planificar_mesociclo", "revisar_adherencia"])
     const p = await client.getPrompt({ name: "ajustar_entrenamiento", arguments: { routine_id: ROUTINE, cambio: "más difícil" } })
     assert.match((p.messages[0]!.content as { text: string }).text, /expectedUpdatedAt/)
   })
 
   it("whoami devuelve equipo por defecto, hoy en UTC y límites", async () => {
     const client = await connect(makeCtx({ features: ["mcp", "evaluation"] }))
-    const r = data<{ defaultTeamId: string; today: string; features: string[]; scopes: string[]; limits: { maxItems: number } }>(
+    const r = data<{ defaultTeamId: string; today: string; sports: string[]; scopes: string[]; limits: { maxItems: number } }>(
       await client.callTool({ name: "whoami", arguments: {} }),
     )
     assert.equal(r.defaultTeamId, TEAM)
     assert.equal(r.today, "2026-10-05")
-    assert.deepEqual(r.features, ["mcp", "evaluation"])
+    assert.deepEqual(r.sports, ["strength"])
     assert.deepEqual(r.scopes, ["atleta:read", "atleta:write"])
     assert.equal(r.limits.maxItems, 20)
     assert.equal((r.limits as Record<string, unknown>).endurance, undefined)
@@ -595,11 +589,6 @@ describe("createMcpServer con todos los flags", () => {
     const getPlan = data(await client.callTool({ name: "get_plan", arguments: { planId: PLAN } }))
     const resource = await client.readResource({ uri: `atleta://planes/${PLAN}` })
     assert.deepEqual(JSON.parse((resource.contents[0] as { text: string }).text), getPlan)
-
-    // Sin el flag no hay tipo "plan" ni plantilla de resource
-    const noPlans = await connect(makeCtx())
-    assert.equal(errorOf(await noPlans.callTool({ name: "fetch", arguments: { id: `plan:${PLAN}` } })).code, "NOT_FOUND")
-    await assert.rejects(noPlans.readResource({ uri: `atleta://planes/${PLAN}` }))
   })
 })
 
@@ -625,23 +614,21 @@ describe("guías y prompts de resistencia (P4d)", () => {
   const textOf = (r: Awaited<ReturnType<Client["readResource"]>>) => (r.contents[0] as { text: string }).text
   const promptText = (r: Awaited<ReturnType<Client["getPrompt"]>>) => (r.messages[0]!.content as { text: string }).text
 
-  it("sin el flag no se listan las guías y leerlas da FORBIDDEN claro", async () => {
-    for (const features of [["mcp"], ["mcp", "training_plans", "evaluation"]] as FeatureKey[][]) {
-      const client = await connect(makeCtx({ features }))
-      const uris = (await client.listResources()).resources.map((r) => r.uri).sort()
-      assert.deepEqual(uris, ["atleta://guia/contenido-rutina", "atleta://guia/programacion"])
-      for (const uri of ENDURANCE_URIS) {
-        await assert.rejects(client.readResource({ uri }), (err: Error) => /FORBIDDEN/.test(err.message) && /endurance/.test(err.message))
-      }
-      // Las demás guías siguen leyéndose
-      assert.match(textOf(await client.readResource({ uri: "atleta://guia/programacion" })), /Convenciones/)
+  it("sin deportes de resistencia no se listan las guías y leerlas da FORBIDDEN claro", async () => {
+    const client = await connect(makeCtx())
+    const uris = (await client.listResources()).resources.map((r) => r.uri).sort()
+    assert.deepEqual(uris, ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-temporada", "atleta://guia/programacion"])
+    for (const uri of ENDURANCE_URIS) {
+      await assert.rejects(client.readResource({ uri }), (err: Error) => /FORBIDDEN/.test(err.message) && /resistencia/.test(err.message))
     }
+    // Las demás guías siguen leyéndose
+    assert.match(textOf(await client.readResource({ uri: "atleta://guia/programacion" })), /Convenciones/)
   })
 
   it("con el flag se listan y se leen las dos guías", async () => {
     const client = await connect(makeCtx({ features: ["mcp", "endurance"] }))
     const resources = (await client.listResources()).resources
-    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/programacion", "atleta://guia/resistencia"])
+    assert.deepEqual(resources.map((r) => r.uri).sort(), ["atleta://guia/contenido-rutina", "atleta://guia/periodizacion-resistencia", "atleta://guia/periodizacion-temporada", "atleta://guia/programacion", "atleta://guia/resistencia"])
     assert.ok(resources.every((r) => r.mimeType === "text/markdown"))
     const g = textOf(await client.readResource({ uri: "atleta://guia/resistencia" }))
     assert.equal(g, enduranceGuide())
@@ -658,19 +645,18 @@ describe("guías y prompts de resistencia (P4d)", () => {
     assert.equal(client.getServerCapabilities()?.resources, undefined)
   })
 
-  it("prompts de resistencia según flags y scopes", async () => {
+  it("prompts de resistencia según deportes y scopes", async () => {
     const names = async (features: FeatureKey[], scopes?: McpScope[]) =>
       (await (await connect(makeCtx({ features, scopes }))).listPrompts()).prompts.map((p) => p.name).sort()
-    // Sin endurance: ninguno de resistencia (aunque haya planes)
-    assert.deepEqual(await names(["mcp", "training_plans"]), ["ajustar_entrenamiento", "crear_entrenamiento", "planificar_mesociclo", "revisar_adherencia"])
-    // Solo endurance (sin planes): solo el que no escribe planes
-    assert.deepEqual(await names(["mcp", "endurance"]), ["ajustar_entrenamiento", "crear_entrenamiento", "revisar_adherencia", "revisar_semana"])
-    // Endurance + planes
-    assert.deepEqual(await names(["mcp", "endurance", "training_plans"]), ENDURANCE_PROMPTS_ALL)
+    const ALL = [...ENDURANCE_PROMPTS_ALL, SEASON_PROMPT].sort()
+    // Sin deportes de resistencia: ninguno de resistencia
+    assert.deepEqual(await names([]), ["ajustar_entrenamiento", "crear_entrenamiento", SEASON_PROMPT, "planificar_mesociclo", "revisar_adherencia"].sort())
+    // Con resistencia
+    assert.deepEqual(await names(["endurance"]), ALL)
     // Solo lectura: solo las revisiones
-    assert.deepEqual(await names(["mcp", "endurance", "training_plans"], ["atleta:read"]), ["revisar_adherencia", "revisar_semana"])
+    assert.deepEqual(await names(["endurance"], ["atleta:read"]), ["revisar_adherencia", "revisar_semana"])
     // Solo escritura: ningún flujo de resistencia (necesitan herramientas de lectura); queda el de planes de siempre
-    assert.deepEqual(await names(["mcp", "endurance", "training_plans"], ["atleta:write"]), ["planificar_mesociclo"])
+    assert.deepEqual(await names(["endurance"], ["atleta:write"]), ["planificar_mesociclo"])
   })
 
   it("los prompts devuelven mensajes con los argumentos y referencian herramientas y guías reales", async () => {
@@ -745,15 +731,7 @@ describe("temporadas (T5.1)", () => {
     makeCtx({ features: [...FEATURES], scopes, calls, overrides: { "seasons.get": () => detail(), ...overrides } })
   const SEASON_TOOLS = [...SEASON_READ_TOOLS, ...SEASON_WRITE_TOOLS]
 
-  it("sin el flag seasons no hay herramientas, ni guía, ni prompt; con él y sin escritura solo lectura", async () => {
-    const client = await connect(makeCtx({ features: FEATURES.filter((f) => f !== "seasons") }))
-    const names = (await client.listTools()).tools.map((t) => t.name)
-    for (const n of SEASON_TOOLS) assert.equal(names.includes(n), false, n)
-    assert.equal((await client.listResources()).resources.some((r) => r.uri.includes("temporada")), false)
-    await assert.rejects(client.readResource({ uri: "atleta://guia/periodizacion-temporada" }), (e: Error) => /FORBIDDEN/.test(e.message) && /seasons/.test(e.message))
-    assert.equal((await client.listPrompts()).prompts.some((p) => p.name === SEASON_PROMPT), false)
-    assert.equal(mcpInstructions(new Set(["mcp"])), MCP_INSTRUCTIONS)
-
+  it("con solo lectura únicamente hay herramientas de lectura de temporada y no hay prompt", async () => {
     const ro = await connect(seasonsCtx([], {}, ["atleta:read"]))
     assert.deepEqual((await ro.listTools()).tools.map((t) => t.name).filter((n) => SEASON_TOOLS.includes(n)), SEASON_READ_TOOLS)
     assert.equal((await ro.listPrompts()).prompts.some((p) => p.name === SEASON_PROMPT), false)
@@ -868,7 +846,7 @@ describe("temporadas (T5.1)", () => {
     assert.match((r.content as { text: string }[])[0]!.text, /^NOT_FOUND: /)
   })
 
-  it("guía de temporada y prompt: existen con el flag, citan herramientas y guías reales y los argumentos", async () => {
+  it("guía de temporada y prompt: citan herramientas y guías reales y los argumentos", async () => {
     const client = await connect(makeCtx({ features: [...FEATURES] }))
     const toolNames = new Set((await client.listTools()).tools.map((t) => t.name))
     const resourceUris = new Set((await client.listResources()).resources.map((r) => r.uri))
@@ -885,6 +863,5 @@ describe("temporadas (T5.1)", () => {
       for (const name of mentioned) assert.ok(toolNames.has(name), `herramienta inexistente: ${name}`)
       for (const uri of text.match(/atleta:\/\/guia\/[a-z-]+/g) ?? []) assert.ok(resourceUris.has(uri), `guía inexistente: ${uri}`)
     }
-    assert.equal(mcpInstructions(new Set(["mcp", "seasons"])), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
   })
 })

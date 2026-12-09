@@ -3,7 +3,6 @@ import { describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { pickEffectiveZoneRow } from "../../src/services/athlete-zones"
-import { toRealIndex, type DayPlanEntry } from "../../src/services/day-plan"
 import { buildEnduranceView } from "../../src/services/endurance-view"
 import { toSessionOutput } from "../../src/services/routine-output"
 import { zoneDateOf } from "../../src/services/session-endurance"
@@ -68,30 +67,5 @@ describe("toSessionOutput", () => {
     const s = toSessionOutput({ id: "b", content: { v: 1, items: [] } })
     assert.deepEqual(s, { id: "b", content: { v: 1, items: [] }, endurance: null })
     assert.deepEqual(toSessionOutput({ id: "c", content: null }), { id: "c", content: null, endurance: null })
-  })
-})
-
-describe("toRealIndex (coach sin flag endurance)", () => {
-  const e = (discipline: DayPlanEntry["discipline"], position: number): DayPlanEntry =>
-    ({ sessionId: uuid(), routineName: "x", kind: null, position, athleteNames: [], status: "pending", scheduledDate: null, discipline })
-  // Día real: fuerza A, resistencia E (oculta), fuerza B. El coach sin flag ve [A, B]
-  const plan = [e("strength", 0), e("run", 1), e("strength", 2)]
-  const isBadRequest = (err: unknown) => err instanceof TRPCError && err.code === "BAD_REQUEST"
-
-  it("con flag el índice no cambia", () => {
-    assert.equal(toRealIndex(plan, 3, false), 3)
-  })
-  it("traduce el índice visible: antes de A, antes de B y al final del día", () => {
-    assert.equal(toRealIndex(plan, 0, true), 0)
-    assert.equal(toRealIndex(plan, 1, true), 2)
-    assert.equal(toRealIndex(plan, 2, true), 3)
-  })
-  it("rechaza lo que sobrepasa lo visible", () => {
-    assert.throws(() => toRealIndex(plan, 3, true), isBadRequest)
-    assert.throws(() => toRealIndex(plan, -1, true), isBadRequest)
-  })
-  it("sin sesiones visibles: 0 = al final del día", () => {
-    assert.equal(toRealIndex([e("run", 0)], 0, true), 1)
-    assert.equal(toRealIndex([], 0, true), 0)
   })
 })

@@ -2,8 +2,7 @@
 
 Permite que un asistente de IA externo (Claude.ai, Claude Desktop, Claude Code, ChatGPT, MCP Inspector…)
 lea y modifique los datos de un coach en Atleta: catálogo de ejercicios, rutinas, asignados y planes
-multi-semana. Está detrás del flag `mcp` (ver `feature-flags.md`); los planes, además, del flag
-`training_plans`.
+multi-semana. Siempre está activo (ver `feature-flags.md`); los deportes que expone dependen de `ENABLED_SPORTS`.
 
 > Estado: en construcción. Este documento se llena por paquetes de trabajo: **A** (fundaciones, hecho),
 > **B** (OAuth, PAT, HTTP y UI web), **C** (herramientas, resources y prompts) y **D** (planes).
@@ -31,7 +30,7 @@ multi-semana. Está detrás del flag `mcp` (ver `feature-flags.md`); los planes,
 | Archivo | Qué es |
 |---|---|
 | `types.ts` | `McpScope` (`atleta:read` \| `atleta:write`), `McpPrincipal`, `AppCaller`, `McpToolContext`, `McpLimiters` |
-| `tool.ts` | `registerAtletaTool(server, ctx, def)`: no registra si falta el scope o el flag; revalida el scope en el handler; valida con zod en un objeto **estricto** (un campo desconocido es `INVALID_INPUT`, no se descarta) y rechaza textos con `\u0000` o surrogates sueltos (`INVALID_INPUT`; Postgres no los guarda); límite de escrituras; una línea de log por llamada; errores con `toToolError`. Genera el JSON Schema publicado sin `$ref` (`publishedInputSchema`) |
+| `tool.ts` | `registerAtletaTool(server, ctx, def)`: no registra si falta el scope o el deporte habilitado; revalida el scope en el handler; valida con zod en un objeto **estricto** (un campo desconocido es `INVALID_INPUT`, no se descarta) y rechaza textos con `\u0000` o surrogates sueltos (`INVALID_INPUT`; Postgres no los guarda); límite de escrituras; una línea de log por llamada; errores con `toToolError`. Genera el JSON Schema publicado sin `$ref` (`publishedInputSchema`) |
 | `errors.ts` | `toToolError`, `McpToolError`, `ErrorDetails` (datos extra como `cause` de un `TRPCError`) |
 | `context.ts` | `callerSession`, `createMcpCaller`, `resolveTeamId` (equipo implícito o `AMBIGUOUS_TEAM`) |
 | `server.ts` | `createMcpServer(ctx)`: registra `tools/*`, `resources.ts` y `prompts.ts`; en `tools/list` publica el `inputSchema` sin `$ref` de `tool.ts` (algunos clientes no resuelven referencias) |
@@ -81,23 +80,23 @@ los límites de tamaño (p. ej. más de 20 elementos o de 12 series) sigue sin p
 
 ### Contenido de resistencia (`endurance-content-input.ts`, P4a)
 
-Con el flag `endurance`, `create_routine` acepta `discipline` (`strength` por defecto, `swim`, `bike`, `run`) y
+Con deportes de resistencia habilitados (`ENABLED_SPORTS`), `create_routine` acepta `discipline` (`strength` por defecto, `swim`, `bike`, `run`) y
 `endurance`; `update_routine` acepta `endurance` (la disciplina es la de la rutina y no cambia, D29). `content` y
 `endurance` son excluyentes: `discipline` ≠ `strength` exige `endurance` y `strength` solo acepta `content`
 (`INVALID_INPUT` en cualquier otra combinación, también `content` sobre una rutina de resistencia y `endurance`
-sobre una de fuerza). Sin el flag esos campos no se publican y enviarlos es `INVALID_INPUT` (campo desconocido).
+sobre una de fuerza). Sin ellos esos campos no se publican y enviarlos es `INVALID_INPUT` (campo desconocido).
 
 La entrada es `{ environment?, notes?, steps[] }` con los mismos campos del schema guardado (pasos `step` con `phase`,
 `measure`, `target`, `swim`, `rest`, `label`, `notes`; bloques `repeat` con `times` 2–50 y hasta 2 niveles) y
 `id` opcional en pasos y bloques. `normalizeEnduranceContent(input, discipline)` genera los ids que faltan o se
 repiten y valida con `enduranceContentSchema` (topes de la sesión, ambiente según la disciplina, etc.);
 `toEnduranceInput(content)` es la inversa (formato `detail` de `get_routine`, conserva los ids). Peso de
-`tools/list`: el campo se publica compacto y se valida completo en `run()` (D45); con todos los flags pesa
-~68.200 caracteres (límite de prueba: 80.000); sin el flag no cambia.
+`tools/list`: el campo se publica compacto y se valida completo en `run()` (D45); con todos los deportes pesa
+~68.200 caracteres (límite de prueba: 80.000); sin ellos no cambia.
 
 ### Edición fina de resistencia (`endurance-edits.ts`, P4b)
 
-`edit_endurance_routine` (flag `endurance`, W, coach) aplica de 1 a 25 operaciones en orden sobre el árbol de pasos y
+`edit_endurance_routine` (solo con deportes de resistencia habilitados, W, coach) aplica de 1 a 25 operaciones en orden sobre el árbol de pasos y
 bloques y las guarda juntas (atómica; `CONFLICT` con `expectedUpdatedAt`; D46). Cada operación es `{ op, … }`, con
 `nodeId`/`parentId` de `get_routine` format "detail" (los nodos nuevos reciben id, que sale en `changes`):
 
@@ -118,14 +117,14 @@ El schema publicado de `ops` es compacto (solo `op`; el formato va en la descrip
 
 ### Rutinas inline de resistencia en planes (P4b)
 
-Con el flag `endurance`, `routines[]` de `create_plan` y `update_plan` acepta además `{key, name, discipline, endurance}`
+Con deportes de resistencia habilitados (`ENABLED_SPORTS`), `routines[]` de `create_plan` y `update_plan` acepta además `{key, name, discipline, endurance}`
 (`discipline` = `swim`, `bike` o `run`; mismo `endurance` que `create_routine`) en lugar de `content`; son excluyentes
 y los huecos las referencian por `routineKey` como siempre (D47). `plans.create/update` por tRPC usan el mismo schema
-y exigen el flag (`FORBIDDEN`). Sin el flag el schema publicado no cambia y esos campos son `INVALID_INPUT`.
+y exigen deportes de resistencia habilitados (`FORBIDDEN`). Sin ellos el schema publicado no cambia y esos campos son `INVALID_INPUT`.
 
 ### Zonas, historial y estimación (`tools/zones.ts`, `services/plan-estimate.ts`, P4c)
 
-Con el flag `endurance`: `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` y `estimate_plan` (esta además
+Con deportes de resistencia habilitados (`ENABLED_SPORTS`): `get_athlete_zones`, `set_athlete_zones`, `get_athlete_history` y `estimate_plan` (esta además
 exige `training_plans`). Son envoltorios de `zones.*`, `insights.athleteWeek` y `plans.estimate` con el caller del
 usuario, así que los permisos son los de la API: el coach del equipo o el propio atleta leen; solo el coach escribe
 (un atleta recibe `FORBIDDEN`, igual que un coach de otro equipo). Las zonas se guardan append-only con `effectiveFrom`
@@ -227,7 +226,7 @@ y tiene sesión, authorize devuelve el code directo.
 | `atleta:write` | Herramientas de escritura (crear, modificar, asignar, programar) |
 | `offline_access` | Refresh token (no da acceso a herramientas) |
 
-Los scopes no amplían permisos: el usuario sigue limitado por su rol en cada equipo y sus flags. Las herramientas de
+Los scopes no amplían permisos: el usuario sigue limitado por su rol en cada equipo y los deportes habilitados del entorno. Las herramientas de
 escritura no se registran sin `atleta:write` (y se revalida en el handler). Un token sin `atleta:read` ni
 `atleta:write` → 403 `insufficient_scope`. En la web, "Lectura y escritura" crea el token con ambos scopes
 (`mcp.createToken` agrega `atleta:read` si se pide `atleta:write`).
@@ -272,7 +271,7 @@ los handlers como `extra.authInfo` (`clientId`, `scopes`, `extra.{kind,userId,to
 
 - **Consentimiento obligatorio** por cliente y usuario (`oauth_consent`); el DCR rechaza `skip_consent`. La pantalla
   `/oauth/consent` muestra la app, su sitio, la cuenta y los permisos en español (`apps/web/src/lib/mcp-scopes.ts`),
-  incluido que la app ve nombres de atletas pero no sus correos. Sin el flag `mcp` solo se puede cancelar.
+  incluido que la app ve nombres de atletas pero no sus correos. 
 - **PKCE S256 obligatorio** (`plain` o sin PKCE → error); `redirect_uri` exacto (en loopback admite otro puerto); code
   de un solo uso y 10 min; refresh rotativo (el anterior queda revocado).
 - **Proxy `/api/auth/*`** (`app.ts`): 404 para `/admin/*`, `/oauth2/{create,update,delete}-client`, `/oauth2/get-clients`
@@ -309,7 +308,6 @@ Los errores de la capa HTTP son JSON-RPC `{ jsonrpc: "2.0", error: { code, messa
 | 200 | Respuesta del SDK (JSON, stateless, sin `Mcp-Session-Id`) | — |
 | 401 | Sin token, token inválido, revocado, vencido o de un cliente deshabilitado (`WWW-Authenticate`) | -32000 |
 | 403 | Origin no permitido; token sin scopes de Atleta (`insufficient_scope`) | -32000 |
-| 403 | Usuario sin el flag `mcp` ("El conector MCP aún no está disponible para tu cuenta") | **-32001** |
 | 400 | Batch JSON-RPC (el cuerpo es un arreglo): "Batch JSON-RPC no soportado…" | **-32600** |
 | 405 | `GET` / `DELETE /mcp` (`Allow: POST`) | -32000 |
 | 413 | Cuerpo de más de 256 KB (Fastify) | — |
@@ -348,41 +346,41 @@ antes de guardar y no inventar ritmos, potencias ni FTP); para quien no tiene el
 
 | Herramienta | Scope / rol | Entrada | Salida |
 |---|---|---|---|
-| `whoami` | R | `{}` | `{user{id,name,email}, teams[{teamId,name,role,selfAthlete}], defaultTeamId, features[], scopes[], today, limits{maxItems,maxBlockExercises,maxSets,maxPlanWeeks, endurance?{maxNodes,maxExpandedSteps,maxSessionHours,maxSessionMeters{swim,bike,run},repeatTimes[2,50],maxRepeatDepth,maxZones,maxEditOps} (solo con el flag endurance, D19)}}` |
-| `list_athletes` | R, coach | `{teamId?}` | `{teamId, athletes[{athleteId,name,role,selfAthlete}], groups?[{groupId,name,athleteIds}]}`; sin correos; `groups` solo con el flag `groups` |
+| `whoami` | R | `{}` | `{user{id,name,email}, teams[{teamId,name,role,selfAthlete}], defaultTeamId, sports[], scopes[], today, limits{maxItems,maxBlockExercises,maxSets,maxPlanWeeks, endurance?{maxNodes,maxExpandedSteps,maxSessionHours,maxSessionMeters{swim,bike,run},repeatTimes[2,50],maxRepeatDepth,maxZones,maxEditOps} (solo con deportes de resistencia habilitados, D19)}}` |
+| `list_athletes` | R, coach | `{teamId?}` | `{teamId, athletes[{athleteId,name,role,selfAthlete}]}`; sin correos |
 | `search_exercises` | R, miembro | `{teamId?, query?≤80, movementPattern?, bodyZone?, difficulty?, warmupOnly?, avoid?≤8}` | `{teamId, results[≤12]{id,name,difficulty,patterns,equipment,primaryMuscles,warmup?,contraindications?}}` |
 | `get_exercises` | R | `{teamId?, ids[1..30]}` | `{exercises[{id,name,description,difficulty,patterns,equipment,muscles,contraindications,videoUrl}], notFound[]}` |
 | `find_alternatives` | R, miembro | `{routineId, itemId, avoid?≤8, easier?}` | `{routineId, itemId, candidates[≤8]{id,name,pattern,muscles,equipment,difficulty}}` (equivalentes por patrón o músculo primario, dificultad no mayor, sin los ya presentes en la rutina; no modifica nada; ítem que no es ejercicio de la rutina → `BAD_REQUEST`) |
 | `create_exercise` | W, coach | `{teamId?, name 2..80, description≤400, difficulty, movementPatterns[≤4], contraindications?}` | `{id, name, teamId, existed}` (si ya hay uno visible con ese nombre exacto, sin distinguir mayúsculas, lo devuelve; la comparación es literal: `%` o `_` no son comodines) |
-| `list_routines` | R, miembro | `{teamId?, category?, kind?, discipline? (flag endurance), query?, includeArchived?, limit?≤100=50}` | `{teamId, total, routines[{id,name,category,kind,updatedAt,archived,itemCount,exerciseCount}]}` (más reciente primero; las de resistencia añaden `discipline`) |
-| `get_routine` | R | `{routineId, format?: "outline" o "detail", athleteId? (flag endurance)}` | `{id,teamId,name,category,updatedAt,archived,itemCount,exerciseCount}` + `items` (outline) o `content` + `exerciseNames` (detail). Resistencia: `discipline` + `lines` y `estimate` (outline; con `athleteId` usa las zonas vigentes hoy de ese atleta, sin él las por defecto con `estimate.estimated: true`) o `endurance` con ids (detail) |
-| `create_routine` | W, coach | `{teamId?, name 1..120, category?="training", kind?="main" (solo entrenamientos), content?: RoutineContentInput, discipline?, endurance? (flag endurance)}` | `{routineId, teamId, name, kind, updatedAt, itemCount}` (+ `discipline` en resistencia) |
-| `update_routine` | W, coach | `{routineId, expectedUpdatedAt, name?, kind?, content?, endurance? (flag endurance)}` (al menos uno) | `{routineId, name, kind, updatedAt, itemCount}` (+ `discipline`); `CONFLICT` |
+| `list_routines` | R, miembro | `{teamId?, category?, kind?, discipline? (solo con resistencia), query?, includeArchived?, limit?≤100=50}` | `{teamId, total, routines[{id,name,category,kind,updatedAt,archived,itemCount,exerciseCount}]}` (más reciente primero; las de resistencia añaden `discipline`) |
+| `get_routine` | R | `{routineId, format?: "outline" o "detail", athleteId? (solo con resistencia)}` | `{id,teamId,name,category,updatedAt,archived,itemCount,exerciseCount}` + `items` (outline) o `content` + `exerciseNames` (detail). Resistencia: `discipline` + `lines` y `estimate` (outline; con `athleteId` usa las zonas vigentes hoy de ese atleta, sin él las por defecto con `estimate.estimated: true`) o `endurance` con ids (detail) |
+| `create_routine` | W, coach | `{teamId?, name 1..120, category?="training", kind?="main" (solo entrenamientos), content?: RoutineContentInput, discipline?, endurance? (solo con resistencia)}` | `{routineId, teamId, name, kind, updatedAt, itemCount}` (+ `discipline` en resistencia) |
+| `update_routine` | W, coach | `{routineId, expectedUpdatedAt, name?, kind?, content?, endurance? (solo con resistencia)}` (al menos uno) | `{routineId, name, kind, updatedAt, itemCount}` (+ `discipline`); `CONFLICT` |
 | `edit_routine` | W, coach | `{routineId, expectedUpdatedAt?, ops[1..25]}` (operaciones `{op, …}` del editor) | `{routineId, updatedAt, changes[{type,itemId,summary}]}`; atómica |
-| `edit_endurance_routine` | W, coach (flag endurance) | `{routineId, expectedUpdatedAt?, ops[1..25]}` (`add_step`, `add_repeat`, `update_step`, `update_repeat`, `remove_node`, `move_node`, `set_meta`; ver "Edición fina de resistencia") | `{routineId, updatedAt, changes[{opIndex,type,nodeId?,summary}], lines}`; atómica |
+| `edit_endurance_routine` | W, coach (solo con resistencia) | `{routineId, expectedUpdatedAt?, ops[1..25]}` (`add_step`, `add_repeat`, `update_step`, `update_repeat`, `remove_node`, `move_node`, `set_meta`; ver "Edición fina de resistencia") | `{routineId, updatedAt, changes[{opIndex,type,nodeId?,summary}], lines}`; atómica |
 | `add_exercise`, `replace_exercise`, `remove_item`, `move_item`, `update_sets`, `update_item_fields`, `update_block`, `adjust_difficulty`, `adjust_rest` | W, coach | `{routineId, expectedUpdatedAt?}` + la entrada de la habilidad | `{routineId, updatedAt, saved, result, message?, changes[]}` |
 | `duplicate_routine` | W, coach | `{routineId, name?}` | `{routineId, name, updatedAt}` |
 | `archive_routine` | W, coach, destructiva | `{routineId, archived?=true}` | `{routineId, archived, updatedAt}` |
 | `assign_routine` | W, coach | `{routineId, athleteIds[1..50], dates?[1..60], kind?, insertIndex?, position?, scheduledTime? "HH:MM"}` | `{routineId, teamId, athleteIds, sessions[{sessionId,date,status,kind,position,scheduledTime}]}` |
 | `assign_sequence` | W, coach | `{athleteIds[1..50], dates[1..60], steps[1..10]: [{routineId, kind?, scheduledTime?}]}` (solo entrenamientos) | `{teamId, athleteIds, sessions[{sessionId,routineId,date,status,kind,position,scheduledTime}]}`; `position` = índice del paso; todo o nada; comparte el límite de 20/h con `assign_routine` |
 | `list_assignments` | R, miembro | `{teamId?, athleteId?, from?, to?, status?[], planAssignmentId?, limit?≤100=50}` | `{teamId, today, assignments[{sessionId,routineId,routineName,scheduledDate,kind,position,scheduledTime,startedAt,status,planAssignmentId,athletes?}]}` |
-| `get_athlete_zones` | R (flag endurance) | `{teamId?, athleteId, discipline?, date?}` | `{teamId, athleteId, date, current[{discipline, effectiveFrom, reference, zones[]}], history[{discipline, effectiveFrom, zoneCount}]}`; envuelve `zones.list`/`zones.get` (coach del equipo o el propio atleta) |
-| `set_athlete_zones` | W, coach (flag endurance) | `{teamId?, athleteId, discipline, zones?[1..10], reference?, effectiveFrom?, fromTemplate?: {zoneCount: 5\|7\|8, reference}, aiym?: {hr?, main?: {z2,z4,z6}, max?, oneMin?, fiveSec?, hrMax?, criteria?: {z7z8?, z9z10?}}, dryRun?}` (`zones`, `fromTemplate` y `aiym` excluyentes; `aiym` solo en equipos con método AIYM, llama `zones.aiymSave`/`aiymPropose` con `dryRun`, D60) | `{teamId, athleteId, discipline, effectiveFrom, reference, zones, zoneCount, fromTemplate}`; llama `zones.set` (y `zones.template` con `fromTemplate`): append-only, el mismo día reemplaza esa versión (D25) |
-| `get_athlete_history` | R (flag endurance) | `{teamId?, athleteId, weeks?=4 (1..8), endDate?}` | `{teamId, athleteId, today, weeks[{from, to, sessions{planned,completed,skipped,pending,overdue}, compliancePct, disciplines[{discipline, sessions, compliancePct, minutes?{planned,completed}, meters?, byZone?[{zone,plannedMinutes,completedMinutes}], rpe{count,mean}, srpe, estimated?}], comments[{date,name,discipline,rpe,comment}]}]}`; una `insights.athleteWeek` por semana lunes–domingo, de la más antigua a la más reciente |
-| `estimate_plan` | R (flags endurance + training_plans) | `{planId}` o `{draft: {weeks, routines?, workouts}, teamId?}` + `athleteId?`, `startDate?` | Carga estimada por semana y disciplina (ver `plans.estimate` en [api.md](api.md)) |
-| `list_seasons` | R (flag seasons) | `{teamId?, athleteId?, status?, seasonId?}` (`seasonId` excluyente con los filtros) | `{teamId, seasons[{seasonId,athleteId,name,startDate,endDate,status,updatedAt}]}`; con `seasonId` `{teamId, season}` + `phases[{phaseId,kind,startDate,endDate}]`, `events[{eventId,priority A\|B\|C,name,eventDate,modality,…}]` y `tests[{testId,discipline,kind,testDate,status,result,zonesConfirmed}]`; envuelve `seasons.list`/`seasons.get` (coach, o el atleta solo lo suyo) |
-| `create_season` | W, coach (flag seasons) | `{teamId?, athleteId, name, startDate, endDate, status?="draft"\|"active", phases?[≤12]{kind: transition\|base\|build\|specific\|competition, startDate, endDate}}` | `{teamId, season}` (como el detalle de `list_seasons`); llama `seasons.create` (fases dentro de la temporada y sin traslape; máx. 380 días) |
-| `create_event` | W, coach (flag seasons) | `{teamId?, name, eventDate, modality, distanceLabel?, location?, notes?, assign?[≤20]{seasonId, priority A\|B\|C}}` o `{teamId?, eventId, assign}` (solo asigna una competencia existente) | `{teamId, event, created, assigned[{seasonId,priority}]}`; `events.create` + `events.assign`. Antes de crear comprueba la regla de una sola A por temporada (`CONFLICT` sin crear nada); si una asignación falla después, el error trae `details.eventId` para reintentar con `eventId` |
-| `schedule_test` | W, coach (flag seasons) | `{teamId?, athleteId, discipline: swim\|bike\|run, kind: ftp\|threshold_pace\|css\|hr_max\|other, testDate, seasonId?, notes?}` | `{teamId, test{testId,athleteId,seasonId,discipline,kind,testDate,status,result,zonesConfirmed,notes}}` (`planned`); llama `tests.schedule` |
-| `record_test_result` | W, coach (flag seasons) | `{teamId?, testId, result{ftp?,thresholdPaceSecondsPerKm?,cssSecondsPer100m?,hrMax?,hrThreshold?}, testDate?}` | `{teamId, test}` (`done`); llama `tests.recordResult`; no cambia las zonas (guardarlas con `set_athlete_zones` tras confirmar) |
+| `get_athlete_zones` | R (solo con resistencia) | `{teamId?, athleteId, discipline?, date?}` | `{teamId, athleteId, date, current[{discipline, effectiveFrom, reference, zones[]}], history[{discipline, effectiveFrom, zoneCount}]}`; envuelve `zones.list`/`zones.get` (coach del equipo o el propio atleta) |
+| `set_athlete_zones` | W, coach (solo con resistencia) | `{teamId?, athleteId, discipline, zones?[1..10], reference?, effectiveFrom?, fromTemplate?: {zoneCount: 5\|7\|8, reference}, aiym?: {hr?, main?: {z2,z4,z6}, max?, oneMin?, fiveSec?, hrMax?, criteria?: {z7z8?, z9z10?}}, dryRun?}` (`zones`, `fromTemplate` y `aiym` excluyentes; `aiym` solo en equipos con método AIYM, llama `zones.aiymSave`/`aiymPropose` con `dryRun`, D60) | `{teamId, athleteId, discipline, effectiveFrom, reference, zones, zoneCount, fromTemplate}`; llama `zones.set` (y `zones.template` con `fromTemplate`): append-only, el mismo día reemplaza esa versión (D25) |
+| `get_athlete_history` | R (solo con resistencia) | `{teamId?, athleteId, weeks?=4 (1..8), endDate?}` | `{teamId, athleteId, today, weeks[{from, to, sessions{planned,completed,skipped,pending,overdue}, compliancePct, disciplines[{discipline, sessions, compliancePct, minutes?{planned,completed}, meters?, byZone?[{zone,plannedMinutes,completedMinutes}], rpe{count,mean}, srpe, estimated?}], comments[{date,name,discipline,rpe,comment}]}]}`; una `insights.athleteWeek` por semana lunes–domingo, de la más antigua a la más reciente |
+| `estimate_plan` | R (solo con resistencia) | `{planId}` o `{draft: {weeks, routines?, workouts}, teamId?}` + `athleteId?`, `startDate?` | Carga estimada por semana y disciplina (ver `plans.estimate` en [api.md](api.md)) |
+| `list_seasons` | R | `{teamId?, athleteId?, status?, seasonId?}` (`seasonId` excluyente con los filtros) | `{teamId, seasons[{seasonId,athleteId,name,startDate,endDate,status,updatedAt}]}`; con `seasonId` `{teamId, season}` + `phases[{phaseId,kind,startDate,endDate}]`, `events[{eventId,priority A\|B\|C,name,eventDate,modality,…}]` y `tests[{testId,discipline,kind,testDate,status,result,zonesConfirmed}]`; envuelve `seasons.list`/`seasons.get` (coach, o el atleta solo lo suyo) |
+| `create_season` | W, coach | `{teamId?, athleteId, name, startDate, endDate, status?="draft"\|"active", phases?[≤12]{kind: transition\|base\|build\|specific\|competition, startDate, endDate}}` | `{teamId, season}` (como el detalle de `list_seasons`); llama `seasons.create` (fases dentro de la temporada y sin traslape; máx. 380 días) |
+| `create_event` | W, coach | `{teamId?, name, eventDate, modality, distanceLabel?, location?, notes?, assign?[≤20]{seasonId, priority A\|B\|C}}` o `{teamId?, eventId, assign}` (solo asigna una competencia existente) | `{teamId, event, created, assigned[{seasonId,priority}]}`; `events.create` + `events.assign`. Antes de crear comprueba la regla de una sola A por temporada (`CONFLICT` sin crear nada); si una asignación falla después, el error trae `details.eventId` para reintentar con `eventId` |
+| `schedule_test` | W, coach | `{teamId?, athleteId, discipline: swim\|bike\|run, kind: ftp\|threshold_pace\|css\|hr_max\|other, testDate, seasonId?, notes?}` | `{teamId, test{testId,athleteId,seasonId,discipline,kind,testDate,status,result,zonesConfirmed,notes}}` (`planned`); llama `tests.schedule` |
+| `record_test_result` | W, coach | `{teamId?, testId, result{ftp?,thresholdPaceSecondsPerKm?,cssSecondsPer100m?,hrMax?,hrThreshold?}, testDate?}` | `{teamId, test}` (`done`); llama `tests.recordResult`; no cambia las zonas (guardarlas con `set_athlete_zones` tras confirmar) |
 | `cancel_assignment` | W, coach, destructiva | `{sessionId, athleteId?}` | `{sessionId, cancelled: "session" o "athlete"}` |
 | `search` | R | `{query}` | `{results[{id,title,url}]}` con ids `routine:<uuid>` / `exercise:<uuid>` |
 | `fetch` | R | `{id}` | `{id, title, text, url, metadata}` |
 
 Las herramientas de planes (`list_plans`, `get_plan`, `create_plan`, `update_plan`, `duplicate_plan`,
-`schedule_plan`, `cancel_plan_assignment`; con el flag `endurance` también `estimate_plan`) se describen en "Planes de entrenamiento".
+`schedule_plan`, `cancel_plan_assignment`; con deportes de resistencia habilitados también `estimate_plan`) se describen en "Planes de entrenamiento".
 
-Con el flag `endurance`, planes y rutinas llevan atributos de clasificación (D59): `attributes` en `create_plan`, `update_plan`, `create_routine` y `update_routine` (`sport`, `distance`, `levels {swim,bike,run}`, `content[]`; lo no enviado no cambia, `null` borra), `attributeFilters` en `list_plans` y `list_routines`, y `attributes` en la salida. Catálogo en `atleta://guia/resistencia` §10. Sin el flag, los campos no existen.
+Con deportes de resistencia habilitados (`ENABLED_SPORTS`), planes y rutinas llevan atributos de clasificación (D59): `attributes` en `create_plan`, `update_plan`, `create_routine` y `update_routine` (`sport`, `distance`, `levels {swim,bike,run}`, `content[]`; lo no enviado no cambia, `null` borra), `attributeFilters` en `list_plans` y `list_routines`, y `attributes` en la salida. Catálogo en `atleta://guia/resistencia` §10. Sin el flag, los campos no existen.
 
 **Rutinas**
 - `get_routine` "outline" da elementos legibles (`position` desde 0, `id` del elemento, `exerciseId`, nombre y
@@ -403,8 +401,7 @@ Con el flag `endurance`, planes y rutinas llevan atributos de clasificación (D5
   `BAD_REQUEST`. En el conector se admiten `percent_rm` y `fixed_kg` (el coach dirige).
 - Archivar saca la rutina de `list_routines` (salvo `includeArchived`) y `assign_routine` la rechaza
   (`BAD_REQUEST`); lo ya asignado no cambia. `archive_routine` con `archived: false` la restaura.
-- Sin el flag `evaluation` el campo `category` solo admite `"training"` (el JSON Schema lo refleja) y las
-  rutinas de evaluación no se ven.
+- Las evaluaciones están siempre disponibles (`category: "evaluation"`).
 
 **Habilidades del editor.** Las nueve herramientas de edición y ajuste se generan del registro de habilidades
 (`services/ai-routine-editor/adapters/mcp.ts`): mismo nombre que la habilidad, misma descripción y mismo zod
@@ -455,7 +452,7 @@ Resources (`mcp/resources.ts`, solo con `atleta:read`):
 | `atleta://guia/periodizacion-resistencia` | **Solo con `endurance`**. Markdown corto: reglas orientativas (distribución de intensidad ~80 % fácil, progresión ≈ 5–10 %, descarga cada 3–4 semanas, taper, no juntar sesiones duras, fuerza complementaria) y cómo ajustar con `get_athlete_history`, RPE/sRPE, comentarios y `estimate_plan` |
 | `atleta://rutinas/{routineId}` | JSON igual a `get_routine` (outline); errores como `"<CÓDIGO>: mensaje"` |
 
-Sin el flag `endurance` las dos guías de resistencia no se registran (no salen en `resources/list`) y leerlas responde
+Sin deportes de resistencia habilitados las dos guías de resistencia no se registran (no salen en `resources/list`) y leerlas responde
 `FORBIDDEN: Esta guía requiere la función de resistencia (endurance)…` (lo intercepta `server.ts`; sin eso el SDK diría
 "not found"). Los ejemplos de la guía son datos tipados (`ENDURANCE_GUIDE_EXAMPLES`) que el texto serializa y
 `test/mcp/endurance-guides.test.ts` valida con `normalizeEnduranceContent`, así que no se desactualizan.
@@ -495,8 +492,7 @@ conectado por `InMemoryTransport` a `createMcpServer` con un contexto real (prin
 
 Un plan es una plantilla de 1 a 16 semanas. Cada semana tiene **huecos** (entrenamientos) por día, y cada
 hueco apunta a una rutina del equipo. Programar el plan a atletas crea asignados normales con fecha: el
-atleta los ve en "Hoy" y en `sessions.myPending` igual que cualquier asignado. Todo está detrás del flag
-`training_plans`, que requiere `scheduled_sessions`. Esquema en `base-de-datos.md` ("Planes de entrenamiento").
+atleta los ve en "Hoy" y en `sessions.myPending` igual que cualquier asignado. Esquema en `base-de-datos.md` ("Planes de entrenamiento").
 
 **Código:**
 
@@ -580,7 +576,7 @@ atleta los ve en "Hoy" y en `sessions.myPending` igual que cualquier asignado. T
 
 ### Herramientas
 
-Todas exigen el flag `training_plans`. Las de lectura usan el scope `atleta:read` y las de escritura
+Las de lectura usan el scope `atleta:read` y las de escritura
 `atleta:write`. Con `teamId` omitido se usa el único equipo donde el usuario es coach (en `list_plans` vale
 cualquier rol).
 
@@ -606,7 +602,7 @@ Notas:
 
 - **Argumentos:** `{objetivo, semanas, dias_por_semana, nivel?, equipamiento?, fecha_inicio?, atletas?}`.
   Todos son texto, porque los argumentos de un prompt MCP siempre son strings.
-- **Cuándo se registra:** solo si el principal tiene `atleta:write` y el flag `training_plans`.
+- **Cuándo se registra:** solo si el principal tiene `atleta:write`.
 - **Flujo que propone:**
   1. `whoami`
   2. `list_athletes`
@@ -632,7 +628,6 @@ Notas:
     estados, snapshot y `myPending` del atleta) → `cancel_plan_assignment` desde una fecha y después completo.
   - `CONFLICT` y reducción de semanas, `duplicate_plan`.
   - Multi-tenant, rutinas de evaluación o archivadas, tasa y scope de solo lectura.
-  - Flags: sin `training_plans`, o sin `scheduled_sessions`.
 
 ---
 
@@ -648,8 +643,8 @@ Notas:
   - `setup.ts → startTestServer()` fija el entorno (puerto libre, `AUTO_VERIFY_EMAIL`, `SEED_DEMO_DATA`,
     flags por correo), **borra** los schemas `public` y `drizzle` (el nombre de la BD debe contener "test"),
     corre `runMigrations()` y levanta `buildApp()`.
-  - `fixtures.ts → createFixtures()`: coach A (todos los flags) con su equipo y un atleta, coach B con otro
-    equipo y un usuario sin flags; las cuentas se registran por HTTP y lo demás con el caller de cada usuario.
+  - `fixtures.ts → createFixtures()`: coach A con su equipo y un atleta, coach B con otro
+    equipo y un usuario sin equipo; las cuentas se registran por HTTP y lo demás con el caller de cada usuario.
   - QA: `e2e-agent.itest.ts` (un agente completo por HTTP: OAuth → descubrimiento → rutinas y herramientas
     atómicas → asignar → plan 6×4 → schedule_plan → el atleta con su token → cancelar → search/fetch →
     refresh → revokeApp), `adversarial.itest.ts` (IDOR en todas las herramientas con ids, atleta con

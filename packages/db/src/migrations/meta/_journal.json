@@ -138,8 +138,22 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1796835093052,
-      "tag": "0019_admin_access_team_location",
+      "when": 1796764122540,
+      "tag": "0019_global_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796781832313,
+      "tag": "0020_endurance_pieces",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796836027360,
+      "tag": "0021_admin_access_team_location",
       "breakpoints": true
     }
   ]

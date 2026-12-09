@@ -80,8 +80,9 @@ export async function startTestServer(opts: { env?: Record<string, string>; seed
     API_PUBLIC_URL: baseUrl,
     AUTO_VERIFY_EMAIL: "true",
     SEED_DEMO_DATA: opts.seedDemoData === false ? "false" : "true",
-    // Coach A, coach B y el atleta de A con todos los flags; el usuario "sin mcp" sin ninguno
-    FEATURE_ALL_USERS: [FIXTURE_EMAILS.coachA, FIXTURE_EMAILS.coachB, FIXTURE_EMAILS.athleteA].join(","),
+    // Todos los deportes habilitados salvo que la prueba pida otra cosa
+    ENABLED_SPORTS: "",
+    
     // Sin avisos externos durante las pruebas
     TELEGRAM_BOT_TOKEN: "",
     TELEGRAM_CHAT_ID: "",
@@ -108,5 +109,17 @@ export async function startTestServer(opts: { env?: Record<string, string>; seed
       const { db } = await import("@atleta/db/client")
       await (db.$client as postgres.Sql).end({ timeout: 5 })
     },
+  }
+}
+
+/** Ejecuta `fn` con ENABLED_SPORTS acotado (se lee en cada llamada) y lo restaura al terminar. */
+export async function withSports<T>(sports: string, fn: () => Promise<T>): Promise<T> {
+  const prev = process.env.ENABLED_SPORTS
+  process.env.ENABLED_SPORTS = sports
+  try {
+    return await fn()
+  } finally {
+    if (prev === undefined) delete process.env.ENABLED_SPORTS
+    else process.env.ENABLED_SPORTS = prev
   }
 }

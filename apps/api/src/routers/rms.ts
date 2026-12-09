@@ -3,11 +3,11 @@ import { athleteExerciseRm, exercise, exerciseProgressReport, teamMember, user }
 import { and, desc, eq } from "drizzle-orm"
 import { z } from "zod"
 import { triggerExerciseReport } from "../services/report-trigger"
-import { featureProcedure, router } from "../trpc"
+import { protectedProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCoach, assertMember } from "./teams"
 
 export const rmsRouter = router({
-  listByAthlete: featureProcedure("progress")
+  listByAthlete: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), athleteId: z.string() }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
@@ -40,7 +40,7 @@ export const rmsRouter = router({
       return Array.from(exerciseMap.values())
     }),
 
-  setManual: featureProcedure("progress")
+  setManual: protectedProcedure
     .input(z.object({
       teamId: z.string().uuid(),
       athleteId: z.string(),
@@ -65,7 +65,7 @@ export const rmsRouter = router({
       return rm
     }),
 
-  exerciseReport: featureProcedure("progress")
+  exerciseReport: protectedProcedure
     .input(z.object({
       teamId: z.string().uuid(),
       athleteId: z.string(),
@@ -91,7 +91,7 @@ export const rmsRouter = router({
       return report ?? null
     }),
 
-  reportStatuses: featureProcedure("progress")
+  reportStatuses: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), athleteId: z.string() }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
@@ -114,7 +114,7 @@ export const rmsRouter = router({
       }))
     }),
 
-  updateReport: featureProcedure("progress")
+  updateReport: protectedProcedure
     .input(z.object({
       teamId: z.string().uuid(),
       athleteId: z.string(),
@@ -134,7 +134,7 @@ export const rmsRouter = router({
         ))
     }),
 
-  markReportSeen: featureProcedure("progress")
+  markReportSeen: protectedProcedure
     .input(z.object({
       teamId: z.string().uuid(),
       athleteId: z.string(),
@@ -154,7 +154,7 @@ export const rmsRouter = router({
         ))
     }),
 
-  athletes: featureProcedure("progress")
+  athletes: protectedProcedure
     .input(z.object({ teamId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)

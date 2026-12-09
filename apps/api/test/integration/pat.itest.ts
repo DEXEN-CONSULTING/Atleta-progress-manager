@@ -101,19 +101,6 @@ describe("conector MCP: tokens personales", { skip: integrationSkip }, () => {
     await assert.rejects(caller.mcp.createToken({ name: "once", scopes: ["atleta:read"] }), /10 tokens activos/)
   })
 
-  it("sin el flag mcp: el router responde FORBIDDEN y /mcp 403 con JSON-RPC -32001", async () => {
-    await assert.rejects(fx.callers.noMcp.mcp.listTokens(), (e: unknown) => e instanceof TRPCError && e.code === "FORBIDDEN")
-    await assert.rejects(fx.callers.noMcp.mcp.createToken({ name: "x", scopes: ["atleta:read"] }), (e: unknown) => e instanceof TRPCError && e.code === "FORBIDDEN")
-
-    const { token } = await insertPat(fx.users.noMcp.id)
-    const res = await postMcp(base, INITIALIZE, { authorization: `Bearer ${token}` })
-    assert.equal(res.status, 403)
-    const body = (await res.json()) as { jsonrpc: string; error: { code: number; message: string }; id: null }
-    assert.equal(body.jsonrpc, "2.0")
-    assert.equal(body.error.code, -32001)
-    assert.match(body.error.message, /no está disponible/)
-  })
-
   it("un token sin scopes de Atleta → 403 insufficient_scope", async () => {
     const { token } = await insertPat(fx.users.coachA.id, { scopes: ["offline_access"] })
     const res = await postMcp(base, INITIALIZE, { authorization: `Bearer ${token}` })

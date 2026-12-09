@@ -2,7 +2,8 @@
 // (ver run-migrations.ts). Idempotente y barato:
 //  - Capa estática (cuentas, equipos, rutinas, planes, modelo de carga): IDs deterministas (uuid v5) + ON CONFLICT DO NOTHING.
 //  - Capa fechada (sesiones, asignaciones, zonas, temporadas, eventos, tests): se genera RELATIVA A HOY. Si la
-//    sesión más nueva del equipo ya no cubre ≥ 4 semanas hacia adelante (el horizonte sembrado es +8 semanas), se borra y regenera SOLO lo que pertenece
+//    sesión más nueva del equipo ya no cubre ≥ 4 semanas hacia adelante (el horizonte sembrado es +8 semanas) o no hay
+//    ninguna completada desde ayer (historial congelado), se borra y regenera SOLO lo que pertenece
 //    al equipo demo (por su id determinista). Si sigue vigente, el seed termina sin tocar nada.
 // Puede apoyarse en el catálogo de ejercicios de 04_exercises.sql; si está vacío, omite la fuerza.
 import { createHash } from "node:crypto"
@@ -695,7 +696,14 @@ export async function seedDemoMultisport(db: Db, now: Date = new Date()): Promis
   // anterior llegaba solo a +2 semanas, así que también se regenera para incorporar el contenido nuevo)
   const [existing] = await db.select({ id: team.id }).from(team).where(eq(team.id, teamId))
   const [newest] = await db.select({ d: max(trainingSession.scheduledDate) }).from(trainingSession).where(eq(trainingSession.teamId, teamId))
-  if (existing && newest?.d && newest.d >= addDays(today, 28)) {
+  // Además deben estar "al día": debe haber al menos una sesión completada ayer o después. Si no, el historial
+  // quedó congelado en la fecha de la siembra (los días transcurridos no avanzaron) y se regenera.
+  const [lastDone] = await db
+    .select({ d: max(trainingSession.scheduledDate) })
+    .from(athleteSession)
+    .innerJoin(trainingSession, eq(athleteSession.sessionId, trainingSession.id))
+    .where(and(eq(trainingSession.teamId, teamId), eq(athleteSession.status, "completed")))
+  if (existing && newest?.d && newest.d >= addDays(today, 28) && lastDone?.d && lastDone.d >= addDays(today, -1)) {
     console.log("ℹ️  Seed demo multideporte: datos vigentes, nada que hacer")
     return
   }

@@ -114,7 +114,7 @@ INSERT INTO "team_member" ("team_id", "user_id", "role")
     AND NOT EXISTS (SELECT 1 FROM "team_member" tm WHERE tm."team_id" = '92618048-a402-5309-a4c8-8db783521ebb' AND tm."user_id" = u."id");
 
 -- Equipo "Demo Resistencia": zonas de ejemplo (natación y carrera) y dos rutinas de resistencia
--- Las rutinas y zonas solo se usan con el flag endurance activo (FEATURE_ENDURANCE_USERS).
+-- Las rutinas y zonas solo se usan si el entorno habilita deportes de resistencia (ENABLED_SPORTS).
 INSERT INTO "athlete_zone_set" ("id", "team_id", "athlete_id", "discipline", "zones", "reference", "effective_from", "created_by")
   SELECT 'bc61d979-ecd7-5766-ae3b-41d79511afaa', '92618048-a402-5309-a4c8-8db783521ebb', a."id", 'swim', '[{"zone":1,"paceMin":118,"paceMax":140,"rpeMin":2,"rpeMax":3,"label":"Recuperación"},{"zone":2,"paceMin":108,"paceMax":118,"rpeMin":3,"rpeMax":4,"label":"Aeróbica"},{"zone":3,"paceMin":100,"paceMax":108,"rpeMin":5,"rpeMax":6,"label":"Tempo"},{"zone":4,"paceMin":94,"paceMax":100,"rpeMin":7,"rpeMax":8,"label":"Umbral"},{"zone":5,"paceMin":85,"paceMax":94,"rpeMin":9,"rpeMax":10,"label":"VO2máx"}]'::jsonb, '{"cssSecondsPer100m":100}'::jsonb, '2026-01-01', (SELECT "id" FROM "user" WHERE "email" = 'coach.resistencia@gmail.com')
   FROM "user" a WHERE a."email" = 'atleta.natacion@gmail.com'

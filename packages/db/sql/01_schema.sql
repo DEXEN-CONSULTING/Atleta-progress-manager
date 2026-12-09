@@ -3,7 +3,7 @@
 -- Generado por packages/db/scripts/build-sql.ts — no editar a mano.
 -- Idempotente: seguro de re-ejecutar.
 -- ═══════════════════════════════════════════════════════════════════════════
--- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus, 0016_template_attributes, 0017_clammy_marrow, 0018_single_athlete_sessions, 0019_admin_access_team_location
+-- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus, 0016_template_attributes, 0017_clammy_marrow, 0018_single_athlete_sessions, 0019_global_events, 0020_endurance_pieces, 0021_admin_access_team_location
 -- La API también corre el migrador de Drizzle al arrancar; como aquí se registra el hash,
 -- no intentará volver a crear las tablas.
 
@@ -977,11 +977,85 @@ END $$$stmt$;
 END
 $migration$;
 
--- Migración 0019_admin_access_team_location
+-- Migración 0019_global_events
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = 'af4f0bc021015cb78ce563dac26f0527d59db9c3b5dedcc9ebfdafe6b5ab4bb8') THEN
+    RAISE NOTICE 'Migración 0019_global_events ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."global_event_visibility" AS ENUM('public', 'team', 'athlete')$stmt$;
+  EXECUTE $stmt$CREATE TABLE "global_event" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"created_by" text NOT NULL,
+	"name" text NOT NULL,
+	"description" text,
+	"start_date" date NOT NULL,
+	"end_date" date NOT NULL,
+	"visibility" "global_event_visibility" DEFAULT 'public' NOT NULL,
+	"athlete_id" text,
+	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
+	"image_thumb_data_url" text,
+	"image_data_url" text,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "global_event_dates_check" CHECK ("global_event"."end_date" >= "global_event"."start_date"),
+	CONSTRAINT "global_event_athlete_check" CHECK (("global_event"."visibility" = 'athlete') = ("global_event"."athlete_id" IS NOT NULL))
+)$stmt$;
+  EXECUTE $stmt$CREATE TABLE "global_event_enrollment" (
+	"event_id" uuid NOT NULL,
+	"athlete_id" text NOT NULL,
+	"team_id" uuid NOT NULL,
+	"enrolled_by" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "global_event_enrollment_event_id_athlete_id_pk" PRIMARY KEY("event_id","athlete_id")
+)$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event" ADD CONSTRAINT "global_event_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event" ADD CONSTRAINT "global_event_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event" ADD CONSTRAINT "global_event_athlete_id_user_id_fk" FOREIGN KEY ("athlete_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event_enrollment" ADD CONSTRAINT "global_event_enrollment_event_id_global_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."global_event"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event_enrollment" ADD CONSTRAINT "global_event_enrollment_athlete_id_user_id_fk" FOREIGN KEY ("athlete_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event_enrollment" ADD CONSTRAINT "global_event_enrollment_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "global_event_enrollment" ADD CONSTRAINT "global_event_enrollment_enrolled_by_user_id_fk" FOREIGN KEY ("enrolled_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$CREATE INDEX "global_event_dates_idx" ON "global_event" USING btree ("start_date","end_date")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "global_event_team_idx" ON "global_event" USING btree ("team_id")$stmt$;
+  EXECUTE $stmt$CREATE INDEX "global_event_enrollment_team_idx" ON "global_event_enrollment" USING btree ("team_id","athlete_id")$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('af4f0bc021015cb78ce563dac26f0527d59db9c3b5dedcc9ebfdafe6b5ab4bb8', 1796764122540);
+END
+$migration$;
+
+-- Migración 0020_endurance_pieces
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = 'c08640642cf31af655662c4dcb1fbf3f1a9ae6417d48bd89bad0d724b79d8b73') THEN
+    RAISE NOTICE 'Migración 0020_endurance_pieces ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TABLE "endurance_piece" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"team_id" uuid NOT NULL,
+	"created_by" text NOT NULL,
+	"discipline" "discipline" NOT NULL,
+	"name" text NOT NULL,
+	"group" text DEFAULT 'main' NOT NULL,
+	"nodes" jsonb NOT NULL,
+	"uses" integer DEFAULT 0 NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+)$stmt$;
+  EXECUTE $stmt$ALTER TABLE "endurance_piece" ADD CONSTRAINT "endurance_piece_team_id_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."team"("id") ON DELETE cascade ON UPDATE no action$stmt$;
+  EXECUTE $stmt$ALTER TABLE "endurance_piece" ADD CONSTRAINT "endurance_piece_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action$stmt$;
+  EXECUTE $stmt$CREATE INDEX "endurance_piece_team_idx" ON "endurance_piece" USING btree ("team_id","discipline")$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('c08640642cf31af655662c4dcb1fbf3f1a9ae6417d48bd89bad0d724b79d8b73', 1796781832313);
+END
+$migration$;
+
+-- Migración 0021_admin_access_team_location
 DO $migration$
 BEGIN
   IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '83215f6196767fc742884f90482714f58b0706799fcdcddef117f06d00dce6f4') THEN
-    RAISE NOTICE 'Migración 0019_admin_access_team_location ya aplicada, se omite';
+    RAISE NOTICE 'Migración 0021_admin_access_team_location ya aplicada, se omite';
     RETURN;
   END IF;
   EXECUTE $stmt$CREATE TYPE "public"."user_access_status" AS ENUM('approved', 'pending', 'rejected')$stmt$;
@@ -991,6 +1065,6 @@ BEGIN
   EXECUTE $stmt$ALTER TABLE "user" ADD COLUMN "access_decided_by" text$stmt$;
   EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "city" text$stmt$;
   EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "address" text$stmt$;
-  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('83215f6196767fc742884f90482714f58b0706799fcdcddef117f06d00dce6f4', 1796835093052);
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('83215f6196767fc742884f90482714f58b0706799fcdcddef117f06d00dce6f4', 1796836027360);
 END
 $migration$;

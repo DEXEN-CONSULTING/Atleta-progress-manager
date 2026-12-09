@@ -6,7 +6,7 @@ import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { callerFor, catalogExerciseIds, createFixtures, signUp, type Caller, type Fixtures } from "./fixtures"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
 const reasonOf = (err: unknown) => ((err as TRPCError).cause as { details?: { reason?: string } } | undefined)?.details?.reason
@@ -28,8 +28,6 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
   let athleteId: string
   let athlete2: Caller
   let athlete2Id: string
-  let flagless: Caller
-  let flaglessId: string
   let runRoutine: string
   let strengthRoutine: string
   const T = today()
@@ -57,19 +55,16 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
   }
 
   before(async () => {
-    server = await startTestServer({ env: { FEATURE_ENDURANCE_USERS: "atleta-2@test.local" } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     teamId = fx.teams.a.id
     athleteId = fx.users.athleteA.id
     const u = await signUp(server.baseUrl, "atleta-2@test.local", "Atleta 2")
     athlete2 = await callerFor(u)
     athlete2Id = u.id
-    const u3 = await signUp(server.baseUrl, "atleta-sin-flag@test.local", "Atleta sin flag")
-    flagless = await callerFor(u3)
-    flaglessId = u3.id
     const [{ db: d }, { team }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
     await d.update(team).set({ maxAthletes: 6 }).where(eq(team.id, teamId))
-    for (const c of [athlete2, flagless]) {
+    for (const c of [athlete2]) {
       const { token } = await fx.callers.coachA.teams.generateInviteLink({ teamId })
       await c.teams.joinViaInvite({ token })
     }
@@ -240,14 +235,14 @@ describe("completeMySession con RPE y comentario (P3c)", { skip: integrationSkip
     assert.equal(await parentStatus(b), "scheduled")
   })
 
-  it("sin flag endurance: FORBIDDEN; atleta no asignado: NOT_FOUND", async () => {
-    // Sesión asignada cuando el atleta tenía el flag y que ya no lo tiene: se simula pasándole la fila
+  it("sin deportes de resistencia habilitados: FORBIDDEN; atleta no asignado: NOT_FOUND", async () => {
+    // Sesión de resistencia asignada y luego el entorno deja de habilitar esos deportes
     const id = await assign(runRoutine, day())
-    const [{ athleteSession }, { eq }] = await Promise.all([import("@atleta/db/schema"), import("drizzle-orm")])
-    await (await db()).update(athleteSession).set({ athleteId: flaglessId }).where(eq(athleteSession.sessionId, id))
-    await assert.rejects(flagless.sessions.completeMySession({ sessionId: id, rpe: 5 }), isTrpc("FORBIDDEN"))
-    assert.equal((await rowOf(id, flaglessId)).status, "scheduled")
-    // athlete2 tiene el flag pero no está asignado
+    await withSports("strength", async () => {
+      await assert.rejects(fx.callers.athleteA.sessions.completeMySession({ sessionId: id, rpe: 5 }), isTrpc("FORBIDDEN"))
+    })
+    assert.equal((await rowOf(id)).status, "scheduled")
+    // athlete2 no está asignado
     await assert.rejects(athlete2.sessions.completeMySession({ sessionId: id }), isTrpc("NOT_FOUND"))
   })
 

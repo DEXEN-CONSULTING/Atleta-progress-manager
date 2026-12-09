@@ -1,4 +1,4 @@
-// Planes de entrenamiento multi-semana (flag `training_plans`): lógica con base de datos
+// Planes de entrenamiento multi-semana: lógica con base de datos
 // que usan el router plans.* y, a través de él, las herramientas MCP de planes.
 //
 // Modelo (ver docs/mcp.md, "Planes de entrenamiento"): training_plan → training_plan_week
@@ -8,8 +8,7 @@
 // snapshot de contenido que sessions.create). Editar el plan o sus rutinas después NO
 // cambia lo ya programado.
 //
-// Cada función recibe al usuario que actúa y aplica assertCoach/assertMember; el flag lo
-// exige el router (featureProcedure("training_plans")).
+// Cada función recibe al usuario que actúa y aplica assertCoach/assertMember.
 
 import { db } from "@atleta/db/client"
 import {
@@ -30,14 +29,14 @@ import {
 import { TRPCError } from "@trpc/server"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm"
 import { ZodError } from "zod"
-import { assertFeature, hasFeature } from "../lib/features"
+import { assertEnduranceSports, assertSportEnabled, hasEnduranceSports, isSportEnabled } from "../lib/sports"
 import { ErrorDetails } from "../mcp/errors"
 import { assertCanReadAthlete, assertCoach, assertMember } from "../routers/teams"
 import { getZonesForDates } from "./athlete-zones"
 import { genericEnduranceFields } from "./endurance-view"
 import type { EnduranceEstimate } from "@atleta/endurance"
 import { estimatePlanLoad, type PlanEstimate, type PlanEstimateWorkout } from "./plan-estimate"
-import { workoutDate } from "./plan-calendar"
+import { addDays, mondayOf, workoutDate } from "./plan-calendar"
 import { assertExercisesVisible } from "./exercise-visibility"
 import { computePlanCalendar, type PlanCalendarSkip } from "./plan-calendar"
 import { normalizeEnduranceContent } from "./endurance-content-input"
@@ -89,12 +88,12 @@ type PreparedRoutine = { key: string; name: string; discipline: Discipline; cont
 /**
  * Normaliza el contenido de las rutinas inline y exige que sus ejercicios sean visibles
  * para quien edita (mismo criterio que routines.updateContent). Fuera de la transacción.
- * Las de resistencia (`discipline` swim, bike o run con `endurance`) exigen el flag `endurance` (D47) y no
+ * Las de resistencia (`discipline` swim, bike o run) exigen que el deporte esté habilitado (D47) y no
  * tienen ejercicios que comprobar.
  */
 async function prepareInlineRoutines(actor: PlanActor, teamId: string, routines: PlanInlineRoutineInput[] | undefined) {
   const list = routines ?? []
-  if (list.some((r) => (r.discipline ?? "strength") !== "strength")) assertFeature(actor, "endurance")
+  for (const r of list) assertSportEnabled(r.discipline ?? "strength")
   const prepared: PreparedRoutine[] = list.map((r, i) => {
     const discipline = r.discipline ?? "strength"
     if (discipline === "strength") return { key: r.key, name: r.name, discipline, content: normalizeRoutineContent(r.content!) }
@@ -128,8 +127,8 @@ async function loadUsableRoutines(reader: Pick<Tx, "select">, actor: PlanActor, 
     return problem ? [`${id} ${problem}`] : []
   })
   if (problems.length > 0) throw badRequest(`Rutina no válida para el plan: ${problems.slice(0, 5).join("; ")}`)
-  // Las rutinas de resistencia en un plan exigen el flag `endurance`
-  if (rows.some((r) => r.discipline !== "strength")) assertFeature(actor, "endurance")
+  // El deporte de cada rutina del plan debe estar habilitado en el entorno
+  for (const r of rows) assertSportEnabled(r.discipline)
   return byId
 }
 
@@ -194,8 +193,8 @@ export async function listPlans(
   opts: { templateMeta?: boolean } = {},
 ) {
   await assertMember(actor.id, input.teamId)
-  if (hasAttributeFilters(input)) assertTemplateAttributesAccess(actor)
-  const canSeeAttributes = hasFeature(actor, "endurance")
+  if (hasAttributeFilters(input)) assertTemplateAttributesAccess()
+  const canSeeAttributes = hasEnduranceSports()
   const conditions = [eq(trainingPlan.teamId, input.teamId), ...attributeConditions(trainingPlan, input)]
   if (!input.includeArchived) conditions.push(ne(trainingPlan.status, "archived"))
   if (input.kind) conditions.push(eq(trainingPlan.kind, input.kind))
@@ -260,7 +259,7 @@ export async function listPlans(
         publishedAt: plan.publishedAt?.toISOString() ?? null,
         disciplines: (disciplinesByPlan.get(plan.id) ?? []).sort(),
       }),
-      // Atributos de plantilla (D59): solo con el flag `endurance`; sin él la salida no cambia
+      // Atributos de plantilla (D59): solo con deportes de resistencia habilitados; sin él la salida no cambia
       ...(canSeeAttributes && { attributes: toAttributes(plan) }),
     })),
   }
@@ -299,7 +298,6 @@ export async function setPlanArchived(actor: PlanActor, input: { planId: string;
 export async function getPlan(actor: PlanActor, input: { planId: string }) {
   const plan = await loadPlan(input.planId)
   const member = await assertMember(actor.id, plan.teamId)
-  const canSeeEndurance = hasFeature(actor, "endurance")
 
   const [weeks, workouts] = await Promise.all([
     db.select().from(trainingPlanWeek).where(eq(trainingPlanWeek.planId, plan.id)).orderBy(asc(trainingPlanWeek.weekNumber)),
@@ -325,8 +323,8 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
     for (const { workout, routineName, discipline, routineContent } of workouts) {
       if (workout.weekNumber !== w.weekNumber) continue
       const list = days.get(workout.weekday) ?? []
-      // Sin el flag `endurance` no se exponen las rutinas de resistencia (marcador neutro, D28)
-      const hidden = discipline != null && discipline !== "strength" && !canSeeEndurance
+      // Si el deporte no está habilitado en el entorno no se expone la rutina (marcador neutro, D28)
+      const hidden = discipline != null && !isSportEnabled(discipline)
       list.push({
         workoutId: workout.id, position: workout.position,
         routineId: hidden ? null : workout.routineId,
@@ -361,7 +359,7 @@ export async function getPlan(actor: PlanActor, input: { planId: string }) {
     level: plan.level,
     visibility: plan.visibility,
     publishedAt: plan.publishedAt?.toISOString() ?? null,
-    ...(canSeeEndurance && { attributes: toAttributes(plan) }),
+    ...(hasEnduranceSports() && { attributes: toAttributes(plan) }),
     createdAt: plan.createdAt.toISOString(),
     updatedAt: plan.updatedAt.toISOString(),
     schedule,
@@ -432,7 +430,7 @@ export function planKindForWeeks(weeks: number): "meso" | "week" {
 
 export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
   await assertCoach(actor.id, input.teamId)
-  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(actor)
+  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess()
   const prepared = await prepareInlineRoutines(actor, input.teamId, input.routines)
   await loadUsableRoutines(db, actor, input.teamId, input.workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))
 
@@ -475,7 +473,7 @@ export async function createPlan(actor: PlanActor, input: PlanCreateInput) {
 export async function updatePlan(actor: PlanActor, input: PlanUpdateInput) {
   const current = await loadPlan(input.planId)
   await assertCoach(actor.id, current.teamId)
-  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess(actor)
+  if (hasAttributeChanges(input.attributes)) assertTemplateAttributesAccess()
   const teamId = current.teamId
   const prepared = await prepareInlineRoutines(actor, teamId, input.routines)
   const incoming = [...(input.addWorkouts ?? []), ...(input.replaceWorkouts ?? [])]
@@ -581,7 +579,7 @@ export async function duplicatePlan(actor: PlanActor, input: PlanDuplicateInput)
       const ids = [...new Set(workouts.flatMap((w) => (w.routineId ? [w.routineId] : [])))]
       const originals = ids.length > 0 ? await tx.select().from(routine).where(inArray(routine.id, ids)) : []
       const now = new Date()
-      if (originals.some((r) => r.discipline !== "strength")) assertFeature(actor, "endurance")
+      for (const r of originals) assertSportEnabled(r.discipline)
       for (const r of originals) {
         const name = `${r.name} (copia)`
         const [copy] = await tx
@@ -681,6 +679,48 @@ function duplicateConflict(assignmentId: string) {
   })
 }
 
+/** `assignmentId`/`planName` null = rutinas sueltas (asignadas a mano, fuera de un plan). */
+export type ScheduleOverlap = { athleteId: string; assignmentId: string | null; planName: string | null; sessions: number; from: string; to: string }
+
+/**
+ * Todas las sesiones aún no empezadas de esos atletas (de otro mesociclo o sueltas) que caen en la ventana del plan nuevo
+ * (desde su inicio, sin tocar el pasado, hasta su última semana). Son las que se sobrescriben al programar.
+ */
+async function findOverlaps(tx: Tx | typeof db, teamId: string, athleteIds: string[], from: string, to: string) {
+  const rows = await tx
+    .select({
+      sessionId: trainingSession.id,
+      athleteId: athleteSession.athleteId,
+      assignmentId: trainingSession.planAssignmentId,
+      planName: trainingPlan.name,
+      date: trainingSession.scheduledDate,
+    })
+    .from(trainingSession)
+    .innerJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id))
+    .leftJoin(trainingPlanAssignment, eq(trainingPlanAssignment.id, trainingSession.planAssignmentId))
+    .leftJoin(trainingPlan, eq(trainingPlan.id, trainingPlanAssignment.planId))
+    .where(and(
+      eq(trainingSession.teamId, teamId),
+      inArray(athleteSession.athleteId, athleteIds),
+      ne(trainingSession.status, "cancelled"),
+      eq(athleteSession.status, "scheduled"),
+      sql`${trainingSession.scheduledDate} between ${from} and ${to}`,
+    ))
+  const by = new Map<string, ScheduleOverlap & { ids: string[] }>()
+  for (const r of rows) {
+    if (!r.date) continue
+    const k = `${r.athleteId}|${r.assignmentId ?? ""}`
+    const cur = by.get(k)
+    if (cur) {
+      cur.sessions++
+      cur.ids.push(r.sessionId)
+      if (r.date < cur.from) cur.from = r.date
+      if (r.date > cur.to) cur.to = r.date
+    } else by.set(k, { athleteId: r.athleteId, assignmentId: r.assignmentId, planName: r.planName, sessions: 1, from: r.date, to: r.date, ids: [r.sessionId] })
+  }
+  return [...by.values()]
+}
+
 /**
  * Aplica el plan a atletas desde `startDate`. Con `dryRun` solo calcula (no escribe) e indica en
  * `duplicateOf` si ya existe esa misma programación; si no, crea en una transacción la asignación
@@ -727,30 +767,44 @@ export async function schedulePlan(
     routineId: e.routineId,
     routineName: routines.get(e.routineId)!.name,
   }))
-  const result = (assignmentId: string | null, list: ScheduledPlanSession[], skippedList: PlanCalendarSkip[]) => ({
+  // Ventana que ocupa el plan nuevo (sin tocar el pasado): lo que otros mesociclos tengan ahí se sobrescribe
+  const windowFrom = [mondayOf(input.startDate), opts.today].sort().pop()!
+  const windowTo = addDays(mondayOf(input.startDate), plan.weeksCount * 7 - 1)
+  const publicOverlaps = (list: Awaited<ReturnType<typeof findOverlaps>>): ScheduleOverlap[] => list.map(({ ids: _ids, ...o }) => o)
+  const result = (assignmentId: string | null, list: ScheduledPlanSession[], skippedList: PlanCalendarSkip[], overlaps: ScheduleOverlap[]) => ({
     assignmentId,
     dryRun: input.dryRun,
     startDate: input.startDate,
     athleteIds,
     sessions: list,
     skipped: skippedList,
+    /** Mesociclos activos de esos atletas que se empalman; al programar con `replaceOverlap` se sobrescriben sus sesiones aún no empezadas. */
+    overlaps,
   })
 
   if (input.dryRun) {
-    return { ...result(null, sessions, skipped), duplicateOf: await findDuplicateAssignment(db, plan.id, input.startDate, athleteIds) }
+    const overlaps = publicOverlaps(await findOverlaps(db, plan.teamId, athleteIds, windowFrom, windowTo))
+    // Con replaceOverlap, repetir la misma programación ya no bloquea: el nuevo sobrescribe al anterior
+    const duplicateOf = input.replaceOverlap ? null : await findDuplicateAssignment(db, plan.id, input.startDate, athleteIds)
+    return { ...result(null, sessions, skipped, overlaps), duplicateOf }
   }
 
   if (entries.length === 0) {
     throw badRequest("Ningún entrenamiento del plan cae en una fecha programable (desde la fecha de inicio y desde hoy). Revisa startDate con dryRun.")
   }
-  // Ya lo exige training_plans (REQUIRES), pero las fechas futuras son justo lo que protege el flag
-  if (entries.some((e) => e.date > opts.today)) assertFeature(actor, "scheduled_sessions")
+  // Las fechas futuras se programan aquí
 
   const scheduled = await (opts.tx ?? db).transaction(async (tx) => {
     // Bloquea el plan: dos schedule_plan idénticos simultáneos se serializan y el segundo ve el duplicado
     await tx.select({ id: trainingPlan.id }).from(trainingPlan).where(eq(trainingPlan.id, plan.id)).for("update")
-    const duplicate = await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
+    const duplicate = input.replaceOverlap ? null : await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
     if (duplicate) throw duplicateConflict(duplicate)
+
+    // Empalme con otros mesociclos: el nuevo manda y cancela lo aún no empezado del anterior en esa ventana
+    const found = await findOverlaps(tx, plan.teamId, athleteIds, windowFrom, windowTo)
+    if (found.length > 0 && input.replaceOverlap) {
+      await tx.update(trainingSession).set({ status: "cancelled" }).where(inArray(trainingSession.id, found.flatMap((o) => o.ids)))
+    }
 
     const [assignment] = await tx
       .insert(trainingPlanAssignment)
@@ -786,7 +840,7 @@ export async function schedulePlan(
         out[i] = { ...out[i]!, sessionId: s.id, status: s.status === "scheduled" ? "scheduled" : "active" }
       })
     }
-    return result(assignment!.id, out, skipped)
+    return result(assignment!.id, out, skipped, input.replaceOverlap ? publicOverlaps(found) : [])
   })
   // Un solo aviso del plan (no uno por sesión), una vez confirmada la transacción
   const send = () => void notifyWorkoutAssigned({
@@ -851,7 +905,7 @@ const asRoutineInfo = (discipline: Discipline, content: unknown) => ({
 
 /**
  * Carga estimada de un plan guardado o de un borrador (no guarda nada): sesiones, minutos, metros y volumen por zona por
- * semana y disciplina. Exige el flag `endurance` además del de planes. Con `athleteId` usa las zonas de ese atleta
+ * semana y disciplina. Exige los deportes de resistencia habilitados además del de planes. Con `athleteId` usa las zonas de ese atleta
  * vigentes en la fecha de cada sesión (coach del equipo o el propio atleta); sin él, ritmos por defecto (`estimated`).
  */
 export async function estimatePlan(
@@ -859,7 +913,7 @@ export async function estimatePlan(
   input: PlanEstimateInput,
   opts: { today: string },
 ): Promise<PlanEstimate & { planId?: string; teamId: string; athleteId?: string }> {
-  assertFeature(actor, "endurance")
+  assertEnduranceSports()
   let teamId: string
   let weeks: number
   let workouts: PlanEstimateWorkout[]

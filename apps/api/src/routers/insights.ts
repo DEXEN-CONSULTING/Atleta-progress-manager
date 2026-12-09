@@ -4,7 +4,6 @@ import { TRPCError } from "@trpc/server"
 import type { LoadModel } from "@atleta/endurance"
 import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod"
-import { hasFeature } from "../lib/features"
 import { buildAthleteHistory, MAX_HISTORY_DAYS, type AthleteHistory } from "../services/athlete-history"
 import { buildAthleteWeek, type AthleteWeek, type WeekSessionInput } from "../services/athlete-week"
 import { buildTeamWeek, weekEnd, type TeamWeekAthlete } from "../services/team-week"
@@ -12,7 +11,8 @@ import { todayUtc } from "../services/session-assign"
 import { calendarDate, MAX_CALENDAR_DAYS } from "../services/session-calendar"
 import { listLoadModelVersions } from "../services/load-model"
 import { enduranceViewsFor } from "../services/session-endurance"
-import { featureProcedure, router } from "../trpc"
+import { isSportEnabled } from "../lib/sports"
+import { protectedProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCanReadAthlete, assertCoach } from "./teams"
 
 export type { TeamWeekAthlete }
@@ -25,9 +25,9 @@ function assertRange(from: string, to: string) {
 
 /**
  * Sesiones de los atletas dados en el equipo y el rango, con fecha (`calendarDate`) y estimate (zonas vigentes por
- * atleta y fecha, una consulta para todo el lote). Las evaluaciones solo con el flag `evaluation`.
+ * atleta y fecha, una consulta para todo el lote).
  */
-async function loadWeekRows(p: { user: Parameters<typeof hasFeature>[0]; teamId: string; athletes: string[]; from: string; to: string; today: string }) {
+async function loadWeekRows(p: { user: { id: string; email: string }; teamId: string; athletes: string[]; from: string; to: string; today: string }) {
   const { teamId, from, to, today } = p
   const createdDay = sql`(${trainingSession.startedAt} at time zone 'UTC')::date`
   const rows = await db
@@ -67,9 +67,8 @@ async function loadWeekRows(p: { user: Parameters<typeof hasFeature>[0]; teamId:
       )`,
     ))
 
-  const canSeeEvaluation = hasFeature(p.user, "evaluation")
   const visible = rows
-    .filter((r) => canSeeEvaluation || r.category !== "evaluation")
+    .filter((r) => isSportEnabled(r.discipline))
     .map((r) => ({
       ...r,
       // Padre cancelado sin fecha: día de creación, no "hoy" (se trata como no pendiente)
@@ -94,11 +93,11 @@ async function loadWeekRows(p: { user: Parameters<typeof hasFeature>[0]; teamId:
   }))
 }
 
-// Métricas por atleta (flag `endurance`): lee el coach del equipo o el propio atleta.
+// Métricas por atleta (requiere deportes de resistencia): lee el coach del equipo o el propio atleta.
 export const insightsRouter = router({
   // Semana (o rango de hasta 62 días) de un atleta en un equipo: programado contra terminado, volumen por zona y
   // disciplina, RPE, sRPE y comentarios. Reglas y forma en `services/athlete-week.ts` (D38–D43).
-  athleteWeek: featureProcedure("endurance")
+  athleteWeek: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1), from: z.string().date(), to: z.string().date() }))
     .query(async ({ ctx, input }): Promise<AthleteWeek> => {
       assertRange(input.from, input.to)
@@ -111,7 +110,7 @@ export const insightsRouter = router({
 
   // Resumen de la semana de todos los atletas del equipo (solo coach), en una sola pasada: una consulta de sesiones, una de
   // zonas y una de atletas, sin consultas por atleta. Mismas reglas que `athleteWeek` por atleta (D57).
-  teamWeek: featureProcedure("endurance")
+  teamWeek: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), from: z.string().date(), to: z.string().date().optional() }))
     .query(async ({ ctx, input }): Promise<TeamWeekAthlete[]> => {
       const to = input.to ?? weekEnd(input.from)
@@ -132,7 +131,7 @@ export const insightsRouter = router({
   // Historial del atleta (solo coach, V42/V52): serie semanal (mensual si el rango pasa de 26 semanas) con cumplimiento,
   // carga (ECOs con el modelo vigente en la fecha de cada sesión; sin modelo, sRPE), minutos por disciplina/zona y el
   // detalle por sesión. Sin tablas nuevas: todo sale de las sesiones. Forma y reglas en `services/athlete-history.ts`.
-  athleteHistory: featureProcedure("endurance")
+  athleteHistory: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), athleteId: z.string().min(1), from: z.string().date(), to: z.string().date() }))
     .query(async ({ ctx, input }): Promise<AthleteHistory> => {
       const span = (Date.parse(`${input.to}T00:00:00Z`) - Date.parse(`${input.from}T00:00:00Z`)) / 86_400_000

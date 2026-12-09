@@ -7,7 +7,7 @@
 // Acciones destructivas: ConfirmDialog (N1) → ejecutar → aviso con Deshacer (reaplica el estado previo).
 
 import { Button, Card, MenuButton, PopoverButton, Reveal, Skeleton, toast, useConfirm, useUnsavedGuard, type MenuEntry, type SaveState } from "@/components/coach-ui"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { DEFAULT_ZONE_COUNT, emptyTemplateAttributes, type LoadModel, type TemplateAttributes } from "@atleta/endurance"
 import {
@@ -55,7 +55,7 @@ function replaceWeekParam(week: number) {
 }
 
 export function ConstructorView({ teamId, planId }: { teamId: string; planId: string }) {
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
   const router = useRouter()
   const sp = useSearchParams()
   const utils = trpc.useUtils()
@@ -372,6 +372,7 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
   const header: HeaderPlan = { name: plan.name, kind: plan.kind, weeks, phase: (plan.phase ?? null) as Phase | null, visibility: plan.visibility }
   const busy = update.isPending
   const headerMenu: MenuEntry[] = [
+    { label: "Aplicar a atletas", icon: <UsersIcon />, onSelect: () => setDialog("apply") },
     editable && { label: "Renombrar", icon: <PencilIcon />, onSelect: () => { titleRef.current?.focus(); titleRef.current?.select() } },
     { label: `Duplicar ${kindWord}`, icon: <CopyIcon />, onSelect: () => void doDuplicate() },
     { label: plan.visibility === "team" ? "Dejar de publicar" : "Publicar al equipo", icon: <UsersIcon />, hint: plan.visibility === "team" ? "Equipo" : "Personal", onSelect: () => void togglePublish() },

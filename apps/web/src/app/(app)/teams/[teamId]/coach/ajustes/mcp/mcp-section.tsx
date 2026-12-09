@@ -64,7 +64,7 @@ function ConnectedApps() {
       {isError && <p className="cu-mcp-err" role="alert">No se pudieron leer las apps conectadas.</p>}
       {apps && apps.length === 0 && <p className="cu-mcp-hint">Ninguna app conectada todavía.</p>}
       {apps && apps.length > 0 && (
-        <ul className="cu-mcp-list">
+        <ul className="cu-mcp-list" data-stagger>
           {apps.map((app) => {
             const name = app.name?.trim() || "App sin nombre"
             return (
@@ -181,7 +181,7 @@ function PersonalTokens() {
       {isError && <p className="cu-mcp-err" role="alert">No se pudieron leer los tokens.</p>}
       {tokens && tokens.length === 0 && !creating && <p className="cu-mcp-hint">Aún no tienes tokens personales.</p>}
       {tokens && tokens.length > 0 && (
-        <ul className="cu-mcp-list">
+        <ul className="cu-mcp-list" data-stagger>
           {tokens.map((t) => {
             const expired = !!t.expiresAt && new Date(t.expiresAt).getTime() <= now
             return (

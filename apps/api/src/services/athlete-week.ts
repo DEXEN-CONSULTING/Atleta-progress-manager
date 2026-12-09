@@ -2,8 +2,11 @@
 // Función pura (sin base de datos) sobre las sesiones ya leídas y estimadas; el router `insights` la alimenta.
 import type { Discipline } from "@atleta/db/schema"
 import { ecsFromRpe, type EnduranceEstimate } from "@atleta/endurance"
+import { isSportEnabled } from "../lib/sports"
 
-export const WEEK_DISCIPLINES = ["swim", "bike", "run", "strength"] as const satisfies readonly Discipline[]
+const ALL_WEEK_DISCIPLINES = ["swim", "bike", "run", "strength"] as const satisfies readonly Discipline[]
+/** Disciplinas de la semana: solo las habilitadas en el entorno (ENABLED_SPORTS), en este orden. */
+export const weekDisciplines = (): Discipline[] => ALL_WEEK_DISCIPLINES.filter(isSportEnabled)
 
 /** Una sesión del atleta ya leída: estado del atleta (no el agregado) y, en resistencia, su `estimate`. */
 export type WeekSessionInput = {
@@ -110,7 +113,7 @@ export type AthleteWeek = {
   to: string
   /** Hoy (UTC) con que se separaron las pendientes vencidas de las futuras. */
   today: string
-  /** Siempre las cuatro, en el orden de `WEEK_DISCIPLINES`, aunque no tengan sesiones. */
+  /** Siempre las habilitadas, en el orden de `weekDisciplines`, aunque no tengan sesiones. */
   disciplines: DisciplineWeek[]
   totals: WeekTotals
   /** Comentarios de sesiones completadas, por fecha y orden del día. */
@@ -182,7 +185,7 @@ function summary(a: Acc) {
  *  - el RPE solo cuenta en sesiones completadas; sRPE = RPE × minutos programados, solo en resistencia.
  */
 export function buildAthleteWeek(rows: WeekSessionInput[], range: { from: string; to: string; today: string }): AthleteWeek {
-  const byDiscipline = new Map<Discipline, Acc>(WEEK_DISCIPLINES.map((d) => [d, newAcc()]))
+  const byDiscipline = new Map<Discipline, Acc>(ALL_WEEK_DISCIPLINES.map((d) => [d, newAcc()]))
   const comments: (WeekComment & { position: number })[] = []
 
   const listed: (WeekSession & { position: number })[] = []
@@ -252,7 +255,7 @@ export function buildAthleteWeek(rows: WeekSessionInput[], range: { from: string
     if (done && text) comments.push({ date: r.date, sessionId: r.sessionId, name: r.name, discipline: r.discipline, rpe: r.rpe, ecs: ecsFromRpe(r.rpe), comment: text, position: r.position })
   }
 
-  const disciplines: DisciplineWeek[] = WEEK_DISCIPLINES.map((discipline) => {
+  const disciplines: DisciplineWeek[] = weekDisciplines().map((discipline) => {
     const a = byDiscipline.get(discipline)!
     const endurance = discipline !== "strength"
     const rows = [...a.zones.entries()].sort(([x], [y]) => x - y)

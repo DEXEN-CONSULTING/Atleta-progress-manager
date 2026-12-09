@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import { TRPCError } from "@trpc/server"
 import { createFixtures, type Fixtures } from "./fixtures"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
 const BAD_INPUT = isTrpc("BAD_REQUEST")
@@ -83,12 +83,14 @@ describe("modelo de carga del equipo (loadModel.*)", { skip: integrationSkip }, 
     await fails({ zoneCount: 5, zoneScores: [1, 2, 3, 4, 5], effectiveFrom: "2020-01-01" })
   })
 
-  it("sin flag endurance: FORBIDDEN en todo; no coach / otro equipo: FORBIDDEN", async () => {
-    const { noMcp, coachB, athleteA } = fx.callers
-    await assert.rejects(noMcp.loadModel.get({ teamId }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.loadModel.set({ teamId, ...model5 }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.loadModel.previewZoneChange({ teamId, zoneCount: 7 }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.loadModel.remap({ teamId, zoneCount: 7 }), isTrpc("FORBIDDEN"))
+  it("sin deportes de resistencia habilitados: FORBIDDEN en todo; no coach / otro equipo: FORBIDDEN", async () => {
+    const { coachA, coachB, athleteA } = fx.callers
+    await withSports("strength", async () => {
+      await assert.rejects(coachA.loadModel.get({ teamId }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.loadModel.set({ teamId, ...model5 }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.loadModel.previewZoneChange({ teamId, zoneCount: 7 }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.loadModel.remap({ teamId, zoneCount: 7 }), isTrpc("FORBIDDEN"))
+    })
     await assert.rejects(coachB.loadModel.get({ teamId }), isTrpc("FORBIDDEN"))
     await assert.rejects(coachB.loadModel.set({ teamId, ...model5 }), isTrpc("FORBIDDEN"))
     await assert.rejects(coachB.loadModel.remap({ teamId, zoneCount: 7 }), isTrpc("FORBIDDEN"))

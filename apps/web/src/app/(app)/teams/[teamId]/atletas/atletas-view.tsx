@@ -2,8 +2,7 @@
 
 import { Button, Card, Pill, Reveal, Skeleton, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
-import { useTeamSportMode } from "@/lib/team-mode"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -17,9 +16,8 @@ const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
 
 export function AtletasView({ teamId }: { teamId: string }) {
   const router = useRouter()
-  const { isMultisport } = useTeamSportMode(teamId)
-  const hasEndurance = useFeature("endurance")
-  const rich = isMultisport && hasEndurance
+  const hasEndurance = useSports().hasEndurance
+  const rich = hasEndurance
   const members = trpc.teams.members.useQuery({ teamId })
   const home = trpc.dashboard.home.useQuery({ teamId }, { enabled: rich, staleTime: 60_000 })
   const [f, setF] = useState<Filters>(() => (typeof window === "undefined" ? filtersFromParams(() => null) : filtersFromParams((k) => new URLSearchParams(window.location.search).get(k))))
@@ -97,7 +95,7 @@ export function AtletasView({ teamId }: { teamId: string }) {
                 {rich && <><th scope="col">Disciplinas</th><th scope="col">Cumplimiento semana</th><th scope="col">Mesociclo</th><th scope="col">Próxima competencia</th><th scope="col">Última actividad</th></>}
               </tr>
             </thead>
-            <tbody>
+            <tbody data-stagger>
               {visible.map((r) => <Row key={r.athleteId} r={r} teamId={teamId} rich={rich} today={home.data?.today ?? ""} onOpen={(id) => router.push(`/teams/${teamId}/coach/atletas/${id}`)} />)}
             </tbody>
           </Table>
@@ -134,7 +132,7 @@ function Row({ r, teamId, rich, today, onOpen }: { r: DirectoryRow; teamId: stri
               <><span className="at-bar" aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, r.compliance))}%` }} /></span><b className="cu-num">{Math.round(r.compliance)}%</b></>
             )}
           </td>
-          <td className="ci-muted">{mesoText(r.mesocycle)}</td>
+          <td className="ci-muted">{mesoText(r.mesocycle, r.upcomingMesocycle)}</td>
           <td className="ci-muted">{nextEventText(r.nextEvent, today) ?? "Sin competencia"}</td>
           <td className="ci-muted">{lastActivityText(r.lastActivity)}</td>
         </>

@@ -9,7 +9,7 @@ import { athletePendings, isSetupPending, mesoWeek, previousWeekSummary, weekLoa
 import { listLoadModelVersions } from "../services/load-model"
 import { addDays, mondayOf } from "../services/plan-calendar"
 import { todayUtc } from "../services/session-assign"
-import { createCallerFactory, featureProcedure, router } from "../trpc"
+import { createCallerFactory, protectedProcedure, router } from "../trpc"
 import { insightsRouter } from "./insights"
 import { assertCoach } from "./teams"
 
@@ -21,6 +21,8 @@ export type HomeAthlete = {
   compliance: number | null
   load: HomeLoad
   mesocycle: MesoWeek | null
+  /** Mesociclo asignado que empieza la semana próxima (aún no arranca). Opcional: aditivo. */
+  upcomingMesocycle?: { planId: string; planName: string; startDate: string; totalWeeks: number } | null
   /** true si el atleta tiene algún pendiente (V14). */
   attention: boolean
   /** Sesiones de la semana (sin las canceladas por el coach), por fecha y orden del día. Opcional: aditivo. */
@@ -53,10 +55,10 @@ export type DashboardHome = {
 const CONCURRENCY = 8
 const createInsightsCaller = createCallerFactory(insightsRouter)
 
-// Inicio del coach (flag `endurance`, solo coach del equipo). La semana de cada atleta sale de `insights.athleteWeek`
+// Inicio del coach (deportes de resistencia habilitados, solo coach del equipo). La semana de cada atleta sale de `insights.athleteWeek`
 // (mismo contrato y reglas); aquí solo se agrega carga en ECOs, mesociclo y pendientes del día.
 export const dashboardRouter = router({
-  home: featureProcedure("endurance")
+  home: protectedProcedure
     .input(z.object({ teamId: z.string().uuid() }))
     .query(async ({ ctx, input }): Promise<DashboardHome> => {
       const { teamId } = input
@@ -80,7 +82,7 @@ export const dashboardRouter = router({
       const versions = await listLoadModelVersions(teamId)
       const model = pickLoadModel(versions, today) as (LoadModel & { id: string }) | null
 
-      // Semana de cada atleta con athleteWeek (reutiliza permisos, flags y reglas; no se duplica su lógica)
+      // Semana de cada atleta con athleteWeek (reutiliza permisos y reglas; no se duplica su lógica)
       const caller = createInsightsCaller(ctx)
       const weeks = new Map<string, AthleteWeek>()
       for (let i = 0; i < ids.length; i += CONCURRENCY) {
@@ -169,6 +171,13 @@ export const dashboardRouter = router({
         // Si hay varias vigentes, la de inicio más reciente
         if (m && (!cur || r.startDate > cur.startDate)) mesoBy.set(r.athleteId, { ...m, startDate: r.startDate })
       }
+      // Próximo = empieza la semana siguiente; el más cercano si hay varios
+      const upcomingBy = new Map<string, { planId: string; planName: string; startDate: string; totalWeeks: number }>()
+      for (const r of planRows) {
+        if (!r.planId || mondayOf(r.startDate) !== nextFrom) continue
+        const cur = upcomingBy.get(r.athleteId)
+        if (!cur || r.startDate < cur.startDate) upcomingBy.set(r.athleteId, { planId: r.planId, planName: r.planName, startDate: r.startDate, totalWeeks: r.totalWeeks })
+      }
 
       const pendings: HomePending[] = []
       const rows: HomeAthlete[] = athletes
@@ -185,6 +194,7 @@ export const dashboardRouter = router({
             compliance: week.totals.compliancePct,
             load: weekLoad(week, model),
             mesocycle: meso ? { planId: meso.planId, planName: meso.planName, week: meso.week, totalWeeks: meso.totalWeeks } : null,
+            upcomingMesocycle: upcomingBy.get(a.athleteId) ?? null,
             attention: mine.some((p) => !isSetupPending(p.kind)),
             weekSessions: week.sessions
               .filter((x) => x.status !== "cancelled")

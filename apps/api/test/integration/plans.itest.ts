@@ -17,8 +17,6 @@ import { integrationSkip, startTestServer, type TestServer } from "./setup"
 
 // Usuarios propios de esta suite: con mcp + scheduled_sessions pero sin training_plans, y
 // con training_plans pero sin scheduled_sessions (training_plans queda inactivo por REQUIRES)
-const NO_PLANS_EMAIL = "sin-planes@test.local"
-const NO_SCHEDULED_EMAIL = "sin-programados@test.local"
 
 const PLAN_TOOLS = ["cancel_plan_assignment", "create_plan", "duplicate_plan", "estimate_plan", "get_plan", "list_plans", "schedule_plan", "update_plan"]
 
@@ -46,13 +44,12 @@ describe("planes de entrenamiento (MCP + plans.*)", { skip: integrationSkip }, (
   const clients: Client[] = []
 
   async function mcpContext(u: { id: string }, opts: { scopes?: McpScope[]; scheduleMax?: number } = {}): Promise<McpToolContext> {
-    const [{ db }, { user }, { eq }, { createMcpCaller }, { activeFeatures }, { createRateLimiter }] = await Promise.all([
+    const [{ db }, { user }, { eq }, { createMcpCaller }, { createRateLimiter }] = await Promise.all([
       import("@atleta/db/client"),
       import("@atleta/db/schema"),
       import("drizzle-orm"),
       import("../../src/mcp/context"),
-      import("../../src/lib/features"),
-      import("../../src/lib/rate-limit"),
+        import("../../src/lib/rate-limit"),
     ])
     const [row] = await db.select().from(user).where(eq(user.id, u.id)).limit(1)
     const principal = {
@@ -64,7 +61,6 @@ describe("planes de entrenamiento (MCP + plans.*)", { skip: integrationSkip }, (
     return {
       principal,
       caller: createMcpCaller(principal, silentLog),
-      features: new Set(activeFeatures(principal.user)),
       log: silentLog,
       now: () => new Date(),
       limiters: {
@@ -117,13 +113,7 @@ describe("planes de entrenamiento (MCP + plans.*)", { skip: integrationSkip }, (
   })
 
   before(async () => {
-    server = await startTestServer({
-      env: {
-        FEATURE_MCP_USERS: [NO_PLANS_EMAIL, NO_SCHEDULED_EMAIL].join(","),
-        FEATURE_SCHEDULED_SESSIONS_USERS: NO_PLANS_EMAIL,
-        FEATURE_TRAINING_PLANS_USERS: NO_SCHEDULED_EMAIL,
-      },
-    })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     exerciseIds = await catalogExerciseIds(3)
     const { todayUtc } = await import("../../src/services/session-assign")
@@ -513,26 +503,10 @@ describe("planes de entrenamiento (MCP + plans.*)", { skip: integrationSkip }, (
     assert.equal(readOnly.getServerCapabilities()?.prompts, undefined)
   })
 
-  it("flags: sin training_plans no hay herramientas ni prompt de planes; sin scheduled_sessions se rechaza", async () => {
-    const noPlans: FixtureUser = await signUp(server.baseUrl, NO_PLANS_EMAIL, "Sin planes")
-    const noScheduled: FixtureUser = await signUp(server.baseUrl, NO_SCHEDULED_EMAIL, "Sin programados")
-
-    for (const u of [noPlans, noScheduled]) {
-      const client = await connect(u)
-      assert.deepEqual((await client.listTools()).tools.map((t) => t.name), ["ping"], u.email)
-      assert.equal(client.getServerCapabilities()?.prompts, undefined, u.email)
-
-      // El router también lo rechaza (training_plans sin scheduled_sessions queda inactivo)
-      const caller = await callerFor(u)
-      const team = await caller.teams.create({ name: `Equipo de ${u.name}` })
-      await assert.rejects(caller.plans.list({ teamId: team.id }), isTrpc("FORBIDDEN"))
-      await assert.rejects(caller.plans.create({ teamId: team.id, name: "x", weeks: 1, workouts: [] }), isTrpc("FORBIDDEN"))
-    }
-
-    // Con todos los flags sí aparece el prompt planificar_mesociclo
+  it("el prompt planificar_mesociclo está siempre disponible", async () => {
     const full = await connect(fx.users.coachA)
     const { prompts } = await full.listPrompts()
-    assert.deepEqual(prompts.map((p) => p.name), ["planificar_mesociclo"])
+    assert.ok(prompts.map((p) => p.name).includes("planificar_mesociclo"))
     const prompt = await full.getPrompt({ name: "planificar_mesociclo", arguments: { objetivo: "Hipertrofia", semanas: "6", dias_por_semana: "4" } })
     const text = (prompt.messages[0]!.content as { text: string }).text
     assert.match(text, /Hipertrofia/)

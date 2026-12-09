@@ -8,7 +8,7 @@
 import { Button, Card, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { STATUS_LABEL } from "@/components/coach-ui/status-mark"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import Link from "next/link"
@@ -21,7 +21,7 @@ import { StateCard } from "./temporada-parts"
 type Row = { athleteId: string; name: string }
 
 export function SemanaEquipo({ teamId, today }: { teamId: string; today: string }) {
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
   const [offset, setOffset] = useState(0)
   const from = weekStart(today, offset)
   const utils = trpc.useUtils()

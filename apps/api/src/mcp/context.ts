@@ -15,7 +15,7 @@ const SYNTHETIC_SESSION_TTL_MS = 60 * 60 * 1000
 /**
  * Sesión con la forma de better-auth para el principal MCP. No existe en la tabla
  * `session`: solo vive durante la request y sirve para que los procedimientos tRPC
- * apliquen las mismas reglas (assertCoach/assertMember/assertFeature) que en la web.
+ * apliquen las mismas reglas (assertCoach/assertMember) que en la web.
  */
 export function callerSession(p: McpPrincipal, now: Date = new Date()): CallerSession {
   return {

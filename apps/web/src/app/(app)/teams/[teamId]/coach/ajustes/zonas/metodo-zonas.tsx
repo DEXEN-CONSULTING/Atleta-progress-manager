@@ -3,7 +3,7 @@
 // Ajustes · Zonas: método de zonas del equipo (generic | aiym, D60). Con AIYM, el Expediente · Zonas pide Z2, Z4 y Z6.
 
 import { Pill } from "@/components/coach-ui"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { useTeamZoneMethod, type TeamZoneMethod } from "@/lib/team-zone-method"
 
@@ -15,7 +15,7 @@ const OPTIONS: { value: TeamZoneMethod; label: string }[] = [
 export function MetodoZonas({ teamId }: { teamId: string }) {
   const utils = trpc.useUtils()
   const { method } = useTeamZoneMethod(teamId)
-  const canEnable = useFeature("endurance")
+  const canEnable = useSports().hasEndurance
   const set = trpc.teams.setZoneMethod.useMutation({ onSuccess: () => utils.teams.list.invalidate() })
 
   return (
