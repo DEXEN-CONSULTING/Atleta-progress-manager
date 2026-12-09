@@ -372,6 +372,7 @@ export function ConstructorView({ teamId, planId }: { teamId: string; planId: st
   const header: HeaderPlan = { name: plan.name, kind: plan.kind, weeks, phase: (plan.phase ?? null) as Phase | null, visibility: plan.visibility }
   const busy = update.isPending
   const headerMenu: MenuEntry[] = [
+    { label: "Aplicar a atletas", icon: <UsersIcon />, onSelect: () => setDialog("apply") },
     editable && { label: "Renombrar", icon: <PencilIcon />, onSelect: () => { titleRef.current?.focus(); titleRef.current?.select() } },
     { label: `Duplicar ${kindWord}`, icon: <CopyIcon />, onSelect: () => void doDuplicate() },
     { label: plan.visibility === "team" ? "Dejar de publicar" : "Publicar al equipo", icon: <UsersIcon />, hint: plan.visibility === "team" ? "Equipo" : "Personal", onSelect: () => void togglePublish() },

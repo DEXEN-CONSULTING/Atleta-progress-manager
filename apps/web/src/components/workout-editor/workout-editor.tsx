@@ -26,7 +26,7 @@ import { usePublishTourSignal } from "@/lib/tour-signals"
 import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent, RoutineContent } from "@atleta/db/schema"
 import { DEFAULT_ZONE_COUNT } from "@atleta/endurance"
-import { ArchiveIcon, CheckIcon, ChevronDownIcon, CopyIcon, UserRoundIcon } from "lucide-react"
+import { ArchiveIcon, CheckIcon, ChevronDownIcon, CopyIcon, UserPlusIcon, UserRoundIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
@@ -237,9 +237,9 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
           {sessionMode ? "Guardar cambios de la sesión" : "Guardar"}
         </Button>
       )}
-      {!sessionMode && <Button href={`/teams/${teamId}/sesiones/new?routineId=${routineId}`}>Asignar</Button>}
       {!sessionMode && (
         <MenuButton label="Más acciones" items={[
+          { label: "Asignar", icon: <UserPlusIcon />, onSelect: () => guard(() => router.push(`/teams/${teamId}/sesiones/new?routineId=${routineId}`)) },
           { label: "Duplicar", icon: <CopyIcon />, onSelect: () => guard(() => void onDuplicate()) },
           "sep",
           { label: "Archivar", icon: <ArchiveIcon />, danger: true, onSelect: () => guard(() => void onArchive()) },
