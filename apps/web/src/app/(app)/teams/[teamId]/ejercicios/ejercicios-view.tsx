@@ -1,6 +1,7 @@
 "use client"
 
 import { CoachExerciseDetail } from "@/components/coach-ui/exercise-detail"
+import { ExerciseTile } from "../coach/biblioteca/exercise-tile"
 import { ExerciseDetailSheet, type ExerciseDetail } from "@/components/exercise-detail-sheet"
 import { ExerciseFinderBar, FinderEmptyResults, finderFacets, type FinderFacetConfig, useExerciseFinder } from "@/components/exercise-finder"
 import { toast, useConfirm } from "@/components/coach-ui"
@@ -63,11 +64,13 @@ type Exercise = {
 
 
 /** Vista de ejercicios. `embedded` quita el título y el botón propio (la Biblioteca los aporta); `openCreateNonce` abre el alta al cambiar. */
-export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, fixedView, renderToolbar }: {
+export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, fixedView, layout = "list", renderToolbar }: {
   teamId: string
   embedded?: boolean
   openCreateNonce?: number
   fixedView?: CollectionView
+  /** Solo en la Biblioteca: "grid" pinta tarjetas con miniatura en vez de filas. */
+  layout?: "grid" | "list"
   /** Biblioteca: sustituye la barra propia por la barra única (recibe el buscador y el botón de filtros). */
   renderToolbar?: (search: { value: string; onChange: (v: string) => void; placeholder: string; label: string }, bar: { facets: FinderFacetConfig[]; onClearAll: () => void }) => ReactNode
 }) {
@@ -250,8 +253,8 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
               <div className="space-y-6">
                 {view !== "guardados" && (
                   <>
-                    <Section title="Personales" exercises={personalResults} onEdit={openEdit} onDelete={deleteHandler} onOpen={setDetailExercise} />
-                    <Section title={currentTeam?.team.name ?? "Equipo"} exercises={teamResults} onEdit={openEdit} onDelete={deleteHandler} onOpen={setDetailExercise} />
+                    <Section title="Personales" exercises={personalResults} onEdit={openEdit} onDelete={deleteHandler} onOpen={setDetailExercise} layout={layout} />
+                    <Section title={currentTeam?.team.name ?? "Equipo"} exercises={teamResults} onEdit={openEdit} onDelete={deleteHandler} onOpen={setDetailExercise} layout={layout} />
                   </>
                 )}
                 {view !== "propios" && savedResults.length > 0 && (
@@ -342,7 +345,8 @@ type EnrichedExercise = {
   equipment: { equipmentId: string; equipmentName: string }[]
 }
 
-function Section({ title, exercises, onEdit, onDelete, onOpen }: {
+function Section({ title, exercises, onEdit, onDelete, onOpen, layout = "list" }: {
+  layout?: "grid" | "list"
   title: string
   exercises: EnrichedExercise[]
   onEdit: (ex: EnrichedExercise) => void
@@ -350,6 +354,31 @@ function Section({ title, exercises, onEdit, onDelete, onOpen }: {
   onOpen: (ex: EnrichedExercise) => void
 }) {
   if (exercises.length === 0) return null
+  if (layout === "grid") {
+    return (
+      <div className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+        <div className="bib-cards cu-stagger">
+          {exercises.map((ex) => (
+            <ExerciseTile
+              key={ex.id}
+              name={ex.name}
+              youtubeVideoId={ex.youtubeVideoId}
+              meta={[ex.movementPatterns.map((p) => PATTERN_LABELS[p] ?? p).join(", "), ex.muscles.filter((m) => m.role === "primary").map((m) => m.muscleName).slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
+              badge={ex.difficulty ? DIFFICULTY_CONFIG[ex.difficulty].label : null}
+              onOpen={() => onOpen(ex)}
+              actions={ex.editable ? (
+                <>
+                  <button type="button" className="bib-menu-btn" onClick={() => onEdit(ex)} aria-label={`Editar ${ex.name}`}><PencilIcon width={16} height={16} aria-hidden /></button>
+                  <button type="button" className="bib-menu-btn" onClick={() => onDelete(ex)} aria-label={`Eliminar ${ex.name}`}><Trash2Icon width={16} height={16} aria-hidden /></button>
+                </>
+              ) : undefined}
+            />
+          ))}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="space-y-2">
       <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
