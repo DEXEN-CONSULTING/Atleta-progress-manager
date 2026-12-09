@@ -23,8 +23,8 @@ El paso actual vive en la BD. Cada paso se da por hecho con una acción o dato r
 |---|---|---|
 | `create` | Entrenamientos, botón **Crear**: "¡Bienvenido! Vamos a crear tu primer entrenamiento" | Se abre `plantillas/nueva` |
 | `name` | Nuevo entrenamiento, el formulario (nombre y Crear; Cancelar bloqueado) | Se crea y se abre el editor |
-| `exercises` | Editor: tarjeta **Agregar ejercicio**; al abrirse el selector, el selector completo (búsqueda libre; Filtros bloqueado). Sugiere, solo en el texto, un circuito de 2 rondas | El editor tiene al menos 1 ejercicio |
-| `save` | Editor: botón **Salir** y, al abrirse la confirmación, **Guardar** | De vuelta en la lista y el servidor ya ve un entrenamiento suyo con ejercicios |
+| `exercises` | Editor (`/plantillas/[id]/editar`): la búsqueda del catálogo (`exercise-picker`) y el catálogo lateral (`editor-add`); si el catálogo está plegado se muestra el segundo. Sugiere, solo en el texto, un circuito de 2 rondas | El editor tiene al menos 1 ejercicio |
+| `save` | Editor: **Guardar** y la flecha **Salir** (`editor-exit`, arriba del catálogo) y, al abrirse la confirmación, **Guardar** | De vuelta en la lista o en la vista previa del entrenamiento y el servidor ya ve un entrenamiento suyo con ejercicios |
 | `assign-pick` | Lista: botón **Asignar** del entrenamiento recién creado. Explica entrenamiento (molde) vs asignado | Se abre `sesiones/new` |
 | `assign` | Asignar: la fila **Tú** y después **Asignar y comenzar** (solo "Ahora"; no se menciona programar fecha) | Se crea el asignado (se abre su pantalla) |
 | `hoy` | Menú: enlace **Hoy** | Se abre Hoy |

@@ -8,6 +8,7 @@
 //  - add: agregar una sesión desde cero o desde tus entrenamientos; al elegir pasa a modo edit.
 //  - weeks: elegir una plantilla de semana de la biblioteca para insertarla.
 
+import { routineEditHref } from "@/lib/workout-routes"
 import { Button, InlineTitle, Sheet, useUnsavedGuard } from "@/components/coach-ui"
 import { zoneColorVar, type ZoneCount } from "@/components/coach-ui/logic"
 import { useFeature } from "@/lib/features"
@@ -157,7 +158,7 @@ export function SessionSheet(p: Props) {
           </Button>
         )}
         {routineId && r && (
-          <Link className="cons-full" href={`/teams/${p.teamId}/plantillas/${routineId}`}>Abrir en el editor completo<ExternalLinkIcon aria-hidden /></Link>
+          <Link className="cons-full" href={routineEditHref(p.teamId, routineId)}>Abrir en el editor completo<ExternalLinkIcon aria-hidden /></Link>
         )}
         <span className="cons-spacer" />
         {!p.readOnly && r && (
@@ -246,7 +247,7 @@ function EditBody({ teamId, schedule, weeks, isMeso, model, zoneCount, readOnly,
         ) : (
           <div className="cons-note-box cons-strength">
             <span>Las sesiones de fuerza se editan en su editor completo (ejercicios, series y pesos).</span>
-            <Button variant="secondary" className="cu-btn-sm" href={`/teams/${teamId}/plantillas/${routineId}`}>Abrir editor de fuerza<ExternalLinkIcon aria-hidden /></Button>
+            <Button variant="secondary" className="cu-btn-sm" href={routineEditHref(teamId, routineId)}>Abrir editor de fuerza<ExternalLinkIcon aria-hidden /></Button>
           </div>
         )}
       </section>

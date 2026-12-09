@@ -176,7 +176,7 @@ Agregar ejercicio, reordenar, editar series, crear bloque, cambiar rondas — to
 
 ## 4. El builder de rutinas (UI coach)
 
-Ruta: `/teams/[teamId]/plantillas/[routineId]`
+Rutas: `/teams/[teamId]/plantillas/[routineId]` (vista previa de solo lectura) y `/teams/[teamId]/plantillas/[routineId]/editar` (el editor; ver [diseno/editor-entrenamientos.md](diseno/editor-entrenamientos.md))
 
 ### 4.1 Vista
 
