@@ -10,14 +10,15 @@ import { signOut } from "@/lib/auth"
 import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
+import { isWorkoutEditorPath } from "@/lib/workout-routes"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
-  LibraryIcon, LogOutIcon, SettingsIcon, UsersIcon, XIcon,
+  LibraryIcon, LogOutIcon, SettingsIcon, TrophyIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState, type CSSProperties, type ElementType, type ReactNode } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode } from "react"
 import "./teams/[teamId]/coach/coach-ui.css"
 
 const ICONS: Record<CoachNavKey, ElementType> = {
@@ -25,11 +26,16 @@ const ICONS: Record<CoachNavKey, ElementType> = {
   calendario: CalendarRangeIcon,
   atletas: ActivityIcon,
   biblioteca: LibraryIcon,
+  eventos: TrophyIcon,
   miembros: UsersIcon,
   ajustes: SettingsIcon,
 }
 
 type SavedSessions = Partial<Record<CoachNavKey, string>>
+type StoredEntries = Partial<Record<CoachNavKey, { url: string; leftAt: number | null }>>
+
+/** Tiempo que se conserva la sesión de una sección después de salir de ella. */
+const SESSION_TTL_MS = 15_000
 
 function NavLink({ item, active, href, onNavigate }: { item: CoachNavItem; active: boolean; href: string; onNavigate?: () => void }) {
   const Icon = ICONS[item.key]
@@ -62,28 +68,67 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
   const endurance = useFeature("endurance")
   const { isMultisport } = useTeamSportMode(teamId)
   const multisport = endurance && isMultisport
-  const sections = coachNavSections(teamId, multisport)
+  const events = useFeature("events")
+  const sections = coachNavSections(teamId, multisport, events)
   const flat = sections.flatMap((s) => s.items)
   const active = activeCoachNavKey(pathname)
   const { data: teams } = trpc.teams.list.useQuery()
   const teamName = teams?.find((t) => t.team.id === teamId)?.team.name
   const [more, setMore] = useState(false)
+  // El editor de entrenamientos ocupa toda la pantalla: sin riel ni barra inferior (su catálogo es la barra lateral)
+  const editorMode = isWorkoutEditorPath(pathname)
 
-  // Sesión por sección: guarda la última URL de cada una (con su query) para volver donde se quedó.
+  // Sesión por sección: guarda la última URL de cada una (con su query) para volver donde se quedó,
+  // pero solo SESSION_TTL_MS después de salir de ella; pasado ese tiempo se borra y el ítem vuelve a su inicio.
   const storeKey = `coach-nav:${teamId}`
   const [saved, setSaved] = useState<SavedSessions>({})
+  const entries = useRef<StoredEntries>({})
+  const prevActive = useRef<CoachNavKey | null>(null)
+  const timers = useRef<Partial<Record<CoachNavKey, ReturnType<typeof setTimeout>>>>({})
+
+  const commit = () => {
+    const urls: SavedSessions = {}
+    for (const k of Object.keys(entries.current) as CoachNavKey[]) urls[k] = entries.current[k]!.url
+    setSaved(urls)
+    try { sessionStorage.setItem(storeKey, JSON.stringify(entries.current)) } catch {}
+  }
+  const expire = (key: CoachNavKey, delay: number) => {
+    clearTimeout(timers.current[key])
+    timers.current[key] = setTimeout(() => {
+      delete entries.current[key]
+      commit()
+    }, Math.max(0, delay))
+  }
+
   useEffect(() => {
-    try { setSaved(JSON.parse(sessionStorage.getItem(storeKey) ?? "{}")) } catch { setSaved({}) }
+    let stored: StoredEntries = {}
+    try { stored = JSON.parse(sessionStorage.getItem(storeKey) ?? "{}") } catch {}
+    const now = Date.now()
+    entries.current = {}
+    for (const k of Object.keys(stored) as CoachNavKey[]) {
+      const e = stored[k]
+      if (!e || typeof e.url !== "string") continue
+      if (e.leftAt == null) entries.current[k] = e
+      else if (now - e.leftAt < SESSION_TTL_MS) { entries.current[k] = e; expire(k, SESSION_TTL_MS - (now - e.leftAt)) }
+    }
+    commit()
+    const t = timers.current
+    return () => { for (const k of Object.keys(t) as CoachNavKey[]) clearTimeout(t[k]) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeKey])
+
   useEffect(() => {
-    if (!active) return
-    const url = search ? `${pathname}?${search}` : pathname
-    setSaved((prev) => {
-      if (prev[active] === url) return prev
-      const next = { ...prev, [active]: url }
-      try { sessionStorage.setItem(storeKey, JSON.stringify(next)) } catch {}
-      return next
-    })
+    const prev = prevActive.current
+    if (prev && prev !== active && entries.current[prev]) {
+      entries.current[prev]!.leftAt = Date.now()
+      expire(prev, SESSION_TTL_MS)
+    }
+    prevActive.current = active
+    if (!active) { commit(); return }
+    clearTimeout(timers.current[active])
+    entries.current[active] = { url: search ? `${pathname}?${search}` : pathname, leftAt: null }
+    commit()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, pathname, search, storeKey])
   const hrefFor = (item: CoachNavItem) => coachNavTarget(item, active, saved)
   useEffect(() => setMore(false), [pathname])
@@ -94,7 +139,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
 
   return (
     <div className="coach-ui cu-shell">
-      <div className="cu-side-slot">
+      {!editorMode && <div className="cu-side-slot">
       <aside className="cu-side" aria-label="Navegación del coach">
         <div className="cu-brand">
           <AtletaMark className="w-8 h-8 shrink-0" />
@@ -115,7 +160,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
         </nav>
         <SignOutButton style={{ marginTop: "auto" }} />
       </aside>
-      </div>
+      </div>}
 
       <main className={`cu-main${legacy ? " cu-main-legacy" : ""}`}>
         <div key={pathname} className="cu-route">
@@ -123,7 +168,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
         </div>
       </main>
 
-      <nav className="cu-bottom" aria-label="Navegación del coach">
+      {!editorMode && <nav className="cu-bottom" aria-label="Navegación del coach">
         {primary.map((item) => (
           <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} />
         ))}
@@ -131,9 +176,9 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
           <EllipsisIcon aria-hidden />
           Más
         </button>
-      </nav>
+      </nav>}
 
-      {more && (
+      {more && !editorMode && (
         <div className="cu-sheet-wrap" role="dialog" aria-modal="true" aria-label="Más opciones">
           <button type="button" className="cu-sheet-scrim" aria-label="Cerrar" onClick={() => setMore(false)} />
           <div className="cu-sheet">

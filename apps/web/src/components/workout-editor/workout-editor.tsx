@@ -23,10 +23,11 @@ import { disciplineLabel } from "@/lib/endurance-format"
 import { useFeature } from "@/lib/features"
 import { KIND_LABEL, ROUTINE_KINDS, type RoutineKind } from "@/lib/routine-kinds"
 import { usePublishTourSignal } from "@/lib/tour-signals"
+import { routineEditHref, routinePreviewHref } from "@/lib/workout-routes"
 import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent, RoutineContent } from "@atleta/db/schema"
 import { DEFAULT_ZONE_COUNT } from "@atleta/endurance"
-import { ArchiveIcon, CheckIcon, ChevronDownIcon, CopyIcon, UserRoundIcon } from "lucide-react"
+import { ArchiveIcon, CheckIcon, ChevronDownIcon, CopyIcon, UserPlusIcon, UserRoundIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
@@ -53,6 +54,8 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
   const sessionMode = !!sessionId
   const calendarUrl = `/teams/${teamId}/coach/calendario`
   const backUrl = sessionMode ? calendarUrl : portal ? libraryUrl(teamId, "entrenamientos") : `/teams/${teamId}/plantillas`
+  // Salir del editor: a la vista previa del entrenamiento, o al calendario en modo asignado
+  const exitUrl = sessionMode ? calendarUrl : routinePreviewHref(teamId, routineId)
 
   const teamsQ = trpc.teams.list.useQuery()
   const membership = teamsQ.data?.find((t) => t.team.id === teamId)
@@ -93,6 +96,9 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
     return null
   }, [sessionMode, session, athlete])
   const readOnly = !isCoach || sessionReason !== null
+  // Un atleta solo ve la vista previa: si entra al editor, se le lleva allí (§2.0)
+  const notCoach = teamsQ.data !== undefined && !isCoach
+  useEffect(() => { if (notCoach) router.replace(routinePreviewHref(teamId, routineId)) }, [notCoach, router, teamId, routineId])
   const isEvaluation = !sessionMode && routine?.category === "evaluation"
 
   // ── Validación ─────────────────────────────────────────────────────────────
@@ -163,7 +169,7 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
     const copy = await duplicate.mutateAsync({ id: routineId })
     await utils.routines.list.invalidate()
     toast("Entrenamiento duplicado")
-    router.push(`/teams/${teamId}/plantillas/${copy.id}`)
+    router.push(routineEditHref(teamId, copy.id))
   }
   async function onArchive() {
     if (!routine) return
@@ -193,7 +199,7 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
       </div>
     )
   }
-  const loaded = !!routine && teamsQ.data !== undefined && (!sessionMode || !!session) && (strength ? !!catalogQ.data : true)
+  const loaded = !!routine && teamsQ.data !== undefined && !notCoach && (!sessionMode || !!session) && (strength ? !!catalogQ.data : true)
   if (!loaded || !discipline) {
     return (
       <div className="we-state" aria-busy="true" aria-label="Cargando entrenamiento">
@@ -237,9 +243,9 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
           {sessionMode ? "Guardar cambios de la sesión" : "Guardar"}
         </Button>
       )}
-      {!sessionMode && <Button href={`/teams/${teamId}/sesiones/new?routineId=${routineId}`}>Asignar</Button>}
       {!sessionMode && (
         <MenuButton label="Más acciones" items={[
+          { label: "Asignar", icon: <UserPlusIcon />, onSelect: () => guard(() => router.push(`/teams/${teamId}/sesiones/new?routineId=${routineId}`)) },
           { label: "Duplicar", icon: <CopyIcon />, onSelect: () => guard(() => void onDuplicate()) },
           "sep",
           { label: "Archivar", icon: <ArchiveIcon />, danger: true, onSelect: () => guard(() => void onArchive()) },
@@ -259,12 +265,11 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
             {sessionReason ?? "Estás editando solo esta sesión; el entrenamiento de la biblioteca no cambia."}
             {sessionReason && " El entrenamiento de la biblioteca no cambia."}
           </span>
-          <Link href={`/teams/${teamId}/plantillas/${routineId}`}>Ver original</Link>
+          <Link href={routinePreviewHref(teamId, routineId)}>Ver original</Link>
         </div>
       )}
       <DetailHeader crumbs={[{ label: teamName }, { label: sessionMode ? "Calendario" : "Biblioteca", href: backUrl }]} title={title} tags={tags} status={status} actions={actions} />
       {!sessionMode && isCoach && <UsageLine teamId={teamId} routineId={routineId} />}
-      {!isCoach && <p className="we-usage">Solo el coach puede editar este entrenamiento.</p>}
       {conflict && (
         <div className="we-conflict" role="alert">
           {sessionMode ? "La sesión cambió desde que la abriste." : "Este entrenamiento cambió desde que lo abriste."} Tus cambios no se guardaron.
@@ -275,6 +280,7 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
     </>
   )
 
+  const onExit = () => guard(() => router.push(exitUrl))
   const info = (routine.exerciseInfo ?? {}) as Record<string, { name: string; youtubeVideoId: string | null; videoOrientation: "horizontal" | "vertical"; zone: ExerciseInfo["zone"] }>
 
   return (
@@ -282,12 +288,12 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
       {strength ? (
         <StrengthWorkspace
           teamId={teamId} routineName={name} content={strengthContent} onChange={onChange} serverInfo={info} catalog={catalogQ.data ?? []}
-          isEvaluation={!!isEvaluation} readOnly={readOnly} header={header}
+          isEvaluation={!!isEvaluation} readOnly={readOnly} header={header} onExit={onExit}
           ai={!sessionMode && !readOnly ? { generator: !!aiQ.data, tweaks: aiTweaks && !!aiQ.data } : undefined}
           footer={strengthProblems.length > 0 ? <ul className="we-issues" role="alert">{strengthProblems.map((p) => <li key={p}>{p}</li>)}</ul> : undefined}
         />
       ) : enduranceContent && (
-        <EnduranceWorkspace content={enduranceContent} onChange={onChange} zoneCount={zoneCount} readOnly={readOnly} header={header} issues={issues} />
+        <EnduranceWorkspace teamId={teamId} content={enduranceContent} onChange={onChange} zoneCount={zoneCount} readOnly={readOnly} header={header} onExit={onExit} issues={issues} />
       )}
       {guardNode}
       {confirmNode}

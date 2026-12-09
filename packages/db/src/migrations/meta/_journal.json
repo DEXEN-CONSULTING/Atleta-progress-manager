@@ -134,6 +134,20 @@
       "when": 1796749272383,
       "tag": "0018_single_athlete_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796764122540,
+      "tag": "0019_global_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796781832313,
+      "tag": "0020_endurance_pieces",
+      "breakpoints": true
     }
   ]
 }

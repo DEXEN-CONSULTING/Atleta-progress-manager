@@ -36,6 +36,8 @@ export function CatalogResizer() {
     const el = e.currentTarget
     el.setPointerCapture(e.pointerId)
     const left = el.closest(".we-root")?.getBoundingClientRect().left ?? 0
+    const root = el.closest<HTMLElement>(".we-root")
+    root?.setAttribute("data-resizing", "")
     document.body.style.userSelect = "none"
     document.body.style.cursor = "col-resize"
     const move = (ev: PointerEvent) => apply(ev.clientX - left)
@@ -43,6 +45,7 @@ export function CatalogResizer() {
       el.removeEventListener("pointermove", move)
       el.removeEventListener("pointerup", up)
       el.removeEventListener("pointercancel", up)
+      root?.removeAttribute("data-resizing")
       document.body.style.userSelect = ""
       document.body.style.cursor = ""
       apply(width.current, true)

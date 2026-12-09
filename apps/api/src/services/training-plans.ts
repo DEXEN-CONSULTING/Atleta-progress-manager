@@ -37,7 +37,7 @@ import { getZonesForDates } from "./athlete-zones"
 import { genericEnduranceFields } from "./endurance-view"
 import type { EnduranceEstimate } from "@atleta/endurance"
 import { estimatePlanLoad, type PlanEstimate, type PlanEstimateWorkout } from "./plan-estimate"
-import { workoutDate } from "./plan-calendar"
+import { addDays, mondayOf, workoutDate } from "./plan-calendar"
 import { assertExercisesVisible } from "./exercise-visibility"
 import { computePlanCalendar, type PlanCalendarSkip } from "./plan-calendar"
 import { normalizeEnduranceContent } from "./endurance-content-input"
@@ -681,6 +681,48 @@ function duplicateConflict(assignmentId: string) {
   })
 }
 
+/** `assignmentId`/`planName` null = rutinas sueltas (asignadas a mano, fuera de un plan). */
+export type ScheduleOverlap = { athleteId: string; assignmentId: string | null; planName: string | null; sessions: number; from: string; to: string }
+
+/**
+ * Todas las sesiones aún no empezadas de esos atletas (de otro mesociclo o sueltas) que caen en la ventana del plan nuevo
+ * (desde su inicio, sin tocar el pasado, hasta su última semana). Son las que se sobrescriben al programar.
+ */
+async function findOverlaps(tx: Tx | typeof db, teamId: string, athleteIds: string[], from: string, to: string) {
+  const rows = await tx
+    .select({
+      sessionId: trainingSession.id,
+      athleteId: athleteSession.athleteId,
+      assignmentId: trainingSession.planAssignmentId,
+      planName: trainingPlan.name,
+      date: trainingSession.scheduledDate,
+    })
+    .from(trainingSession)
+    .innerJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id))
+    .leftJoin(trainingPlanAssignment, eq(trainingPlanAssignment.id, trainingSession.planAssignmentId))
+    .leftJoin(trainingPlan, eq(trainingPlan.id, trainingPlanAssignment.planId))
+    .where(and(
+      eq(trainingSession.teamId, teamId),
+      inArray(athleteSession.athleteId, athleteIds),
+      ne(trainingSession.status, "cancelled"),
+      eq(athleteSession.status, "scheduled"),
+      sql`${trainingSession.scheduledDate} between ${from} and ${to}`,
+    ))
+  const by = new Map<string, ScheduleOverlap & { ids: string[] }>()
+  for (const r of rows) {
+    if (!r.date) continue
+    const k = `${r.athleteId}|${r.assignmentId ?? ""}`
+    const cur = by.get(k)
+    if (cur) {
+      cur.sessions++
+      cur.ids.push(r.sessionId)
+      if (r.date < cur.from) cur.from = r.date
+      if (r.date > cur.to) cur.to = r.date
+    } else by.set(k, { athleteId: r.athleteId, assignmentId: r.assignmentId, planName: r.planName, sessions: 1, from: r.date, to: r.date, ids: [r.sessionId] })
+  }
+  return [...by.values()]
+}
+
 /**
  * Aplica el plan a atletas desde `startDate`. Con `dryRun` solo calcula (no escribe) e indica en
  * `duplicateOf` si ya existe esa misma programación; si no, crea en una transacción la asignación
@@ -727,17 +769,26 @@ export async function schedulePlan(
     routineId: e.routineId,
     routineName: routines.get(e.routineId)!.name,
   }))
-  const result = (assignmentId: string | null, list: ScheduledPlanSession[], skippedList: PlanCalendarSkip[]) => ({
+  // Ventana que ocupa el plan nuevo (sin tocar el pasado): lo que otros mesociclos tengan ahí se sobrescribe
+  const windowFrom = [mondayOf(input.startDate), opts.today].sort().pop()!
+  const windowTo = addDays(mondayOf(input.startDate), plan.weeksCount * 7 - 1)
+  const publicOverlaps = (list: Awaited<ReturnType<typeof findOverlaps>>): ScheduleOverlap[] => list.map(({ ids: _ids, ...o }) => o)
+  const result = (assignmentId: string | null, list: ScheduledPlanSession[], skippedList: PlanCalendarSkip[], overlaps: ScheduleOverlap[]) => ({
     assignmentId,
     dryRun: input.dryRun,
     startDate: input.startDate,
     athleteIds,
     sessions: list,
     skipped: skippedList,
+    /** Mesociclos activos de esos atletas que se empalman; al programar con `replaceOverlap` se sobrescriben sus sesiones aún no empezadas. */
+    overlaps,
   })
 
   if (input.dryRun) {
-    return { ...result(null, sessions, skipped), duplicateOf: await findDuplicateAssignment(db, plan.id, input.startDate, athleteIds) }
+    const overlaps = publicOverlaps(await findOverlaps(db, plan.teamId, athleteIds, windowFrom, windowTo))
+    // Con replaceOverlap, repetir la misma programación ya no bloquea: el nuevo sobrescribe al anterior
+    const duplicateOf = input.replaceOverlap ? null : await findDuplicateAssignment(db, plan.id, input.startDate, athleteIds)
+    return { ...result(null, sessions, skipped, overlaps), duplicateOf }
   }
 
   if (entries.length === 0) {
@@ -749,8 +800,14 @@ export async function schedulePlan(
   const scheduled = await (opts.tx ?? db).transaction(async (tx) => {
     // Bloquea el plan: dos schedule_plan idénticos simultáneos se serializan y el segundo ve el duplicado
     await tx.select({ id: trainingPlan.id }).from(trainingPlan).where(eq(trainingPlan.id, plan.id)).for("update")
-    const duplicate = await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
+    const duplicate = input.replaceOverlap ? null : await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
     if (duplicate) throw duplicateConflict(duplicate)
+
+    // Empalme con otros mesociclos: el nuevo manda y cancela lo aún no empezado del anterior en esa ventana
+    const found = await findOverlaps(tx, plan.teamId, athleteIds, windowFrom, windowTo)
+    if (found.length > 0 && input.replaceOverlap) {
+      await tx.update(trainingSession).set({ status: "cancelled" }).where(inArray(trainingSession.id, found.flatMap((o) => o.ids)))
+    }
 
     const [assignment] = await tx
       .insert(trainingPlanAssignment)
@@ -786,7 +843,7 @@ export async function schedulePlan(
         out[i] = { ...out[i]!, sessionId: s.id, status: s.status === "scheduled" ? "scheduled" : "active" }
       })
     }
-    return result(assignment!.id, out, skipped)
+    return result(assignment!.id, out, skipped, input.replaceOverlap ? publicOverlaps(found) : [])
   })
   // Un solo aviso del plan (no uno por sesión), una vez confirmada la transacción
   const send = () => void notifyWorkoutAssigned({

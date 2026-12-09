@@ -4,6 +4,7 @@
 // avance (RPE y comentario al terminar) y el plan de ejercicios; en curso o terminada, el registro por atleta.
 // "Volver" regresa a donde estaba la persona (Inicio, Calendario, Historial…), no a una lista fija.
 
+import { routinePreviewHref } from "@/lib/workout-routes"
 import { Button, Skeleton, StatusMark } from "@/components/coach-ui"
 import { FichaSesion } from "@/components/coach-ui/ficha-sesion/ficha-sesion"
 import { EnduranceReadOnly } from "@/components/endurance-readonly"
@@ -121,7 +122,7 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
   const startError = activateSession.error
     ? START_ERROR[(activateSession.error.data as { reason?: string } | undefined)?.reason ?? ""] ?? activateSession.error.message
     : null
-  const routineHref = session.routineId ? `/teams/${teamId}/plantillas/${session.routineId}` : null
+  const routineHref = session.routineId ? routinePreviewHref(teamId, session.routineId) : null
 
   const header = (
     <header className="wu-head ss-head">

@@ -1,8 +1,8 @@
 "use client"
 
 // Encabezado del constructor (reglas-ui §2 y §9.3): ruta "Equipo / Planes /", nombre editable en línea,
-// etiquetas (tipo con ⓘ, fase con menú, "Equipo" si está publicado), estado de guardado, primaria
-// "Aplicar a atletas" y menú ⋯. También los diálogos Propiedades… y Aplicado a N atletas.
+// etiquetas (tipo con ⓘ, fase con menú, "Equipo" si está publicado), estado de guardado y menú ⋯
+// (ahí vive "Aplicar a atletas": no es la acción principal de la vista). También los diálogos Propiedades… y Aplicado a N atletas.
 
 import { emptyTemplateAttributes, type TemplateAttributes } from "@atleta/endurance"
 import { AttributesFields, attributesPayload, sameAttributes } from "./attributes-fields"
@@ -61,7 +61,6 @@ export function PlanHeader({ teamId, teamName, plan, save, onRetry, titleRef, au
       status={save !== "idle" ? <SaveStatus state={save} onRetry={onRetry} /> : null}
       actions={
         <>
-          <Button onClick={onApply}>Aplicar a atletas</Button>
           <MenuButton label="Más acciones" className="cu-btn cu-btn-secondary cu-btn-icon" items={menu} />
         </>
       }

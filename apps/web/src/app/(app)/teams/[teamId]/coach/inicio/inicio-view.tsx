@@ -335,7 +335,7 @@ function AthleteList({ teamId, rows, states, today }: { teamId: string; rows: Ho
               )}
             </td>
             <td><span>{loadText(a.load)}</span><span className="ci-muted ci-block">{minutesText(a.load)}</span></td>
-            <td className="ci-muted">{a.mesocycle ? <>Semana {a.mesocycle.week} de {a.mesocycle.totalWeeks}<span className="ci-block ci-clip">{a.mesocycle.planName}</span></> : mesoText(a.mesocycle)}</td>
+            <td className="ci-muted">{a.mesocycle ? <>Semana {a.mesocycle.week} de {a.mesocycle.totalWeeks}<span className="ci-block ci-clip">{a.mesocycle.planName}</span></> : mesoText(a.mesocycle, a.upcomingMesocycle)}</td>
             <td className="ci-muted">{nextEventText(a.nextEvent, today) ?? "Sin competencia"}</td>
             <td><StateChip state={states.get(a.athleteId) ?? "ok"} /></td>
           </tr>
