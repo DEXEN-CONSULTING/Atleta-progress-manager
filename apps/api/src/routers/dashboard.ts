@@ -21,6 +21,8 @@ export type HomeAthlete = {
   compliance: number | null
   load: HomeLoad
   mesocycle: MesoWeek | null
+  /** Mesociclo asignado que empieza la semana próxima (aún no arranca). Opcional: aditivo. */
+  upcomingMesocycle?: { planId: string; planName: string; startDate: string; totalWeeks: number } | null
   /** true si el atleta tiene algún pendiente (V14). */
   attention: boolean
   /** Sesiones de la semana (sin las canceladas por el coach), por fecha y orden del día. Opcional: aditivo. */
@@ -169,6 +171,13 @@ export const dashboardRouter = router({
         // Si hay varias vigentes, la de inicio más reciente
         if (m && (!cur || r.startDate > cur.startDate)) mesoBy.set(r.athleteId, { ...m, startDate: r.startDate })
       }
+      // Próximo = empieza la semana siguiente; el más cercano si hay varios
+      const upcomingBy = new Map<string, { planId: string; planName: string; startDate: string; totalWeeks: number }>()
+      for (const r of planRows) {
+        if (!r.planId || mondayOf(r.startDate) !== nextFrom) continue
+        const cur = upcomingBy.get(r.athleteId)
+        if (!cur || r.startDate < cur.startDate) upcomingBy.set(r.athleteId, { planId: r.planId, planName: r.planName, startDate: r.startDate, totalWeeks: r.totalWeeks })
+      }
 
       const pendings: HomePending[] = []
       const rows: HomeAthlete[] = athletes
@@ -185,6 +194,7 @@ export const dashboardRouter = router({
             compliance: week.totals.compliancePct,
             load: weekLoad(week, model),
             mesocycle: meso ? { planId: meso.planId, planName: meso.planName, week: meso.week, totalWeeks: meso.totalWeeks } : null,
+            upcomingMesocycle: upcomingBy.get(a.athleteId) ?? null,
             attention: mine.some((p) => !isSetupPending(p.kind)),
             weekSessions: week.sessions
               .filter((x) => x.status !== "cancelled")

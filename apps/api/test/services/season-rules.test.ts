@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { conflictingA, phaseInputSchema, seasonDatesError, sortPhases, testBaseSchema, testResultError, validatePhases, zoneProposalError } from "../../src/services/season-rules"
+import { conflictingA, cutOverwrittenMesocycles, phaseInputSchema, seasonDatesError, sortPhases, testBaseSchema, testResultError, validatePhases, zoneProposalError } from "../../src/services/season-rules"
 
 const season = { startDate: "2027-01-01", endDate: "2027-12-31" }
 const ph = (kind: "base" | "build" | "specific", startDate: string, endDate: string) => ({ kind, startDate, endDate })
@@ -74,5 +74,21 @@ describe("zoneProposalError (T4.3)", () => {
   })
   it("hr_max sirve para cualquier disciplina", () => {
     assert.equal(zoneProposalError({ status: "done", kind: "hr_max", discipline: "swim", result: { hrMax: 190 } }), null)
+  })
+})
+
+describe("cutOverwrittenMesocycles", () => {
+  const m = (id: string, startDate: string, endDate: string) => ({ id, startDate, endDate })
+  it("sin empalme no cambia nada", () => {
+    const l = [m("a", "2026-12-07", "2027-01-03"), m("b", "2027-01-04", "2027-01-31")]
+    assert.deepEqual(cutOverwrittenMesocycles(l), l)
+  })
+  it("el que empieza después manda y corta al anterior", () => {
+    const r = cutOverwrittenMesocycles([m("b", "2026-12-21", "2027-01-17"), m("a", "2026-12-07", "2027-01-03")])
+    assert.deepEqual(r.map((x) => [x.id, x.startDate, x.endDate]), [["a", "2026-12-07", "2026-12-20"], ["b", "2026-12-21", "2027-01-17"]])
+  })
+  it("con el mismo inicio el anterior desaparece", () => {
+    const r = cutOverwrittenMesocycles([m("a", "2026-12-07", "2027-01-03"), m("b", "2026-12-07", "2026-12-20")])
+    assert.deepEqual(r.map((x) => x.id), ["b"])
   })
 })

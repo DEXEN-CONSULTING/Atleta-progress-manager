@@ -203,9 +203,10 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       `la ven en su app como cualquier asignado). ${CALENDAR_RULES} ` +
       `Máximo ${MAX_SCHEDULE_SESSIONS} sesiones de atleta (entrenamientos × atletas) por llamada. ` +
       "Usa primero dryRun: true para mostrar las fechas al usuario y confirma antes de programar de verdad. " +
-      "No es acumulativo: si ya hay una asignación activa del mismo plan con la misma startDate y los mismos atletas, " +
-      "responde CONFLICT con su assignmentId en details y no crea nada (en dryRun lo indica duplicateOf); " +
-      "para reprogramar, cancela antes esa asignación con cancel_plan_assignment (consúltalas con get_plan).",
+      "Si el atleta ya tiene otro mesociclo en esas fechas (dryRun lo lista en overlaps), con replaceOverlap (por defecto true) " +
+      "el nuevo lo sobrescribe: se cancelan las sesiones aún no empezadas del anterior en esa ventana; avisa al usuario antes. " +
+      "Con replaceOverlap: false, repetir la misma asignación (mismo plan, startDate y atletas) responde CONFLICT con su " +
+      "assignmentId en details y no crea nada (en dryRun lo indica duplicateOf).",
     scope: "atleta:write",
     feature: FEATURE,
     annotations: { destructiveHint: false },

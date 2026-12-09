@@ -100,7 +100,7 @@ function HistoryBody({ history }: { history: AthleteHistory }) {
 
       <Reveal index={3}><Card aria-labelledby="hi-detalle">
         <h2 id="hi-detalle" className="hi-h">Detalle por {per}</h2>
-        <ul className="hi-list">
+        <ul className="hi-list" data-stagger>
           {periods.map((p) => {
             const key = p.from
             const expanded = open === key
@@ -148,7 +148,7 @@ function PeriodDetail({ id, period: p }: { id: string; period: HistoryPeriod }) 
           </tbody>
         </Table>
       )}
-      <ul className="hi-ses" aria-label="Sesiones">
+      <ul className="hi-ses" aria-label="Sesiones" data-stagger>
         {p.sessionList.map((s) => {
           const mark = markOf(s.status)
           const meta = [durationText(s.estimate?.durationSeconds), distanceText(s.estimate?.distanceMeters), s.rpe !== null ? `RPE ${s.rpe}${s.ecs != null ? ` · ECS ${s.ecs}` : ""}` : null, s.load && s.load.completed !== null && s.status === "completed" ? loadText(s.load, p.load.method) : null].filter(Boolean)

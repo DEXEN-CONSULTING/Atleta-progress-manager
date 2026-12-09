@@ -109,7 +109,7 @@ function TestsSection({ teamId, athleteId }: { teamId: string; athleteId: string
   return (
     <Card aria-label="Tests">
       <h3 className="zn-h">Tests</h3>
-      <ul className="zn-tests">
+      <ul className="zn-tests" data-stagger>
         {rows.map((r) => (
           <li key={r.id} className="zn-test">
             <span className="zn-test-main">

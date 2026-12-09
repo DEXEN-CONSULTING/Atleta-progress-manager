@@ -1,5 +1,6 @@
 // Reglas puras de temporada (T4.2): esquemas zod, traslape de fases y A única. Sin base de datos.
 import { z } from "zod"
+import { addDays } from "./plan-calendar"
 import { effectiveFromSchema, zoneDisciplineSchema, zoneReferenceSchema } from "./athlete-zones-schema"
 
 export const MAX_SEASON_DAYS = 380
@@ -126,4 +127,21 @@ export function zoneProposalError(t: {
   if (!allowed.includes(t.discipline)) return `Un test ${t.kind} no propone zonas de ${t.discipline}`
   if (!t.result) return "El test no tiene resultado"
   return testResultError(t.kind, t.result)
+}
+
+/**
+ * Si dos mesociclos se empalman, manda el que empieza después (es el que sobrescribió al otro): el anterior se corta el día
+ * antes de que empiece el nuevo y, si queda sin ningún día, desaparece. Entrada ordenada por inicio.
+ */
+export function cutOverwrittenMesocycles<T extends { startDate: string; endDate: string }>(list: readonly T[]): T[] {
+  const sorted = [...list].sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0))
+  const out: T[] = []
+  sorted.forEach((m, i) => {
+    // El primer mesociclo posterior (o del mismo inicio, el último de ellos) que lo pisa
+    const next = sorted.slice(i + 1).find((n) => n.startDate <= m.endDate)
+    if (!next) return void out.push(m)
+    const end = next.startDate > m.startDate ? addDays(next.startDate, -1) : null
+    if (end) out.push({ ...m, endDate: end })
+  })
+  return out
 }

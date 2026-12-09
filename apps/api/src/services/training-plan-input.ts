@@ -272,7 +272,8 @@ export const planScheduleShape = {
   planId: z.string().uuid(),
   athleteIds: z.array(z.string().min(1)).min(1).max(MAX_SCHEDULE_ATHLETES),
   startDate: z.string().date().describe("YYYY-MM-DD; la semana 1 es la semana (lunes a domingo) que la contiene"),
-  dryRun: z.boolean().default(false).describe("true = solo calcula las fechas, no guarda nada"),
+  dryRun: z.boolean().default(false).describe("true = solo calcula las fechas, no guarda nada; devuelve `overlaps` (mesociclos del atleta que se empalman)"),
+  replaceOverlap: z.boolean().default(true).describe("true (por defecto) = si el atleta ya tiene otro mesociclo en esas fechas, el nuevo sobrescribe sus sesiones aún no empezadas (se cancelan). Avisa antes al usuario con dryRun"),
 }
 export const planScheduleInputSchema = z.object(planScheduleShape).strict()
 

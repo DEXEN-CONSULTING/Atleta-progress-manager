@@ -94,7 +94,7 @@ export function ExplorarView({ embedded = false }: { embedded?: boolean }) {
           {finder.results.length === 0 ? (
             <FinderEmptyResults finder={finder} />
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-stagger>
               {finder.results.map((ex) => (
                 <ExploreCard
                   key={ex.id}

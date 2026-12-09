@@ -3,6 +3,7 @@
 // Cajones y diálogos de la vista de un atleta: detalle (Ver), asignar, y mover / duplicar / eliminar. Son los mismos del
 // calendario del equipo; aquí solo se conectan a las acciones con actualización optimista.
 
+import { routineEditHref } from "@/lib/workout-routes"
 import { useRouter } from "next/navigation"
 import type { Dispatch, SetStateAction } from "react"
 import { ActionDialog, type Dlg } from "./action-dialog"
@@ -42,7 +43,7 @@ export function ZoomDialogs({ teamId, athleteId, athleteName, athletes, ui, setU
     <>
       {detail && (
         <SessionDrawer teamId={teamId} session={asCal(detail)} athleteName={athleteName} onClose={() => close("detail")}
-          onEdit={() => { if (detail.routineId) router.push(`/teams/${teamId}/plantillas/${detail.routineId}?sesion=${detail.id}`) }}
+          onEdit={() => { if (detail.routineId) router.push(routineEditHref(teamId, detail.routineId, detail.id)) }}
           onMove={() => setUi((u) => ({ ...u, dlg: { kind: "move", session: asCal(detail) } }))}
           onDuplicate={() => setUi((u) => ({ ...u, dlg: { kind: "duplicate", session: asCal(detail) } }))}
           onDelete={() => setUi((u) => ({ ...u, dlg: { kind: "delete", session: asCal(detail) } }))} />

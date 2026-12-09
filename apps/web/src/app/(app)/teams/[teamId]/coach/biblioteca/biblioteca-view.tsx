@@ -113,6 +113,12 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const listBar = { primary, facets, onClearAll: clear }
 
   const exAction = { label: "Nuevo ejercicio", onClick: () => { setExView("propios"); setCreateNonce((n) => n + 1) } }
+  const viewSeg = (
+    <div className="bib-seg" role="group" aria-label="Vista">
+      <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Tarjetas</button>
+      <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
+    </div>
+  )
   const exSeg = (
     <div className="bib-seg" role="group" aria-label="Origen de ejercicios">
       {([["catalog", "Catálogo"], ["propios", "Propios"], ["saved", "Guardados"]] as const).map(([k, label]) => (
@@ -130,12 +136,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
         <FilterBar
           {...listBar}
           search={{ value: filters.query, onChange: (query) => set({ query }), placeholder: "Buscar entrenamiento", label: "Buscar entrenamiento" }}
-          trailing={
-            <div className="bib-seg" role="group" aria-label="Vista">
-              <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Tarjetas</button>
-              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
-            </div>
-          }
+          trailing={viewSeg}
           action={{ label: "Nuevo entrenamiento", onClick: () => create("entrenamiento") }}
         />
       )}
@@ -162,10 +163,10 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
         {tab === "planes" && <PlanesTab teamId={teamId} filters={filters} attrs={endurance ? attrs : undefined} level={planLevel} onLevelChange={setPlanLevel} />}
         {tab === "ejercicios" && (
           exView === "propios"
-            ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" renderToolbar={(search, bar) => (
-                <FilterBar search={search} leading={exSeg} facets={bar.facets} onClearAll={bar.onClearAll} action={exAction} />
+            ? <EjerciciosView teamId={teamId} embedded openCreateNonce={createNonce} fixedView="propios" layout={view} renderToolbar={(search, bar) => (
+                <FilterBar search={search} leading={exSeg} trailing={viewSeg} facets={bar.facets} onClearAll={bar.onClearAll} action={exAction} />
               )} />
-            : <CatalogoView key={exView} scope={exView} leading={exSeg} action={exAction} />
+            : <CatalogoView key={exView} scope={exView} leading={exSeg} trailing={viewSeg} view={view} action={exAction} />
         )}
       </div>
     </div>
