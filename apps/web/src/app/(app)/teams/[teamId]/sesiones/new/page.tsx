@@ -1,5 +1,6 @@
 "use client"
 
+import { routinePreviewHref } from "@/lib/workout-routes"
 import { useRevealAfterEnter } from "@/components/page-transition"
 import { EnduranceReadOnly } from "@/components/endurance-readonly"
 import { isEndurance } from "@/lib/discipline"
@@ -232,7 +233,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
   const hasScheduling = useFeature("scheduled_sessions")
   const portal = useCoachPortal(teamId)
   const fallback = preselectedId
-    ? `/teams/${teamId}/plantillas/${preselectedId}`
+    ? routinePreviewHref(teamId, preselectedId)
     : portal.active ? `/teams/${teamId}/coach/calendario` : `/teams/${teamId}/rutinas`
 
   const [selectedRoutineId, setSelectedRoutineId] = useState<string | null>(preselectedId)

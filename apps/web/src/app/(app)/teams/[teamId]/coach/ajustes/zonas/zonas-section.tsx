@@ -97,7 +97,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
 
       <section className="cu-zonas-box" aria-label="Puntajes vigentes">
         <h3 className="cu-zonas-h3">Puntajes por zona vigentes</h3>
-        <ul className="cu-zonas-list">
+        <ul className="cu-zonas-list" data-stagger>
           {scoreRows(model.zoneScores).map((r) => (
             <li key={r.zone}>
               <span>Z{r.zone}</span>
@@ -113,7 +113,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
         {stale.isError && <p className="cu-zonas-err">No se pudo leer el estado de las zonas de los atletas.</p>}
         {stale.data && staleAthletes.length === 0 && <p className="cu-zonas-hint">Todos los atletas con zonas usan {model.zoneCount} zonas.</p>}
         {staleAthletes.length > 0 && (
-          <ul className="cu-zonas-list">
+          <ul className="cu-zonas-list" data-stagger>
             {staleAthletes.map((a) => (
               <li key={a.athleteId}>
                 <span>
@@ -144,7 +144,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
                 <div>
                   <h4 className="cu-zonas-h3">Puntajes reinterpolados</h4>
                   <p className="cu-zonas-hint">Se crea una versión nueva; la actual se conserva.</p>
-                  <ul className="cu-zonas-list">
+                  <ul className="cu-zonas-list" data-stagger>
                     {scoreRows(preview.data.reinterpolatedScores).map((r) => (
                       <li key={r.zone}>
                         <span>Z{r.zone}</span>
@@ -159,7 +159,7 @@ export function ZonasSection({ teamId }: { teamId: string }) {
                   <h4 className="cu-zonas-h3">Impacto en atletas</h4>
                   <p className="cu-ajustes-p">{impactSummary(preview.data.affectedAthletes, target)}</p>
                   {preview.data.affectedAthletes.length > 0 && (
-                    <ul className="cu-zonas-list">
+                    <ul className="cu-zonas-list" data-stagger>
                       {preview.data.affectedAthletes.map((a) => (
                         <li key={a.athleteId}>
                           <span>{a.name}</span>

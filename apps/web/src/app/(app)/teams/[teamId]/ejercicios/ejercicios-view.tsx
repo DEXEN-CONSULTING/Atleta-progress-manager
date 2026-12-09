@@ -262,7 +262,7 @@ export function EjerciciosView({ teamId, embedded = false, openCreateNonce = 0, 
                     <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Guardados <span className="tabular-nums">· {savedResults.length}</span>
                     </h2>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5" data-stagger>
                       {savedResults.map((ex) => (
                         <ExerciseCard
                           key={ex.id}
@@ -382,7 +382,7 @@ function Section({ title, exercises, onEdit, onDelete, onOpen, layout = "list" }
   return (
     <div className="space-y-2">
       <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      <div className="space-y-1.5">
+      <div className="space-y-1.5" data-stagger>
         {exercises.map((ex) => (
           <ExerciseCard key={ex.id} exercise={ex} onEdit={onEdit} onDelete={onDelete} onOpen={onOpen} />
         ))}

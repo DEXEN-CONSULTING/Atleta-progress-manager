@@ -136,7 +136,7 @@ function Board({ teamId, today, details, names, mesos, events }: {
         </Card>
       </Reveal>
 
-      <div className="te-mobile cu-stagger">
+      <div className="te-mobile" data-stagger>
         {lanes.map((l) => <LaneCard key={l.season.id} lane={l} href={href(l.season.athleteId)} />)}
       </div>
     </div>

@@ -124,7 +124,7 @@ function Header({ teamId, home, me }: { teamId: string; home: DashboardHome; me:
               {discs.map((d) => <i key={d} className="at-dot" style={{ background: DISCIPLINE_VAR[d] }} />)}
             </span>
           )}
-          <span>{meso ? `Semana ${meso.week} de ${meso.totalWeeks} · ${meso.planName}` : "Sin mesociclo activo"}</span>
+          <span>{meso ? `Semana ${meso.week} de ${meso.totalWeeks} · ${meso.planName}` : me.upcomingMesocycle ? `Próximamente · ${me.upcomingMesocycle.planName} (inicia ${shortDate(me.upcomingMesocycle.startDate)})` : "Sin mesociclo activo"}</span>
           {ev && (
             <span className="cu-chip cu-chip-flat at-ev" title={`${ev.name} · ${shortDate(ev.date)}`}>
               <b>{ev.priority}</b> {ev.name} · {shortDate(ev.date)}

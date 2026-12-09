@@ -163,7 +163,7 @@ export async function applyTemplate(actor: PlanActor, input: z.infer<typeof temp
         for (const b of applied.blocks) {
           const res = await schedulePlan(
             actor,
-            { planId: b.planId, athleteIds: [athleteId], startDate: b.startDate, dryRun: false },
+            { planId: b.planId, athleteIds: [athleteId], startDate: b.startDate, dryRun: false, replaceOverlap: false },
             { today: opts.today, tx, seasonLink: { seasonId: row!.id, phase: b.phase }, deferNotify: (send) => void own.push(send) },
           )
           if (res.assignmentId) assignmentIds.push(res.assignmentId)
