@@ -59,7 +59,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   }
 
   // Mientras se decide el portal en una ruta de equipo no se pinta el sidebar clásico (evita el parpadeo)
-  const deciding = !!teamId && portal.loading && !fullscreen
+  // /dashboard es solo un redirector (post-login): tampoco pinta el menú clásico mientras decide a dónde mandarte
+  const deciding = ((!!teamId && portal.loading) || pathname === "/dashboard") && !fullscreen
 
   return (
     <div className="flex h-dvh overflow-hidden">
