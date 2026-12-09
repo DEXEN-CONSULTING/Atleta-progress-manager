@@ -358,7 +358,7 @@ function Section({ title, exercises, onEdit, onDelete, onOpen, layout = "list" }
     return (
       <div className="space-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-        <div className="bib-cards cu-stagger">
+        <div data-stagger className="bib-cards">
           {exercises.map((ex) => (
             <ExerciseTile
               key={ex.id}
