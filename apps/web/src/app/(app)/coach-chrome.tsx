@@ -236,7 +236,8 @@ export function CoachChrome({ teamId, legacy, hasTeams = false, children }: { te
               ))}
             </div>
           ))}
-          {isAdmin && <div className="cu-nav-group"><AdminMenu /></div>}
+          {/* Administrador exclusivo (sin equipo): sus secciones van directas en el menú; con equipo, desplegable */}
+          {isAdmin && <div className="cu-nav-group">{teamId ? <AdminMenu /> : <AdminLinks />}</div>}
           {!teamId && hasTeams && (
             <div className="cu-nav-group">
               <Link href="/dashboard" className="cu-nav"><UserRoundIcon aria-hidden /><span className="cu-label">Mi equipo</span></Link>
