@@ -99,7 +99,9 @@
 .coach-ui.cu-shell {
   display: flex;
   height: 100dvh;
-  overflow: hidden;
+  /* clip, no hidden: un overflow:hidden sigue siendo desplazable por código, y un salto a ancla (#equipos en
+     /admin) lo corría hacia arriba/derecha dejando ver el fondo vacío. clip no crea contenedor de scroll. */
+  overflow: clip;
 }
 
 /* Barra lateral: riel de iconos (64 px) que ocupa su sitio en el flujo; al pasar el cursor o
