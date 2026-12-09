@@ -1,7 +1,6 @@
 "use client"
 
 import { authClient, signOut, useSession } from "@/lib/auth"
-import { useFeature } from "@/lib/features"
 import { useTheme } from "@/lib/theme-provider"
 import { BadgeCheckIcon, ChevronRightIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import Link from "next/link"
@@ -155,7 +154,6 @@ function initialsOf(name: string) {
 export default function SettingsPage() {
   const { data: session } = useSession()
   const router = useRouter()
-  const mcpEnabled = useFeature("mcp")
 
   async function handleSignOut() {
     await signOut()
@@ -201,8 +199,7 @@ export default function SettingsPage() {
         <PasswordRow />
       </Group>
 
-      {mcpEnabled && (
-        <Group title="Integraciones">
+      <Group title="Integraciones">
           <Row title="Conectar IA (MCP)" description="Usa Atleta desde Claude, ChatGPT y otros asistentes de IA.">
             <Link href="/settings/conectar-ia" className={`${ghostButtonClass} flex items-center gap-1`}>
               Configurar
@@ -210,7 +207,6 @@ export default function SettingsPage() {
             </Link>
           </Row>
         </Group>
-      )}
 
       <Group title="Sesión">
         <Row title="Cerrar sesión" description="Salir en este dispositivo.">

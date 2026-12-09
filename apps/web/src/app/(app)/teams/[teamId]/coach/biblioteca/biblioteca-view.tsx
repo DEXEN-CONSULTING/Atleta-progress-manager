@@ -4,8 +4,7 @@
 // La pestaña vive en `?tab=entrenamientos|planes|ejercicios` (router.replace); barra única LibraryToolbar en las tres.
 
 import { Tabs } from "@/components/coach-ui"
-import { useFeature } from "@/lib/features"
-import { useTeamSportMode } from "@/lib/team-mode"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -34,8 +33,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
   const pathname = usePathname()
   const sp = useSearchParams()
   const tab = parseTab(sp.get("tab"))
-  const { isMultisport } = useTeamSportMode(teamId)
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
 
   // Filtros, búsqueda, nivel de planes y origen de ejercicios se leen de la URL al entrar y se reflejan en ella
   // (replaceState): al volver desde un detalle (plan, entrenamiento, ejercicio) todo queda como estaba.
@@ -97,7 +95,7 @@ export function BibliotecaView({ teamId }: { teamId: string }) {
 
   // Facetas de las pestañas de lista: Disciplina va como chips principales; el resto en el popover "+ Filtro"
   const patchAttrs = (patch: Partial<AttrFilters>) => setAttrs((a) => ({ ...a, ...patch }))
-  const primary: PrimaryFacet | undefined = isMultisport
+  const primary: PrimaryFacet | undefined = endurance
     ? { label: "Disciplina", options: DISCIPLINES.map((d) => ({ value: d.key, label: d.label, dot: d.key })), value: filters.disciplines, onChange: (v) => set({ disciplines: v as Discipline[] }) }
     : undefined
   const facets: Facet[] = [

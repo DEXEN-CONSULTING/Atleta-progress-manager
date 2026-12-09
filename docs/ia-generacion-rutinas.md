@@ -1,5 +1,7 @@
 # Generación de rutinas con IA — Guía de planificación
 
+> **Obsoleto (2026-12-09):** el generador de rutinas con IA y los ajustes con IA de la app se eliminaron (los sustituye el conector MCP, ver [mcp.md](mcp.md)); las variables `AI_ROUTINES_*` y los flags `ai_generator` / `ai_routine_tweaks` ya no existen. Se conserva como referencia histórica.
+
 > **Estado:** Feature experimental. Base para el system prompt y el formulario de input.
 > **Fecha:** 2026-10-05
 > **Contexto:** El entrenador describe la sesión que quiere; un LLM (OpenAI con tool use) busca ejercicios con `search_exercises`, usa **solo ejercicios del catálogo** (la IA no crea ejercicios) y devuelve un `RoutineContent` que el entrenador revisa antes de guardar. **Cuanto más completo el input, mejor la rutina.**

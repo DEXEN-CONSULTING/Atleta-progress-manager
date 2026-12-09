@@ -4,15 +4,15 @@ import { effectiveFromSchema } from "../services/athlete-zones-schema"
 import { getEffectiveLoadModel, listLoadModelVersions, saveLoadModel, zoneChangeImpact } from "../services/load-model"
 import { loadModelBaseSchema, reinterpolateScores, validateLoadModelInput, zoneCountSchema } from "../services/load-model-schema"
 import { todayUtc } from "../services/session-assign"
-import { featureProcedure, router } from "../trpc"
+import { enduranceProcedure, router } from "../trpc"
 import { assertCoach, assertMember } from "./teams"
 
-// Modelo de carga del equipo (flag `endurance`). Escribe el coach; cualquier miembro del equipo puede leer.
+// Modelo de carga del equipo (requiere deportes de resistencia). Escribe el coach; cualquier miembro del equipo puede leer.
 const teamScope = z.object({ teamId: z.string().uuid() })
 
 export const loadModelRouter = router({
   // Versión vigente a `date` (hoy por defecto) + lista de versiones. Sin filas: sRPE (V12).
-  get: featureProcedure("endurance")
+  get: enduranceProcedure
     .input(teamScope.extend({ date: effectiveFromSchema.optional() }))
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId)
@@ -23,7 +23,7 @@ export const loadModelRouter = router({
       return { method: model?.method ?? ("srpe" as const), model, versions }
     }),
 
-  set: featureProcedure("endurance")
+  set: enduranceProcedure
     .input(
       loadModelBaseSchema
         .extend({ teamId: z.string().uuid() })
@@ -35,7 +35,7 @@ export const loadModelRouter = router({
     }),
 
   // Impacto de cambiar el nº de zonas (solo lectura): atletas con otro nº de zonas y puntajes reinterpolados
-  previewZoneChange: featureProcedure("endurance")
+  previewZoneChange: enduranceProcedure
     .input(teamScope.extend({ zoneCount: zoneCountSchema }))
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -50,7 +50,7 @@ export const loadModelRouter = router({
     }),
 
   // Confirma el cambio de nº de zonas: versión nueva con puntajes reinterpolados. No toca athlete_zone_set (V46)
-  remap: featureProcedure("endurance")
+  remap: enduranceProcedure
     .input(teamScope.extend({ zoneCount: zoneCountSchema, effectiveFrom: effectiveFromSchema.optional() }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)

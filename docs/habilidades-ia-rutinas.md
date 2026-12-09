@@ -3,7 +3,7 @@
 Registro único y revisable de las **habilidades** (skills) que el editor de rutinas con IA sabe ejecutar. El código vive en `apps/api/src/services/ai-routine-editor/` (registro en `skills.ts`); este documento es la fuente de verdad para gestionarlas y hay una prueba (`apps/api/test/services/ai-routine-editor/registry-doc.test.ts`) que falla si un id, el estado o el tipo de ejecución de una habilidad difieren entre el código y estas tablas.
 
 > **Última revisión:** 2026-10-24.
-> **Contexto:** el flujo de ajustes ("tweaks") está descrito en [ia-generacion-rutinas.md §11](ia-generacion-rutinas.md). Estado de la función en [funcionalidades.md](funcionalidades.md). Flag: `ai_routine_tweaks` ([feature-flags.md](feature-flags.md)). Las habilidades con MCP "Sí" también se exponen en el conector MCP ([mcp.md](mcp.md), §5).
+> **Contexto:** el flujo de ajustes ("tweaks") está descrito en [ia-generacion-rutinas.md §11](ia-generacion-rutinas.md). Estado de la función en [funcionalidades.md](funcionalidades.md). Las habilidades con MCP "Sí" también se exponen en el conector MCP ([mcp.md](mcp.md), §5).
 
 ## 1. Propósito y principios
 
@@ -23,7 +23,7 @@ Vocabulario de las tablas:
 | Ejecución | **Determinista** (código, sin LLM) o **LLM** (la dirige el modelo con las atómicas de `composedOf`) |
 | Alcance | **Lectura** (no toca nada), **Borrador** (cambia solo el contenido enviado por el cliente), **Guardado** (escribe en base de datos) |
 | Riesgo | Bajo / Medio / Alto: daño posible si la habilidad se equivoca o se abusa |
-| Estado | **Disponible** (para todos), **Limitada** (detrás de un flag), **Planeada** (solo diseñada; sin código ejecutable) |
+| Estado | **Disponible** (para todos), **Limitada**, **Planeada** (solo diseñada; sin código ejecutable) |
 | MCP | **Sí** (apta tal cual), **No** (requiere un LLM interno: un cliente MCP debe usar las atómicas), **Pendiente** (por decidir) |
 
 ## 2. Ciclo de un tweak
@@ -48,7 +48,7 @@ Intenciones y su alcance permitido:
 ## 3. Cómo agregar, modificar o retirar una habilidad
 
 **Agregar**
-1. Define la habilidad con `defineSkill` en `skills-basic.ts` (atómicas) o `skills-compound.ts` (compuestas): id en `snake_case`, `inputSchema` (zod), `parameters` (JSON Schema para el modelo), `run` y metadatos (categoría, ejecución, alcance, riesgo, MCP, flag, fecha). Si estaba planeada, quítala de `skills-planned.ts`.
+1. Define la habilidad con `defineSkill` en `skills-basic.ts` (atómicas) o `skills-compound.ts` (compuestas): id en `snake_case`, `inputSchema` (zod), `parameters` (JSON Schema para el modelo), `run` y metadatos (categoría, ejecución, alcance, riesgo, MCP, fecha). Si estaba planeada, quítala de `skills-planned.ts`.
 2. Si debe poder elegirse como intención: agrégala en `intents.ts` (herramientas expuestas, si exige objetivo) y su regla en `scope-guard.ts`, y descríbela en el prompt del enrutador (`prompts.ts`).
 3. Escribe pruebas: la habilidad, su regla de alcance y un caso del flujo con LLM simulado.
 4. Agrega o actualiza su fila aquí (mismos id, ejecución y estado que el código) y actualiza la fecha de revisión.
@@ -58,25 +58,25 @@ Intenciones y su alcance permitido:
 
 **Retirar:** quítala del registro y de las intenciones, bórrala de las tablas (o déjala como Planeada si se reanudará) y anótalo en el registro de decisiones (§6).
 
-**Pasar de planeada a disponible:** mueve la definición al archivo correspondiente, cambia `status` a `limited` (o `available` al quitar el flag) y actualiza la tabla en el mismo commit.
+**Pasar de planeada a disponible:** mueve la definición al archivo correspondiente, cambia `status` a `limited` y actualiza la tabla en el mismo commit.
 
 
 ## 4. Catálogo de habilidades
 
 ### Consulta
 
-| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | Flag | MCP | Revisión | Notas |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `routine_summary` | Resumen de la rutina | Describe la rutina: duración estimada, zonas, patrones y carga total. | Determinista | Lectura | — | — | Bajo | Planeada | — | Sí | 2026-10-06 |  |
-| `review_against_constraints` | Revisar contra lesiones o equipo | Señala ejercicios que choquen con limitaciones o equipamiento dados, sin editar. | LLM | Lectura | — | — | Bajo | Planeada | — | No | 2026-10-06 | Necesita las restricciones persistentes, fuera de alcance por ahora. |
-| `answer_question` | Responder preguntas sobre la rutina | Contesta "¿por qué este ejercicio?" sin cambiar nada. | LLM | Lectura | — | — | Bajo | Planeada | — | No | 2026-10-06 | El tweak es una sola tarea; hoy un pedido que solo pregunta se responde como "fuera de alcance". |
+| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | MCP | Revisión | Notas |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `routine_summary` | Resumen de la rutina | Describe la rutina: duración estimada, zonas, patrones y carga total. | Determinista | Lectura | — | — | Bajo | Planeada | Sí | 2026-10-06 |  |
+| `review_against_constraints` | Revisar contra lesiones o equipo | Señala ejercicios que choquen con limitaciones o equipamiento dados, sin editar. | LLM | Lectura | — | — | Bajo | Planeada | No | 2026-10-06 | Necesita las restricciones persistentes, fuera de alcance por ahora. |
+| `answer_question` | Responder preguntas sobre la rutina | Contesta "¿por qué este ejercicio?" sin cambiar nada. | LLM | Lectura | — | — | Bajo | Planeada | No | 2026-10-06 | El tweak es una sola tarea; hoy un pedido que solo pregunta se responde como "fuera de alcance". |
 
 ### Catálogo
 
-| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | Flag | MCP | Revisión | Notas |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `search_exercises` | Buscar ejercicios | Busca ejercicios en el catálogo disponible para el equipo (la mayoría de los nombres están en inglés: prefiere filtrar por movementPattern o bodyZone, y si usas query que sea una o dos palabras en inglés). Devuelve hasta 12 resultados; excluye lo que el mensaje pidió evitar. | Determinista | Lectura | `query?`, `movementPattern?`, `bodyZone?`, `difficulty?`, `warmupOnly?` | ≤ 12 ejercicios `{id, name, patterns, equipment, contraindications}` sin los excluidos por `avoid` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 | Aplica `avoid` (nombre o equipamiento, sin acentos ni mayúsculas) antes de registrar ids válidos. |
-| `find_alternatives` | Buscar alternativas | Devuelve hasta 8 ejercicios equivalentes a uno de la rutina (mismo patrón de movimiento y músculo primario, dificultad no mayor, equipo permitido), ordenados del mejor al peor, sin reemplazar nada. | Determinista | Lectura | `itemId` | ≤ 8 candidatos `{id, name, pattern, muscles, equipment, difficulty}` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 | Consulta el catálogo por metadatos, no por nombre (el catálogo está en inglés). Excluye lo ya presente en la rutina y lo evitado (`avoid`, con equivalentes español→inglés y «sin equipo»); un hold isométrico o un salto solo sustituye a uno de su misma naturaleza; prioriza la misma familia de ejercicio (remo con remo); con «más fácil» exige menor dificultad; descarta ejercicios que cargan una molestia dicha en el mensaje (rodilla, lumbar, hombro, muñeca, codo, tobillo); registra los ids devueltos como válidos. Lo ejecuta el servidor antes del modelo en `replace_with_alternative`. |
+| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | MCP | Revisión | Notas |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `search_exercises` | Buscar ejercicios | Busca ejercicios en el catálogo disponible para el equipo (la mayoría de los nombres están en inglés: prefiere filtrar por movementPattern o bodyZone, y si usas query que sea una o dos palabras en inglés). Devuelve hasta 12 resultados; excluye lo que el mensaje pidió evitar. | Determinista | Lectura | `query?`, `movementPattern?`, `bodyZone?`, `difficulty?`, `warmupOnly?` | ≤ 12 ejercicios `{id, name, patterns, equipment, contraindications}` sin los excluidos por `avoid` | Bajo | Limitada | Sí | 2026-10-06 | Aplica `avoid` (nombre o equipamiento, sin acentos ni mayúsculas) antes de registrar ids válidos. |
+| `find_alternatives` | Buscar alternativas | Devuelve hasta 8 ejercicios equivalentes a uno de la rutina (mismo patrón de movimiento y músculo primario, dificultad no mayor, equipo permitido), ordenados del mejor al peor, sin reemplazar nada. | Determinista | Lectura | `itemId` | ≤ 8 candidatos `{id, name, pattern, muscles, equipment, difficulty}` | Bajo | Limitada | Sí | 2026-10-06 | Consulta el catálogo por metadatos, no por nombre (el catálogo está en inglés). Excluye lo ya presente en la rutina y lo evitado (`avoid`, con equivalentes español→inglés y «sin equipo»); un hold isométrico o un salto solo sustituye a uno de su misma naturaleza; prioriza la misma familia de ejercicio (remo con remo); con «más fácil» exige menor dificultad; descarta ejercicios que cargan una molestia dicha en el mensaje (rodilla, lumbar, hombro, muñeca, codo, tobillo); registra los ids devueltos como válidos. Lo ejecuta el servidor antes del modelo en `replace_with_alternative`. |
 
 ### Retiradas
 
@@ -86,39 +86,39 @@ Intenciones y su alcance permitido:
 
 ### Edición básica
 
-| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | Flag | MCP | Revisión | Notas |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `replace_exercise` | Reemplazar ejercicio | Cambia el ejercicio de un ítem por otro (id obtenido con search_exercises). Conserva series, descanso, tempo y objetivo salvo que envíes sets. | Determinista | Borrador | `itemId`, `newExerciseId`, `keepSets?`, `sets?`, `notes?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 | El ítem conserva su id; conserva sus notas (el guardián descarta `notes` que el entrenador no pidió). Exige un exerciseId devuelto por el catálogo en el mismo tweak. |
-| `add_exercise` | Agregar ejercicio | Agrega un ejercicio (id obtenido con search_exercises) al nivel superior o dentro de un bloque. | Determinista | Borrador | `exerciseId`, `sets`, `blockId?`, `position?`, `goal?`, `restSeconds?`, `tempo?`, `notes?`, `perSide?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-08 | Máximo 20 ítems por rutina y 10 ejercicios por bloque. Rechaza un ejercicio que ya está en la rutina salvo que el mensaje pida repetirlo. |
-| `remove_item` | Quitar ejercicio o bloque | Elimina un ejercicio o un bloque completo. No se puede vaciar un bloque quitando su único ejercicio: elimina el bloque. | Determinista | Borrador | `itemId` | Resumen del cambio; `RoutineChange` | Medio | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 |  |
-| `move_item` | Mover ejercicio o bloque | Mueve un ejercicio o bloque a otra posición (0 = primero), opcionalmente a otro bloque. Los bloques solo van en el nivel superior. | Determinista | Borrador | `itemId`, `toPosition`, `toBlockId?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 |  |
-| `update_sets` | Cambiar series | Reemplaza TODAS las series de un ejercicio (repeticiones, tiempo, carga). | Determinista | Borrador | `itemId`, `sets` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 | `fixed_kg` solo si el mensaje trae pesos; `percent_rm` solo con RM registrados (hoy siempre bloqueado: no hay `context`). |
-| `update_item_fields` | Cambiar campos del ejercicio | Cambia tempo, descanso, objetivo, notas o "por cada lado" (perSide) de un ejercicio. null borra el campo; omitirlo lo deja igual. | Determinista | Borrador | `itemId`, `tempo?`, `restSeconds?`, `goal?`, `notes?`, `perSide?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-08 |  |
-| `update_block` | Cambiar bloque | Cambia rondas, nombre o descanso entre rondas de un bloque. null borra el campo; omitirlo lo deja igual. | Determinista | Borrador | `itemId`, `rounds?`, `name?`, `restBetweenRoundsSeconds?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 |  |
-| `duplicate_item` | Duplicar ejercicio o bloque | Copia un ítem con ids nuevos justo debajo. | Determinista | Borrador | — | — | Bajo | Planeada | — | Sí | 2026-10-06 |  |
-| `group_into_block` | Agrupar en bloque | Junta ejercicios sueltos en un circuito o superserie. | Determinista | Borrador | — | — | Bajo | Planeada | — | Sí | 2026-10-06 |  |
-| `split_block` | Separar bloque | Saca los ejercicios de un bloque al nivel superior. | Determinista | Borrador | — | — | Bajo | Planeada | — | Sí | 2026-10-06 |  |
+| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | MCP | Revisión | Notas |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `replace_exercise` | Reemplazar ejercicio | Cambia el ejercicio de un ítem por otro (id obtenido con search_exercises). Conserva series, descanso, tempo y objetivo salvo que envíes sets. | Determinista | Borrador | `itemId`, `newExerciseId`, `keepSets?`, `sets?`, `notes?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | Sí | 2026-10-06 | El ítem conserva su id; conserva sus notas (el guardián descarta `notes` que el entrenador no pidió). Exige un exerciseId devuelto por el catálogo en el mismo tweak. |
+| `add_exercise` | Agregar ejercicio | Agrega un ejercicio (id obtenido con search_exercises) al nivel superior o dentro de un bloque. | Determinista | Borrador | `exerciseId`, `sets`, `blockId?`, `position?`, `goal?`, `restSeconds?`, `tempo?`, `notes?`, `perSide?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | Sí | 2026-10-08 | Máximo 20 ítems por rutina y 10 ejercicios por bloque. Rechaza un ejercicio que ya está en la rutina salvo que el mensaje pida repetirlo. |
+| `remove_item` | Quitar ejercicio o bloque | Elimina un ejercicio o un bloque completo. No se puede vaciar un bloque quitando su único ejercicio: elimina el bloque. | Determinista | Borrador | `itemId` | Resumen del cambio; `RoutineChange` | Medio | Limitada | Sí | 2026-10-06 |  |
+| `move_item` | Mover ejercicio o bloque | Mueve un ejercicio o bloque a otra posición (0 = primero), opcionalmente a otro bloque. Los bloques solo van en el nivel superior. | Determinista | Borrador | `itemId`, `toPosition`, `toBlockId?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | Sí | 2026-10-06 |  |
+| `update_sets` | Cambiar series | Reemplaza TODAS las series de un ejercicio (repeticiones, tiempo, carga). | Determinista | Borrador | `itemId`, `sets` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | Sí | 2026-10-06 | `fixed_kg` solo si el mensaje trae pesos; `percent_rm` solo con RM registrados (hoy siempre bloqueado: no hay `context`). |
+| `update_item_fields` | Cambiar campos del ejercicio | Cambia tempo, descanso, objetivo, notas o "por cada lado" (perSide) de un ejercicio. null borra el campo; omitirlo lo deja igual. | Determinista | Borrador | `itemId`, `tempo?`, `restSeconds?`, `goal?`, `notes?`, `perSide?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | Sí | 2026-10-08 |  |
+| `update_block` | Cambiar bloque | Cambia rondas, nombre o descanso entre rondas de un bloque. null borra el campo; omitirlo lo deja igual. | Determinista | Borrador | `itemId`, `rounds?`, `name?`, `restBetweenRoundsSeconds?` | Resumen del cambio; `RoutineChange` | Bajo | Limitada | Sí | 2026-10-06 |  |
+| `duplicate_item` | Duplicar ejercicio o bloque | Copia un ítem con ids nuevos justo debajo. | Determinista | Borrador | — | — | Bajo | Planeada | Sí | 2026-10-06 |  |
+| `group_into_block` | Agrupar en bloque | Junta ejercicios sueltos en un circuito o superserie. | Determinista | Borrador | — | — | Bajo | Planeada | Sí | 2026-10-06 |  |
+| `split_block` | Separar bloque | Saca los ejercicios de un bloque al nivel superior. | Determinista | Borrador | — | — | Bajo | Planeada | Sí | 2026-10-06 |  |
 
 ### Intenciones compuestas
 
-| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | Flag | MCP | Revisión | Notas |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `adjust_difficulty` | Subir o bajar la dificultad | Hace la rutina (o los ítems indicados) un poco más difícil o más fácil moviendo UNA sola palanca en pasos pequeños: intensidad (RPE ±1, % RM ±5), volumen (±1 serie o ronda) o descanso (±15 s). | Determinista | Borrador | `direction` (up/down), `knob?`, `targetItemIds?` | Cambios por ítem y mensaje ("Subí la intensidad en 3 ítems.") | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 | Sin palanca explícita elige la primera con margen: intensidad, volumen, descanso. Nunca agrega, quita ni reemplaza ejercicios ni inventa pesos (`fixed_kg` no se toca). Límites: RPE 5–9 (máx. 2 ejercicios en RPE ≥ 9), % RM 40–95, series 2–6, rondas 2–8, descanso 15–600 s. |
-| `adjust_rest` | Ajustar descansos | Sube o baja en 15 s los descansos existentes, o los fija en un valor exacto (p. ej. "baja el descanso del press a 90 s"), en toda la rutina o en los ítems indicados. | Determinista | Borrador | `direction?` o `seconds?`, `targetItemIds?` | Cambios por ítem y mensaje | Bajo | Limitada | `ai_routine_tweaks` | Sí | 2026-10-06 | Con `seconds` fija el descanso de los ejercicios indicados (y de bloques ya con descanso entre rondas); con dirección solo mueve descansos que ya existen. Rango 15–600 s. |
-| `replace_with_alternative` | Reemplazar por una alternativa | Sustituye un ejercicio por otro del mismo patrón de movimiento y rol ("sustitúyelo por algo más", "no tengo paralelas"): recibe candidatos de `find_alternatives` (el modelo elige uno; si no elige se aplica el mejor) respetando las exclusiones del mensaje y reemplaza conservando series, descanso y tempo. | LLM | Borrador | `itemId`, `avoid?` | Un reemplazo (y opcionalmente series/campos) sobre el ítem | Medio | Limitada | `ai_routine_tweaks` | No | 2026-10-06 | Elegir la alternativa requiere criterio, así que la dirige un LLM del agente del editor (no va dentro de un MCP: un cliente MCP usa las atómicas). Solo puede producir un reemplazo (o ajuste de series/campos) sobre los ítems objetivo. |
-| `fit_to_duration` | Ajustar a una duración | Recorta o amplía descansos y series para acercarse a N minutos. | Determinista | Borrador | — | — | Bajo | Planeada | — | Pendiente | 2026-10-06 | El estimador de duración vive hoy solo en la web (`lib/ai-routine-diff.ts`, ≈40 s por serie). Falta moverlo a un módulo compartido antes de usarlo en la API. |
-| `scale_volume` | Escalar volumen | Multiplica series o rondas por un factor acotado. | Determinista | Borrador | — | — | Bajo | Planeada | — | Pendiente | 2026-10-06 | Hoy cubierto en parte por `adjust_difficulty` con palanca de volumen (±1). |
-| `apply_equipment_constraint` | Aplicar restricción de equipo | Reemplaza todo ejercicio que use un equipo no disponible. | LLM | Borrador | — | — | Medio | Planeada | — | No | 2026-10-06 | Hoy se logra por el reemplazo individual con exclusiones (`avoid`). |
-| `apply_limitation` | Aplicar limitación o lesión | Sustituye ejercicios con contraindicaciones para una lesión dada. | LLM | Borrador | — | — | Alto | Planeada | — | No | 2026-10-06 | Requiere decidir cómo se declaran y persisten las limitaciones; no es consejo médico. |
-| `convert_rpe_to_percent_rm` | Convertir RPE a % RM | Cambia cargas RPE a % RM cuando hay RM registrados. | Determinista | Borrador | — | — | Bajo | Planeada | — | Sí | 2026-10-06 | Depende de RM por atleta ([rm-atleta.md](rm-atleta.md)). |
-| `create_variant` | Crear variante | Misma estructura y volumen con variantes de los ejercicios principales. | LLM | Borrador | — | — | Medio | Planeada | — | No | 2026-10-06 |  |
+| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | MCP | Revisión | Notas |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `adjust_difficulty` | Subir o bajar la dificultad | Hace la rutina (o los ítems indicados) un poco más difícil o más fácil moviendo UNA sola palanca en pasos pequeños: intensidad (RPE ±1, % RM ±5), volumen (±1 serie o ronda) o descanso (±15 s). | Determinista | Borrador | `direction` (up/down), `knob?`, `targetItemIds?` | Cambios por ítem y mensaje ("Subí la intensidad en 3 ítems.") | Bajo | Limitada | Sí | 2026-10-06 | Sin palanca explícita elige la primera con margen: intensidad, volumen, descanso. Nunca agrega, quita ni reemplaza ejercicios ni inventa pesos (`fixed_kg` no se toca). Límites: RPE 5–9 (máx. 2 ejercicios en RPE ≥ 9), % RM 40–95, series 2–6, rondas 2–8, descanso 15–600 s. |
+| `adjust_rest` | Ajustar descansos | Sube o baja en 15 s los descansos existentes, o los fija en un valor exacto (p. ej. "baja el descanso del press a 90 s"), en toda la rutina o en los ítems indicados. | Determinista | Borrador | `direction?` o `seconds?`, `targetItemIds?` | Cambios por ítem y mensaje | Bajo | Limitada | Sí | 2026-10-06 | Con `seconds` fija el descanso de los ejercicios indicados (y de bloques ya con descanso entre rondas); con dirección solo mueve descansos que ya existen. Rango 15–600 s. |
+| `replace_with_alternative` | Reemplazar por una alternativa | Sustituye un ejercicio por otro del mismo patrón de movimiento y rol ("sustitúyelo por algo más", "no tengo paralelas"): recibe candidatos de `find_alternatives` (el modelo elige uno; si no elige se aplica el mejor) respetando las exclusiones del mensaje y reemplaza conservando series, descanso y tempo. | LLM | Borrador | `itemId`, `avoid?` | Un reemplazo (y opcionalmente series/campos) sobre el ítem | Medio | Limitada | No | 2026-10-06 | Elegir la alternativa requiere criterio, así que la dirige un LLM del agente del editor (no va dentro de un MCP: un cliente MCP usa las atómicas). Solo puede producir un reemplazo (o ajuste de series/campos) sobre los ítems objetivo. |
+| `fit_to_duration` | Ajustar a una duración | Recorta o amplía descansos y series para acercarse a N minutos. | Determinista | Borrador | — | — | Bajo | Planeada | Pendiente | 2026-10-06 | El estimador de duración vive hoy solo en la web (`lib/ai-routine-diff.ts`, ≈40 s por serie). Falta moverlo a un módulo compartido antes de usarlo en la API. |
+| `scale_volume` | Escalar volumen | Multiplica series o rondas por un factor acotado. | Determinista | Borrador | — | — | Bajo | Planeada | Pendiente | 2026-10-06 | Hoy cubierto en parte por `adjust_difficulty` con palanca de volumen (±1). |
+| `apply_equipment_constraint` | Aplicar restricción de equipo | Reemplaza todo ejercicio que use un equipo no disponible. | LLM | Borrador | — | — | Medio | Planeada | No | 2026-10-06 | Hoy se logra por el reemplazo individual con exclusiones (`avoid`). |
+| `apply_limitation` | Aplicar limitación o lesión | Sustituye ejercicios con contraindicaciones para una lesión dada. | LLM | Borrador | — | — | Alto | Planeada | No | 2026-10-06 | Requiere decidir cómo se declaran y persisten las limitaciones; no es consejo médico. |
+| `convert_rpe_to_percent_rm` | Convertir RPE a % RM | Cambia cargas RPE a % RM cuando hay RM registrados. | Determinista | Borrador | — | — | Bajo | Planeada | Sí | 2026-10-06 | Depende de RM por atleta ([rm-atleta.md](rm-atleta.md)). |
+| `create_variant` | Crear variante | Misma estructura y volumen con variantes de los ejercicios principales. | LLM | Borrador | — | — | Medio | Planeada | No | 2026-10-06 |  |
 
 ### Cuenta
 
-| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | Flag | MCP | Revisión | Notas |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `generate_routine` | Generar rutina desde cero | Genera una rutina completa con IA a partir de objetivo y duración. | LLM | Guardado | — | — | Medio | Planeada | — | No | 2026-10-06 | Ya existe como generador (`routines.generateWithAI`, flag `ai_generator`), pero fuera del registro. |
-| `read_athlete_progress` | Leer progreso de un atleta | Lee RM, marcas y avance de un atleta. | Determinista | Lectura | — | — | Medio | Planeada | — | Sí | 2026-10-06 | Depende del flag `progress`. |
+| Id | Nombre | Descripción | Ejecución | Alcance | Entradas | Salidas | Riesgo | Estado | MCP | Revisión | Notas |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `generate_routine` | Generar rutina desde cero | Genera una rutina completa con IA a partir de objetivo y duración. | LLM | Guardado | — | — | Medio | Planeada | No | 2026-10-06 | Ya existe como generador (`routines.generateWithAI`, flag `ai_generator`), pero fuera del registro. |
+| `read_athlete_progress` | Leer progreso de un atleta | Lee RM, marcas y avance de un atleta. | Determinista | Lectura | — | — | Medio | Planeada | Sí | 2026-10-06 | Depende del flag `progress`. |
 
 Crear, duplicar, renombrar y listar rutinas o atletas ya no figuran aquí: no operan sobre el borrador de un tweak, así que son herramientas del conector MCP (`create_routine`, `duplicate_routine`, `update_routine`, `list_routines`, `list_athletes`; ver [mcp.md](mcp.md)) y no habilidades del editor.
 
@@ -131,7 +131,7 @@ El agente del editor es **un cliente más** del registro, no su dueño. El conec
 - **Sobre la rutina guardada, no sobre un borrador.** Cada llamada lee la rutina (`routines.get`), ejecuta la habilidad con `createRuntime` (el `SkillRuntime` de `runtime.ts`) y guarda con `routines.updateContent`. Una compuesta sin margen no escribe (`saved: false`).
 - **El coach dirige.** En MCP se admiten `percent_rm` y `fixed_kg` (`allowPercentRm` / `allowFixedKg` en `true`), `add_exercise` puede repetir un ejercicio ya presente (`allowRepeatExercises`, como `edit_routine`), y los `exerciseId` del input se precargan como conocidos (`knownExerciseIds`) tras comprobar que son visibles para el usuario; si no, `BAD_REQUEST`.
 - **Concurrencia optimista.** `expectedUpdatedAt` opcional: si no coincide con la rutina, `CONFLICT` antes de editar; sin él se usa el `updatedAt` recién leído, y `updateContent` lo comprueba otra vez con la fila bloqueada (`SELECT … FOR UPDATE`).
-- **Permisos.** Autenticación por usuario (token OAuth o personal), scope `atleta:write` y las mismas reglas de rol (`assertCoach`) que la web. **No exigen `ai_routine_tweaks`**: ese flag protege la UI del editor y el costo del LLM interno, que aquí no se usa; basta el flag `mcp`. El campo `flag` de cada habilidad no cambia.
+- **Permisos.** Autenticación por usuario (token OAuth o personal), scope `atleta:write` y las mismas reglas de rol (`assertCoach`) que la web. Ya no hay flags: el conector MCP siempre está activo.
 - **Salidas compactas:** `{routineId, updatedAt, saved, result, message?, changes[{type, itemId, summary}]}`, nunca la rutina completa.
 
 ## 6. Preguntas abiertas y registro de decisiones
@@ -147,7 +147,7 @@ El agente del editor es **un cliente más** del registro, no su dueño. El conec
 | 2026-10-06 | Las exclusiones del mensaje ("no tengo paralelas") se aplican como `avoid` en el catálogo; no son memoria. |
 | 2026-10-06 | Fuera de alcance por ahora: restricciones globales o persistentes (lesiones, equipo), memoria de conversación y `context`. Sin `percent_rm` (no hay RM en el tweak) y `fixed_kg` solo si el mensaje trae pesos. |
 | 2026-10-06 | Los resultados de las herramientas son compactos (resumen del cambio) para bajar los ~26 k tokens de entrada por petición. |
-| 2026-10-24 | Conector MCP: las habilidades con MCP "Sí" de edición y compuestas se exponen como herramientas generadas del registro (`adapters/mcp.ts`), sobre la rutina guardada y con concurrencia optimista. Exigen el flag `mcp`, no `ai_routine_tweaks`. Allí se admiten `percent_rm` y `fixed_kg` porque el coach dirige. |
+| 2026-10-24 | Conector MCP: las habilidades con MCP "Sí" de edición y compuestas se exponen como herramientas generadas del registro (`adapters/mcp.ts`), sobre la rutina guardada y con concurrencia optimista. Allí se admiten `percent_rm` y `fixed_kg` porque el coach dirige. |
 | 2026-10-24 | `create_routine`, `duplicate_routine`, `rename_routine`, `list_routines` y `list_athletes` salen del registro: son herramientas MCP, no habilidades del editor. |
 | 2026-10-25 | Al unir el conector MCP con los ajustes de la ronda 2026-10-06: `propose_new_exercise` sigue fuera del registro; el alta de ejercicios queda solo como herramienta MCP `create_exercise` (`services/exercise-create.ts`, comparación de nombre literal, 10 por hora). `find_alternatives` (MCP "Sí") se expone como herramienta MCP de lectura. |
 

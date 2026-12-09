@@ -1,8 +1,8 @@
 // Resources del servidor MCP:
 //   - atleta://guia/contenido-rutina: formato de contenido de rutina (markdown + JSON Schema de RoutineContentInput)
 //   - atleta://guia/programacion: convenciones de programación (cargas, tempo, circuitos, límites seguros)
-//   - atleta://guia/resistencia y atleta://guia/periodizacion-resistencia: solo con el flag `endurance` (endurance-guides.ts)
-//   - atleta://guia/periodizacion-temporada: solo con el flag `seasons` (season-guides.ts)
+//   - atleta://guia/resistencia y atleta://guia/periodizacion-resistencia: solo con deportes de resistencia habilitados (endurance-guides.ts)
+//   - atleta://guia/periodizacion-temporada: (season-guides.ts)
 //   - atleta://rutinas/{routineId}: una rutina, con el mismo JSON que get_routine (format "outline")
 // La plantilla atleta://planes/{planId} la registra el módulo de planes (tools/plans.ts).
 
@@ -34,6 +34,7 @@ import { ENDURANCE_GUIDE_URI, ENDURANCE_PERIODIZATION_GUIDE_URI, enduranceGuide,
 import { toRoutineView } from "./format"
 import { SEASON_GUIDE_URI, seasonGuide } from "./season-guides"
 import type { McpToolContext } from "./types"
+import { hasEnduranceSports } from "../lib/sports"
 
 export const ROUTINE_CONTENT_GUIDE_URI = "atleta://guia/contenido-rutina"
 export const PROGRAMMING_GUIDE_URI = "atleta://guia/programacion"
@@ -128,8 +129,8 @@ export function registerResources(server: McpServer, ctx: McpToolContext): void 
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: programmingGuide() }] }),
   )
 
-  // Guías de resistencia: no existen (ni se listan) sin el flag `endurance`; leerlas sin él da FORBIDDEN (server.ts)
-  if (ctx.features.has("endurance")) {
+  // Guías de resistencia: no existen (ni se listan) sin deportes de resistencia habilitados; leerlas sin él da FORBIDDEN (server.ts)
+  if (hasEnduranceSports()) {
     server.registerResource(
       "resistencia",
       ENDURANCE_GUIDE_URI,
@@ -145,8 +146,8 @@ export function registerResources(server: McpServer, ctx: McpToolContext): void 
     )
   }
 
-  // Guía de temporada: no existe (ni se lista) sin el flag `seasons`; leerla sin él da FORBIDDEN (server.ts)
-  if (ctx.features.has("seasons")) {
+  // Guía de temporada
+  {
     server.registerResource(
       "periodizacion-temporada",
       SEASON_GUIDE_URI,

@@ -5,7 +5,6 @@ import { useRevealAfterEnter } from "@/components/page-transition"
 import { EnduranceReadOnly } from "@/components/endurance-readonly"
 import { isEndurance } from "@/lib/discipline"
 import { afterNextPaint } from "@/lib/after-paint"
-import { useFeature } from "@/lib/features"
 import { usePublishTourSignal } from "@/lib/tour-signals"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
@@ -228,9 +227,6 @@ function NewSessionForm({ teamId }: { teamId: string }) {
   const category = searchParams.get("category") as "evaluation" | "training" | null
   // Desde "Asignar" en la lista de entrenamientos llega ya elegido
   const preselectedId = searchParams.get("routineId")
-  const hasEvaluation = useFeature("evaluation")
-  const hasShareLinks = useFeature("share_links")
-  const hasScheduling = useFeature("scheduled_sessions")
   const portal = useCoachPortal(teamId)
   const fallback = preselectedId
     ? routinePreviewHref(teamId, preselectedId)
@@ -260,7 +256,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
   usePublishTourSignal("assign.self", athletes.some((a) => a.selfAthlete && selectedAthleteIds.has(a.userId)))
 
   // Sin el flag `evaluation` el filtro por tipo no aplica (la API solo devuelve entrenamiento)
-  const activeTypeFilter = hasEvaluation ? typeFilter : "all"
+  const activeTypeFilter = typeFilter
   const filtered = (routines ?? []).filter((r) => {
     if (activeTypeFilter !== "all" && r.category !== activeTypeFilter) return false
     if (search && !r.name.toLowerCase().includes(search.toLowerCase())) return false
@@ -284,7 +280,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
   const kind = kindOverride && kindOverride.routineId === selectedRoutineId ? kindOverride.kind : routineKind
 
   // ¿Qué tienen ya esos atletas ese día? "Ahora" = hoy
-  const assignDate = hasScheduling && startMode === "scheduled" ? scheduledDate : localToday
+  const assignDate = startMode === "scheduled" ? scheduledDate : localToday
   const athleteIdList = Array.from(selectedAthleteIds).sort()
   const dayPlanQuery = trpc.sessions.dayPlan.useQuery(
     { teamId, athleteIds: athleteIdList, date: assignDate },
@@ -329,7 +325,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
               teamId,
               athleteIds: Array.from(selectedAthleteIds),
               localDate: localToday,
-              ...(hasScheduling && startMode === "scheduled" ? { scheduledDate } : {}),
+              ...(startMode === "scheduled" ? { scheduledDate } : {}),
               ...(isTraining && kind !== routineKind ? { kind } : {}),
               ...(needsSlot ? { insertIndex: slot } : {}),
             })
@@ -605,7 +601,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
             })}
 
             {/* Invitado: no ocupa lugar en el equipo, entrena con el enlace */}
-            {hasShareLinks && <button
+            <button
               type="button"
               onClick={() => setGuestSelected((v) => !v)}
               className={cn(
@@ -628,7 +624,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
                 <span className="block text-sm">Invitado</span>
                 <span className="block text-xs text-muted-foreground">Cualquiera con el enlace, sin cuenta</span>
               </span>
-            </button>}
+            </button>
           </div>
 
           {guestSelected && (
@@ -645,7 +641,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
         </section>
 
         {/* ── Cuándo ── */}
-        {hasScheduling && <section className="wu-card wu-stack">
+        <section className="wu-card wu-stack">
           <h2 className="wu-h" id="when-title">Cuándo</h2>
           <div className="wu-seg wu-seg-full" role="radiogroup" aria-labelledby="when-title">
             {(["now", "scheduled"] as const).map((mode) => (
@@ -670,7 +666,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
               className="wu-input"
             />
           )}
-        </section>}
+        </section>
 
         {/* ── ¿En qué parte del día? (solo si ya tienen rutinas ese día) ── */}
         {checkingDay && (
@@ -776,7 +772,7 @@ function NewSessionForm({ teamId }: { teamId: string }) {
               ? "Asignando..."
               : guestSelected && selectedAthleteIds.size === 0
               ? "Compartir enlace"
-              : hasScheduling && startMode === "scheduled"
+              : startMode === "scheduled"
               ? "Asignar"
               : "Asignar y comenzar"}
           </button>

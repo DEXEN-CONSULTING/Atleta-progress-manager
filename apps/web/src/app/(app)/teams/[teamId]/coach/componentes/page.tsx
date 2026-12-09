@@ -3,7 +3,6 @@
 // Hoja de componentes del dashboard del coach (T0.2). Ruta interna, no enlazada desde el menú.
 // Datos de ejemplo solo para ver cada componente y sus variantes.
 
-import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
 import { use, useState, type ReactNode } from "react"
 import { ActivityIcon, GaugeIcon } from "lucide-react"
@@ -14,9 +13,7 @@ import "../coach-ui.css"
 export default function ComponentesPage({ params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = use(params)
   return (
-    <FeatureGate feature="coach_dashboard" teamId={teamId}>
       <CoachOnly teamId={teamId} />
-    </FeatureGate>
   )
 }
 

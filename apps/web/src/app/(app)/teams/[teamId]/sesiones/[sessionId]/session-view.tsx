@@ -7,7 +7,6 @@
 import { routinePreviewHref } from "@/lib/workout-routes"
 import { Button, Skeleton, StatusMark } from "@/components/coach-ui"
 import { FichaSesion } from "@/components/coach-ui/ficha-sesion/ficha-sesion"
-import { EnduranceReadOnly } from "@/components/endurance-readonly"
 import { Dialog } from "@/components/workout-ui/dialog"
 import { BackLink } from "@/components/workout-ui/smart-back"
 import { SessionStatus, WorkoutPage } from "@/components/workout-ui/workout-page"
@@ -18,7 +17,6 @@ import { useSession } from "@/lib/auth"
 import { useCoachPortal } from "@/lib/coach-portal"
 import { isEndurance } from "@/lib/discipline"
 import { disciplineLabel } from "@/lib/endurance-format"
-import { useFeature } from "@/lib/features"
 import { kindLabel } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent, RoutineContent, RoutineExerciseContent } from "@atleta/db/schema"
@@ -61,8 +59,6 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
   const { teamId } = useParams<{ teamId: string }>()
   const portal = useCoachPortal(teamId)
   const fallback = portal.active ? `/teams/${teamId}/coach` : `/teams/${teamId}/rutinas`
-  const hasEvaluation = useFeature("evaluation")
-  const fichaOn = useFeature("coach_dashboard")
   const { data: auth } = useSession()
   const today = localToday()
 
@@ -116,7 +112,7 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
   const isScheduled = session.status === "scheduled"
   const isActive = session.status === "active"
   const isEvaluation = session.routineCategory === "evaluation"
-  const canRecord = isActive && hasEvaluation && isEvaluation
+  const canRecord = isActive && isEvaluation
   // Entrenamiento: cada atleta inicia la suya (el coach solo si está asignado); evaluación: la inicia el coach
   const canStart = isScheduled && (isEvaluation || athletes.some((a) => a.athleteId === auth?.user.id && a.status === "scheduled"))
   const startError = activateSession.error
@@ -158,13 +154,7 @@ function SessionViewInner({ sessionId }: { sessionId: string }) {
         {header}
         <div className="ss-grid">
           <div className="ss-main">
-            {fichaOn ? (
-              <FichaSesion discipline={session.discipline} endurance={session.endurance as EnduranceContent | null} estimate={session.estimate} />
-            ) : (
-              <div className="wu-card">
-                <EnduranceReadOnly name={name} discipline={session.discipline} lines={session.lines} estimate={session.estimate} environment={session.endurance?.environment} />
-              </div>
-            )}
+            <FichaSesion discipline={session.discipline} endurance={session.endurance as EnduranceContent | null} estimate={session.estimate} />
           </div>
           <AthletesCard athletes={athletes} />
         </div>

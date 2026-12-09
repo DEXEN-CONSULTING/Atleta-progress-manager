@@ -7,9 +7,9 @@ import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import { callerFor, catalogExerciseIds, createFixtures, signUp, type Fixtures } from "./fixtures"
 import { mcpClientFor, type McpTestClient } from "./mcp-inmemory"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
-const NO_FLAG_EMAIL = "coach-sin-endurance@test.local"
+const SOLO_FUERZA_EMAIL = "coach-solo-fuerza@test.local"
 
 type Step = { type: "step" | "repeat"; id: string; steps?: Step[]; measure?: { kind: string; meters?: number; seconds?: number }; [k: string]: unknown }
 type Created = { routineId: string; teamId: string; discipline?: string; updatedAt: string; itemCount: number }
@@ -50,22 +50,25 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
   let server: TestServer
   let fx: Fixtures
   let mcp: McpTestClient
-  let noFlag: McpTestClient
   let noFlagUser: Awaited<ReturnType<typeof signUp>>
   let athleteId: string
   const created: Record<string, Created> = {}
+  /** Cliente MCP del coach de equipo propio con ENABLED_SPORTS=strength (la lista de herramientas se arma al conectar). */
+  const withoutEndurance = <T,>(fn: (c: McpTestClient) => Promise<T>): Promise<T> =>
+    withSports("strength", async () => {
+      const c = await mcpClientFor(noFlagUser)
+      try { return await fn(c) } finally { await c.close() }
+    })
 
   before(async () => {
-    // El coach "sin flag" tiene el conector (mcp) pero no endurance
-    // (con planes programados para probar las rutinas inline de resistencia sin el flag)
-    server = await startTestServer({ env: { FEATURE_MCP_USERS: NO_FLAG_EMAIL, FEATURE_SCHEDULED_SESSIONS_USERS: NO_FLAG_EMAIL, FEATURE_TRAINING_PLANS_USERS: NO_FLAG_EMAIL } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     athleteId = fx.users.athleteA.id
     mcp = await mcpClientFor(fx.users.coachA)
-    const u = await signUp(server.baseUrl, NO_FLAG_EMAIL, "Coach sin endurance")
+    // Coach con equipo propio para probar el entorno sin deportes de resistencia (ENABLED_SPORTS=strength)
+    const u = await signUp(server.baseUrl, SOLO_FUERZA_EMAIL, "Coach solo fuerza")
     noFlagUser = u
-    await (await callerFor(u)).teams.create({ name: "Equipo sin endurance" })
-    noFlag = await mcpClientFor(u)
+    await (await callerFor(u)).teams.create({ name: "Equipo solo fuerza" })
     // Zonas de carrera del atleta de A: la zona 3 a 4:40–5:00 por km
     await fx.callers.coachA.zones.set({
       teamId: fx.teams.a.id, athleteId, discipline: "run",
@@ -79,7 +82,6 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
 
   after(async () => {
     await mcp?.close()
-    await noFlag?.close()
     await server?.close()
   })
 
@@ -277,26 +279,25 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
     assert.ok(detail.content)
   })
 
-  it("coach sin el flag endurance: no ve discipline/endurance/athleteId en tools/list y endurance es INVALID_INPUT", async () => {
-    const { tools } = await noFlag.client.listTools()
-    const props = (name: string) => Object.keys(tools.find((t) => t.name === name)!.inputSchema.properties as object)
-    for (const n of ["create_routine", "update_routine", "list_routines", "get_routine"]) {
-      assert.ok(!props(n).some((k) => ["discipline", "endurance", "athleteId"].includes(k)), `${n} no debe publicar parámetros de resistencia`)
-    }
-    const e = await noFlag.fail("create_routine", { name: "X", discipline: "swim", endurance: swimContent() })
-    assert.equal(e.code, "INVALID_INPUT")
-    const e2 = await noFlag.fail("create_routine", { name: "X", endurance: swimContent() })
-    assert.equal(e2.code, "INVALID_INPUT")
-    // Fuerza sigue funcionando para él
-    const ok = await noFlag.ok<Created>("create_routine", { name: "Fuerza sin flag", content: { items: [] } })
-    assert.equal(ok.discipline, undefined)
-    // Y con el flag los parámetros sí se publican
-    const withFlag = (await mcp.client.listTools()).tools.find((t) => t.name === "create_routine")!
-    assert.ok("discipline" in (withFlag.inputSchema.properties as object))
+  it("sin deportes de resistencia: no ve discipline/endurance/athleteId en tools/list y endurance es INVALID_INPUT", async () => {
+    await withoutEndurance(async (noEnd) => {
+      const { tools } = await noEnd.client.listTools()
+      const props = (name: string) => Object.keys(tools.find((t) => t.name === name)!.inputSchema.properties as object)
+      for (const n of ["create_routine", "update_routine", "list_routines", "get_routine"]) {
+        assert.ok(!props(n).some((k) => ["discipline", "endurance", "athleteId"].includes(k)), `${n} no debe publicar parámetros de resistencia`)
+      }
+      const e = await noEnd.fail("create_routine", { name: "X", discipline: "swim", endurance: swimContent() })
+      assert.equal(e.code, "INVALID_INPUT")
+      const e2 = await noEnd.fail("create_routine", { name: "X", endurance: swimContent() })
+      assert.equal(e2.code, "INVALID_INPUT")
+      // Fuerza sigue funcionando
+      const ok = await noEnd.ok<Created>("create_routine", { name: "Fuerza sin resistencia", content: { items: [] } })
+      assert.equal(ok.discipline, undefined)
+    })
+    // Con todos los deportes los parámetros sí se publican
+    const all = (await mcp.client.listTools()).tools.find((t) => t.name === "create_routine")!
+    assert.ok("discipline" in (all.inputSchema.properties as object))
   })
-
-
-  // ─── P4b: edit_endurance_routine ───────────────────────────────────────────────
 
   it("edit_endurance_routine: ciclo completo (agregar, actualizar, mover, quitar, meta), ids y lines", async () => {
     const r = await mcp.ok<Created>("create_routine", { name: "Edición fina", discipline: "swim", endurance: swimContent() })
@@ -382,9 +383,11 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
     assert.match(e.message, /edit_routine/)
   })
 
-  it("edit_endurance_routine no aparece sin el flag endurance y fuerza no cambia", async () => {
-    const { tools } = await noFlag.client.listTools()
-    assert.ok(!tools.some((t) => t.name === "edit_endurance_routine"))
+  it("edit_endurance_routine no aparece sin deportes de resistencia y fuerza no cambia", async () => {
+    await withoutEndurance(async (noEnd) => {
+      const { tools } = await noEnd.client.listTools()
+      assert.ok(!tools.some((t) => t.name === "edit_endurance_routine"))
+    })
     assert.ok((await mcp.client.listTools()).tools.some((t) => t.name === "edit_endurance_routine"))
   })
 
@@ -466,39 +469,40 @@ describe("MCP: rutinas de resistencia (P4a, P4b)", { skip: integrationSkip }, ()
     assert.equal(ok.createdRoutines.length, 1)
   })
 
-  it("sin el flag endurance: create_plan/update_plan no publican discipline/endurance y plans.create con inline v2 es FORBIDDEN", async () => {
-    const { tools } = await noFlag.client.listTools()
-    const inlineProps = (name: string) => {
-      const routines = (tools.find((t) => t.name === name)!.inputSchema.properties as Record<string, { items: { properties: object } }>).routines!
-      return Object.keys(routines.items.properties)
-    }
-    assert.deepEqual(inlineProps("create_plan").sort(), ["content", "key", "name"])
-    assert.deepEqual(inlineProps("update_plan").sort(), ["content", "key", "name"])
-    const withFlag = (await mcp.client.listTools()).tools
-    const flagged = (withFlag.find((t) => t.name === "create_plan")!.inputSchema.properties as Record<string, { items: { properties: object } }>).routines!
-    assert.ok(["discipline", "endurance"].every((k) => k in flagged.items.properties))
+  it("sin deportes de resistencia: create_plan/update_plan no publican discipline/endurance y plans.create con inline v2 es FORBIDDEN", async () => {
+    await withoutEndurance(async (noEnd) => {
+      const { tools } = await noEnd.client.listTools()
+      const inlineProps = (name: string) => {
+        const routines = (tools.find((t) => t.name === name)!.inputSchema.properties as Record<string, { items: { properties: object } }>).routines!
+        return Object.keys(routines.items.properties)
+      }
+      assert.deepEqual(inlineProps("create_plan").sort(), ["content", "key", "name"])
+      assert.deepEqual(inlineProps("update_plan").sort(), ["content", "key", "name"])
 
-    const body = { name: "Sin flag", weeks: 1, routines: [{ key: "x", name: "N", discipline: "swim", endurance: swimContent() }], workouts: [{ week: 1, weekday: 1, routineKey: "x" }] }
-    const e = await noFlag.fail("create_plan", body)
-    assert.equal(e.code, "INVALID_INPUT")
+      const body = { name: "Sin resistencia", weeks: 1, routines: [{ key: "x", name: "N", discipline: "swim", endurance: swimContent() }], workouts: [{ week: 1, weekday: 1, routineKey: "x" }] }
+      const e = await noEnd.fail("create_plan", body)
+      assert.equal(e.code, "INVALID_INPUT")
 
-    // tRPC directo: el flag también se exige en el router
-    const caller = await callerFor(noFlagUser)
-    const [team] = await caller.teams.list()
-    await assert.rejects(
-      () => caller.plans.create({ teamId: team!.team.id, ...body } as never),
-      (err: unknown) => (err as { code?: string }).code === "FORBIDDEN",
-    )
-    // y con fuerza inline el mismo usuario sí puede
-    const exerciseId = (await catalogExerciseIds(1))[0]!
-    const okPlan = await noFlag.ok<{ createdRoutines: unknown[] }>("create_plan", {
-      name: "Fuerza sin flag", weeks: 1,
-      routines: [{ key: "x", name: "F", content: { items: [{ type: "exercise", exerciseId, sets: { count: 3, setType: "reps", targetReps: 5 } }] } }],
-      workouts: [{ week: 1, weekday: 1, routineKey: "x" }],
+      // tRPC directo: también se exige en el router
+      const caller = await callerFor(noFlagUser)
+      const [team] = await caller.teams.list()
+      await assert.rejects(
+        () => caller.plans.create({ teamId: team!.team.id, ...body } as never),
+        (err: unknown) => (err as { code?: string }).code === "FORBIDDEN",
+      )
+      // y con fuerza inline el mismo usuario sí puede
+      const exerciseId = (await catalogExerciseIds(1))[0]!
+      const okPlan = await noEnd.ok<{ createdRoutines: unknown[] }>("create_plan", {
+        name: "Fuerza sin resistencia", weeks: 1,
+        routines: [{ key: "x", name: "F", content: { items: [{ type: "exercise", exerciseId, sets: { count: 3, setType: "reps", targetReps: 5 } }] } }],
+        workouts: [{ week: 1, weekday: 1, routineKey: "x" }],
+      })
+      assert.equal(okPlan.createdRoutines.length, 1)
     })
-    assert.equal(okPlan.createdRoutines.length, 1)
+    // Con todos los deportes los parámetros sí se publican
+    const flagged = ((await mcp.client.listTools()).tools.find((t) => t.name === "create_plan")!.inputSchema.properties as Record<string, { items: { properties: object } }>).routines!
+    assert.ok(["discipline", "endurance"].every((k) => k in flagged.items.properties))
   })
-
 
   // ─── P4b (revisión): permisos, programación real y planes mixtos ──────────────────
 

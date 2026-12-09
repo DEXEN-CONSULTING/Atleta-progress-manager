@@ -9,11 +9,12 @@ import { todayUtc } from "../../services/session-assign"
 import { resolveTeamId } from "../context"
 import { registerAtletaTool } from "../tool"
 import type { McpToolContext } from "../types"
+import { enabledSports, hasEnduranceSports } from "../../lib/sports"
 
 /** Semanas máximas de un plan (training_plan_weeks_check en la BD). */
 const MAX_PLAN_WEEKS = 16
 
-// Topes de una sesión de resistencia (D19), solo con el flag `endurance`
+// Topes de una sesión de resistencia (D19), solo con deportes de resistencia habilitados
 const ENDURANCE_LIMITS = {
   maxNodes: MAX_ENDURANCE_NODES,
   maxExpandedSteps: MAX_ENDURANCE_EXPANDED_STEPS,
@@ -32,7 +33,7 @@ export function registerAccountTools(server: McpServer, ctx: McpToolContext): vo
     name: "whoami",
     title: "Quién soy",
     description:
-      "Devuelve el usuario conectado, sus equipos (con rol), el equipo por defecto, las funciones activas, los permisos del token, la fecha de hoy (UTC) y los límites de una rutina. Llámala primero: casi todas las herramientas aceptan teamId y lo infieren de aquí.",
+      "Devuelve el usuario conectado, sus equipos (con rol), el equipo por defecto, los deportes habilitados en el entorno, los permisos del token, la fecha de hoy (UTC) y los límites de una rutina. Llámala primero: casi todas las herramientas aceptan teamId y lo infieren de aquí.",
     scope: "atleta:read",
     input: {},
     async run(_args, ctx) {
@@ -44,12 +45,12 @@ export function registerAccountTools(server: McpServer, ctx: McpToolContext): vo
         user: { id: u.id, name: u.name, email: u.email },
         teams: teams.map((t) => ({ teamId: t.team.id, name: t.team.name, role: t.role, selfAthlete: t.selfAthlete })),
         defaultTeamId,
-        features: [...ctx.features],
+        sports: enabledSports(),
         scopes: [...ctx.principal.scopes],
         today: todayUtc(ctx.now()),
         limits: {
           maxItems: MAX_ITEMS, maxBlockExercises: MAX_BLOCK_EXERCISES, maxSets: MAX_SETS_PER_EXERCISE, maxPlanWeeks: MAX_PLAN_WEEKS,
-          ...(ctx.features.has("endurance") && { endurance: ENDURANCE_LIMITS }),
+          ...(hasEnduranceSports() && { endurance: ENDURANCE_LIMITS }),
         },
       }
     },
@@ -59,7 +60,7 @@ export function registerAccountTools(server: McpServer, ctx: McpToolContext): vo
     name: "list_athletes",
     title: "Listar atletas",
     description:
-      "Lista los atletas de un equipo del que eres coach (incluye al coach si entrena en su equipo) con su athleteId, para asignar rutinas. No incluye correos. Con la función de grupos activa también devuelve los grupos con sus athleteIds.",
+      "Lista los atletas de un equipo del que eres coach (incluye al coach si entrena en su equipo) con su athleteId, para asignar rutinas. No incluye correos.",
     scope: "atleta:read",
     input: { teamId: teamIdInput },
     async run(args, ctx) {
@@ -69,10 +70,7 @@ export function registerAccountTools(server: McpServer, ctx: McpToolContext): vo
         .filter((m) => m.role === "athlete" || m.selfAthlete)
         .map((m) => ({ athleteId: m.userId, name: m.userName, role: m.role, selfAthlete: m.selfAthlete }))
         .sort((a, b) => a.name.localeCompare(b.name, "es"))
-      const groups = ctx.features.has("groups")
-        ? (await ctx.caller.groups.list({ teamId })).map((g) => ({ groupId: g.id, name: g.name, athleteIds: g.members.map((m) => m.athleteId) }))
-        : undefined
-      return { teamId, athletes, ...(groups && { groups }) }
+      return { teamId, athletes }
     },
   })
 }

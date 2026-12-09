@@ -1,4 +1,4 @@
-// Reglas puras de los eventos globales (flag `events`): esquemas, etiquetas y fechas. Sin base de datos.
+// Reglas puras de los eventos globales: esquemas, etiquetas y fechas. Sin base de datos.
 // La web importa el mismo catálogo de etiquetas en `apps/web/src/lib/events.ts` (copia pequeña: son solo presets).
 
 import { z } from "zod"

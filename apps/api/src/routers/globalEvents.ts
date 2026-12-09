@@ -9,10 +9,10 @@ import { eventFieldsError, eventFieldsSchema, normalizeTags } from "../services/
 import {
   assertOwnerTeam, dropForeignEnrollments, enrollAthletes, getEventDetail, listEvents, loadVisibleEvent, teamEnrollmentsInRange, unenrollAthletes,
 } from "../services/global-events"
-import { featureProcedure, router } from "../trpc"
+import { protectedProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCoach } from "./teams"
 
-// Eventos globales (flag `events`): los crea cualquier coach, los ven los demás según su visibilidad y cada coach
+// Eventos globales: los crea cualquier coach, los ven los demás según su visibilidad y cada coach
 // inscribe a SUS atletas. Todo es del coach: el atleta aún no los ve (la app móvil queda para después).
 const teamScope = z.object({ teamId: z.string().uuid() })
 const eventScope = teamScope.extend({ eventId: z.string().uuid() })
@@ -21,7 +21,7 @@ const athleteIds = z.array(z.string().min(1)).min(1).max(200)
 const badRequest = (message: string) => new TRPCError({ code: "BAD_REQUEST", message })
 
 export const globalEventsRouter = router({
-  list: featureProcedure("events")
+  list: protectedProcedure
     .input(
       teamScope.extend({
         query: z.string().trim().max(120).optional(),
@@ -43,14 +43,14 @@ export const globalEventsRouter = router({
       })
     }),
 
-  get: featureProcedure("events")
+  get: protectedProcedure
     .input(eventScope)
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
       return getEventDetail(input.teamId, input.eventId)
     }),
 
-  create: featureProcedure("events")
+  create: protectedProcedure
     .input(teamScope.extend(eventFieldsSchema.shape))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id
@@ -73,7 +73,7 @@ export const globalEventsRouter = router({
     }),
 
   // Parcial: lo que no se envía no cambia; `description`, `athleteId` e imágenes aceptan null para borrarse
-  update: featureProcedure("events")
+  update: protectedProcedure
     .input(eventScope.extend(eventFieldsSchema.partial().shape))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id
@@ -104,7 +104,7 @@ export const globalEventsRouter = router({
     }),
 
   // Borra el evento y, en cascada, las inscripciones de todos los equipos
-  delete: featureProcedure("events")
+  delete: protectedProcedure
     .input(eventScope)
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -115,7 +115,7 @@ export const globalEventsRouter = router({
     }),
 
   // Inscribe atletas del equipo del coach (idempotente: los ya inscritos se ignoran)
-  enroll: featureProcedure("events")
+  enroll: protectedProcedure
     .input(eventScope.extend({ athleteIds }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -126,7 +126,7 @@ export const globalEventsRouter = router({
       return { ok: true as const }
     }),
 
-  unenroll: featureProcedure("events")
+  unenroll: protectedProcedure
     .input(eventScope.extend({ athleteIds }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -136,7 +136,7 @@ export const globalEventsRouter = router({
     }),
 
   // Para el calendario del equipo: inscripciones de los atletas del equipo que caen en el rango
-  teamRange: featureProcedure("events")
+  teamRange: protectedProcedure
     .input(teamScope.extend({ from: effectiveFromSchema, to: effectiveFromSchema }))
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)

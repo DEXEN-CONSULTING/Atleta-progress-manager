@@ -1,13 +1,14 @@
 // Prompts del servidor MCP: plantillas de flujo que el cliente ofrece al usuario. Cada una describe
 // los pasos con las herramientas reales y recuerda confirmar antes de escribir. El prompt
 // planificar_mesociclo lo registra el módulo de planes (tools/plans.ts). Los de resistencia (planificar_mesociclo_resistencia,
-// revisar_semana, ajustar_siguiente_bloque) solo existen con el flag `endurance` (y `training_plans` los que escriben planes).
+// revisar_semana, ajustar_siguiente_bloque) solo existen con deportes de resistencia habilitados (y `training_plans` los que escriben planes).
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
 import { MAX_PLAN_WEEKS } from "../services/training-plan-input"
 import type { McpToolContext } from "./types"
+import { hasEnduranceSports } from "../lib/sports"
 
 const userText = (text: string): GetPromptResult => ({ messages: [{ role: "user", content: { type: "text", text } }] })
 
@@ -17,13 +18,13 @@ const NO_INVENT = "No inventes ritmos, potencias ni FTP: sin zonas del atleta us
 
 /**
  * Prompts de resistencia (P4d). `planificar_mesociclo_resistencia` y `ajustar_siguiente_bloque` terminan en
- * create_plan/update_plan/schedule_plan, así que exigen escritura y `training_plans`; `revisar_semana` solo lee.
+ * create_plan/update_plan/schedule_plan, así que exigen escritura; `revisar_semana` solo lee.
  */
 function registerEndurancePrompts(server: McpServer, ctx: McpToolContext): void {
-  if (!ctx.features.has("endurance")) return
+  if (!hasEnduranceSports()) return
   const canRead = ctx.principal.scopes.has("atleta:read")
   const canWrite = ctx.principal.scopes.has("atleta:write")
-  const canPlan = canRead && canWrite && ctx.features.has("training_plans")
+  const canPlan = canRead && canWrite
 
   if (canPlan) {
     server.registerPrompt(
@@ -116,10 +117,9 @@ No modifiques nada: es solo una revisión. Si quiero aplicar los ajustes, hazlo 
 }
 
 /**
- * Prompt de temporada (T5.1): termina en create_season / create_event / schedule_test, así que exige lectura, escritura y `seasons`.
+ * Prompt de temporada (T5.1): termina en create_season / create_event / schedule_test, así que exige lectura y escritura.
  */
 function registerSeasonPrompts(server: McpServer, ctx: McpToolContext): void {
-  if (!ctx.features.has("seasons")) return
   if (!ctx.principal.scopes.has("atleta:read") || !ctx.principal.scopes.has("atleta:write")) return
 
   server.registerPrompt(

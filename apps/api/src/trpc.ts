@@ -1,10 +1,8 @@
 import { TRPCError, initTRPC } from "@trpc/server"
 import type { CreateFastifyContextOptions } from "@trpc/server/adapters/fastify"
 import { fromNodeHeaders } from "better-auth/node"
-import { ZodError } from "zod"
-import { friendlyTweakInputMessage } from "./services/ai-routine-editor/input"
 import { auth } from "./auth"
-import { assertFeature, type FeatureKey } from "./lib/features"
+import { assertEnduranceSports } from "./lib/sports"
 import { ErrorDetails } from "./mcp/errors"
 import type { SessionStartRefusal } from "./services/session-rules"
 
@@ -23,12 +21,7 @@ const t = initTRPC.context<Context>().create({
   // Solo se ocultan los errores que tRPC envolvió porque se lanzó algo que no era
   // TRPCError (en ese caso expone el original en `error.cause`); un TRPCError lanzado
   // a mano con INTERNAL_SERVER_ERROR y mensaje para el usuario se conserva.
-  errorFormatter({ shape, error, path, ctx }) {
-    // El zod crudo no es un mensaje para el usuario: se traduce y el detalle técnico queda en los logs
-    if (error.code === "BAD_REQUEST" && path === "routines.tweakWithAI" && error.cause instanceof ZodError) {
-      ctx?.log?.warn({ issues: error.cause.issues }, "[ai-routines] tweak con entrada inválida")
-      return { ...shape, message: friendlyTweakInputMessage(error.cause.issues) }
-    }
+  errorFormatter({ shape, error }) {
     const wrappedUnknownError = error.cause !== undefined
     if (
       error.code === "INTERNAL_SERVER_ERROR" &&
@@ -53,7 +46,7 @@ const t = initTRPC.context<Context>().create({
 
 export const router = t.router
 export const publicProcedure = t.procedure
-// Llamar procedimientos desde el servidor (herramientas MCP) con las mismas reglas de rol y flag
+// Llamar procedimientos desde el servidor (herramientas MCP) con las mismas reglas de rol y de deportes
 export const createCallerFactory = t.createCallerFactory
 
 // Requires a valid session
@@ -62,9 +55,8 @@ export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   return next({ ctx: { session: ctx.session } })
 })
 
-// Requires a valid session and the feature flag enabled for that user
-export const featureProcedure = (key: FeatureKey) =>
-  protectedProcedure.use(({ ctx, next }) => {
-    assertFeature(ctx.session.user, key)
-    return next()
-  })
+// Requires a valid session and at least one endurance sport (swim, bike, run) enabled in ENABLED_SPORTS
+export const enduranceProcedure = protectedProcedure.use(({ next }) => {
+  assertEnduranceSports()
+  return next()
+})

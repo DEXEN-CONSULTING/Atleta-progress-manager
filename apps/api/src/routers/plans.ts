@@ -21,13 +21,13 @@ import {
 } from "../services/training-plans"
 import { planUsage } from "../services/template-usage"
 import { templateAttributeFilterShape } from "../services/template-attributes"
-import { featureProcedure, router } from "../trpc"
+import { protectedProcedure, router } from "../trpc"
 
-// Planes de entrenamiento multi-semana (flag `training_plans`, que requiere
+// Planes de entrenamiento multi-semana (que requiere
 // `scheduled_sessions`). La lógica vive en services/training-plans.ts: lectura para
 // miembros del equipo (las asignaciones solo las ve el coach) y escritura para coaches.
 // Ver docs/mcp.md ("Planes de entrenamiento").
-const planProcedure = featureProcedure("training_plans")
+const planProcedure = protectedProcedure
 
 export const plansRouter = router({
   list: planProcedure
@@ -40,7 +40,7 @@ export const plansRouter = router({
       level: z.string().trim().min(1).max(60).optional(),
       phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
       published: z.boolean().optional(),
-      // Atributos de plantilla (D59, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+      // Atributos de plantilla (D59, requiere deportes de resistencia): varios valores = cualquiera; entre filtros = todos
       ...templateAttributeFilterShape,
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input)),
@@ -55,7 +55,7 @@ export const plansRouter = router({
       level: z.string().trim().min(1).max(60).optional(),
       phase: z.enum(seasonPhaseKindEnum.enumValues).optional(),
       published: z.boolean().optional(),
-      // Atributos de plantilla (D59, flag `endurance`): varios valores = cualquiera; entre filtros = todos
+      // Atributos de plantilla (D59, requiere deportes de resistencia): varios valores = cualquiera; entre filtros = todos
       ...templateAttributeFilterShape,
     }))
     .query(({ ctx, input }) => listPlans(ctx.session.user, input, { templateMeta: true })),
@@ -105,7 +105,7 @@ export const plansRouter = router({
     .mutation(({ ctx, input }) => schedulePlan(ctx.session.user, input, { today: todayUtc() })),
 
   // Carga estimada (minutos, metros y zonas por semana y disciplina) de un plan o un borrador; no guarda nada.
-  // Exige además el flag `endurance` (assertFeature en el servicio). "Hoy" = UTC cuando no hay startDate.
+  // Exige además los deportes de resistencia habilitados (assertEnduranceSports en el servicio). "Hoy" = UTC cuando no hay startDate.
   estimate: planProcedure
     .input(planEstimateInputSchema)
     .query(({ ctx, input }) => estimatePlan(ctx.session.user, input, { today: todayUtc() })),

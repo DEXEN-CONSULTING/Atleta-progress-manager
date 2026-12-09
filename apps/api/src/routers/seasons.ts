@@ -6,10 +6,10 @@ import { MAX_PHASES, phaseInputSchema, seasonBaseSchema, seasonDatesError } from
 import { db } from "@atleta/db/client"
 import { season } from "@atleta/db/schema"
 import { and, asc, desc, eq } from "drizzle-orm"
-import { featureProcedure, router } from "../trpc"
+import { protectedProcedure, router } from "../trpc"
 import { assertAthleteInTeam, assertCoach, assertMember } from "./teams"
 
-// Temporada por atleta (flag `seasons`). Escribe el coach; el atleta solo lee la suya.
+// Temporada por atleta. Escribe el coach; el atleta solo lee la suya.
 const teamScope = z.object({ teamId: z.string().uuid() })
 const seasonScope = teamScope.extend({ seasonId: z.string().uuid() })
 
@@ -21,7 +21,7 @@ const withDates = <T extends { startDate?: string; endDate?: string }>(v: T, ctx
 }
 
 export const seasonsRouter = router({
-  list: featureProcedure("seasons")
+  list: protectedProcedure
     .input(teamScope.extend({ athleteId: z.string().min(1).optional(), status: z.enum(["draft", "active", "archived"]).optional() }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id
@@ -35,7 +35,7 @@ export const seasonsRouter = router({
       return db.select().from(season).where(and(...conds)).orderBy(desc(season.startDate), asc(season.name))
     }),
 
-  get: featureProcedure("seasons")
+  get: protectedProcedure
     .input(seasonScope)
     .query(async ({ ctx, input }) => {
       await assertMember(ctx.session.user.id, input.teamId) // antes de buscar: no revela temporadas de otros equipos
@@ -44,7 +44,7 @@ export const seasonsRouter = router({
       return getSeasonDetail(s)
     }),
 
-  create: featureProcedure("seasons")
+  create: protectedProcedure
     .input(
       teamScope
         .extend({ athleteId: z.string().min(1), phases: z.array(phaseInputSchema).max(MAX_PHASES).default([]) })
@@ -58,7 +58,7 @@ export const seasonsRouter = router({
       return getSeasonDetail(created)
     }),
 
-  update: featureProcedure("seasons")
+  update: protectedProcedure
     .input(
       seasonScope
         .extend({
@@ -80,7 +80,7 @@ export const seasonsRouter = router({
       return updateSeason(current, patch)
     }),
 
-  archive: featureProcedure("seasons")
+  archive: protectedProcedure
     .input(seasonScope)
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -89,7 +89,7 @@ export const seasonsRouter = router({
     }),
 
   // Reemplaza todas las fases (sin traslape y dentro de la temporada); se guardan ordenadas por fecha
-  setPhases: featureProcedure("seasons")
+  setPhases: protectedProcedure
     .input(seasonScope.extend({ phases: z.array(phaseInputSchema).max(MAX_PHASES) }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -97,14 +97,14 @@ export const seasonsRouter = router({
     }),
 
   // Agrega una fase, o modifica la de `phaseId`
-  upsertPhase: featureProcedure("seasons")
+  upsertPhase: protectedProcedure
     .input(seasonScope.extend({ phaseId: z.string().uuid().optional(), phase: phaseInputSchema }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
       return upsertPhase(await loadSeason(input.teamId, input.seasonId), input.phase, input.phaseId)
     }),
 
-  removePhase: featureProcedure("seasons")
+  removePhase: protectedProcedure
     .input(seasonScope.extend({ phaseId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)

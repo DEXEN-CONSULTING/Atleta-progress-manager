@@ -7,7 +7,6 @@ import { RoutineEditError } from "../ai-routine-edits"
 import { expandTargets, KNOB_LABEL, planDifficulty, restOps, REST_MAX, REST_MIN, type Knob } from "./difficulty"
 import { defineSkill, type AnySkill, type SkillRuntime } from "./types"
 
-const FLAG = "ai_routine_tweaks"
 const REVIEWED = "2026-10-06"
 
 const idList = z.array(z.string().uuid()).max(10).nullish()
@@ -32,7 +31,7 @@ export const adjustDifficultySkill = defineSkill({
   id: "adjust_difficulty",
   name: "Subir o bajar la dificultad",
   description: "Hace la rutina (o los ítems indicados) un poco más difícil o más fácil moviendo UNA sola palanca en pasos pequeños: intensidad (RPE ±1, % RM ±5), volumen (±1 serie o ronda) o descanso (±15 s).",
-  category: "compound", execution: "deterministic", scope: "draft", status: "limited", risk: "low", mcp: "yes", flag: FLAG, reviewedAt: REVIEWED,
+  category: "compound", execution: "deterministic", scope: "draft", status: "limited", risk: "low", mcp: "yes", reviewedAt: REVIEWED,
   notes: "Sin palanca explícita elige la primera con margen: intensidad, volumen, descanso. Nunca agrega, quita ni reemplaza ejercicios ni inventa pesos (`fixed_kg` no se toca). Límites: RPE 5–9 (máx. 2 ejercicios en RPE ≥ 9), % RM 40–95, series 2–6, rondas 2–8, descanso 15–600 s.",
   inputSchema: z.object({
     direction:     z.enum(["up", "down"]),
@@ -63,7 +62,7 @@ export const adjustRestSkill = defineSkill({
   id: "adjust_rest",
   name: "Ajustar descansos",
   description: "Sube o baja en 15 s los descansos existentes, o los fija en un valor exacto (p. ej. \"baja el descanso del press a 90 s\"), en toda la rutina o en los ítems indicados.",
-  category: "compound", execution: "deterministic", scope: "draft", status: "limited", risk: "low", mcp: "yes", flag: FLAG, reviewedAt: REVIEWED,
+  category: "compound", execution: "deterministic", scope: "draft", status: "limited", risk: "low", mcp: "yes", reviewedAt: REVIEWED,
   notes: "Con `seconds` fija el descanso de los ejercicios indicados (y de bloques ya con descanso entre rondas); con dirección solo mueve descansos que ya existen. Rango 15–600 s.",
   inputSchema: z.object({
     direction:     z.enum(["up", "down"]).nullish(),
@@ -93,7 +92,7 @@ export const replaceWithAlternativeSkill = defineSkill({
   id: "replace_with_alternative",
   name: "Reemplazar por una alternativa",
   description: "Sustituye un ejercicio por otro del mismo patrón de movimiento y rol (\"sustitúyelo por algo más\", \"no tengo paralelas\"): busca en el catálogo respetando las exclusiones del mensaje y reemplaza conservando series, descanso y tempo.",
-  category: "compound", execution: "llm", scope: "draft", status: "limited", risk: "medium", mcp: "no", flag: FLAG, reviewedAt: REVIEWED,
+  category: "compound", execution: "llm", scope: "draft", status: "limited", risk: "medium", mcp: "no", reviewedAt: REVIEWED,
   composedOf: ["find_alternatives", "search_exercises", "replace_exercise"],
   notes: "Elegir la alternativa requiere criterio, así que la dirige un LLM del agente del editor (no va dentro de un MCP: un cliente MCP usa las atómicas). Solo puede producir un reemplazo (o ajuste de series/campos) sobre los ítems objetivo.",
   inputSchema: z.object({ itemId: z.string().uuid(), avoid: z.array(z.string().max(60)).max(8).nullish() }),

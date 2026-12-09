@@ -20,7 +20,7 @@ import { sentence } from "@/components/workout-ui/workout-logic"
 import { useCoachPortal } from "@/lib/coach-portal"
 import { isEndurance } from "@/lib/discipline"
 import { disciplineLabel } from "@/lib/endurance-format"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { KIND_LABEL, ROUTINE_KINDS, type RoutineKind } from "@/lib/routine-kinds"
 import { usePublishTourSignal } from "@/lib/tour-signals"
 import { routineEditHref, routinePreviewHref } from "@/lib/workout-routes"
@@ -64,14 +64,12 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
   const sessionQ = trpc.sessions.get.useQuery({ id: sessionId ?? "" }, { retry: false, enabled: sessionMode })
   const routine = templateQ.data
   const session = sessionQ.data
-  const enduranceOn = useFeature("endurance")
-  const aiTweaks = useFeature("ai_routine_tweaks")
+  const enduranceOn = useSports().hasEndurance
   const discipline: Discipline | null = routine ? ((isEndurance(routine) ? (routine.discipline === "strength" ? "swim" : routine.discipline) : "strength") as Discipline) : null
   const strength = discipline === "strength"
   const modelQ = trpc.loadModel.get.useQuery({ teamId }, { enabled: enduranceOn && !strength, retry: false })
   const zoneCount = (modelQ.data?.model as { zoneCount?: number } | null | undefined)?.zoneCount ?? DEFAULT_ZONE_COUNT
   const catalogQ = trpc.exercises.list.useQuery({ teamId }, { enabled: strength })
-  const aiQ = trpc.routines.aiAvailable.useQuery({ teamId }, { enabled: strength && isCoach && !sessionMode })
 
   // ── Contenido base (lo guardado) y borrador ────────────────────────────────
   const baseStrength: RoutineContent | undefined = sessionMode ? (session ? (session.content as RoutineContent | null) ?? EMPTY_STRENGTH : undefined) : routine?.content
@@ -289,7 +287,6 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
         <StrengthWorkspace
           teamId={teamId} routineName={name} content={strengthContent} onChange={onChange} serverInfo={info} catalog={catalogQ.data ?? []}
           isEvaluation={!!isEvaluation} readOnly={readOnly} header={header} onExit={onExit}
-          ai={!sessionMode && !readOnly ? { generator: !!aiQ.data, tweaks: aiTweaks && !!aiQ.data } : undefined}
           footer={strengthProblems.length > 0 ? <ul className="we-issues" role="alert">{strengthProblems.map((p) => <li key={p}>{p}</li>)}</ul> : undefined}
         />
       ) : enduranceContent && (

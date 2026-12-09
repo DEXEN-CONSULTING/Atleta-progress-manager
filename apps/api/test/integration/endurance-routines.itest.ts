@@ -1,14 +1,14 @@
-// Rutinas y asignación de resistencia (P3a): routines.* con la unión v1|v2, el flag `endurance`,
-// disciplina heredada por las sesiones, visibilidad para el atleta sin flag y share/MCP sin reventar.
+// Rutinas y asignación de resistencia (P3a): routines.* con la unión v1|v2, ENABLED_SPORTS,
+// disciplina heredada por las sesiones, visibilidad con deportes deshabilitados y share/MCP sin reventar.
 
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, eq } from "drizzle-orm"
-import { callerFor, catalogExerciseIds, createFixtures, FIXTURE_EMAILS, signUp, type Caller, type Fixtures } from "./fixtures"
+import { catalogExerciseIds, createFixtures, type Fixtures } from "./fixtures"
 import { mcpClientFor, type McpTestClient } from "./mcp-inmemory"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
 
@@ -46,35 +46,25 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
   let fx: Fixtures
   let teamId: string
   let athleteId: string
-  let flaglessAthlete: Caller
-  let flaglessAthleteId: string
   let exerciseId: string
   const routines: Record<"swim" | "bike" | "run", string> = { swim: "", bike: "", run: "" }
   let strengthId: string
 
   before(async () => {
-    const PLAN_FLAGS = [FIXTURE_EMAILS.noMcp, "atleta-sin-flag@test.local"].join(",")
-    // Planes habilitados para los dos usuarios sin `endurance`, para probar solo ese flag
-    server = await startTestServer({ env: { FEATURE_TRAINING_PLANS_USERS: PLAN_FLAGS, FEATURE_SCHEDULED_SESSIONS_USERS: PLAN_FLAGS } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     teamId = fx.teams.a.id
     athleteId = fx.users.athleteA.id
     exerciseId = (await catalogExerciseIds(1))[0]!
-    // Atleta del equipo A sin ningún flag
-    const u = await signUp(server.baseUrl, "atleta-sin-flag@test.local", "Atleta sin flag")
-    flaglessAthlete = await callerFor(u)
-    flaglessAthleteId = u.id
     const [{ db }, { team }, { eq }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
     await db.update(team).set({ maxAthletes: 5 }).where(eq(team.id, teamId))
-    const { token } = await fx.callers.coachA.teams.generateInviteLink({ teamId })
-    await flaglessAthlete.teams.joinViaInvite({ token })
   })
 
   after(async () => {
     await server?.close()
   })
 
-  it("crea rutinas de natación, bici y carrera con el flag; la salida proyecta content y endurance", async () => {
+  it("crea rutinas de natación, bici y carrera ; la salida proyecta content y endurance", async () => {
     const { coachA } = fx.callers
     for (const d of ["swim", "bike", "run"] as const) {
       const content = enduranceContent(d)
@@ -105,21 +95,23 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     assert.equal(all.length, 4)
   })
 
-  it("sin el flag endurance: FORBIDDEN al crear/leer y las rutinas quedan ocultas en list", async () => {
-    const { noMcp, coachA } = fx.callers
-    // El usuario sin flags no es miembro del equipo A: se prueba en su propio equipo
-    const own = await noMcp.teams.create({ name: "Equipo sin flags" })
-    await assert.rejects(noMcp.routines.create({ teamId: own.id, name: "Nadar", discipline: "swim", content: enduranceContent("swim") }), isTrpc("FORBIDDEN"))
-    // Fuerza sin flag funciona igual que siempre
-    const ok = await noMcp.routines.create({ teamId: own.id, name: "Fuerza", content: { v: 1, items: [] } })
-    assert.equal(ok.discipline, "strength")
+  it("sin deportes de resistencia habilitados: FORBIDDEN al crear/leer y las rutinas quedan ocultas en list", async () => {
+    const { noMcp, coachA, athleteA } = fx.callers
+    // El usuario noMcp no es miembro del equipo A: se prueba en su propio equipo
+    const own = await noMcp.teams.create({ name: "Equipo propio" })
+    await withSports("strength", async () => {
+      await assert.rejects(noMcp.routines.create({ teamId: own.id, name: "Nadar", discipline: "swim", content: enduranceContent("swim") }), isTrpc("FORBIDDEN"))
+      // Fuerza funciona igual que siempre
+      const ok = await noMcp.routines.create({ teamId: own.id, name: "Fuerza", content: { v: 1, items: [] } })
+      assert.equal(ok.discipline, "strength")
 
-    // Una rutina endurance en un equipo donde el coach sí tiene flag, vista por un atleta sin flag
-    await assert.rejects(flaglessAthlete.routines.get({ id: routines.swim }), isTrpc("FORBIDDEN"))
-    const visible = await flaglessAthlete.routines.list({ teamId })
-    assert.deepEqual(visible.map((r) => r.id), [strengthId])
-    assert.deepEqual(await flaglessAthlete.routines.list({ teamId, discipline: "swim" }), [])
-    // Con flag se ven las 4
+      // Las rutinas de resistencia existentes quedan ocultas
+      await assert.rejects(athleteA.routines.get({ id: routines.swim }), isTrpc("FORBIDDEN"))
+      const visible = await athleteA.routines.list({ teamId })
+      assert.deepEqual(visible.map((r) => r.id), [strengthId])
+      assert.deepEqual(await athleteA.routines.list({ teamId, discipline: "swim" }), [])
+    })
+    // Con todos los deportes se ven las 4
     assert.equal((await coachA.routines.list({ teamId })).length, 4)
   })
 
@@ -167,8 +159,10 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     const sCopy = await coachA.routines.duplicate({ id: strengthId })
     assert.equal(sCopy.discipline, "strength")
     assert.equal(sCopy.endurance, null)
-    // Sin flag no se puede duplicar
-    await assert.rejects(flaglessAthlete.routines.duplicate({ id: routines.bike }), isTrpc("FORBIDDEN"))
+    // Con los deportes de resistencia deshabilitados no se puede duplicar
+    await withSports("strength", async () => {
+      await assert.rejects(coachA.routines.duplicate({ id: routines.bike }), isTrpc("FORBIDDEN"))
+    })
   })
 
   it("asignar: sessions.create/createMany/createSequence copian discipline y el snapshot v2", async () => {
@@ -192,7 +186,7 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     assert.deepEqual((await Promise.all(seq.map((s) => snapshot(s.id)))).map((s) => s.discipline), ["swim", "strength"])
   })
 
-  it("plans.schedule copia discipline a las sesiones y exige el flag; duplicate_plan copia la disciplina", async () => {
+  it("plans.schedule copia discipline a las sesiones; duplicate_plan copia la disciplina", async () => {
     const { coachA } = fx.callers
     const { db } = await import("@atleta/db/client")
     const { trainingSession, routine } = await import("@atleta/db/schema")
@@ -216,40 +210,32 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     assert.equal((copied[0]!.content as unknown as EnduranceContent).v, 2)
   })
 
-  /** Sesión de resistencia del atleta sin flag: asignada cuando tenía el flag (se simula pasándole la fila por BD). */
-  const flaglessEndurance = async (date: string, position?: number): Promise<string> => {
-    const [{ db }, { athleteSession }, { eq: eqOp }] = await Promise.all([import("@atleta/db/client"), import("@atleta/db/schema"), import("drizzle-orm")])
-    const [e] = await fx.callers.coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position })
-    await db.update(athleteSession).set({ athleteId: flaglessAthleteId }).where(eqOp(athleteSession.sessionId, e!.id))
-    return e!.id
-  }
-
-  it("el atleta sin flag no ve ni abre la sesión endurance; con flag sí; fuerza intacta", async () => {
+  it("con deportes de resistencia deshabilitados el atleta no ve ni abre la sesión endurance; con ellos sí; fuerza intacta", async () => {
     const { coachA, athleteA } = fx.callers
     const date = addDays(today(), 10)
     const [e] = await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date] })
-    // Asignarla al atleta sin flag se rechaza (D31); aquí se simula una sesión previa (o un flag retirado) por BD
-    await assert.rejects(coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [flaglessAthleteId], dates: [date] }), isTrpc("BAD_REQUEST"))
-    const ef = await flaglessEndurance(date)
-    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId], dates: [date] })
+    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date] })
 
     const range = { from: date, to: date }
-    // Atleta con flag
+    // Todos los deportes habilitados
     assert.ok((await athleteA.sessions.myList({ teamId })).some((x) => x.id === e!.id))
     assert.ok((await athleteA.sessions.myPending()).some((x) => x.id === e!.id))
     assert.ok((await athleteA.sessions.myCalendar(range)).some((x) => x.sessionId === e!.id))
-    // Atleta sin flag
-    assert.ok(!(await flaglessAthlete.sessions.myList({ teamId })).some((x) => x.id === ef))
-    assert.ok(!(await flaglessAthlete.sessions.myPending()).some((x) => x.id === ef))
-    assert.ok(!(await flaglessAthlete.sessions.myCalendar(range)).some((x) => x.sessionId === ef))
-    await assert.rejects(flaglessAthlete.sessions.get({ id: ef }), isTrpc("FORBIDDEN"))
-    await assert.rejects(flaglessAthlete.sessions.myProgress({ sessionId: ef }), isTrpc("FORBIDDEN"))
-    // La de fuerza se ve igual
-    assert.ok((await flaglessAthlete.sessions.myList({ teamId })).some((x) => x.id === s!.id))
-    assert.ok((await flaglessAthlete.sessions.myPending()).some((x) => x.id === s!.id))
-    assert.ok((await flaglessAthlete.sessions.myCalendar(range)).some((x) => x.sessionId === s!.id))
-    await flaglessAthlete.sessions.get({ id: s!.id })
-    // sessions.list (coach con flag ve ambas)
+    await withSports("strength", async () => {
+      // Asignar resistencia se rechaza
+      await assert.rejects(coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date] }), isTrpc("FORBIDDEN"))
+      assert.ok(!(await athleteA.sessions.myList({ teamId })).some((x) => x.id === e!.id))
+      assert.ok(!(await athleteA.sessions.myPending()).some((x) => x.id === e!.id))
+      assert.ok(!(await athleteA.sessions.myCalendar(range)).some((x) => x.sessionId === e!.id))
+      await assert.rejects(athleteA.sessions.get({ id: e!.id }), isTrpc("FORBIDDEN"))
+      await assert.rejects(athleteA.sessions.myProgress({ sessionId: e!.id }), isTrpc("FORBIDDEN"))
+      // La de fuerza se ve igual
+      assert.ok((await athleteA.sessions.myList({ teamId })).some((x) => x.id === s!.id))
+      assert.ok((await athleteA.sessions.myPending()).some((x) => x.id === s!.id))
+      assert.ok((await athleteA.sessions.myCalendar(range)).some((x) => x.sessionId === s!.id))
+      await athleteA.sessions.get({ id: s!.id })
+    })
+    // sessions.list (coach con todos los deportes ve ambas)
     const listed = await coachA.sessions.list({ teamId, from: date, to: date })
     assert.ok(listed.some((x) => x.id === e!.id) && listed.some((x) => x.id === s!.id))
   })
@@ -281,78 +267,81 @@ describe("rutinas de resistencia (P3a)", { skip: integrationSkip }, () => {
     }
   })
 
-  it("D31: asignar resistencia a un atleta sin flag es BAD_REQUEST en create, createMany, createSequence y plans.schedule", async () => {
-    const { coachA } = fx.callers
+  it("D31: asignar resistencia con los deportes deshabilitados es FORBIDDEN en create, createMany, createSequence y plans.schedule", async () => {
+    const { coachA, athleteA } = fx.callers
     const date = addDays(today(), 20)
-    await assert.rejects(coachA.sessions.create({ routineId: routines.bike, teamId, athleteIds: [flaglessAthleteId] }), isTrpc("BAD_REQUEST"))
-    await assert.rejects(coachA.sessions.createMany({ routineId: routines.bike, teamId, athleteIds: [athleteId, flaglessAthleteId], dates: [date] }), isTrpc("BAD_REQUEST"))
-    await assert.rejects(coachA.sessions.createSequence({ teamId, athleteIds: [flaglessAthleteId], dates: [date], steps: [{ routineId: routines.bike }] }), isTrpc("BAD_REQUEST"))
     const plan = await coachA.plans.create({ teamId, name: "Plan resistencia", weeks: 1, workouts: [{ week: 1, weekday: 7, routineId: routines.bike }] })
-    await assert.rejects(coachA.plans.schedule({ planId: plan.planId, athleteIds: [flaglessAthleteId], startDate: addDays(today(), 14) }), isTrpc("BAD_REQUEST"))
-    // Fuerza al mismo atleta sí se puede
-    await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId], dates: [date] })
-    // plans.get: el atleta sin flag no ve la rutina de resistencia
-    const seen = await flaglessAthlete.plans.get({ planId: plan.planId })
-    const w = seen.schedule[0]!.days[0]!.workouts[0]!
-    assert.equal(w.routineId, null)
-    assert.ok(!/bike|Rutina bike/i.test(JSON.stringify(seen)))
+    await withSports("strength", async () => {
+      await assert.rejects(coachA.sessions.create({ routineId: routines.bike, teamId, athleteIds: [athleteId] }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.sessions.createMany({ routineId: routines.bike, teamId, athleteIds: [athleteId], dates: [date] }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.sessions.createSequence({ teamId, athleteIds: [athleteId], dates: [date], steps: [{ routineId: routines.bike }] }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.plans.schedule({ planId: plan.planId, athleteIds: [athleteId], startDate: addDays(today(), 14) }), isTrpc("FORBIDDEN"))
+      // Fuerza al mismo atleta sí se puede
+      await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date] })
+      // plans.get: el atleta no ve la rutina de resistencia
+      const seen = await athleteA.plans.get({ planId: plan.planId })
+      const w = seen.schedule[0]!.days[0]!.workouts[0]!
+      assert.equal(w.routineId, null)
+      assert.ok(!/bike|Rutina bike/i.test(JSON.stringify(seen)))
+    })
     assert.equal((await coachA.plans.get({ planId: plan.planId })).schedule[0]!.days[0]!.workouts[0]!.routineId, routines.bike)
   })
 
-  it("D31: una sesión de resistencia que el atleta sin flag no ve no bloquea las de fuerza del día", async () => {
-    const { coachA } = fx.callers
+  it("D31: una sesión de resistencia oculta no bloquea las de fuerza del día", async () => {
+    const { coachA, athleteA } = fx.callers
     const { db } = await import("@atleta/db/client")
     const { athleteSession } = await import("@atleta/db/schema")
     const date = today()
-    // Atleta sin flag: resistencia (heredada) y después fuerza
-    const ef = await flaglessEndurance(date, 0)
-    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [flaglessAthleteId], dates: [date], position: 1 })
-    const mine = (await flaglessAthlete.sessions.myList({ teamId })).find((x) => x.id === s!.id)
-    assert.equal(mine?.locked, false)
-    assert.equal(mine?.lockReason, null)
-    // Con el flag, la de fuerza sí espera a la de resistencia
-    await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position: 0 })
-    const [s2] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date], position: 1 })
-    const flagged = (await fx.callers.athleteA.sessions.myList({ teamId })).find((x) => x.id === s2!.id)
+    // Resistencia primero y después fuerza
+    const [e] = await coachA.sessions.createMany({ routineId: routines.run, teamId, athleteIds: [athleteId], dates: [date], position: 0 })
+    const [s] = await coachA.sessions.createMany({ routineId: strengthId, teamId, athleteIds: [athleteId], dates: [date], position: 1 })
+    // Con todos los deportes, la de fuerza espera a la de resistencia
+    const flagged = (await athleteA.sessions.myList({ teamId })).find((x) => x.id === s!.id)
     assert.equal(flagged?.lockReason, "PREVIOUS_STEP_PENDING")
-    // La de resistencia activa del atleta sin flag tampoco da ANOTHER_ACTIVE
-    await db.update(athleteSession).set({ status: "active", startedAt: new Date() }).where(and(eq(athleteSession.sessionId, ef), eq(athleteSession.athleteId, flaglessAthleteId)))
-    const afterActive = (await flaglessAthlete.sessions.myList({ teamId })).find((x) => x.id === s!.id)
-    assert.equal(afterActive?.lockReason, null)
-    // myMomentum no cuenta resistencia terminada sin flag
-    await db.update(athleteSession).set({ status: "completed", completedAt: new Date() }).where(and(eq(athleteSession.sessionId, ef), eq(athleteSession.athleteId, flaglessAthleteId)))
-    assert.equal((await flaglessAthlete.sessions.myMomentum()).length, 0)
+    await withSports("strength", async () => {
+      const mine = (await athleteA.sessions.myList({ teamId })).find((x) => x.id === s!.id)
+      assert.equal(mine?.locked, false)
+      assert.equal(mine?.lockReason, null)
+      // La de resistencia activa oculta tampoco da ANOTHER_ACTIVE
+      await db.update(athleteSession).set({ status: "active", startedAt: new Date() }).where(and(eq(athleteSession.sessionId, e!.id), eq(athleteSession.athleteId, athleteId)))
+      const afterActive = (await athleteA.sessions.myList({ teamId })).find((x) => x.id === s!.id)
+      assert.equal(afterActive?.lockReason, null)
+      // myMomentum no cuenta resistencia terminada con el deporte deshabilitado
+      await db.update(athleteSession).set({ status: "completed", completedAt: new Date() }).where(and(eq(athleteSession.sessionId, e!.id), eq(athleteSession.athleteId, athleteId)))
+      assert.equal((await athleteA.sessions.myMomentum()).length, 0)
+    })
   })
 
-  it("sin flag sobre una rutina de resistencia existente: todo FORBIDDEN u oculto", async () => {
+  it("con deportes de resistencia deshabilitados y una rutina existente: todo FORBIDDEN u oculto", async () => {
     const { noMcp } = fx.callers
     const { db } = await import("@atleta/db/client")
     const { routine, trainingSession, athleteSession } = await import("@atleta/db/schema")
-    const own = await noMcp.teams.create({ name: "Coach sin endurance" })
+    const own = await noMcp.teams.create({ name: "Coach sin resistencia" })
     const content = enduranceContent("run")
     const [r] = await db.insert(routine).values({ teamId: own.id, name: "Carrera heredada", createdBy: fx.users.noMcp.id, discipline: "run", content: content as never }).returning()
     const id = r!.id
-    await assert.rejects(noMcp.routines.duplicate({ id }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.routines.archive({ id }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.routines.updateContent({ id, content }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.routines.delete({ id }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.routines.pendingAssignments({ id }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.routines.get({ id }), isTrpc("FORBIDDEN"))
-    assert.deepEqual(await noMcp.routines.list({ teamId: own.id }), [])
-    assert.deepEqual(await noMcp.routines.list({ teamId: own.id, discipline: "run" }), [])
-    // Planes con esa rutina
-    await assert.rejects(noMcp.plans.create({ teamId: own.id, name: "P", weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: id }] }), isTrpc("FORBIDDEN"))
-    const ok = await noMcp.plans.create({ teamId: own.id, name: "P2", weeks: 1, workouts: [] })
-    const upd = await noMcp.plans.get({ planId: ok.planId })
-    await assert.rejects(noMcp.plans.update({ planId: ok.planId, expectedUpdatedAt: upd.updatedAt, addWorkouts: [{ week: 1, weekday: 1, routineId: id }] }), isTrpc("FORBIDDEN"))
-    // Sesiones de resistencia existentes: ocultas en list, myList, myPending y myCalendar
-    const [ses] = await db.insert(trainingSession).values({ teamId: own.id, routineId: id, startedBy: fx.users.noMcp.id, discipline: "run", scheduledDate: today(), status: "active", content: content as never, kind: "main" }).returning()
-    await db.insert(athleteSession).values({ sessionId: ses!.id, athleteId: fx.users.noMcp.id, status: "active" })
-    assert.ok(!(await noMcp.sessions.list({ teamId: own.id })).some((x) => x.id === ses!.id))
-    assert.ok(!(await noMcp.sessions.myList({ teamId: own.id })).some((x) => x.id === ses!.id))
-    assert.ok(!(await noMcp.sessions.myPending()).some((x) => x.id === ses!.id))
-    assert.ok(!(await noMcp.sessions.myCalendar({ from: today(), to: today() })).some((x) => x.sessionId === ses!.id))
-    assert.deepEqual(await noMcp.sessions.dayPlan({ teamId: own.id, athleteIds: [fx.users.noMcp.id], date: today() }), [])
+    await withSports("strength", async () => {
+      await assert.rejects(noMcp.routines.duplicate({ id }), isTrpc("FORBIDDEN"))
+      await assert.rejects(noMcp.routines.archive({ id }), isTrpc("FORBIDDEN"))
+      await assert.rejects(noMcp.routines.updateContent({ id, content }), isTrpc("FORBIDDEN"))
+      await assert.rejects(noMcp.routines.delete({ id }), isTrpc("FORBIDDEN"))
+      await assert.rejects(noMcp.routines.pendingAssignments({ id }), isTrpc("FORBIDDEN"))
+      await assert.rejects(noMcp.routines.get({ id }), isTrpc("FORBIDDEN"))
+      assert.deepEqual(await noMcp.routines.list({ teamId: own.id }), [])
+      assert.deepEqual(await noMcp.routines.list({ teamId: own.id, discipline: "run" }), [])
+      // Planes con esa rutina
+      await assert.rejects(noMcp.plans.create({ teamId: own.id, name: "P", weeks: 1, workouts: [{ week: 1, weekday: 1, routineId: id }] }), isTrpc("FORBIDDEN"))
+      const ok = await noMcp.plans.create({ teamId: own.id, name: "P2", weeks: 1, workouts: [] })
+      const upd = await noMcp.plans.get({ planId: ok.planId })
+      await assert.rejects(noMcp.plans.update({ planId: ok.planId, expectedUpdatedAt: upd.updatedAt, addWorkouts: [{ week: 1, weekday: 1, routineId: id }] }), isTrpc("FORBIDDEN"))
+      // Sesiones de resistencia existentes: ocultas en list, myList, myPending y myCalendar
+      const [ses] = await db.insert(trainingSession).values({ teamId: own.id, routineId: id, startedBy: fx.users.noMcp.id, discipline: "run", scheduledDate: today(), status: "active", content: content as never, kind: "main" }).returning()
+      await db.insert(athleteSession).values({ sessionId: ses!.id, athleteId: fx.users.noMcp.id, status: "active" })
+      assert.ok(!(await noMcp.sessions.list({ teamId: own.id })).some((x) => x.id === ses!.id))
+      assert.ok(!(await noMcp.sessions.myList({ teamId: own.id })).some((x) => x.id === ses!.id))
+      assert.ok(!(await noMcp.sessions.myPending()).some((x) => x.id === ses!.id))
+      assert.ok(!(await noMcp.sessions.myCalendar({ from: today(), to: today() })).some((x) => x.sessionId === ses!.id))
+    })
   })
 
   it("MCP get_routine en detail de una rutina v2 no devuelve el placeholder y trae endurance con ids", async () => {

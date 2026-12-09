@@ -9,13 +9,13 @@ import type { FastifyBaseLogger } from "fastify"
 export const FIXTURE_PASSWORD = "contrasena-de-prueba-123"
 
 export const FIXTURE_EMAILS = {
-  /** Coach del equipo A, con todos los flags. */
+  /** Coach del equipo A. */
   coachA: "coach-a@test.local",
-  /** Coach de otro equipo (B), con todos los flags. */
+  /** Coach de otro equipo (B). */
   coachB: "coach-b@test.local",
-  /** Atleta del equipo A, con todos los flags. */
+  /** Atleta del equipo A. */
   athleteA: "atleta-a@test.local",
-  /** Usuario sin ningún flag (sin `mcp`). */
+  /** Usuario sin equipo (crea el suyo cuando lo necesita). */
   noMcp: "sin-mcp@test.local",
 } as const
 
@@ -108,7 +108,7 @@ export async function createPrivateTeamExercise(teamId: string, createdBy: strin
 
 export type Fixtures = Awaited<ReturnType<typeof createFixtures>>
 
-/** Coach A + equipo A + atleta de A; coach B + equipo B; usuario sin flags. */
+/** Coach A + equipo A + atleta de A; coach B + equipo B; usuario sin equipo. */
 export async function createFixtures(baseUrl: string) {
   const coachA = await signUp(baseUrl, FIXTURE_EMAILS.coachA, "Coach A")
   const coachB = await signUp(baseUrl, FIXTURE_EMAILS.coachB, "Coach B")

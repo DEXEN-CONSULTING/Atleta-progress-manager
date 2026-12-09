@@ -8,7 +8,6 @@ import { Button } from "@/components/coach-ui"
 import { BackLink, useSmartBack } from "@/components/workout-ui/smart-back"
 import { WorkoutPage } from "@/components/workout-ui/workout-page"
 import { useCoachPortal } from "@/lib/coach-portal"
-import { useFeature } from "@/lib/features"
 import { KIND_LABEL, ROUTINE_KINDS, type RoutineKind } from "@/lib/routine-kinds"
 import type { RoutineCategory } from "@/lib/routine-types"
 import { trpc } from "@/lib/trpc/client"
@@ -37,7 +36,6 @@ function NuevoEntrenamiento({ teamId }: { teamId: string }) {
   const portal = useCoachPortal(teamId)
   const fallback = portal.active ? libraryUrl(teamId, "entrenamientos") : `/teams/${teamId}/plantillas`
   const { goBack } = useSmartBack(fallback)
-  const hasEvaluation = useFeature("evaluation")
 
   const [name, setName] = useState("")
   const [category, setCategory] = useState<RoutineCategory>("training")
@@ -50,7 +48,7 @@ function NuevoEntrenamiento({ teamId }: { teamId: string }) {
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
-    const cat = hasEvaluation ? category : "training"
+    const cat = category
     create.mutate({ teamId, name: name.trim().toLowerCase(), category: cat, ...(cat === "training" ? { kind } : {}) })
   }
 
@@ -78,8 +76,7 @@ function NuevoEntrenamiento({ teamId }: { teamId: string }) {
           />
         </div>
 
-        {hasEvaluation && (
-          <div className="wu-field" data-tour-block>
+        <div className="wu-field" data-tour-block>
             <span className="wu-label" id="nw-type">Tipo</span>
             <div className="wu-seg wu-seg-full" role="radiogroup" aria-labelledby="nw-type">
               <button type="button" role="radio" aria-checked={category === "training"} onClick={() => setCategory("training")}><DumbbellIcon aria-hidden />Entrenamiento</button>
@@ -87,9 +84,8 @@ function NuevoEntrenamiento({ teamId }: { teamId: string }) {
             </div>
             <p className="wu-hint">{category === "evaluation" ? "Para medir el RM: series al porcentaje del RM, una sola vez por atleta." : "Ejercicios y circuitos con series, carga y descansos."}</p>
           </div>
-        )}
 
-        {(!hasEvaluation || category === "training") && (
+        {category === "training" && (
           <div className="wu-field">
             <span className="wu-label" id="nw-kind">Momento del día</span>
             <div className="wu-seg wu-seg-full" role="radiogroup" aria-labelledby="nw-kind">

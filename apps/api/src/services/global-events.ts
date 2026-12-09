@@ -1,4 +1,4 @@
-// Acceso a global_event y global_event_enrollment (flag `events`). Las reglas puras viven en global-event-rules.ts.
+// Acceso a global_event y global_event_enrollment. Las reglas puras viven en global-event-rules.ts.
 import { db } from "@atleta/db/client"
 import { globalEvent, globalEventEnrollment, team, user } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"

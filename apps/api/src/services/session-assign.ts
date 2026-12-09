@@ -3,15 +3,15 @@
 //
 // Cada sesión guarda un snapshot del contenido de la rutina (training_session.content,
 // session_exercise y session_set_target): editar la rutina después NO cambia lo ya
-// asignado. Los asserts de rol y de flags los hace quien llama.
+// asignado. Los asserts de rol y de deportes los hace quien llama.
 
 import { db } from "@atleta/db/client"
 import { athleteSession, routine, sessionExercise, sessionSetTarget, teamMember, trainingSession } from "@atleta/db/schema"
 import { TRPCError } from "@trpc/server"
 import { and, eq, or, sql } from "drizzle-orm"
-import { userIdsWithoutFeature } from "./feature-recipients"
+import { assertSportEnabled } from "../lib/sports"
 import { flattenContent, targetsForExercise } from "./routine-content"
-import { loadDayPlan, openSlot, toRealIndex } from "./day-plan"
+import { loadDayPlan, openSlot } from "./day-plan"
 import { toHHMM, type RoutineKind } from "./routine-kind"
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -74,11 +74,6 @@ export type AssignSessionsInput = {
    * Se evalúa por fecha. Excluyente con `position`/`positions`.
    */
   insertIndex?: number
-  /**
-   * El coach que asigna no tiene el flag `endurance`: su `insertIndex` cuenta solo las sesiones visibles para él
-   * (las de fuerza), como en `sessions.dayPlan`, y se traduce a la posición real (ver `toRealIndex`).
-   */
-  hideEndurance?: boolean
   /** Hora sugerida "HH:MM", solo informativa. */
   scheduledTime?: string | null
 }
@@ -95,13 +90,8 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
   if (a.positions && a.positions.length !== a.dates.length) {
     throw new Error("positions debe tener la misma longitud que dates")
   }
-  // Un atleta sin el flag `endurance` no vería ni podría completar la sesión (D28): se rechaza al asignar (D31)
-  if (a.routine.discipline !== "strength") {
-    const without = await userIdsWithoutFeature(a.athleteIds, "endurance")
-    if (without.length > 0) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "Una o más personas seleccionadas no tienen habilitado el entrenamiento de resistencia (flag endurance), así que no se les puede asignar esta rutina" })
-    }
-  }
+  // El deporte debe estar habilitado en el entorno (ENABLED_SPORTS): vale para todos los atletas por igual
+  assertSportEnabled(a.routine.discipline)
   const isTraining = a.routine.category === "training"
   if (!isTraining && (a.kind !== undefined || a.position !== undefined || a.positions !== undefined || a.insertIndex !== undefined)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Las evaluaciones no tienen tipo ni orden dentro del día" })
@@ -133,7 +123,7 @@ export async function createAssignedSessions(tx: Writer, a: AssignSessionsInput)
           // Orden dentro del día: el pedido (insertIndex) o, por defecto, al final. Se serializa por equipo y día.
           await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${a.teamId}:${date}`}))`)
           const plan = await loadDayPlan(tx, { teamId: a.teamId, athleteIds: [athleteId], date, today: a.today })
-          if (a.insertIndex !== undefined) position = await openSlot(tx, plan, toRealIndex(plan, a.insertIndex, a.hideEndurance === true), a.today, a.hideEndurance === true)
+          if (a.insertIndex !== undefined) position = await openSlot(tx, plan, a.insertIndex, a.today)
           else position = plan.length === 0 ? 0 : Math.max(...plan.map((s) => s.position)) + 1
         }
       }

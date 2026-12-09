@@ -2,8 +2,7 @@
 
 import { Button, Card, Pill, Reveal, Skeleton, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
-import { useTeamSportMode } from "@/lib/team-mode"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -17,9 +16,8 @@ const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
 
 export function AtletasView({ teamId }: { teamId: string }) {
   const router = useRouter()
-  const { isMultisport } = useTeamSportMode(teamId)
-  const hasEndurance = useFeature("endurance")
-  const rich = isMultisport && hasEndurance
+  const hasEndurance = useSports().hasEndurance
+  const rich = hasEndurance
   const members = trpc.teams.members.useQuery({ teamId })
   const home = trpc.dashboard.home.useQuery({ teamId }, { enabled: rich, staleTime: 60_000 })
   const [f, setF] = useState<Filters>(() => (typeof window === "undefined" ? filtersFromParams(() => null) : filtersFromParams((k) => new URLSearchParams(window.location.search).get(k))))

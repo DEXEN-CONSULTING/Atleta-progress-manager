@@ -1,6 +1,5 @@
 "use client"
 
-import { useFeatures } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef } from "react"
@@ -9,28 +8,26 @@ export default function DashboardPage() {
   const router = useRouter()
   const utils = trpc.useUtils()
   const { data: teams } = trpc.teams.list.useQuery()
-  const features = useFeatures()
   const ensureCalled = useRef(false)
   const ensureDefault = trpc.teams.ensureDefault.useMutation({
     onSuccess: async ({ teamId }) => {
       await utils.teams.list.invalidate()
-      router.replace(`/teams/${teamId}/plantillas`)
+      router.replace(`/teams/${teamId}/coach`)
     },
   })
 
   useEffect(() => {
-    if (!teams || teams.length === 0 || features.isLoading) return
+    if (!teams || teams.length === 0) return
     // Si el usuario entrena en algún equipo, lo primero que necesita ver es su "Hoy"
     const athleteTeam = teams.find((t) => t.role === "athlete")
     if (athleteTeam && !teams.some((t) => t.role === "coach")) {
       router.replace(`/teams/${athleteTeam.team.id}/mis-rutinas`)
     } else {
-      // Portal único del coach: coach con `coach_dashboard` aterriza en su inicio
+      // Portal único del coach: aterriza en su inicio
       const first = teams[0]
-      const coachPortal = first.role === "coach" && features.has("coach_dashboard")
-      router.replace(`/teams/${first.team.id}/${coachPortal ? "coach" : "plantillas"}`)
+      router.replace(`/teams/${first.team.id}/${first.role === "coach" ? "coach" : "equipo"}`)
     }
-  }, [teams, router, features.isLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [teams, router]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Usuario sin equipos: se le crea "Mi equipo" solo, sin pedir nombre, y entra al onboarding.
   // Si falla se reintenta una vez; después se ofrece un botón para reintentar.

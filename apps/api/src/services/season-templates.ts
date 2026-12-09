@@ -18,7 +18,7 @@ export const templateBaseSchema = z.object({
   description: z.string().trim().max(MAX_NOTES_CHARS).nullish(),
   level: z.string().trim().min(1).max(60).nullish(),
   visibility: z.enum(["personal", "team"]),
-  // Atributos de plantilla (D59): el router exige el flag `endurance` cuando traen algo
+  // Atributos de plantilla (D59): el router exige los deportes de resistencia habilitados cuando traen algo
   attributes: templateAttributesInputSchema.optional(),
 })
 export const templateApplyInputSchema = z.object({

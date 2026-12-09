@@ -12,6 +12,7 @@ import { McpToolError } from "../errors"
 import { toAssignmentView } from "../format"
 import { registerAtletaTool } from "../tool"
 import type { McpToolContext } from "../types"
+import { hasEnduranceSports } from "../../lib/sports"
 
 const DEFAULT_LIST_LIMIT = 50
 const MAX_LIST_LIMIT = 100
@@ -101,7 +102,7 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
     title: "Listar asignados",
     description:
       `Lista las sesiones asignadas de un equipo, de la más reciente a la más antigua: rutina, fecha programada, estado y (si eres coach) atletas con su avance. Filtros: athleteId, rango de fechas from/to (fecha programada o, sin fecha, el día en que se asignó), status y planAssignmentId. Un atleta solo ve las suyas. Por defecto ${DEFAULT_LIST_LIMIT} resultados.` +
-      (ctx.features.has("endurance") ? " En resistencia (natación, ciclismo, carrera) añade discipline, estimate (minutos, metros, minutos por zona), lines (notación) y el RPE, comentario y completedAt de cada atleta (el atleta recibe lo suyo en mine); fuerza no cambia." : ""),
+      (hasEnduranceSports() ? " En resistencia (natación, ciclismo, carrera) añade discipline, estimate (minutos, metros, minutos por zona), lines (notación) y el RPE, comentario y completedAt de cada atleta (el atleta recibe lo suyo en mine); fuerza no cambia." : ""),
     scope: "atleta:read",
     input: {
       teamId: z.string().uuid().optional(),

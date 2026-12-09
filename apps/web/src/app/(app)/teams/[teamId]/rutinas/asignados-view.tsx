@@ -7,7 +7,7 @@
 
 import { Button, Card, DateRangeField, FilterSelect, Pill, Reveal, Skeleton, StatusMark, Table } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useTeamSportMode } from "@/lib/team-mode"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { Link2Icon } from "lucide-react"
 import Link from "next/link"
@@ -25,7 +25,7 @@ const DISCIPLINES: HomeDiscipline[] = ["strength", "swim", "bike", "run"]
 
 export function HistorialView({ teamId }: { teamId: string }) {
   const today = useMemo(() => localToday(), [])
-  const { isMultisport } = useTeamSportMode(teamId)
+  const isMultisport = useSports().hasEndurance
   // Los filtros sobreviven a abrir una sesión y volver (misma pestaña)
   const storeKey = `atleta:historial:${teamId}`
   const [f, setF] = useState<Filters>(() => {

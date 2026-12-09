@@ -5,7 +5,7 @@
 
 import { Button, FilterSelect, Skeleton } from "@/components/coach-ui"
 import { formatEstimateInline } from "@/lib/endurance-format"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { CheckIcon, SearchIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
@@ -21,7 +21,7 @@ export function AssignDrawer({ teamId, target, athletes, onClose, onSubmit }: {
   onClose: () => void
   onSubmit: (p: { routineId: string; athleteIds: string[]; date: string; time: string | null }) => Promise<string | null>
 }) {
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
   const [query, setQuery] = useState("")
   const [debounced, setDebounced] = useState("")
   const [discipline, setDiscipline] = useState<string | null>(null)

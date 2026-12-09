@@ -25,7 +25,7 @@ export type DayPlanEntry = {
   status: DayPlanStatus
   /** Fecha guardada (null = "Ahora"); uso interno. */
   scheduledDate: string | null
-  /** Disciplina de la sesión; uso interno (traducir el índice visible del coach sin flag, ver `toRealIndex`). */
+  /** Disciplina de la sesión. */
   discipline: Discipline
 }
 
@@ -33,7 +33,7 @@ const PENDING = ["scheduled", "active"] as const
 
 export async function loadDayPlan(
   reader: Reader,
-  a: { teamId: string; athleteIds: string[]; date: string; today: string; /** false = oculta resistencia (coach sin el flag); la asignación usa true para no pisar posiciones */ includeEndurance?: boolean },
+  a: { teamId: string; athleteIds: string[]; date: string; today: string },
 ): Promise<DayPlanEntry[]> {
   if (a.athleteIds.length === 0) return []
   const dayStart = new Date(`${a.date}T00:00:00.000Z`)
@@ -76,7 +76,6 @@ export async function loadDayPlan(
       ne(trainingSession.status, "cancelled"),
       ne(athleteSession.status, "cancelled"),
       sql`coalesce(${routine.category}, 'training') = 'training'`,
-      a.includeEndurance === false ? eq(trainingSession.discipline, "strength") : undefined,
       or(eq(trainingSession.scheduledDate, a.date), undated),
     ))
     .orderBy(asc(trainingSession.position), asc(trainingSession.startedAt), asc(trainingSession.id))
@@ -99,21 +98,6 @@ export async function loadDayPlan(
 }
 
 /**
- * Un coach sin el flag `endurance` ve (en `sessions.dayPlan`) el día sin las sesiones de resistencia, así que su
- * `insertIndex` cuenta solo las visibles. La asignación trabaja con el día completo: esto traduce el índice
- * visible a la posición real. `i < n visibles`: justo antes de esa sesión visible; `i = n`: al final del día
- * (después de lo visible, y de lo oculto que siga). Con `hideEndurance` falso devuelve el índice tal cual.
- */
-export function toRealIndex(plan: DayPlanEntry[], insertIndex: number, hideEndurance: boolean): number {
-  if (!hideEndurance) return insertIndex
-  const visible = plan.filter((e) => e.discipline === "strength")
-  if (!Number.isInteger(insertIndex) || insertIndex < 0 || insertIndex > visible.length) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: `Ese lugar no existe: el día tiene ${visible.length} rutina(s), elige un lugar entre 0 y ${visible.length}` })
-  }
-  return insertIndex === visible.length ? plan.length : plan.indexOf(visible[insertIndex]!)
-}
-
-/**
  * Hueco en `insertIndex` (0..n): valida que no quede antes de algo ya hecho o en curso y deja las posiciones
  * del día contiguas (0..n) con el hueco en `insertIndex`. Las sesiones sin fecha que siguen pendientes se
  * fijan a hoy para que el orden se respete (las "Ahora" no forman secuencia). Devuelve la posición libre.
@@ -123,17 +107,12 @@ export async function openSlot(
   plan: DayPlanEntry[],
   insertIndex: number,
   today: string,
-  hideEndurance = false,
 ): Promise<number> {
   if (!Number.isInteger(insertIndex) || insertIndex < 0 || insertIndex > plan.length) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Ese lugar no existe: el día tiene ${plan.length} rutina(s), elige un lugar entre 0 y ${plan.length}` })
   }
   const blocking = plan.slice(insertIndex).filter((s) => s.status !== "pending")
   if (blocking.length > 0) {
-    // Si bloquea una sesión que el coach no ve (resistencia sin flag), el mensaje no la revela
-    if (hideEndurance && blocking.some((s) => s.discipline !== "strength")) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "No se puede asignar en esa posición del día; elige un lugar posterior" })
-    }
     throw new TRPCError({ code: "BAD_REQUEST", message: "No se puede asignar antes de una rutina que ya se completó o está en curso; elige un lugar posterior" })
   }
   for (const [i, s] of plan.entries()) {

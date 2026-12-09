@@ -1,7 +1,7 @@
-// Herramientas MCP de planes de entrenamiento multi-semana (flag `training_plans`), el
+// Herramientas MCP de planes de entrenamiento multi-semana, el
 // prompt `planificar_mesociclo`, la plantilla de resource atleta://planes/{planId} y el tipo
 // "plan:<uuid>" de search/fetch. Todo llama al router plans.* con el caller del usuario
-// (mismas reglas de rol y flag que la web). Ver docs/mcp.md, "Planes".
+// (mismas reglas de rol que la web). Ver docs/mcp.md, "Planes".
 
 import { type McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -31,8 +31,8 @@ import type { McpToolContext } from "../types"
 import { enduranceCompactSchema } from "./routines"
 import { attributeFiltersInput, attributesInput } from "./template-attributes"
 import { addSearchFetchProvider, webUrl, type FetchResult, type SearchResult } from "./search-fetch"
+import { hasEnduranceSports } from "../../lib/sports"
 
-const FEATURE = "training_plans" as const
 const teamIdInput = z.string().uuid().optional().describe("Equipo; si se omite, el único donde eres coach")
 
 const CALENDAR_RULES =
@@ -40,12 +40,12 @@ const CALENDAR_RULES =
   "fecha = lunes de esa semana + (semana − 1)·7 + (weekday − 1). Los huecos antes de startDate, antes de hoy (UTC) o sin rutina se omiten y se reportan en skipped."
 
 /**
- * Rutina nueva dentro de `routines[]`. Sin el flag `endurance` es la de fuerza de siempre (mismo schema publicado
+ * Rutina nueva dentro de `routines[]`. Sin deportes de resistencia habilitados es la de fuerza de siempre (mismo schema publicado
  * que antes de P4b); con él admite también `discipline` + `endurance` (formato de create_routine, compacto: se
  * valida completo al guardar; D45, D47).
  */
 function inlineRoutineInput(ctx: McpToolContext): z.ZodTypeAny {
-  if (!ctx.features.has("endurance")) return planInlineStrengthRoutineSchema
+  if (!hasEnduranceSports()) return planInlineStrengthRoutineSchema
   return z
     .object({
       key: z.string().trim().min(1).max(MAX_ROUTINE_KEY_CHARS).describe("Clave local para referenciarla desde workouts[].routineKey"),
@@ -85,7 +85,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
   const inlineRoutine = inlineRoutineInput(ctx)
   const planCreateShape = planCreateShapeWith(inlineRoutine)
   const planUpdateShape = planUpdateShapeWith(inlineRoutine)
-  const ENDURANCE_NOTE = ctx.features.has("endurance")
+  const ENDURANCE_NOTE = hasEnduranceSports()
     ? " Las rutinas de resistencia nuevas llevan discipline (swim, bike, run) y endurance en vez de content."
     : ""
   registerAtletaTool(server, ctx, {
@@ -94,9 +94,8 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     description:
       "Lista los planes de entrenamiento de varias semanas del equipo (sin archivados salvo includeArchived). " +
       "Devuelve planId, nombre, objetivo, semanas, estado, número de entrenamientos y asignaciones activas." +
-      (ctx.features.has("endurance") ? " Con attributeFilters filtra por attributes (deporte, distancia, nivel, contenido)." : ""),
+      (hasEnduranceSports() ? " Con attributeFilters filtra por attributes (deporte, distancia, nivel, contenido)." : ""),
     scope: "atleta:read",
-    feature: FEATURE,
     input: { teamId: teamIdInput, includeArchived: z.boolean().optional(), ...attributeFiltersInput(ctx) },
     run: async (args, c) => {
       const teamId = await resolveTeamId(c, args.teamId, "member")
@@ -111,7 +110,6 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "Detalle de un plan: semanas (nombre, enfoque, notas) con sus días y entrenamientos (workoutId, rutina), y las " +
       "asignaciones (assignmentId, fecha de inicio, atletas y avance). Usa updatedAt como expectedUpdatedAt en update_plan.",
     scope: "atleta:read",
-    feature: FEATURE,
     input: { planId: z.string().uuid() },
     run: (args, c) => c.caller.plans.get({ planId: args.planId }),
   })
@@ -127,7 +125,6 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       `Varios entrenamientos el mismo día se ordenan como llegan. Máximo ${MAX_PLAN_WORKOUTS} entrenamientos. El plan se crea en borrador ` +
       "y no asigna nada: después usa schedule_plan. Confirma el plan con el usuario antes de crearlo.",
     scope: "atleta:write",
-    feature: FEATURE,
     annotations: { destructiveHint: false },
     input: { teamId: teamIdInput, ...planCreateShape, ...attributesInput(ctx) },
     run: async (args, c) => {
@@ -145,14 +142,13 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "agregar huecos (addWorkouts, con rutinas nuevas en routines[]), quitarlos (removeWorkoutIds) o reemplazarlos todos " +
       "(replaceWorkouts). Reducir semanas solo se permite si no quedan huecos fuera. No cambia lo ya programado." + ENDURANCE_NOTE,
     scope: "atleta:write",
-    feature: FEATURE,
     annotations: { destructiveHint: true },
     input: { ...planUpdateShape, ...attributesInput(ctx) },
     run: (args, c) => c.caller.plans.update(args as Parameters<typeof c.caller.plans.update>[0]),
   })
 
-  // Estimar un plan exige además el flag `endurance` (la herramienta no existe sin él)
-  if (ctx.features.has("endurance")) {
+  // Estimar un plan exige además los deportes de resistencia habilitados (la herramienta no existe sin él)
+  if (hasEnduranceSports()) {
     registerAtletaTool(server, ctx, {
       name: "estimate_plan",
       title: "Estimar carga de un plan",
@@ -162,7 +158,6 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
         "Con athleteId usa las zonas de ese atleta vigentes en la fecha de cada sesión (si cambian a mitad del plan, se nota); sin él, ritmos por defecto (estimated: true). " +
         "startDate (por defecto hoy UTC) fija las fechas: la semana 1 es la lunes–domingo que la contiene. Úsala para equilibrar volumen e intensidad antes de create_plan o schedule_plan.",
       scope: "atleta:read",
-      feature: FEATURE,
       input: {
         teamId: z.string().uuid().optional().describe("Solo con draft (si se omite, el único donde eres coach); con planId no se admite"),
         planId: z.string().uuid().optional(),
@@ -189,7 +184,6 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "Copia un plan (semanas y entrenamientos) como borrador nuevo. Con copyRoutines también duplica cada rutina del plan " +
       "y la copia apunta a las rutinas nuevas (útil para ajustarlas sin tocar el original).",
     scope: "atleta:write",
-    feature: FEATURE,
     annotations: { destructiveHint: false },
     input: planDuplicateShape,
     run: (args, c) => c.caller.plans.duplicate(args),
@@ -208,7 +202,6 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "Con replaceOverlap: false, repetir la misma asignación (mismo plan, startDate y atletas) responde CONFLICT con su " +
       "assignmentId en details y no crea nada (en dryRun lo indica duplicateOf).",
     scope: "atleta:write",
-    feature: FEATURE,
     annotations: { destructiveHint: false },
     input: planScheduleShape,
     run: async (args, c) => {
@@ -234,7 +227,6 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "iniciadas o completadas se conservan. Con fromDate solo cancela desde esa fecha (la asignación sigue activa); " +
       "sin fromDate la asignación queda cancelada. Confirma con el usuario antes de cancelar.",
     scope: "atleta:write",
-    feature: FEATURE,
     annotations: { destructiveHint: true },
     input: planCancelAssignmentShape,
     run: (args, c) => c.caller.plans.cancelAssignment(args),
@@ -312,7 +304,7 @@ async function fetchPlan(id: string, ctx: McpToolContext): Promise<FetchResult> 
 }
 
 function registerPlanDocuments(server: McpServer, ctx: McpToolContext) {
-  if (!isToolAvailable(ctx, { scope: "atleta:read", feature: FEATURE })) return
+  if (!isToolAvailable(ctx, { scope: "atleta:read" })) return
 
   addSearchFetchProvider(server, { kind: "plan", search: searchPlans, fetch: fetchPlan })
 
@@ -336,7 +328,7 @@ function registerPlanDocuments(server: McpServer, ctx: McpToolContext) {
 
 function registerPlanPrompt(server: McpServer, ctx: McpToolContext) {
   // El flujo termina en create_plan / schedule_plan: sin esas herramientas no tiene sentido
-  if (!isToolAvailable(ctx, { scope: "atleta:write", feature: FEATURE })) return
+  if (!isToolAvailable(ctx, { scope: "atleta:write" })) return
 
   server.registerPrompt(
     "planificar_mesociclo",

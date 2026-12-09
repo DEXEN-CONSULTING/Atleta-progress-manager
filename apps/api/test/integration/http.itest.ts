@@ -74,7 +74,7 @@ describe("conector MCP: HTTP", { skip: integrationSkip }, () => {
     assert.match(unauth.headers.get("access-control-expose-headers") ?? "", /WWW-Authenticate/i)
 
     // El resto de la API sigue limitado al web con credenciales
-    const trpc = await fetch(`${base}/trpc/features.mine`, { headers: { origin: "http://localhost:6274" } })
+    const trpc = await fetch(`${base}/trpc/config.get`, { headers: { origin: "http://localhost:6274" } })
     assert.equal(trpc.headers.get("access-control-allow-origin"), base)
     assert.equal(trpc.headers.get("access-control-allow-credentials"), "true")
 
@@ -88,14 +88,6 @@ describe("conector MCP: HTTP", { skip: integrationSkip }, () => {
     assert.equal((await postMcp(base, big, auth)).status, 413)
     const small = JSON.stringify({ ...INITIALIZE, params: { ...INITIALIZE.params, padding: "x".repeat(200 * 1024) } })
     assert.equal((await postMcp(base, small, auth)).status, 200)
-  })
-
-  it("sin el flag mcp → 403 JSON-RPC -32001", async () => {
-    const { token: noMcpToken } = await insertPat(fx.users.noMcp.id)
-    const res = await postMcp(base, INITIALIZE, { authorization: `Bearer ${noMcpToken}` })
-    assert.equal(res.status, 403)
-    const body = (await res.json()) as { error: { code: number } }
-    assert.equal(body.error.code, -32001)
   })
 
   it("tasa por usuario (limitador inyectado): 429 con Retry-After; otro usuario no se ve afectado", async () => {

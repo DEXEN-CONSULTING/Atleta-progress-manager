@@ -7,7 +7,7 @@ import type { RoutineContent } from "@atleta/db/schema"
 import type { Ctx } from "../ai-routines"
 import { applyEdit, type EditOp, type EditOptions } from "../ai-routine-edits"
 import type { Injury } from "./constraints"
-import type { TweakDeps } from "./deps"
+import type { CatalogDeps } from "./deps"
 import type { AppliedOp, CatalogExercise, SkillRuntime } from "./types"
 
 export type TweakRuntime = SkillRuntime & {
@@ -24,7 +24,7 @@ export function createRuntime(args: {
   avoid: string[]
   userId: string
   teamId: string
-  deps: Pick<TweakDeps, "searchExercises" | "findAlternativePool">
+  deps: CatalogDeps
   allowFixedKg: boolean
   allowRepeatExercises?: boolean
   easier?: boolean

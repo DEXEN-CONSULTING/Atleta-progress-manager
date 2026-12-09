@@ -75,8 +75,7 @@ Ir a la pestaña **Variables** del servicio API y agregar:
 | `API_PUBLIC_URL` | URL pública de **esta API** (ej. `https://api-production-85b2.up.railway.app`). Obligatoria para el conector MCP: con ella se arman la URL del conector (`<API>/mcp`) y el Protected Resource Metadata. Ver [mcp.md](./mcp.md) |
 | `MCP_RESOURCE_URL` | *(Opcional)* Identificador del recurso OAuth y URL del conector. Por defecto `${API_PUBLIC_URL}/mcp` |
 | `MCP_ALLOWED_ORIGINS` | *(Opcional)* Orígenes de navegador permitidos en `/mcp` además de `WEB_URL`, separados por comas (ej. `http://localhost:6274` para MCP Inspector). Cualquier otro `Origin` recibe 403 |
-| `FEATURE_MCP_USERS` | Allowlist del flag `mcp` (conector MCP y página "Conectar IA"). Ver [feature-flags.md](./feature-flags.md) |
-| `FEATURE_TRAINING_PLANS_USERS` | Allowlist del flag `training_plans` (planes multi-semana; requiere `scheduled_sessions`) |
+| `ENABLED_SPORTS` | *(Opcional)* Deportes que maneja el entorno: lista separada por comas de `strength`, `swim`, `bike`, `run`. Vacía = los cuatro. Un nombre desconocido impide arrancar. Ver [feature-flags.md](./feature-flags.md) |
 | `FIREBASE_SERVICE_ACCOUNT` | *(Opcional)* JSON de la cuenta de servicio de Firebase (tal cual o en base64) para las notificaciones push de la app móvil. Sin él no se envía ningún aviso. Ver [notificaciones.md](./notificaciones.md) |
 | `TRUST_PROXY` | *(Opcional)* Cuántos proxies propios hay delante de la API para calcular la IP del cliente (límites de tasa de login y OAuth). Sin valor: `1` en producción (el edge de Railway), que es lo correcto en Railway; no lo subas a `2`. Ver [IP del cliente y TRUST_PROXY](#ip-del-cliente-y-trust_proxy) |
 | `WEB_PROXY_SECRET` | Secreto compartido con el web (**el mismo valor en Railway y en Vercel**). Genéralo con `openssl rand -hex 32`. El web firma con él las peticiones que reenvía a la API (`/api/auth/*`, `/.well-known/*` y su consulta de sesión) y la API toma entonces la IP real del usuario para los límites de login. Sin él, la API reenvía `X-Forwarded-For` tal cual (como antes del conector): los logins funcionan, pero quien llame directo a la API puede evadir los límites rotando ese header; la API avisa al arrancar. Ver [IP del cliente y TRUST_PROXY](#ip-del-cliente-y-trust_proxy) |
@@ -347,7 +346,7 @@ Para solicitar verificación: Google Cloud Console → OAuth consent screen → 
 - [ ] `WEB_PROXY_SECRET` en Railway (API) **y** en Vercel (Web) — mismo valor, `openssl rand -hex 32`
 - [ ] `ANTHROPIC_API_KEY` en Railway (API)
 - [ ] `API_PUBLIC_URL` en Railway (API) — URL pública de la API (conector MCP)
-- [ ] `FEATURE_MCP_USERS` en Railway (API) — si el conector MCP se habilita
+- [ ] `ENABLED_SPORTS` en Railway (API) — solo si el entorno no maneja los cuatro deportes
 
 ### Resend
 - [ ] Dominio verificado en Resend

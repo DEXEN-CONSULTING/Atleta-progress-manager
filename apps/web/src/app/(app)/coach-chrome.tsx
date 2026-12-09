@@ -2,14 +2,12 @@
 
 // Cascarón único del portal del coach: navegación agrupada (barra lateral en escritorio,
 // barra inferior + "Más" en móvil) y área de contenido. Lo monta AppShell para todas las
-// rutas de equipo cuando el usuario es coach y tiene `coach_dashboard`; el ítem activo sale de la URL.
+// rutas de equipo cuando el usuario es coach; el ítem activo sale de la URL.
 
 import { AtletaMark } from "@/components/atleta-mark"
 import { ToastHost } from "@/components/coach-ui/toast"
 import { signOut } from "@/lib/auth"
 import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
-import { useFeature } from "@/lib/features"
-import { useTeamSportMode } from "@/lib/team-mode"
 import { isWorkoutEditorPath } from "@/lib/workout-routes"
 import { trpc } from "@/lib/trpc/client"
 import {
@@ -64,12 +62,7 @@ function SignOutButton({ style }: { style?: CSSProperties }) {
 export function CoachChrome({ teamId, legacy, children }: { teamId: string; legacy: boolean; children: ReactNode }) {
   const pathname = usePathname()
   const search = useSearchParams().toString()
-  // Multideporte = equipo en modo multisport y coach con la función `endurance` (la API la exige)
-  const endurance = useFeature("endurance")
-  const { isMultisport } = useTeamSportMode(teamId)
-  const multisport = endurance && isMultisport
-  const events = useFeature("events")
-  const sections = coachNavSections(teamId, multisport, events)
+  const sections = coachNavSections(teamId)
   const flat = sections.flatMap((s) => s.items)
   const active = activeCoachNavKey(pathname)
   const { data: teams } = trpc.teams.list.useQuery()

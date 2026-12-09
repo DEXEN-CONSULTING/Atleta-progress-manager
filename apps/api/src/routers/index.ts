@@ -4,9 +4,8 @@ import { dashboardRouter } from "./dashboard"
 import { endurancePiecesRouter } from "./endurancePieces"
 import { eventsRouter } from "./events"
 import { exercisesRouter } from "./exercises"
-import { featuresRouter } from "./features"
+import { configRouter } from "./config"
 import { globalEventsRouter } from "./globalEvents"
-import { groupsRouter } from "./groups"
 import { insightsRouter } from "./insights"
 import { loadModelRouter } from "./loadModel"
 import { mcpRouter } from "./mcp"
@@ -27,11 +26,10 @@ import { zonesRouter } from "./zones"
 export const appRouter = router({
   teams: teamsRouter,
   exercises: exercisesRouter,
-  features: featuresRouter,
+  config: configRouter,
   routines: routinesRouter,
   sessions: sessionsRouter,
   rms: rmsRouter,
-  groups: groupsRouter,
   preferences: preferencesRouter,
   onboarding: onboardingRouter,
   share: shareRouter,

@@ -1,4 +1,4 @@
-// Herramientas MCP de zonas e historial de un atleta (flag `endurance`, P4c, D49): get_athlete_zones,
+// Herramientas MCP de zonas e historial de un atleta (deportes de resistencia habilitados, P4c, D49): get_athlete_zones,
 // set_athlete_zones y get_athlete_history. Envuelven zones.* e insights.athleteWeek con el caller del usuario (mismos
 // permisos: coach del equipo o el propio atleta lee; solo el coach escribe). Ver docs/mcp.md, "Zonas e historial".
 
@@ -18,7 +18,6 @@ import type { McpToolContext } from "../types"
 export const MAX_HISTORY_WEEKS = 8
 export const DEFAULT_HISTORY_WEEKS = 4
 
-const FEATURE = "endurance" as const
 const teamIdInput = z.string().uuid().optional().describe("Equipo; omítelo si solo tienes uno (ver whoami)")
 const disciplineInput = z.enum(ZONE_DISCIPLINES)
 const dateInput = z.string().date().describe("YYYY-MM-DD")
@@ -49,7 +48,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
       "Zonas de entrenamiento de un atleta (natación, ciclismo, carrera): las vigentes por disciplina (hoy, o en `date`) con sus rangos y referencias (FTP, CSS, umbral…), y el historial resumido de versiones " +
       "(disciplina, vigente desde, número de zonas). `discipline` limita a una. Lo lee el coach del equipo o el propio atleta (athleteId de list_athletes o whoami).",
     scope: "atleta:read",
-    feature: FEATURE,
+    endurance: true,
     input: { teamId: teamIdInput, athleteId: z.string().min(1), discipline: disciplineInput.optional(), date: dateInput.optional().describe("Zonas vigentes en esa fecha (por defecto hoy UTC)") },
     async run(args, c) {
       const teamId = await resolveTeamId(c, args.teamId, "member")
@@ -80,7 +79,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
       "Equipos con método AIYM: `aiym` (`dryRun` solo calcula). " +
       "`reference` guarda además esos valores (el FTP convierte % FTP a vatios al mostrar). Confirma con el usuario atleta, disciplina, fecha de vigencia y zonas antes de guardar.",
     scope: "atleta:write",
-    feature: FEATURE,
+    endurance: true,
     annotations: { destructiveHint: false, idempotentHint: true },
     input: {
       teamId: teamIdInput,
@@ -139,7 +138,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
       `Historial reciente de un atleta por semanas (lunes–domingo), de la más antigua a la más reciente: por semana y disciplina, sesiones (planificadas, completadas, saltadas, vencidas), cumplimiento %, minutos y metros programados y completados, minutos por zona, RPE medio, sRPE y los comentarios del atleta. ` +
       `Las zonas usadas son las vigentes en la fecha de cada sesión. weeks 1..${MAX_HISTORY_WEEKS} (por defecto ${DEFAULT_HISTORY_WEEKS}); la última semana es la que contiene endDate (por defecto hoy UTC). Lo lee el coach del equipo o el propio atleta. Úsalo antes de ajustar un plan.`,
     scope: "atleta:read",
-    feature: FEATURE,
+    endurance: true,
     input: {
       teamId: teamIdInput,
       athleteId: z.string().min(1),

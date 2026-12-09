@@ -1,3 +1,4 @@
+import { enabledSports } from "./lib/sports"
 import { buildApp } from "./app"
 import { runMigrations } from "./migrate"
 import { notifyStartup, registerTelegramWebhook } from "./services/telegram"
@@ -11,7 +12,11 @@ async function main() {
     throw err
   }
 
+  // Falla al arrancar si ENABLED_SPORTS tiene un deporte desconocido
+  const sports = enabledSports()
+
   const app = await buildApp()
+  app.log.info({ sports }, "deportes habilitados (ENABLED_SPORTS)")
 
   const port = Number(process.env.PORT ?? 3001)
   await app.listen({ port, host: "0.0.0.0" })

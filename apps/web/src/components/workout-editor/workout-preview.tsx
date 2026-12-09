@@ -18,7 +18,7 @@ import { sentence } from "@/components/workout-ui/workout-logic"
 import { useCoachPortal } from "@/lib/coach-portal"
 import { isEndurance } from "@/lib/discipline"
 import { disciplineLabel } from "@/lib/endurance-format"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { KIND_LABEL, type RoutineKind } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
 import { isTypingTarget, routineEditHref } from "@/lib/workout-routes"
@@ -61,7 +61,7 @@ function PreviewInner({ teamId, routineId, portal }: { teamId: string; routineId
   const isCoach = membership?.role === "coach"
   const routineQ = trpc.routines.get.useQuery({ id: routineId }, { retry: false })
   const routine = routineQ.data
-  const enduranceOn = useFeature("endurance")
+  const enduranceOn = useSports().hasEndurance
   const discipline: Discipline | null = routine ? ((isEndurance(routine) ? (routine.discipline === "strength" ? "swim" : routine.discipline) : "strength") as Discipline) : null
   const strength = discipline === "strength"
   const modelQ = trpc.loadModel.get.useQuery({ teamId }, { enabled: enduranceOn && !strength && !!routine, retry: false })

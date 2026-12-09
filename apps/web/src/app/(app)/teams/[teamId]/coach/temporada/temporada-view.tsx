@@ -6,7 +6,7 @@
 // una tarjeta por atleta (V30 C). Solo lectura salvo crear temporada / aplicar plantilla.
 
 import { Button, Card, KpiCard, KpiSkeleton, Reveal, Skeleton, Tabs } from "@/components/coach-ui"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import { CalendarCheckIcon, FlagIcon, UsersIcon } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -52,7 +52,7 @@ export function TemporadaView({ teamId }: { teamId: string }) {
 }
 
 function TemporadaTab({ teamId, today }: { teamId: string; today: string }) {
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
   const listQ = trpc.seasons.list.useQuery({ teamId, status: "active" })
   const seasons = (listQ.data ?? []) as SeasonSummary[]
   const detailQs = trpc.useQueries((t) => seasons.map((s) => t.seasons.get({ teamId, seasonId: s.id })))

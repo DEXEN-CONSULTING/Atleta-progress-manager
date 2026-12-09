@@ -62,14 +62,14 @@ export const planWeekMetaInputSchema = z
 const routineName = z.string().trim().min(1).max(MAX_PLAN_NAME_CHARS)
 const KEY_DESCRIPTION = "Clave local para referenciarla desde workouts[].routineKey"
 
-/** Rutina de fuerza nueva creada junto con el plan (lo que publican las herramientas MCP sin el flag `endurance`). */
+/** Rutina de fuerza nueva creada junto con el plan (lo que publican las herramientas MCP sin deportes de resistencia habilitados). */
 export const planInlineStrengthRoutineSchema = z
   .object({ key: routineKey.describe(KEY_DESCRIPTION), name: routineName, content: routineContentInputSchema })
   .strict()
 
 /**
  * Rutina nueva creada junto con el plan; los huecos la referencian por `key`. Fuerza: `content` (sin `discipline`
- * o con `strength`). Resistencia: `discipline` (swim, bike, run) y `endurance` (D47); exige el flag `endurance`.
+ * o con `strength`). Resistencia: `discipline` (swim, bike, run) y `endurance` (D47); exige los deportes de resistencia habilitados.
  */
 export const planInlineRoutineInputSchema = z
   .object({
@@ -166,7 +166,7 @@ export const planTemplateCreateFields = {
   kind: planKindSchema.optional(),
   phase: planPhaseSchema.optional(),
   level: planLevel.optional(),
-  /** Deporte, distancia, nivel por disciplina y contenido (D59). Exige el flag `endurance`. */
+  /** Deporte, distancia, nivel por disciplina y contenido (D59). Exige los deportes de resistencia habilitados. */
   attributes: templateAttributesInputSchema.optional(),
 }
 export const planTemplateUpdateFields = {

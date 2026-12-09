@@ -11,7 +11,7 @@
 import { routineEditHref } from "@/lib/workout-routes"
 import { Button, InlineTitle, Sheet, useUnsavedGuard } from "@/components/coach-ui"
 import { zoneColorVar, type ZoneCount } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { trpc } from "@/lib/trpc/client"
 import type { EnduranceContent } from "@atleta/db/schema"
 import { ZONE_COUNTS, type LoadModel } from "@atleta/endurance"
@@ -311,7 +311,7 @@ function EditBody({ teamId, schedule, weeks, isMeso, model, zoneCount, readOnly,
 // ── Modo add ─────────────────────────────────────────────────────────────────
 
 function AddBody({ teamId, busy, onPick }: { teamId: string; busy: boolean; onPick: (routineId: string, fresh: boolean) => Promise<void> }) {
-  const endurance = useFeature("endurance")
+  const endurance = useSports().hasEndurance
   const routinesQ = trpc.routines.list.useQuery({ teamId, category: "training" })
   const create = trpc.routines.create.useMutation()
   const utils = trpc.useUtils()

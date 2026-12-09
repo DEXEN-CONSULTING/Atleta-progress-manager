@@ -13,10 +13,10 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native"
 type ZoneSet = RouterOutputs["zones"]["list"]["current"][number]
 type Entry = { teamName: string; discipline: EnduranceDisciplineKey; set: ZoneSet }
 
-/** Se muestra solo si la cuenta tiene el flag `endurance`; sin él no ocupa lugar. */
+/** Se muestra solo si el entorno tiene algún deporte de resistencia (ENABLED_SPORTS); si no, no ocupa lugar. */
 export function MyZones() {
-  const features = trpc.features.mine.useQuery()
-  if (!features.data?.includes("endurance")) return null
+  const config = trpc.config.get.useQuery()
+  if (!config.data?.sports.some((s) => s !== "strength")) return null
   return (
     <View style={{ gap: 12 }}>
       <Text size={13} weight="semibold" color={colors.mutedForeground} style={styles.eyebrow}>Mis zonas</Text>

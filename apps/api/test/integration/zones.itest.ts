@@ -7,7 +7,7 @@ import type { EnduranceContent } from "@atleta/db/schema"
 import { estimate, render } from "@atleta/endurance"
 import { TRPCError } from "@trpc/server"
 import { createFixtures, type Fixtures } from "./fixtures"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
 const isTrpc = (code: TRPCError["code"]) => (err: unknown) => err instanceof TRPCError && err.code === code
 const BAD_INPUT = (err: unknown) => err instanceof TRPCError && err.code === "BAD_REQUEST"
@@ -77,12 +77,14 @@ describe("zonas por atleta (zones.*)", { skip: integrationSkip }, () => {
     assert.equal((await coachA.zones.list({ teamId, athleteId })).current.length, 1)
   })
 
-  it("usuario sin el flag endurance recibe FORBIDDEN en todo", async () => {
-    const { noMcp } = fx.callers
-    await assert.rejects(noMcp.zones.get({ teamId, athleteId, discipline: "run" }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.zones.list({ teamId, athleteId }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.zones.set({ teamId, athleteId, discipline: "run", zones: runZones(5) }), isTrpc("FORBIDDEN"))
-    await assert.rejects(noMcp.zones.template({ discipline: "run", reference: { hrMax: 190 }, zoneCount: 8 }), isTrpc("FORBIDDEN"))
+  it("sin deportes de resistencia habilitados: FORBIDDEN en todo", async () => {
+    const { coachA } = fx.callers
+    await withSports("strength", async () => {
+      await assert.rejects(coachA.zones.get({ teamId, athleteId, discipline: "run" }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.zones.list({ teamId, athleteId }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.zones.set({ teamId, athleteId, discipline: "run", zones: runZones(5) }), isTrpc("FORBIDDEN"))
+      await assert.rejects(coachA.zones.template({ discipline: "run", reference: { hrMax: 190 }, zoneCount: 8 }), isTrpc("FORBIDDEN"))
+    })
   })
 
   it("historial: una versión futura no es vigente y el mismo día hace upsert", async () => {

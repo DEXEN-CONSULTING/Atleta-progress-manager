@@ -2,7 +2,6 @@
 // cuenta de servicio, se cambia por un token OAuth y se llama a la API de FCM con fetch.
 // Sin FIREBASE_SERVICE_ACCOUNT no hace nada (desarrollo, tests). Ver docs/notificaciones.md.
 
-import { userIdsWithoutFeature } from "./feature-recipients"
 import { createSign } from "node:crypto"
 import { db } from "@atleta/db/client"
 import { pushDevice, routine, user } from "@atleta/db/schema"
@@ -176,9 +175,7 @@ export async function notifyWorkoutAssigned(n: AssignmentNotice): Promise<void> 
       }
     }
 
-    // Rutina de resistencia: no se avisa a quien no tiene el flag (no vería la sesión, D28)
-    const blocked = r && r.discipline !== "strength" ? new Set(await userIdsWithoutFeature(n.athleteIds, "endurance")) : new Set<string>()
-    const recipients = n.athleteIds.filter((id) => !blocked.has(id))
+    const recipients = n.athleteIds
     const others = recipients.filter((id) => id !== n.coachId)
     const self = recipients.includes(n.coachId)
     await Promise.all([

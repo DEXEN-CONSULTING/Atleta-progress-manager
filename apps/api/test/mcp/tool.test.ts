@@ -5,7 +5,6 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { FastifyBaseLogger } from "fastify"
 import { z } from "zod"
-import type { FeatureKey } from "../../src/lib/features"
 import { createRateLimiter } from "../../src/lib/rate-limit"
 import { findInvalidText, registerAtletaTool } from "../../src/mcp/tool"
 import type { AppCaller, McpScope, McpToolContext } from "../../src/mcp/types"
@@ -18,7 +17,7 @@ function fakeLog(lines: LogLine[]): FastifyBaseLogger {
   return log as unknown as FastifyBaseLogger
 }
 
-function makeCtx(opts: { scopes: McpScope[]; features?: FeatureKey[]; writeMax?: number; lines?: LogLine[] }): McpToolContext {
+function makeCtx(opts: { scopes: McpScope[]; writeMax?: number; lines?: LogLine[] }): McpToolContext {
   const big = () => createRateLimiter({ max: 1000, windowMs: 60_000 })
   return {
     principal: {
@@ -28,7 +27,6 @@ function makeCtx(opts: { scopes: McpScope[]; features?: FeatureKey[]; writeMax?:
       tokenId: "tok-1",
     },
     caller: {} as unknown as AppCaller,
-    features: new Set(opts.features ?? ["mcp"]),
     log: fakeLog(opts.lines ?? []),
     now: () => new Date(),
     limiters: { write: createRateLimiter({ max: opts.writeMax ?? 1000, windowMs: 60_000 }), exerciseCreate: big(), schedule: big() },
@@ -55,11 +53,11 @@ async function connect(ctx: McpToolContext) {
     run: async () => ["ok"],
   })
   registerAtletaTool(server, ctx, {
-    name: "con_flag",
-    title: "Con flag",
-    description: "requiere training_plans",
+    name: "con_resistencia",
+    title: "Con resistencia",
+    description: "requiere deportes de resistencia",
     scope: "atleta:read",
-    feature: "training_plans",
+    endurance: true,
     input: {},
     run: async () => ({}),
   })
@@ -73,7 +71,8 @@ async function connect(ctx: McpToolContext) {
 const errorOf = (r: Awaited<ReturnType<Client["callTool"]>>) => (r.structuredContent as { error: { code: string } }).error.code
 
 describe("registerAtletaTool", () => {
-  it("oculta las herramientas sin scope o sin flag y publica el JSON Schema completo", async () => {
+  it("oculta las herramientas sin scope o sin deportes de resistencia y publica el JSON Schema completo", async () => {
+    process.env.ENABLED_SPORTS = "strength"
     const client = await connect(makeCtx({ scopes: ["atleta:read"] }))
     const { tools } = await client.listTools()
     assert.deepEqual(tools.map((t) => t.name), ["leer"])
@@ -83,9 +82,12 @@ describe("registerAtletaTool", () => {
     assert.equal(leer.annotations?.readOnlyHint, true)
     assert.equal(leer.annotations?.openWorldHint, false)
 
-    const full = await connect(makeCtx({ scopes: ["atleta:read", "atleta:write"], features: ["mcp", "training_plans"] }))
-    const names = (await full.listTools()).tools.map((t) => t.name)
-    assert.deepEqual(names, ["leer", "escribir", "con_flag"])
+    const strengthOnly = await connect(makeCtx({ scopes: ["atleta:read", "atleta:write"] }))
+    assert.deepEqual((await strengthOnly.listTools()).tools.map((t) => t.name), ["leer", "escribir"])
+
+    process.env.ENABLED_SPORTS = ""
+    const full = await connect(makeCtx({ scopes: ["atleta:read", "atleta:write"] }))
+    assert.deepEqual((await full.listTools()).tools.map((t) => t.name), ["leer", "escribir", "con_resistencia"])
   })
 
   it("devuelve structuredContent y envuelve los arreglos", async () => {

@@ -1,4 +1,4 @@
-// Guías de resistencia del servidor MCP (P4d), solo con el flag `endurance`:
+// Guías de resistencia del servidor MCP (P4d), solo con deportes de resistencia habilitados:
 //   - atleta://guia/resistencia: formato v2 de entrada, ejemplos por disciplina, topes, notación y edición.
 //   - atleta://guia/periodizacion-resistencia: reglas orientativas para planificar y ajustar.
 // Los ejemplos son datos tipados (`ENDURANCE_GUIDE_EXAMPLES`): el texto de la guía los serializa y un test los valida
@@ -30,7 +30,7 @@ import { summarizeEstimate } from "./format"
 
 export const ENDURANCE_GUIDE_URI = "atleta://guia/resistencia"
 export const ENDURANCE_PERIODIZATION_GUIDE_URI = "atleta://guia/periodizacion-resistencia"
-/** Resources que solo existen con el flag `endurance`. */
+/** Resources que solo existen con deportes de resistencia habilitados. */
 export const ENDURANCE_GUIDE_URIS: readonly string[] = [ENDURANCE_GUIDE_URI, ENDURANCE_PERIODIZATION_GUIDE_URI]
 
 const bt = (text: string) => text.replaceAll("¤", "`")

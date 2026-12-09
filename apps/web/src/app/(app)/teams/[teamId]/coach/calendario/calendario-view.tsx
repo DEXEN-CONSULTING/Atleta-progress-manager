@@ -8,7 +8,6 @@ import { routineEditHref } from "@/lib/workout-routes"
 import { Button, Card, Reveal, Skeleton } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
 import { coversDay, eventColor, dateRangeLabel } from "@/lib/events"
-import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { addDays } from "@/lib/week"
 import { CheckIcon, ChevronLeftIcon, HistoryIcon, ChevronRightIcon, PlusIcon, TrophyIcon, XIcon } from "lucide-react"
@@ -46,8 +45,7 @@ export function CalendarioView({ teamId }: { teamId: string }) {
   const data = q.data as CalData | undefined
 
   // Eventos en los que están inscritos los atletas del equipo (flag `events`): una marca por día que cubren
-  const eventsOn = useFeature("events")
-  const eventsQ = trpc.globalEvents.teamRange.useQuery({ teamId, from: state.from, to }, { enabled: eventsOn, staleTime: 30_000, placeholderData: (prev) => prev })
+  const eventsQ = trpc.globalEvents.teamRange.useQuery({ teamId, from: state.from, to }, { staleTime: 30_000, placeholderData: (prev) => prev })
   const enrollments = useMemo(() => eventsQ.data ?? [], [eventsQ.data])
 
   // Precarga de la semana anterior y siguiente cuando llega la actual

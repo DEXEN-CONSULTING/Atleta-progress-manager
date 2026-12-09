@@ -2,7 +2,6 @@
 // (Paquete B), las herramientas (C) y los planes (D). Ver docs/mcp.md.
 
 import type { FastifyBaseLogger } from "fastify"
-import type { FeatureKey } from "../lib/features"
 import type { RateLimiter } from "../lib/rate-limit"
 import type { createCaller } from "../routers"
 
@@ -46,8 +45,6 @@ export type McpLimiters = {
 export type McpToolContext = {
   principal: McpPrincipal
   caller: AppCaller
-  /** Flags activos del usuario (activeFeatures). */
-  features: ReadonlySet<FeatureKey>
   log: FastifyBaseLogger
   now: () => Date
   limiters: McpLimiters

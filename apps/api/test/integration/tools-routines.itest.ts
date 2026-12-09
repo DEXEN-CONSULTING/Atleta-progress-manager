@@ -34,10 +34,10 @@ describe("MCP: herramientas de rutinas", { skip: integrationSkip }, () => {
   })
 
   it("whoami y list_athletes del coach", async () => {
-    const me = await mcp.ok<{ defaultTeamId: string; teams: { teamId: string; role: string }[]; features: string[] }>("whoami")
+    const me = await mcp.ok<{ defaultTeamId: string; teams: { teamId: string; role: string }[]; sports: string[] }>("whoami")
     assert.equal(me.defaultTeamId, fx.teams.a.id)
     assert.deepEqual(me.teams.map((t) => t.role), ["coach"])
-    assert.ok(me.features.includes("mcp"))
+    assert.deepEqual(me.sports, ["strength", "swim", "bike", "run"])
     const list = await mcp.ok<{ athletes: { athleteId: string; name: string }[] }>("list_athletes")
     assert.deepEqual(list.athletes.map((a) => a.athleteId), [fx.users.athleteA.id])
     assert.equal(JSON.stringify(list).includes("@"), false, "sin correos")

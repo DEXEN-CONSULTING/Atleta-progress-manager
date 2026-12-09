@@ -9,7 +9,7 @@ import { athletePendings, isSetupPending, mesoWeek, previousWeekSummary, weekLoa
 import { listLoadModelVersions } from "../services/load-model"
 import { addDays, mondayOf } from "../services/plan-calendar"
 import { todayUtc } from "../services/session-assign"
-import { createCallerFactory, featureProcedure, router } from "../trpc"
+import { createCallerFactory, protectedProcedure, router } from "../trpc"
 import { insightsRouter } from "./insights"
 import { assertCoach } from "./teams"
 
@@ -55,10 +55,10 @@ export type DashboardHome = {
 const CONCURRENCY = 8
 const createInsightsCaller = createCallerFactory(insightsRouter)
 
-// Inicio del coach (flag `endurance`, solo coach del equipo). La semana de cada atleta sale de `insights.athleteWeek`
+// Inicio del coach (deportes de resistencia habilitados, solo coach del equipo). La semana de cada atleta sale de `insights.athleteWeek`
 // (mismo contrato y reglas); aquí solo se agrega carga en ECOs, mesociclo y pendientes del día.
 export const dashboardRouter = router({
-  home: featureProcedure("endurance")
+  home: protectedProcedure
     .input(z.object({ teamId: z.string().uuid() }))
     .query(async ({ ctx, input }): Promise<DashboardHome> => {
       const { teamId } = input
@@ -82,7 +82,7 @@ export const dashboardRouter = router({
       const versions = await listLoadModelVersions(teamId)
       const model = pickLoadModel(versions, today) as (LoadModel & { id: string }) | null
 
-      // Semana de cada atleta con athleteWeek (reutiliza permisos, flags y reglas; no se duplica su lógica)
+      // Semana de cada atleta con athleteWeek (reutiliza permisos y reglas; no se duplica su lógica)
       const caller = createInsightsCaller(ctx)
       const weeks = new Map<string, AthleteWeek>()
       for (let i = 0; i < ids.length; i += CONCURRENCY) {

@@ -6,7 +6,6 @@
 
 import { Button, Card, Modal, Reveal, Skeleton, ZoneBar, useUnsavedGuard } from "@/components/coach-ui"
 import { DISCIPLINE_VAR } from "@/components/coach-ui/logic"
-import { useFeature } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { useState } from "react"
 import { useTeamZoneMethod } from "@/lib/team-zone-method"
@@ -98,12 +97,11 @@ export function ZoneRow({ row, compact = false }: { row: ZoneRowData; compact?: 
   )
 }
 
-// Tests hechos del atleta (flag `seasons`): proponen zonas nuevas desde su dato (T4.3, V27)
+// Tests hechos del atleta proponen zonas nuevas desde su dato (T4.3, V27)
 function TestsSection({ teamId, athleteId }: { teamId: string; athleteId: string }) {
-  const enabled = useFeature("seasons")
-  const testsQ = trpc.tests.list.useQuery({ teamId, athleteId, status: "done" }, { enabled, retry: false })
+  const testsQ = trpc.tests.list.useQuery({ teamId, athleteId, status: "done" }, { retry: false })
   const [openId, setOpenId] = useState<string | null>(null)
-  if (!enabled || testsQ.isLoading || testsQ.isError) return null
+  if (testsQ.isLoading || testsQ.isError) return null
   const rows = buildTestRows(testsQ.data as unknown as TestLike[])
   if (rows.length === 0) return null
   return (

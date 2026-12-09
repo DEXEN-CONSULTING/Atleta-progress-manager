@@ -1,20 +1,15 @@
 "use client"
 
-import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
 import { use } from "react"
 import { CoachShell } from "../../../coach-shell"
 import { AtletaTemporadaView } from "../../atleta-temporada-view"
 
-// Temporada de un atleta (flags `coach_dashboard` + `seasons`; la carga usa además `endurance`).
+// Temporada de un atleta .
 export default function AtletaTemporadaPage({ params }: { params: Promise<{ teamId: string; athleteId: string }> }) {
   const { teamId, athleteId } = use(params)
   return (
-    <FeatureGate feature="coach_dashboard" teamId={teamId}>
-      <FeatureGate feature="seasons" teamId={teamId}>
         <CoachOnly teamId={teamId} athleteId={athleteId} />
-      </FeatureGate>
-    </FeatureGate>
   )
 }
 

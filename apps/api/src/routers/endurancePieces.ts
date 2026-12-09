@@ -6,17 +6,17 @@ import { and, asc, count, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import { enduranceNodeSchema } from "../services/endurance-content-schema"
 import { MAX_PIECES_PER_DISCIPLINE, PIECE_DISCIPLINES, PIECE_GROUPS, pieceNameSchema, pieceNodesError } from "../services/endurance-pieces"
-import { featureProcedure, router } from "../trpc"
+import { enduranceProcedure, router } from "../trpc"
 import { assertCoach } from "./teams"
 
-// Piezas del equipo para el catálogo del editor de resistencia (flag `endurance`). Las ven y usan todos los coaches
+// Piezas del equipo para el catálogo del editor de resistencia (requiere deportes de resistencia). Las ven y usan todos los coaches
 // del equipo; cualquiera puede guardar una y eliminar las que quiera.
 const teamScope = z.object({ teamId: z.string().uuid() })
 const pieceScope = teamScope.extend({ pieceId: z.string().uuid() })
 const disciplineSchema = z.enum(PIECE_DISCIPLINES)
 
 export const endurancePiecesRouter = router({
-  list: featureProcedure("endurance")
+  list: enduranceProcedure
     .input(teamScope.extend({ discipline: disciplineSchema }))
     .query(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -27,7 +27,7 @@ export const endurancePiecesRouter = router({
         .orderBy(desc(endurancePiece.uses), asc(endurancePiece.name))
     }),
 
-  create: featureProcedure("endurance")
+  create: enduranceProcedure
     .input(
       teamScope.extend({
         discipline: disciplineSchema,
@@ -52,7 +52,7 @@ export const endurancePiecesRouter = router({
       return row!
     }),
 
-  rename: featureProcedure("endurance")
+  rename: enduranceProcedure
     .input(pieceScope.extend({ name: pieceNameSchema }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -65,7 +65,7 @@ export const endurancePiecesRouter = router({
       return { ok: true as const }
     }),
 
-  remove: featureProcedure("endurance")
+  remove: enduranceProcedure
     .input(pieceScope)
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
@@ -78,7 +78,7 @@ export const endurancePiecesRouter = router({
     }),
 
   /** Cuenta un uso cuando el coach agrega la pieza a un entrenamiento (alimenta las sugerencias). */
-  trackUse: featureProcedure("endurance")
+  trackUse: enduranceProcedure
     .input(pieceScope)
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)

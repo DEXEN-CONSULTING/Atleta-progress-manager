@@ -3,7 +3,6 @@
 // Conectar IA (flag `mcp`): URL del conector MCP, instrucciones por cliente, tokens personales y
 // apps conectadas. Ver docs/mcp.md.
 
-import { useFeatures } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
@@ -40,13 +39,6 @@ function ConnectAiContent() {
 
 export default function ConnectAiPage() {
   const router = useRouter()
-  const { isLoading, has } = useFeatures()
-  const allowed = has("mcp")
-
-  useEffect(() => {
-    if (!isLoading && !allowed) router.replace("/settings")
-  }, [isLoading, allowed, router])
-
   return (
     <div className="max-w-xl mx-auto px-4 py-8 space-y-6">
       <div className="space-y-2">
@@ -57,7 +49,7 @@ export default function ConnectAiPage() {
           planificar con lenguaje natural. El asistente usa tus mismos permisos.
         </p>
       </div>
-      {allowed && <ConnectAiContent />}
+      <ConnectAiContent />
     </div>
   )
 }

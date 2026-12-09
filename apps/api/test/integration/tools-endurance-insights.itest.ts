@@ -3,11 +3,10 @@
 
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
-import { callerFor, catalogExerciseIds, createFixtures, signUp, type Fixtures } from "./fixtures"
+import { catalogExerciseIds, createFixtures, type Fixtures } from "./fixtures"
 import { mcpClientFor, type McpTestClient } from "./mcp-inmemory"
-import { integrationSkip, startTestServer, type TestServer } from "./setup"
+import { integrationSkip, startTestServer, withSports, type TestServer } from "./setup"
 
-const NO_FLAG_EMAIL = "coach-sin-endurance-p4c@test.local"
 const DAY_MS = 86_400_000
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
 const TODAY = new Date().toISOString().slice(0, 10)
@@ -36,23 +35,19 @@ describe("MCP: zonas, historial y estimación de planes (P4c)", { skip: integrat
   let coach: McpTestClient
   let athlete: McpTestClient
   let coachB: McpTestClient
-  let noFlag: McpTestClient
   let teamId: string
   let athleteId: string
   let runRoutine: string
   let strengthRoutine: string
 
   before(async () => {
-    server = await startTestServer({ env: { FEATURE_MCP_USERS: NO_FLAG_EMAIL, FEATURE_SCHEDULED_SESSIONS_USERS: NO_FLAG_EMAIL, FEATURE_TRAINING_PLANS_USERS: NO_FLAG_EMAIL } })
+    server = await startTestServer()
     fx = await createFixtures(server.baseUrl)
     teamId = fx.teams.a.id
     athleteId = fx.users.athleteA.id
     coach = await mcpClientFor(fx.users.coachA)
     athlete = await mcpClientFor(fx.users.athleteA)
     coachB = await mcpClientFor(fx.users.coachB)
-    const u = await signUp(server.baseUrl, NO_FLAG_EMAIL, "Coach sin endurance P4c")
-    await (await callerFor(u)).teams.create({ name: "Equipo sin endurance P4c" })
-    noFlag = await mcpClientFor(u)
     runRoutine = (await coach.ok<{ routineId: string }>("create_routine", { name: "Carrera 1 km Z3", discipline: "run", endurance: run1k() })).routineId
     const exerciseId = (await catalogExerciseIds(1))[0]!
     strengthRoutine = (await coach.ok<{ routineId: string }>("create_routine", {
@@ -61,7 +56,7 @@ describe("MCP: zonas, historial y estimación de planes (P4c)", { skip: integrat
   })
 
   after(async () => {
-    for (const c of [coach, athlete, coachB, noFlag]) await c?.close()
+    for (const c of [coach, athlete, coachB]) await c?.close()
     await server?.close()
   })
 
@@ -227,17 +222,24 @@ describe("MCP: zonas, historial y estimación de planes (P4c)", { skip: integrat
     assert.equal(est.totals.sessions, 1)
   })
 
-  // ─── Flags y whoami ───────────────────────────────────────────────────────────
+  // ─── Deportes habilitados y whoami ───────────────────────────────────────────────────────────
 
-  it("sin el flag endurance no aparecen las herramientas nuevas ni limits.endurance; con él, whoami los publica", async () => {
-    const names = (await noFlag.client.listTools()).tools.map((t) => t.name)
-    for (const n of ["get_athlete_zones", "set_athlete_zones", "get_athlete_history", "estimate_plan"]) assert.ok(!names.includes(n), n)
-    assert.ok(names.includes("create_plan"))
-    const w0 = await noFlag.ok<{ limits: Record<string, unknown> }>("whoami")
-    assert.equal(w0.limits.endurance, undefined)
+  it("sin deportes de resistencia no aparecen las herramientas nuevas ni limits.endurance; con ellos, whoami los publica", async () => {
+    await withSports("strength", async () => {
+      const noEnd = await mcpClientFor(fx.users.coachA)
+      try {
+        const names = (await noEnd.client.listTools()).tools.map((t) => t.name)
+        for (const n of ["get_athlete_zones", "set_athlete_zones", "get_athlete_history", "estimate_plan"]) assert.ok(!names.includes(n), n)
+        assert.ok(names.includes("create_plan"))
+        const w0 = await noEnd.ok<{ limits: Record<string, unknown> }>("whoami")
+        assert.equal(w0.limits.endurance, undefined)
+        assert.equal((await noEnd.call("get_athlete_zones", { athleteId })).isError, true)
+      } finally {
+        await noEnd.close()
+      }
+    })
     const w1 = await coach.ok<{ limits: { endurance: { maxNodes: number; maxZones: number } } }>("whoami")
     assert.deepEqual([w1.limits.endurance.maxNodes, w1.limits.endurance.maxZones], [100, 10])
-    assert.equal((await noFlag.call("get_athlete_zones", { athleteId })).isError, true)
   })
 })
 

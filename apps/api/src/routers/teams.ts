@@ -5,8 +5,8 @@ import { and, eq, gt, inArray, or } from "drizzle-orm"
 import { randomBytes } from "node:crypto"
 import { z } from "zod"
 import { countAthletePlazas, createTeamWithCoach, ensureDefaultTeam } from "../services/team-setup"
-import { hasFeature } from "../lib/features"
-import { featureProcedure, protectedProcedure, router } from "../trpc"
+import { assertEnduranceSports } from "../lib/sports"
+import { protectedProcedure, router } from "../trpc"
 
 export const teamsRouter = router({
   create: protectedProcedure
@@ -162,54 +162,14 @@ export const teamsRouter = router({
         .where(eq(teamMember.teamId, input.teamId))
     }),
 
-  // Modo del equipo (solo UI por ahora): multideporte exige la función `endurance` del coach
-  setSportMode: protectedProcedure
-    .input(z.object({ teamId: z.string().uuid(), mode: z.enum(["classic", "multisport"]) }))
-    .mutation(async ({ ctx, input }) => {
-      await assertCoach(ctx.session.user.id, input.teamId)
-      if (input.mode === "multisport" && !hasFeature(ctx.session.user, "endurance")) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "El modo multideporte aún no está disponible para tu cuenta" })
-      }
-      await db.update(team).set({ sportMode: input.mode }).where(eq(team.id, input.teamId))
-      return { sportMode: input.mode }
-    }),
-
-  // Método de zonas del equipo (D60): generic = plantilla genérica; aiym = anclas Z2/Z4/Z6 (exige `endurance`)
+  // Método de zonas del equipo (D60): generic = plantilla genérica; aiym = anclas Z2/Z4/Z6 (exige algún deporte de resistencia)
   setZoneMethod: protectedProcedure
     .input(z.object({ teamId: z.string().uuid(), method: z.enum(["generic", "aiym"]) }))
     .mutation(async ({ ctx, input }) => {
       await assertCoach(ctx.session.user.id, input.teamId)
-      if (!hasFeature(ctx.session.user, "endurance")) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "El método de zonas aún no está disponible para tu cuenta" })
-      }
+      assertEnduranceSports()
       await db.update(team).set({ zoneMethod: input.method }).where(eq(team.id, input.teamId))
       return { zoneMethod: input.method }
-    }),
-
-  getBranding: protectedProcedure
-    .input(z.object({ teamId: z.string().uuid() }))
-    .query(async ({ ctx, input }) => {
-      await assertMember(ctx.session.user.id, input.teamId)
-      const [data] = await db
-        .select({ logoDataUrl: team.logoDataUrl, brandPalette: team.brandPalette })
-        .from(team)
-        .where(eq(team.id, input.teamId))
-        .limit(1)
-      return data ?? null
-    }),
-
-  updateBranding: featureProcedure("team_appearance")
-    .input(z.object({
-      teamId: z.string().uuid(),
-      logoDataUrl: z.string().optional(),
-      brandColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      await assertCoach(ctx.session.user.id, input.teamId)
-      await db.update(team).set({
-        ...(input.logoDataUrl !== undefined && { logoDataUrl: input.logoDataUrl }),
-        ...(input.brandColor !== undefined && { brandPalette: { color: input.brandColor } }),
-      }).where(eq(team.id, input.teamId))
     }),
 })
 

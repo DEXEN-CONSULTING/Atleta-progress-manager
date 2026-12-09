@@ -2,7 +2,7 @@
 
 import React from "react"
 import { AtletaMark } from "@/components/atleta-mark"
-import { useFeatures } from "@/lib/features"
+import { useSports } from "@/lib/sports"
 import { useTourSignal } from "@/lib/tour-signals"
 import { trpc } from "@/lib/trpc/client"
 import { ActivityIcon, CalendarIcon, ChartBarIcon, ClipboardListIcon, CompassIcon, DumbbellIcon, LayoutDashboardIcon, ListIcon, MenuIcon, UsersIcon, XIcon } from "lucide-react"
@@ -86,21 +86,19 @@ export function Sidebar() {
   // When on a non-team page (/exercises, etc.) fall back to the first team so nav links stay usable
   const effectiveTeamId = currentTeamId ?? teams?.[0]?.team.id ?? null
   const isAthlete = currentTeam?.role === "athlete"
-  const features = useFeatures()
-  const showProgress = features.has("progress")
+  const sports = useSports()
   const baseNav = isAthlete
     ? ATHLETE_NAV
     : currentTeam?.selfAthlete
       ? withSelfTraining(COACH_NAV_BASE)
       : COACH_NAV_BASE
-  const showAtletas = !isAthlete && features.has("endurance")
+  const showAtletas = !isAthlete && sports.hasEndurance
   const withAtletas = showAtletas
     ? baseNav.flatMap((item) => (item.key === "progreso" ? [ATLETAS_ITEM, item] : [item]))
     : baseNav
-  // Sin el flag `progress` la vista no existe en el menú (mientras carga tampoco)
-  const showCoachDashboard = !isAthlete && features.has("coach_dashboard")
+  const showCoachDashboard = !isAthlete
   const withDashboard = showCoachDashboard ? [COACH_DASHBOARD_ITEM, ...withAtletas] : withAtletas
-  const navItems = showProgress ? withDashboard : withDashboard.filter((item) => item.key !== "progreso")
+  const navItems = withDashboard
 
   useEffect(() => { setMobileOpen(false) }, [pathname])
 
@@ -109,11 +107,10 @@ export function Sidebar() {
   useEffect(() => { setMobileOpen(tourNeedsNav) }, [tourNeedsNav])
 
   useEffect(() => {
-    if (features.isLoading) return
     if (isAthlete && currentTeamId && currentSection && currentSection !== "progreso" && currentSection !== "ejercicios" && currentSection !== "explorar" && currentSection !== "mis-rutinas") {
-      router.replace(`/teams/${currentTeamId}/${showProgress ? "progreso" : "mis-rutinas"}`)
+      router.replace(`/teams/${currentTeamId}/progreso`)
     }
-  }, [isAthlete, currentTeamId, currentSection, router, features.isLoading, showProgress])
+  }, [isAthlete, currentTeamId, currentSection, router])
 
 
   const sidebarContent = (

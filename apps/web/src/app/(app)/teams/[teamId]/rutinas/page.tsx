@@ -4,7 +4,6 @@ import { EntrenamientosHeader } from "@/components/entrenamientos-header"
 import { ZoneLegend, ZoneStripe } from "@/components/zone-profile"
 import type { ZoneProfile } from "@/lib/body-zones"
 import { useCoachPortal } from "@/lib/coach-portal"
-import { useFeature } from "@/lib/features"
 import { compareByPosition, KindBadge } from "@/lib/routine-kinds"
 import { trpc } from "@/lib/trpc/client"
 import { cn } from "@/lib/utils"
@@ -298,7 +297,6 @@ function AthleteFilter({
 }
 
 function SesionesContent({ teamId }: { teamId: string }) {
-  const hasEvaluation = useFeature("evaluation")
   const [histFilter, setHistFilter] = useState<"all" | "evaluation" | "training">("all")
   const [athleteFilter, setAthleteFilter] = useState<string | null>(null)
 
@@ -320,7 +318,7 @@ function SesionesContent({ teamId }: { teamId: string }) {
   }, [athleteFilter, members, athletes])
 
   const athleteId = athleteFilter ?? undefined
-  const { data: evalSessions }     = trpc.sessions.list.useQuery({ teamId, category: "evaluation", athleteId }, { enabled: hasEvaluation })
+  const { data: evalSessions }     = trpc.sessions.list.useQuery({ teamId, category: "evaluation", athleteId })
   const { data: trainingSessions } = trpc.sessions.list.useQuery({ teamId, category: "training", athleteId })
   // Un enlace sin revocar es, para el entrenador, una sesión abierta más.
   // Un enlace no pertenece a ningún atleta, así que al filtrar por uno se oculta.
@@ -400,7 +398,7 @@ function SesionesContent({ teamId }: { teamId: string }) {
       <section className="space-y-3">
         <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Historial</p>
 
-        {hasEvaluation && <div className="flex gap-1">
+        <div className="flex gap-1">
           {(["all", "training", "evaluation"] as const).map((f) => (
             <button
               key={f}
@@ -413,7 +411,7 @@ function SesionesContent({ teamId }: { teamId: string }) {
               {f === "all" ? "Todas" : f === "training" ? "Entrenamiento" : "Evaluación"}
             </button>
           ))}
-        </div>}
+        </div>
 
         <div className="space-y-2" data-stagger>
           {history.slice(0, 20).map((s) => (

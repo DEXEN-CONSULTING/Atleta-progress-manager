@@ -68,8 +68,6 @@ export type SkillDef<I = unknown> = {
   status: SkillStatus
   risk: SkillRisk
   mcp: McpFit
-  /** Clave de feature flag (apps/api/src/lib/features.ts) que habilita la habilidad. */
-  flag?: string
   /** AAAA-MM-DD */
   reviewedAt: string
   notes?: string

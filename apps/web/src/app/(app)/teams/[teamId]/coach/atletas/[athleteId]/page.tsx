@@ -1,20 +1,15 @@
 "use client"
 
-import { FeatureGate } from "@/lib/features"
 import { useCoachGuard } from "@/lib/use-coach-guard"
 import { use } from "react"
 import { CoachShell } from "../../coach-shell"
 import { AtletaView } from "./atleta-view"
 
-// Expediente del atleta (flags `coach_dashboard` + `endurance` para los datos).
+// Expediente del atleta.
 export default function AtletaPage({ params }: { params: Promise<{ teamId: string; athleteId: string }> }) {
   const { teamId, athleteId } = use(params)
   return (
-    <FeatureGate feature="coach_dashboard" teamId={teamId}>
-      <FeatureGate feature="endurance" teamId={teamId}>
         <CoachOnly teamId={teamId} athleteId={athleteId} />
-      </FeatureGate>
-    </FeatureGate>
   )
 }
 

@@ -7,11 +7,10 @@ import { toast } from "@/components/coach-ui/toast"
 import { useConfirm } from "@/components/coach-ui/confirm-dialog"
 import { Modal, Sheet } from "@/components/coach-ui/sheet"
 import { Button } from "@/components/coach-ui/button"
-import { AiRoutineGenerator, type AiRoutineResult } from "@/components/ai-routine-generator"
 import type { PickerExercise } from "@/components/exercise-picker"
 import { YouTubePlayer } from "@/components/youtube-player"
 import type { RoutineContent } from "@atleta/db/schema"
-import { PlusIcon, RepeatIcon, SparklesIcon, XIcon } from "lucide-react"
+import { PlusIcon, RepeatIcon, XIcon } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 import { applyAutoRestOnLastItem, byOrder, DEFAULT_SUGGESTED_REST_SECONDS } from "../../app/(app)/teams/[teamId]/plantillas/[routineId]/editor/logic"
 import { CatalogPanel, CatalogPopoverButton } from "./catalog"
@@ -42,8 +41,6 @@ export type StrengthWorkspaceProps = {
   onExit?: () => void
   /** Encabezado completo (ruta, título, acciones) y todo lo que va encima del resumen. */
   header?: ReactNode
-  /** IA: generador (vacío); solo en modo plantilla. */
-  ai?: { generator: boolean; tweaks: boolean }
   /** Lo que muestra el pie del flujo (errores). */
   footer?: ReactNode
 }
@@ -54,8 +51,6 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
   const [preview, setPreview] = useState<ExerciseInfo | null>(null)
   const [replaceId, setReplaceId] = useState<string | null>(null)
   const [catalogSheet, setCatalogSheet] = useState(false)
-  const [genOpen, setGenOpen] = useState(false)
-  const [aiSummary, setAiSummary] = useState<string | null>(null)
   const [suggestedRest, setSuggestedRest] = useState(DEFAULT_SUGGESTED_REST_SECONDS)
   const searchRef = useRef<HTMLInputElement>(null)
   const openSheet = useCallback(() => setCatalogSheet(true), [])
@@ -139,29 +134,15 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
   const body = (
     <>
       {!p.compact && <StrengthSummary content={content} zoneOf={zoneOf} />}
-      {aiSummary && (
-        <div className="we-ai-summary" role="status">
-          <SparklesIcon aria-hidden />
-          <div><p>{aiSummary}</p><small>Es una propuesta: ajústala a tu gusto y pulsa Guardar para conservarla.</small></div>
-          <button type="button" className="we-icon" aria-label="Cerrar resumen" onClick={() => setAiSummary(null)}><XIcon aria-hidden /></button>
-        </div>
-      )}
       {empty ? (
         <section className="we-empty">
           <h2>Este entrenamiento aún no tiene ejercicios</h2>
-          <p>Empieza agregando ejercicios del catálogo{p.ai?.generator ? " o deja que la IA proponga una base" : ""}.</p>
+          <p>Empieza agregando ejercicios del catálogo.</p>
           {!p.readOnly && (
             <div className="we-empty-opts">
               {p.compact
                 ? <CatalogPopoverButton {...catalogProps} label="Agregar del catálogo" className="we-opt we-opt-main" />
                 : <button type="button" className="we-opt we-opt-main" onClick={revealCatalog}><b>Agregar del catálogo</b><span>Busca un ejercicio y pulsa +</span></button>}
-              {p.ai?.generator && !p.isEvaluation && <button type="button" className="we-opt" onClick={() => setGenOpen(true)}><b><SparklesIcon aria-hidden />Generar con IA</b><span>Una propuesta que ajustas después</span></button>}
-            </div>
-          )}
-          {genOpen && p.ai?.generator && (
-            <div className="we-gen wu-light">
-              <AiRoutineGenerator teamId={p.teamId} replacesContent={false} onClose={() => setGenOpen(false)}
-                onGenerated={(r: AiRoutineResult) => { onChange(r.content); setAiSummary(r.summary); setGenOpen(false) }} />
             </div>
           )}
         </section>

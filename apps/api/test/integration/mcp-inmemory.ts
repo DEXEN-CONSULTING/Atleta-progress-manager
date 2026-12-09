@@ -36,11 +36,10 @@ export async function mcpClientFor(
   u: FixtureUser,
   opts: { scopes?: McpScope[]; limiters?: Partial<McpLimiters> } = {},
 ): Promise<McpTestClient> {
-  const [{ db }, { user }, { eq }, { activeFeatures }, { createRateLimiter }, { createMcpCaller }, { createMcpServer }] = await Promise.all([
+  const [{ db }, { user }, { eq }, { createRateLimiter }, { createMcpCaller }, { createMcpServer }] = await Promise.all([
     import("@atleta/db/client"),
     import("@atleta/db/schema"),
     import("drizzle-orm"),
-    import("../../src/lib/features"),
     import("../../src/lib/rate-limit"),
     import("../../src/mcp/context"),
     import("../../src/mcp/server"),
@@ -58,7 +57,6 @@ export async function mcpClientFor(
   const ctx: McpToolContext = {
     principal,
     caller: createMcpCaller(principal, silentLog),
-    features: new Set(activeFeatures(row)),
     log: silentLog,
     now: () => new Date(),
     limiters: { write: big(), exerciseCreate: big(), schedule: big(), ...opts.limiters },

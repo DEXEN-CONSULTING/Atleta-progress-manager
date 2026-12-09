@@ -25,6 +25,9 @@
 | `FEATURE_ALL_USERS` y todas las `FEATURE_*_USERS` | Desaparecen, junto con `lib/features.ts`, `features.mine` y `FeatureGate` |
 | Diseño viejo del coach y modo clásico (`team.sport_mode`) | Se borra: el portal nuevo es el único |
 
+## Estado (2026-12-09): ejecutado
+Las cinco fases están hechas. Las columnas/tablas de BD (`sport_mode`, branding, `team_group`) se dejaron sin uso (sin migración destructiva). Ver [feature-flags.md](feature-flags.md).
+
 ## Fases propuestas
 1. **`ENABLED_SPORTS`**: módulo compartido, aplicado en API, MCP, web y móvil; reemplaza `endurance`.
 2. **Flags a siempre activos**: quitar `assertFeature`/`useFeature` de `training_plans`, `scheduled_sessions`, `seasons`, `coach_dashboard`, `mcp`, `evaluation`, `progress`, `share_links`.
