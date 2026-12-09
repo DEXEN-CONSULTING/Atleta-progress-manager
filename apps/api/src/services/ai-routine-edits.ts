@@ -1,8 +1,8 @@
 // Capa pura de ediciones sobre un RoutineContent (sin base de datos ni red).
-// La usan las habilidades del AI Routine Editor (services/ai-routine-editor/): el modelo propone operaciones,
+// La usan las habilidades de edición (services/ai-routine-editor/) y edit_routine del conector MCP: el cliente propone operaciones,
 // aquí se aplican sobre una copia, se valida el resultado con el zod de la rutina y se
 // devuelve el contenido nuevo más una lista de cambios legibles para mostrar un diff.
-// Ver docs/ia-generacion-rutinas.md (sección "Refinamiento").
+// Ver docs/habilidades-ia-rutinas.md.
 
 import type { RoutineContent, RoutineExerciseContent, RoutineItemBlock, RoutineSet } from "@atleta/db/schema"
 import { z } from "zod"

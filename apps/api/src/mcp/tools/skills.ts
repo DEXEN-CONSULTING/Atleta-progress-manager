@@ -1,12 +1,11 @@
-// Habilidades del AI Routine Editor como herramientas MCP: una por cada habilidad con MCP "Sí",
+// Habilidades de edición de rutinas como herramientas MCP: una por cada habilidad con MCP "Sí",
 // ejecutable y de edición o compuesta (adapters/mcp.ts → mcpSkillTools). Cada llamada:
 //   1. lee la rutina guardada (routines.get) y toma su updatedAt como versión esperada si el
 //      cliente no envió expectedUpdatedAt (no se pierden cambios entre la lectura y la escritura);
 //   2. valida que los exerciseId nuevos del input sean visibles y los precarga como conocidos;
 //   3. ejecuta la habilidad con createRuntime (el coach dirige: se admiten % RM y kg);
 //   4. guarda con routines.updateContent (FOR UPDATE + CONFLICT si la versión cambió).
-// No exigen el flag ai_routine_tweaks (ese protege la UI y el costo del LLM interno; aquí no hay
-// LLM): basta con el acceso MCP. Ver docs/habilidades-ia-rutinas.md §5 y docs/mcp.md.
+// Basta con el acceso MCP (no hay LLM interno). Ver docs/habilidades-ia-rutinas.md §5 y docs/mcp.md.
 // Además registra find_alternatives (habilidad de catálogo, solo lectura: no guarda nada).
 // También exporta los pasos comunes que usa edit_routine (tools/routines.ts).
 
@@ -21,7 +20,7 @@ import { mcpSkillTools, objectShapeOf } from "../../services/ai-routine-editor/a
 import { normalizeAvoid } from "../../services/ai-routine-editor/avoid"
 import { findAlternativesSkill } from "../../services/ai-routine-editor/skills-basic"
 import { createRuntime } from "../../services/ai-routine-editor/runtime"
-import { findAlternativePool, searchExercises } from "../../services/ai-routines"
+import { findAlternativePool, searchExercises } from "../../services/exercise-catalog"
 import { exerciseVisibilityWhere, memberTeamIds } from "../../services/exercise-visibility"
 import { assertRoutineLimits } from "../../services/routine-content-input"
 import { ErrorDetails, McpToolError, ROUTINE_CONFLICT_HINT } from "../errors"

@@ -1,5 +1,5 @@
-// Exclusiones dichas en el mensaje del tweak ("no tengo paralelas", "sin barra", "nada de saltos").
-// No es memoria: aplican solo a las búsquedas de catálogo de ese tweak. Puro (sin DB ni red).
+// Exclusiones dichas en el mensaje del coach ("no tengo paralelas", "sin barra", "nada de saltos").
+// No es memoria: aplican solo a las búsquedas de catálogo de esa edición. Puro (sin DB ni red).
 
 export function normalizeText(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()

@@ -81,7 +81,6 @@ La autorización de rol (coach/atleta) se verifica dentro de cada procedimiento.
 | `routines.archive` | mutation | `{id, archived = true}`: archiva (sale de `list` y no se puede asignar con `sessions.create`/`createMany`) o restaura con `archived: false`. Lo ya asignado no cambia. | Coach del equipo |
 | `routines.pendingAssignments` | query | `{id}`: nº de atletas con sesiones pendientes (scheduled/active) de la plantilla; la web lo usa para advertir antes de eliminar. | Coach del equipo |
 | `routines.delete` | mutation | Eliminar rutina completa; cancela sus sesiones asignadas pendientes (las completadas se conservan). | Coach del equipo |
-| `routines.aiAvailable` / `generateWithAI` / `tweakWithAI` | query / mutation | Generación y ajustes con IA (ver [ia-generacion-rutinas.md](ia-generacion-rutinas.md)). | Miembro / Coach del equipo |
 
 ### `sessions`
 

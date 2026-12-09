@@ -8,7 +8,7 @@ import type { EditOp, SetInput } from "../ai-routine-edits"
 export type Direction = "up" | "down"
 export type Knob = "volume" | "intensity" | "rest"
 
-// Límites (ver docs/ia-generacion-rutinas.md §1.4 y §5)
+// Límites (ver docs/habilidades-ia-rutinas.md)
 export const RPE_STEP = 1
 export const RPE_MAX_UP = 9
 export const RPE_MAX_UP_WHEN_CROWDED = 8.5

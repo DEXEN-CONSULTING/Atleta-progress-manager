@@ -1,6 +1,6 @@
-// Tipos del registro de habilidades (skills) del AI Routine Editor.
-// Las definiciones NO dependen de OpenAI ni de tRPC: un adaptador (adapters/openai.ts) las convierte
-// en tools de un modelo, y un futuro servidor MCP o adaptador REST podría usar el mismo registro.
+// Tipos del registro de habilidades (skills) de edición de rutinas que expone el conector MCP.
+// Las definiciones NO dependen de tRPC ni de ningún proveedor: el adaptador adapters/mcp.ts las convierte
+// en herramientas del conector MCP, y otro adaptador (p. ej. REST) podría usar el mismo registro.
 // Fuente de verdad documental: docs/habilidades-ia-rutinas.md (hay una prueba que las mantiene alineadas).
 
 import type { Injury } from "./constraints"
@@ -12,17 +12,17 @@ import type { AlternativeInfo } from "./alternatives"
 export type JsonSchema = Record<string, unknown>
 
 export type SkillCategory = "read" | "catalog" | "edit" | "compound" | "account"
-export type SkillExecution = "deterministic" | "llm"
+export type SkillExecution = "deterministic"
 /** read: no toca nada. draft: cambia solo el borrador que el cliente envía. persist: escribe en base de datos. */
 export type SkillScope = "read" | "draft" | "persist"
-export type SkillStatus = "available" | "limited" | "planned"
+export type SkillStatus = "available" | "planned"
 export type SkillRisk = "low" | "medium" | "high"
 export type McpFit = "yes" | "no" | "pending"
 
 /** Ejercicio de catálogo tal como lo ve una habilidad (mínimo necesario). */
 export type CatalogExercise = { id: string; name: string; equipment?: string[]; [k: string]: unknown }
 
-/** Acceso al catálogo que el runtime inyecta (la implementación real vive en deps.ts). */
+/** Acceso al catálogo que el runtime inyecta (la implementación real vive en services/exercise-catalog.ts). */
 export type CatalogPort = {
   search(args: unknown): Promise<CatalogExercise[]>
   /** Ejercicio de referencia y candidatos del catálogo (sin ranking: lo hace `rankAlternatives`). */
@@ -68,18 +68,14 @@ export type SkillDef<I = unknown> = {
   status: SkillStatus
   risk: SkillRisk
   mcp: McpFit
-  /** Clave de feature flag (apps/api/src/lib/features.ts) que habilita la habilidad. */
-  flag?: string
   /** AAAA-MM-DD */
   reviewedAt: string
   notes?: string
-  /** Para habilidades dirigidas por LLM: las habilidades atómicas que se exponen al modelo. */
-  composedOf?: string[]
   /** Entrada validada (zod). Ausente en habilidades planeadas. */
   inputSchema?: z.ZodType<I, z.ZodTypeDef, unknown>
-  /** JSON Schema de la entrada, para adaptadores que exponen la habilidad a un modelo. */
+  /** JSON Schema de la entrada, para los adaptadores que exponen la habilidad. */
   parameters?: JsonSchema
-  /** Ausente en habilidades planeadas y en las dirigidas por LLM (las ejecuta el agente del editor). */
+  /** Ausente en habilidades planeadas. */
   run?: (input: I, rt: SkillRuntime) => Promise<SkillOutput> | SkillOutput
 }
 

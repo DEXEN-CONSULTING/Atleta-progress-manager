@@ -16,9 +16,9 @@ describe("adaptador MCP de habilidades", () => {
     )
   })
 
-  it("no expone las LLM, las planeadas ni las de catálogo (esas tienen herramienta propia)", () => {
+  it("no expone las planeadas ni las de catálogo (esas tienen herramienta propia)", () => {
     const names = new Set(tools.map((t) => t.name))
-    assert.equal(names.has("replace_with_alternative"), false) // LLM: MCP "No"
+    assert.equal(names.has("replace_with_alternative"), false) // ya no existe
     assert.equal(names.has("duplicate_item"), false) // planeada
     assert.equal(names.has("search_exercises"), false) // catálogo: tools/catalog.ts
     for (const s of SKILLS.filter((x) => !isMcpSkill(x))) assert.equal(names.has(s.id), false, s.id)

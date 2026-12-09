@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import * as mobile from "../../../mobile/src/lib/workout-text"
 import * as web from "../../../web/src/lib/workout-text"
-import { estimateMinutes, setsSummary } from "../../../web/src/lib/ai-routine-diff"
+import { setsSummary } from "../../../web/src/lib/routine-summary"
 
 const reps = (n: number | null) => ({ setType: "reps", targetReps: n, targetDurationSeconds: null })
 const time = (s: number) => ({ setType: "time", targetReps: null, targetDurationSeconds: s })
@@ -27,19 +27,11 @@ for (const [name, lib] of [["web", web], ["móvil", mobile]] as const) {
   })
 }
 
-describe("ai-routine-diff (web): por cada lado", () => {
+describe("routine-summary (web): por cada lado", () => {
   const sets = [1, 2, 3].map((n) => ({ setNumber: n, setType: "time" as const, targetDurationSeconds: 30 }))
 
   it("setsSummary marca \"por lado\"", () => {
     assert.equal(setsSummary(sets), "3 × 30s")
     assert.equal(setsSummary(sets, true), "3 × 30s por lado")
-  })
-
-  it("la duración estimada cuenta los dos lados", () => {
-    const ex = { id: "a", exerciseId: "b", order: 0, sets }
-    const one = estimateMinutes({ v: 1, items: [{ type: "exercise", ...ex, sets: [...sets, ...sets, ...sets, ...sets] }] })
-    const both = estimateMinutes({ v: 1, items: [{ type: "exercise", ...ex, sets: [...sets, ...sets], perSide: true }] })
-    assert.equal(one, 6)
-    assert.equal(both, 6)
   })
 })

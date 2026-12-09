@@ -3,27 +3,16 @@ import { athleteSession, exercise, routine, trainingSession, type RoutineContent
 import { TRPCError } from "@trpc/server"
 import { and, countDistinct, eq, inArray, isNull } from "drizzle-orm"
 import { z } from "zod"
-import { aiRoutineInputSchema, generateRoutineWithAI } from "../services/ai-routines"
-import { createTweakDeps } from "../services/ai-routine-editor/deps-real"
-import { tweakInputSchema } from "../services/ai-routine-editor/input"
-import { tweakRoutineWithAI } from "../services/ai-routine-editor/tweak"
 import { routineContentSchema } from "../services/routine-content-schema"
 import { resolveRoutineKind, routineKindSchema } from "../services/routine-kind"
 import { exerciseZones, zoneProfiles } from "../services/body-zones"
 import { assertExercisesVisible } from "../services/exercise-visibility"
-import { canUseAiRoutines } from "../services/feature-access"
 import { assertRoutineLimits } from "../services/routine-content-input"
 import { cloneRoutineContent } from "../services/routine-content"
 import { assertFeature, hasFeature } from "../lib/features"
 import { ErrorDetails, ROUTINE_CONFLICT_HINT } from "../mcp/errors"
-import { createRateLimiter } from "../lib/rate-limit"
 import { protectedProcedure, router } from "../trpc"
 import { assertCoach, assertMember } from "./teams"
-
-// Límite por usuario para los ajustes (tweaks) con IA (en memoria, por proceso)
-const TWEAK_RATE_MAX = 20
-const TWEAK_RATE_WINDOW_MS = 10 * 60 * 1000
-const tweakRateLimiter = createRateLimiter({ max: TWEAK_RATE_MAX, windowMs: TWEAK_RATE_WINDOW_MS })
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
@@ -230,44 +219,6 @@ export const routinesRouter = router({
         .where(eq(routine.id, input.id))
         .returning()
       return updated!
-    }),
-
-  aiAvailable: protectedProcedure
-    .input(z.object({ teamId: z.string().uuid() }))
-    .query(async ({ ctx, input }) => {
-      await assertMember(ctx.session.user.id, input.teamId)
-      return canUseAiRoutines(ctx.session.user, input.teamId)
-    }),
-
-  // Experimental: devuelve una propuesta; el entrenador la revisa y guarda con updateContent
-  generateWithAI: protectedProcedure
-    .input(aiRoutineInputSchema)
-    .mutation(async ({ ctx, input }) => {
-      await assertCoach(ctx.session.user.id, input.teamId)
-      if (!canUseAiRoutines(ctx.session.user, input.teamId)) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "La generación con IA no está habilitada para este equipo" })
-      }
-      const result = await generateRoutineWithAI(input, ctx.session.user.id, ctx.log)
-      return { ...result, content: routineContentSchema.parse(result.content) }
-    }),
-
-  // Experimental (flag ai_routine_tweaks): AI Routine Editor. Un tweak = una tarea, sin historial. No guarda
-  // nada: devuelve una pregunta de aclaración (máx. una) o la propuesta (mensaje, contenido y cambios);
-  // el cliente aplica al borrador y guarda con updateContent.
-  tweakWithAI: protectedProcedure
-    .input(tweakInputSchema)
-    .mutation(async ({ ctx, input }) => {
-      await assertCoach(ctx.session.user.id, input.teamId)
-      assertFeature(ctx.session.user, "ai_routine_tweaks")
-      if (!canUseAiRoutines(ctx.session.user, input.teamId)) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "La IA para rutinas no está habilitada para este equipo" })
-      }
-      const limit = tweakRateLimiter.hit(ctx.session.user.id)
-      if (!limit.ok) {
-        ctx.log.warn({ userId: ctx.session.user.id, retryAfterSeconds: limit.retryAfterSeconds }, "[ai-routines] tweak limitado por tasa")
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Demasiados ajustes con IA seguidos. Intenta de nuevo en ${limit.retryAfterSeconds} s.` })
-      }
-      return tweakRoutineWithAI(input, ctx.session.user.id, ctx.log, createTweakDeps())
     }),
 
   rename: protectedProcedure

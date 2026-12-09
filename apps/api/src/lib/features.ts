@@ -9,8 +9,6 @@ import { TRPCError } from "@trpc/server"
 export const FEATURES = [
   "evaluation",
   "progress",
-  "ai_generator",
-  "ai_routine_tweaks",
   "team_appearance",
   "share_links",
   "scheduled_sessions",

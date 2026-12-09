@@ -1,13 +1,13 @@
-// Runtime de un tweak: el borrador que se va editando, las operaciones aplicadas (para el guardián de
-// alcance) y el acceso al catálogo. Implementa SkillRuntime sin depender de OpenAI. También lo usa el
+// Runtime de una edición: el borrador que se va editando, las operaciones aplicadas (para el guardián de
+// alcance) y el acceso al catálogo. Implementa SkillRuntime y lo usa el
 // adaptador MCP (adapters/mcp.ts), donde el coach dirige: admite % RM y kg, y los ids de ejercicio
 // del input ya validados como visibles llegan precargados en `knownExerciseIds`.
 
 import type { RoutineContent } from "@atleta/db/schema"
-import type { Ctx } from "../ai-routines"
+import type { Ctx } from "../exercise-catalog"
 import { applyEdit, type EditOp, type EditOptions } from "../ai-routine-edits"
 import type { Injury } from "./constraints"
-import type { TweakDeps } from "./deps"
+import type { AlternativeInfo } from "./alternatives"
 import type { AppliedOp, CatalogExercise, SkillRuntime } from "./types"
 
 export type TweakRuntime = SkillRuntime & {
@@ -24,12 +24,16 @@ export function createRuntime(args: {
   avoid: string[]
   userId: string
   teamId: string
-  deps: Pick<TweakDeps, "searchExercises" | "findAlternativePool">
+  deps: {
+    searchExercises(args: unknown, ctx: Ctx): Promise<unknown>
+    /** Ejercicio objetivo + candidatos visibles del catálogo con su patrón o músculo primario. */
+    findAlternativePool(exerciseId: string, ctx: Ctx): Promise<{ target: AlternativeInfo | null; pool: AlternativeInfo[] }>
+  }
   allowFixedKg: boolean
   allowRepeatExercises?: boolean
   easier?: boolean
   injuries?: Injury[]
-  /** Admite loadType percent_rm. Default false: el tweak no recibe RM (`context`). */
+  /** Admite loadType percent_rm. Default false. */
   allowPercentRm?: boolean
   /** exerciseId que ya se pueden usar en add/replace sin pasar por search_exercises. */
   knownExerciseIds?: Iterable<string>
@@ -42,7 +46,7 @@ export function createRuntime(args: {
     knownExerciseIds: ctx.knownIds,
     exerciseNames: args.names,
     allowFixedKg: args.allowFixedKg,
-    allowPercentRm: args.allowPercentRm ?? false, // en el tweak no hay RM registrados (no recibe `context`)
+    allowPercentRm: args.allowPercentRm ?? false,
   })
 
   return {

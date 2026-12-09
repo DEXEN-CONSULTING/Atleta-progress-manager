@@ -22,22 +22,16 @@ function planned(id: string, name: string, description: string, category: SkillC
 export const PLANNED_SKILLS: AnySkill[] = [
   // Consulta
   planned("routine_summary", "Resumen de la rutina", "Describe la rutina: duración estimada, zonas, patrones y carga total.", "read", { scope: "read", mcp: "yes" }),
-  planned("review_against_constraints", "Revisar contra lesiones o equipo", "Señala ejercicios que choquen con limitaciones o equipamiento dados, sin editar.", "read", { scope: "read", execution: "llm", mcp: "no", notes: "Necesita las restricciones persistentes, fuera de alcance por ahora." }),
-  planned("answer_question", "Responder preguntas sobre la rutina", "Contesta \"¿por qué este ejercicio?\" sin cambiar nada.", "read", { scope: "read", execution: "llm", mcp: "no", notes: "El tweak es una sola tarea; hoy un pedido que solo pregunta se responde como \"fuera de alcance\"." }),
   // Edición básica
   planned("duplicate_item", "Duplicar ejercicio o bloque", "Copia un ítem con ids nuevos justo debajo.", "edit", { mcp: "yes" }),
   planned("group_into_block", "Agrupar en bloque", "Junta ejercicios sueltos en un circuito o superserie.", "edit", { mcp: "yes" }),
   planned("split_block", "Separar bloque", "Saca los ejercicios de un bloque al nivel superior.", "edit", { mcp: "yes" }),
   // Intenciones compuestas
-  planned("fit_to_duration", "Ajustar a una duración", "Recorta o amplía descansos y series para acercarse a N minutos.", "compound", { notes: "El estimador de duración vive hoy solo en la web (`lib/ai-routine-diff.ts`, ≈40 s por serie). Falta moverlo a un módulo compartido antes de usarlo en la API." }),
+  planned("fit_to_duration", "Ajustar a una duración", "Recorta o amplía descansos y series para acercarse a N minutos.", "compound", { notes: "Falta un estimador de duración compartido (≈40 s por serie)." }),
   planned("scale_volume", "Escalar volumen", "Multiplica series o rondas por un factor acotado.", "compound", { notes: "Hoy cubierto en parte por `adjust_difficulty` con palanca de volumen (±1)." }),
-  planned("apply_equipment_constraint", "Aplicar restricción de equipo", "Reemplaza todo ejercicio que use un equipo no disponible.", "compound", { execution: "llm", risk: "medium", mcp: "no", notes: "Hoy se logra por el reemplazo individual con exclusiones (`avoid`)." }),
-  planned("apply_limitation", "Aplicar limitación o lesión", "Sustituye ejercicios con contraindicaciones para una lesión dada.", "compound", { execution: "llm", risk: "high", mcp: "no", notes: "Requiere decidir cómo se declaran y persisten las limitaciones; no es consejo médico." }),
   planned("convert_rpe_to_percent_rm", "Convertir RPE a % RM", "Cambia cargas RPE a % RM cuando hay RM registrados.", "compound", { mcp: "yes", notes: "Depende de RM por atleta ([rm-atleta.md](rm-atleta.md))." }),
-  planned("create_variant", "Crear variante", "Misma estructura y volumen con variantes de los ejercicios principales.", "compound", { execution: "llm", risk: "medium", mcp: "no" }),
   // Cuenta. Crear, duplicar, renombrar y listar rutinas o atletas ya no son habilidades del editor:
   // son herramientas del conector MCP (create_routine, duplicate_routine, update_routine,
   // list_routines, list_athletes; ver docs/mcp.md).
-  planned("generate_routine", "Generar rutina desde cero", "Genera una rutina completa con IA a partir de objetivo y duración.", "account", { scope: "persist", execution: "llm", risk: "medium", mcp: "no", notes: "Ya existe como generador (`routines.generateWithAI`, flag `ai_generator`), pero fuera del registro." }),
   planned("read_athlete_progress", "Leer progreso de un atleta", "Lee RM, marcas y avance de un atleta.", "account", { scope: "read", mcp: "yes", risk: "medium", notes: "Depende del flag `progress`." }),
 ]

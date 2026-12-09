@@ -1,9 +1,9 @@
-// Adaptador: habilidades del registro -> herramientas MCP. Igual que adapters/openai.ts, no cambia
+// Adaptador: habilidades del registro -> herramientas MCP. No cambia
 // las definiciones: deriva de cada habilidad apta (MCP "Sí", ejecutable, de edición o compuesta) el
 // nombre, la descripción y el shape zod de su entrada. La herramienta la registra mcp/tools/skills.ts,
 // que la ejecuta con createRuntime y guarda el resultado. Las de catálogo se exponen aparte:
 // search_exercises en mcp/tools/catalog.ts y find_alternatives en mcp/tools/skills.ts. create_exercise
-// (mcp/tools/catalog.ts) no es una habilidad: el editor con IA no crea ejercicios.
+// (mcp/tools/catalog.ts) no es una habilidad del registro.
 
 import { z } from "zod"
 import { isRunnable, SKILLS } from "../skills"

@@ -332,14 +332,13 @@ Las herramientas de planes (`list_plans`, `get_plan`, `create_plan`, `update_pla
 - Sin el flag `evaluation` el campo `category` solo admite `"training"` (el JSON Schema lo refleja) y las
   rutinas de evaluación no se ven.
 
-**Habilidades del editor.** Las nueve herramientas de edición y ajuste se generan del registro de habilidades
+**Habilidades de edición.** Las nueve herramientas de edición y ajuste se generan del registro de habilidades
 (`services/ai-routine-editor/adapters/mcp.ts`): mismo nombre que la habilidad, misma descripción y mismo zod
 (incluido el `refine` de `adjust_rest`). Se ejecutan con `createRuntime` sobre la rutina guardada; una
 compuesta sin margen no escribe (`saved: false`). Como en `edit_routine`, `add_exercise` puede repetir un ejercicio
-que ya está en la rutina (el editor web con IA no). `find_alternatives` es la habilidad de catálogo del editor
-(solo lectura). `create_exercise` usa `services/exercise-create.ts` (no es una habilidad: el editor con IA no
-crea ejercicios). No exigen `ai_routine_tweaks` (no hay LLM interno). Detalle
-y decisiones en [habilidades-ia-rutinas.md](habilidades-ia-rutinas.md) §5.
+que ya está en la rutina. `find_alternatives` es la habilidad de catálogo (solo lectura).
+`create_exercise` usa `services/exercise-create.ts` (no es una habilidad). Solo exigen `mcp` (no hay LLM interno). Detalle
+y decisiones en [habilidades-ia-rutinas.md](habilidades-ia-rutinas.md) §3.
 
 **Asignados**
 - `assign_routine` toma el equipo de la rutina. Sin `dates` crea una sesión disponible ya

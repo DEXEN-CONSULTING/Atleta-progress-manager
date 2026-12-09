@@ -1,6 +1,4 @@
 import type { RoutineContent } from "@atleta/db/schema"
-import type OpenAI from "openai"
-import type { Completion, TweakDeps } from "../../../src/services/ai-routine-editor/deps"
 
 export const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 export const TEAM = id(1)
@@ -28,46 +26,3 @@ export const content = (): RoutineContent => ({
     { type: "exercise", id: ITEM_DIPS, exerciseId: DIPS, order: 3, sets: [{ setNumber: 1, setType: "reps", targetReps: 10 }] },
   ],
 })
-
-export type Call = { name: string; args: unknown }
-
-export const completion = (calls: Call[]): Completion => ({
-  finishReason: "tool_calls",
-  usage: { input: 10, output: 5 },
-  message: {
-    role: "assistant", content: null, refusal: null,
-    tool_calls: calls.map((c, i) => ({ id: `call_${c.name}_${i}`, type: "function" as const, function: { name: c.name, arguments: JSON.stringify(c.args) } })),
-  } as OpenAI.Chat.Completions.ChatCompletionMessage,
-})
-
-export type Seen = { router: OpenAI.Chat.Completions.ChatCompletionMessageParam[][]; agent: { messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]; tools: string[] }[] }
-
-/** LLM simulado: `route` responde al enrutador (route_request); `agent` es el guion de turnos del agente. */
-export function mockDeps(script: { route?: Call; agent?: Call[][] }, seen: Seen = { router: [], agent: [] }, search?: TweakDeps["searchExercises"], findPool?: TweakDeps["findAlternativePool"]): TweakDeps {
-  let turn = 0
-  return {
-    async complete({ messages, tools }) {
-      const names = tools.map((t) => (t.type === "function" ? t.function.name : ""))
-      if (names.includes("route_request")) {
-        seen.router.push(structuredClone(messages))
-        if (!script.route) throw new Error("el enrutador no debía llamarse")
-        return completion([script.route])
-      }
-      seen.agent.push({ messages: structuredClone(messages), tools: names })
-      const calls = script.agent?.[turn++]
-      if (!calls) throw new Error("guion del agente agotado")
-      return completion(calls)
-    },
-    searchExercises: search ?? (async (_args, ctx) => {
-      ctx.knownIds.add(NEW_EX)
-      return [{ id: NEW_EX, name: "Prensa de pierna", equipment: ["Máquina"], patterns: ["squat"] }]
-    }),
-    findAlternativePool: findPool ?? (async () => ({
-      target: { id: DIPS, name: "Fondos en paralelas", difficulty: "intermediate", patterns: ["push"], primaryMuscles: ["Pecho"], bodyZones: ["upper"], equipment: [] },
-      pool: [{ id: NEW_EX, name: "Prensa de pierna", difficulty: "intermediate", patterns: ["push"], primaryMuscles: ["Pecho"], bodyZones: ["upper"], equipment: ["Máquina"] }],
-    })),
-    async getExerciseNames() { return { ...NAMES } },
-  }
-}
-
-export const log = { info() {}, warn() {}, error() {} } as never
