@@ -17,6 +17,8 @@ export type HomeAthlete = {
   compliance: number | null
   load: HomeLoad
   mesocycle: { planId: string; planName: string; week: number; totalWeeks: number } | null
+  /** Mesociclo asignado que empieza la semana próxima (aún no arranca), opcional. */
+  upcomingMesocycle?: { planId: string; planName: string; startDate: string; totalWeeks: number } | null
   attention: boolean
   /** Sesiones de la semana (sin canceladas), opcional. */
   weekSessions?: HomeWeekSession[]
