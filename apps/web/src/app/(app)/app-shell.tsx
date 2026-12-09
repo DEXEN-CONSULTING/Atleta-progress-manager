@@ -41,7 +41,6 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const { data: teams } = trpc.teams.list.useQuery()
   const homeCoachTeamId = !teamId && !pathname.startsWith("/admin") ? (teams?.find((t) => t.role === "coach")?.team.id ?? null) : null
   const portal = useCoachPortal(teamId)
-  const { data: teams } = trpc.teams.list.useQuery()
   // "Volver" inteligente (detalle de sesión, editor…): sabe si hay una pantalla de la app detrás
   useTrackInAppNavigation()
 
@@ -83,7 +82,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   if (homeCoachTeamId && !fullscreen) {
     return (
       <>
-        <CoachChrome teamId={homeCoachTeamId} legacy>{children}</CoachChrome>
+        <CoachChrome teamId={homeCoachTeamId} hasTeams legacy>{children}</CoachChrome>
         {tour}
       </>
     )
