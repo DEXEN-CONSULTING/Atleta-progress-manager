@@ -44,10 +44,11 @@ describe("aplicar logic", () => {
     const w = previewWeeks(sessions, "2026-12-07")
     assert.deepEqual(w.map((x) => [x.week, x.from, x.sessions.length]), [[1, "2026-12-07", 2], [2, "2026-12-14", 1]])
     assert.deepEqual(previewSummary({ sessions, skipped: [] }, 3), { sessionsPerAthlete: 3, total: 9, weeks: 2, first: "2026-12-07", last: "2026-12-15" })
-    const c = conflicts({ sessions: [], skipped: [{ week: 1, weekday: 0, reason: "past" }], duplicateOf: "x" }, ["Ana"])
+    const c = conflicts({ sessions: [], skipped: [{ week: 1, weekday: 0, reason: "past" }], duplicateOf: "x", overlaps: [{ athleteId: "a1", assignmentId: "m", planName: "Base", sessions: 5, from: "2026-12-07", to: "2026-12-20" }] }, { a1: "Ana" })
     assert.equal(c.filter((i) => i.blocking).length, 2)
     assert.equal(c.length, 4)
-    assert.deepEqual(conflicts({ sessions, skipped: [] }, []), [])
+    assert.match(c.find((i) => /sobrescribe/.test(i.text))!.text, /^Ana ya tiene "Base"/)
+    assert.deepEqual(conflicts({ sessions, skipped: [] }, {}), [])
   })
 
   it("enlaces y errores", () => {

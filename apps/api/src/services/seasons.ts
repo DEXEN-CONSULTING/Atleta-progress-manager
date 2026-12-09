@@ -4,7 +4,7 @@ import { athleteTest, season, seasonEvent, seasonPhase, teamEvent, trainingPlan,
 import { TRPCError } from "@trpc/server"
 import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
 import { mesoEndDate } from "./athlete-range"
-import { conflictingA, sortPhases, validatePhases, type PhaseInput } from "./season-rules"
+import { conflictingA, cutOverwrittenMesocycles, sortPhases, validatePhases, type PhaseInput } from "./season-rules"
 
 type Season = typeof season.$inferSelect
 
@@ -220,8 +220,10 @@ export async function listSeasonsOverlapping(teamId: string, athleteId: string, 
     ...s,
     phases: phases.filter((p) => p.seasonId === s.id).map((p) => ({ id: p.id, kind: p.kind, startDate: p.startDate, endDate: p.endDate })),
     events: events.filter((e) => e.seasonId === s.id).map(({ seasonId: _s, ...e }) => e),
-    mesocycles: assignments
-      .filter((a) => a.seasonId === s.id)
-      .map((a) => ({ assignmentId: a.assignmentId, planId: a.planId, name: a.name, startDate: a.startDate, endDate: mesoEndDate(a.startDate, a.weeks), phase: a.phase })),
+    mesocycles: cutOverwrittenMesocycles(
+      assignments
+        .filter((a) => a.seasonId === s.id)
+        .map((a) => ({ assignmentId: a.assignmentId, planId: a.planId, name: a.name, startDate: a.startDate, endDate: mesoEndDate(a.startDate, a.weeks), phase: a.phase })),
+    ),
   }))
 }
