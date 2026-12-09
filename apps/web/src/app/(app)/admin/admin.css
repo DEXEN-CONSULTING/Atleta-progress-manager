@@ -52,3 +52,17 @@
 .coach-ui .ad-req:first-child { border-top: 0; }
 .coach-ui .ad-req .ci-who { flex: 1 1 240px; }
 .coach-ui .ad-req-actions { display: flex; gap: 6px; margin-left: auto; }
+
+/* Vista única: contenedor propio dentro del menú normal de la app, barra de saltos y secciones apiladas */
+.coach-ui.ad-root { min-height: 100%; padding: 20px 16px 48px; }
+@media (min-width: 1024px) { .coach-ui.ad-root { padding: 32px 32px 64px; } }
+.coach-ui .ad-root .ad-page, .coach-ui.ad-root .ad-page { gap: 28px; }
+.coach-ui .ad-jump { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; padding: 8px 0; background: var(--cu-canvas); }
+.coach-ui .ad-jump a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: var(--cu-card); border: 1px solid var(--cu-line); font-size: 13.5px; font-weight: 600; color: var(--cu-ink); text-decoration: none; }
+.coach-ui .ad-jump a:hover { border-color: var(--cu-accent); color: var(--cu-accent); }
+.coach-ui .ad-jump .ad-badge { margin-left: 0; }
+.coach-ui .ad-section { display: grid; gap: 14px; scroll-margin-top: 56px; }
+.coach-ui .ad-h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 20px; font-weight: 700; }
+.coach-ui .ad-h2 small { font-size: 13px; font-weight: 400; color: var(--cu-ink2); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

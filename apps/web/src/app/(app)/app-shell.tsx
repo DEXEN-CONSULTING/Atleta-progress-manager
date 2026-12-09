@@ -10,7 +10,6 @@ import { useSession } from "@/lib/auth"
 import { OnboardingTour } from "@/components/onboarding"
 import { useTrackInAppNavigation } from "@/components/workout-ui/nav-history"
 import { AccessGate } from "./access-gate"
-import { AdminChrome } from "./admin-chrome"
 import { CoachChrome } from "./coach-chrome"
 import { Sidebar } from "./sidebar"
 
@@ -46,16 +45,6 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       <OnboardingTour />
     </Suspense>
   )
-
-  // Panel de administración: cascarón propio, sin menú de coach ni de equipo
-  if (/^\/admin(\/|$)/.test(pathname) && !fullscreen) {
-    // Suspense: AdminChrome lee `?tab=` con useSearchParams
-    return (
-      <Suspense fallback={null}>
-        <AdminChrome>{children}</AdminChrome>
-      </Suspense>
-    )
-  }
 
   if (teamId && portal.active && !fullscreen) {
     // Las vistas antiguas conservan su tema claro/oscuro dentro del cascarón. Ya rediseñadas: /coach, Atletas,
