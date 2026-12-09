@@ -293,7 +293,7 @@ function EditorInner({ teamId, routineId, sessionId, portal }: { teamId: string;
           footer={strengthProblems.length > 0 ? <ul className="we-issues" role="alert">{strengthProblems.map((p) => <li key={p}>{p}</li>)}</ul> : undefined}
         />
       ) : enduranceContent && (
-        <EnduranceWorkspace content={enduranceContent} onChange={onChange} zoneCount={zoneCount} readOnly={readOnly} header={header} onExit={onExit} issues={issues} />
+        <EnduranceWorkspace teamId={teamId} content={enduranceContent} onChange={onChange} zoneCount={zoneCount} readOnly={readOnly} header={header} onExit={onExit} issues={issues} />
       )}
       {guardNode}
       {confirmNode}

@@ -1,6 +1,7 @@
 import type { inferRouterOutputs } from "@trpc/server"
 import { createCallerFactory, router } from "../trpc"
 import { dashboardRouter } from "./dashboard"
+import { endurancePiecesRouter } from "./endurancePieces"
 import { eventsRouter } from "./events"
 import { exercisesRouter } from "./exercises"
 import { featuresRouter } from "./features"
@@ -46,6 +47,7 @@ export const appRouter = router({
   events: eventsRouter,
   globalEvents: globalEventsRouter,
   tests: testsRouter,
+  endurancePieces: endurancePiecesRouter,
 })
 
 export type AppRouter = typeof appRouter

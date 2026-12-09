@@ -242,7 +242,7 @@ function EditBody({ teamId, schedule, weeks, isMeso, model, zoneCount, readOnly,
         <p className="cons-edit-note">Lo ya aplicado a atletas no cambia.</p>
         {draft && isEnduranceDiscipline(discipline) && validation ? (
           <div className="we-scope" data-disc={discipline}>
-            <EnduranceWorkspace compact content={draft} onChange={onDraft} zoneCount={zoneCount} readOnly={disabled} issues={validation.ok ? [] : validation.issues} />
+            <EnduranceWorkspace compact teamId={teamId} content={draft} onChange={onDraft} zoneCount={zoneCount} readOnly={disabled} issues={validation.ok ? [] : validation.issues} />
           </div>
         ) : (
           <div className="cons-note-box cons-strength">

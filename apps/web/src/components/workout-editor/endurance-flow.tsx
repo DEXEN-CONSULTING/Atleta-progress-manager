@@ -20,7 +20,7 @@ import { setStepZone } from "./profile-logic"
 import { FlowRow } from "./strength-flow"
 import type { EnduranceContent, EnduranceNode, EnduranceRepeat, EnduranceStep } from "@atleta/db/schema"
 import { formatDuration } from "@atleta/endurance"
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CopyIcon, GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, BookmarkPlusIcon, ChevronDownIcon, CopyIcon, GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 
 export type EnduranceFlowProps = {
@@ -39,6 +39,8 @@ export type EnduranceFlowProps = {
   errorIds: Set<string>
   /** Botones "+ Paso" y "+ Bloque" bajo el flujo (el modo compacto agrega el menú del catálogo). */
   addBar: ReactNode
+  /** Guardar un paso o bloque como pieza del equipo (solo si el editor conoce el equipo). */
+  onSavePiece?: (id: string) => void
 }
 
 const PHASE_ORDER: EnduranceStep["phase"][] = ["warmup", "main", "drills", "cooldown", "recovery"]
@@ -90,6 +92,7 @@ function nodeMenu(p: EnduranceFlowProps, id: string, canUp: boolean, canDown: bo
     { label: "Bajar", icon: <ArrowDownIcon />, disabled: !canDown, onSelect: () => p.mutate((c) => ({ ...c, steps: moveNode(c.steps, id, 1) })) },
     "sep",
     { label: "Duplicar", icon: <CopyIcon />, onSelect: () => p.mutate((c) => ({ ...c, steps: duplicateNode(c.steps, id, p.newId) })) },
+    p.onSavePiece && { label: "Guardar como pieza del equipo", icon: <BookmarkPlusIcon />, onSelect: () => p.onSavePiece?.(id) },
     "sep",
     { label: "Quitar", icon: <Trash2Icon />, danger: true, onSelect: () => p.onRemove(id) },
   ]
