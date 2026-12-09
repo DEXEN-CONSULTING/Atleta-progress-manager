@@ -7,6 +7,7 @@ import { useFullscreenMode } from "@/lib/fullscreen-mode"
 import { teamIdFromPath } from "@/lib/coach-nav"
 import { useCoachPortal } from "@/lib/coach-portal"
 import { useSession } from "@/lib/auth"
+import { trpc } from "@/lib/trpc/client"
 import { OnboardingTour } from "@/components/onboarding"
 import { useTrackInAppNavigation } from "@/components/workout-ui/nav-history"
 import { AccessGate } from "./access-gate"
@@ -35,6 +36,9 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const { fullscreen } = useFullscreenMode()
   const pathname = usePathname()
   const teamId = teamIdFromPath(pathname)
+  // Rutas sin equipo en la URL (p. ej. /settings): un coach conserva el menú del portal, con su primer equipo
+  const { data: teams } = trpc.teams.list.useQuery()
+  const homeCoachTeamId = !teamId && !pathname.startsWith("/admin") ? (teams?.find((t) => t.role === "coach")?.team.id ?? null) : null
   const portal = useCoachPortal(teamId)
   // "Volver" inteligente (detalle de sesión, editor…): sabe si hay una pantalla de la app detrás
   useTrackInAppNavigation()
@@ -58,9 +62,18 @@ function ShellInner({ children }: { children: React.ReactNode }) {
     )
   }
 
+  if (homeCoachTeamId && !fullscreen) {
+    return (
+      <>
+        <CoachChrome teamId={homeCoachTeamId} legacy>{children}</CoachChrome>
+        {tour}
+      </>
+    )
+  }
+
   // Mientras se decide el portal en una ruta de equipo no se pinta el sidebar clásico (evita el parpadeo)
   // /dashboard es solo un redirector (post-login): tampoco pinta el menú clásico mientras decide a dónde mandarte
-  const deciding = ((!!teamId && portal.loading) || pathname === "/dashboard") && !fullscreen
+  const deciding = ((!!teamId && portal.loading) || (!teamId && teams === undefined) || pathname === "/dashboard") && !fullscreen
 
   return (
     <div className="flex h-dvh overflow-hidden">
