@@ -30,7 +30,6 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
   const home = homeQ.data
   const options = useMemo(() => (home ? toOptions(home.athletes, home.week.from) : []), [home])
   const chosen = options.filter((o) => ids.includes(o.athleteId))
-  const warned = chosen.filter((o) => overlapWarning(o, start))
   const check = canPreview(ids, start)
   const busy = schedule.isPending
 
@@ -49,7 +48,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
     }
   }
 
-  const issues = preview ? conflicts(preview, warned.map((o) => o.name)) : []
+  const issues = preview ? conflicts(preview, Object.fromEntries(options.map((o) => [o.athleteId, o.name]))) : []
   const blocked = issues.some((i) => i.blocking)
 
   const footer =
@@ -90,7 +89,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
                         <label className="apl-row">
                           <input type="checkbox" checked={ids.includes(o.athleteId)} onChange={() => setIds((v) => toggleId(v, o.athleteId))} />
                           {o.name}
-                          {w && <small>▲ {w}</small>}
+                          {w && <small>▲ {w}; se sobrescribirá</small>}
                         </label>
                       </li>
                     )

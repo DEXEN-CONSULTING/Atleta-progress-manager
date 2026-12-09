@@ -17,6 +17,8 @@ export type HomeAthlete = {
   compliance: number | null
   load: HomeLoad
   mesocycle: { planId: string; planName: string; week: number; totalWeeks: number } | null
+  /** Mesociclo asignado que empieza la semana próxima (aún no arranca), opcional. */
+  upcomingMesocycle?: { planId: string; planName: string; startDate: string; totalWeeks: number } | null
   attention: boolean
   /** Sesiones de la semana (sin canceladas), opcional. */
   weekSessions?: HomeWeekSession[]
@@ -184,8 +186,9 @@ export function minutesText(load: Pick<HomeLoad, "plannedMinutes" | "completedMi
   return `${n0(load.completedMinutes)} / ${n0(load.plannedMinutes)} min`
 }
 
-export function mesoText(m: HomeAthlete["mesocycle"]): string {
-  return m ? `Sem ${m.week}/${m.totalWeeks} · ${m.planName}` : "Sin mesociclo"
+export function mesoText(m: HomeAthlete["mesocycle"], upcoming?: HomeAthlete["upcomingMesocycle"]): string {
+  if (m) return `Sem ${m.week}/${m.totalWeeks} · ${m.planName}`
+  return upcoming ? `Próximamente · ${upcoming.planName}` : "Sin mesociclo"
 }
 
 export type MarkStatus = "done" | "pending" | "skipped" | "missed"

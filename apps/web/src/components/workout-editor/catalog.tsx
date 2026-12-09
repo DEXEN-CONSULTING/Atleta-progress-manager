@@ -5,17 +5,18 @@
 // ("Piezas": calentamiento, principal, técnica…). Cada fila tiene asa para arrastrar al flujo y un botón + que agrega
 // al final.
 
-import { Popover } from "@/components/coach-ui/menu"
+import { MenuButton, Popover } from "@/components/coach-ui/menu"
 import { zoneColorVar, zoneInkIsLight, type ZoneCount } from "@/components/coach-ui/logic"
 import { useExerciseFinder } from "@/components/exercise-finder"
 import type { PickerExercise } from "@/components/exercise-picker"
 import { YouTubeThumb } from "@/components/youtube-player"
 import { DEFAULT_ZONE_COUNT, ZONE_COUNTS } from "@atleta/endurance"
-import { GripVerticalIcon, PlusIcon, RepeatIcon, SearchIcon } from "lucide-react"
+import { GripVerticalIcon, PencilIcon, PlusIcon, RepeatIcon, SearchIcon, Trash2Icon } from "lucide-react"
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { matchesChip, STRENGTH_CHIPS, suggestExercises, ZONE_CHIP_LABEL, exerciseZone, type CatalogChip } from "./catalog-logic"
 import { useCatalogDrag } from "./dnd"
-import { PIECE_GROUPS, PIECES, suggestedPieces, type Piece, type PieceGroup } from "./step-logic"
+import { allPieces, suggestPieces } from "./piece-logic"
+import { PIECE_GROUPS, type Piece, type PieceGroup } from "./step-logic"
 import type { EnduranceContent, RoutineContent } from "@atleta/db/schema"
 
 export const asZoneCount = (n: number): ZoneCount => (ZONE_COUNTS.includes(n as ZoneCount) ? (n as ZoneCount) : DEFAULT_ZONE_COUNT) as ZoneCount
@@ -37,6 +38,11 @@ export type EnduranceCatalogProps = {
   content: EnduranceContent
   zoneCount: number
   onAddPiece: (piece: Piece) => void
+  /** Piezas guardadas por el equipo en esta disciplina (vacío si el editor no conoce el equipo). */
+  teamPieces?: Piece[]
+  /** Renombrar / eliminar una pieza del equipo (si no se pasan, la fila no muestra menú). */
+  onRenamePiece?: (piece: Piece) => void
+  onRemovePiece?: (piece: Piece) => void
 }
 export type CatalogProps = (StrengthCatalogProps | EnduranceCatalogProps) & {
   /** En columna y hoja se arrastra; en el popover solo se pulsa +. */
@@ -80,7 +86,7 @@ function StrengthCatalog({ exercises, content, routineName, isEvaluation, onAddE
       <Head title="Ejercicios" count={`${pool.length} en el catálogo`} />
       <label className="we-cat-search">
         <SearchIcon aria-hidden />
-        <input ref={searchRef} type="search" aria-label="Buscar ejercicios" placeholder="Buscar" value={finder.filters.query} onChange={(e) => finder.setQuery(e.target.value)} data-autofocus />
+        <input ref={searchRef} type="search" aria-label="Buscar ejercicios" placeholder="Buscar" value={finder.filters.query} onChange={(e) => finder.setQuery(e.target.value)} data-autofocus data-tour={searchRef ? "exercise-picker" : undefined} />
       </label>
       <div className="we-chips" role="group" aria-label="Filtrar ejercicios">
         {STRENGTH_CHIPS.filter((c) => !(c.key === "blocks" && isEvaluation)).map((c) => (
@@ -144,46 +150,50 @@ function BlockRow({ draggable, onAdd }: { draggable: boolean; onAdd: () => void 
 
 // ─── Piezas (resistencia) ────────────────────────────────────────────────────
 
-function PieceCatalog({ discipline, content, zoneCount, onAddPiece, draggable = true, searchRef, onDone }: EnduranceCatalogProps & { draggable?: boolean; searchRef?: RefObject<HTMLInputElement | null>; onDone?: () => void }) {
-  const [chip, setChip] = useState<PieceGroup | "all">("all")
+type PieceChip = PieceGroup | "all" | "team"
+
+function PieceCatalog({ discipline, content, zoneCount, onAddPiece, teamPieces = [], onRenamePiece, onRemovePiece, draggable = true, searchRef, onDone }: EnduranceCatalogProps & { draggable?: boolean; searchRef?: RefObject<HTMLInputElement | null>; onDone?: () => void }) {
+  const [chip, setChip] = useState<PieceChip>("all")
   const [query, setQuery] = useState("")
-  const all = PIECES[discipline]
+  const all = useMemo(() => allPieces(discipline, teamPieces), [discipline, teamPieces])
   const q = query.trim().toLowerCase()
-  const shown = all.filter((p) => (chip === "all" || p.group === chip) && (!q || `${p.name} ${p.meta}`.toLowerCase().includes(q)))
-  const suggested = q || chip !== "all" ? [] : suggestedPieces(content).filter((s) => shown.some((p) => p.id === s.id))
-  const suggestedIds = new Set(suggested.map((s) => s.id))
-  const rest = suggested.length ? shown.filter((p) => !suggestedIds.has(p.id)) : shown
+  const shown = all.filter((p) => (chip === "all" || (chip === "team" ? !!p.teamPieceId : p.group === chip)) && (!q || `${p.name} ${p.meta}`.toLowerCase().includes(q)))
+  const suggestions = useMemo(() => (q || chip !== "all" ? [] : suggestPieces(content, all, zoneCount)), [q, chip, content, all, zoneCount])
+  const reasonOf = new Map(suggestions.map((s) => [s.piece.id, s.reason]))
+  const rest = suggestions.length ? shown.filter((p) => !reasonOf.has(p.id)) : shown
   const add = (p: Piece) => { onAddPiece(p); onDone?.() }
+  const chips: { key: PieceChip; label: string }[] = [...PIECE_GROUPS, ...(teamPieces.length > 0 ? [{ key: "team" as const, label: "Del equipo" }] : [])]
+  const row = (p: Piece, reason?: string) => <PieceRow key={p.id} piece={p} zoneCount={zoneCount} draggable={draggable} reason={reason} onAdd={add} onRename={onRenamePiece} onRemove={onRemovePiece} />
   return (
     <div className="we-cat">
-      <Head title="Piezas" count={`${all.length} en el catálogo`} />
+      <Head title="Piezas" count={teamPieces.length > 0 ? `${all.length} · ${teamPieces.length} del equipo` : `${all.length} en el catálogo`} />
       <label className="we-cat-search">
         <SearchIcon aria-hidden />
-        <input ref={searchRef} type="search" aria-label="Buscar piezas" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} data-autofocus />
+        <input ref={searchRef} type="search" aria-label="Buscar piezas" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} data-autofocus data-tour={searchRef ? "exercise-picker" : undefined} />
       </label>
       <div className="we-chips" role="group" aria-label="Filtrar piezas">
-        {PIECE_GROUPS.map((g) => <button key={g.key} type="button" className="we-chip" aria-pressed={chip === g.key} onClick={() => setChip(g.key)}>{g.label}</button>)}
+        {chips.map((g) => <button key={g.key} type="button" className="we-chip" aria-pressed={chip === g.key} onClick={() => setChip(g.key)}>{g.label}</button>)}
       </div>
       <div className="we-cat-list">
-        {shown.length === 0 ? <p className="we-cat-empty">Sin resultados. Prueba con otra palabra.</p> : (
+        {shown.length === 0 ? <p className="we-cat-empty">{chip === "team" && !q ? "Aún no hay piezas del equipo." : "Sin resultados. Prueba con otra palabra."}</p> : (
           <>
-            {suggested.length > 0 && (
+            {suggestions.length > 0 && (
               <>
                 <p className="we-cat-group">Sugeridas para este entrenamiento</p>
-                {suggested.map((p) => <PieceRow key={p.id} piece={p} zoneCount={zoneCount} draggable={draggable} onAdd={add} />)}
+                {suggestions.map((s) => row(s.piece, s.reason))}
                 <p className="we-cat-group">Todo el catálogo</p>
               </>
             )}
-            {rest.map((p) => <PieceRow key={p.id} piece={p} zoneCount={zoneCount} draggable={draggable} onAdd={add} />)}
+            {rest.map((p) => row(p))}
           </>
         )}
       </div>
-      {draggable && <p className="we-cat-foot">Arrastra al flujo o pulsa + para agregar al final.</p>}
+      {draggable && <p className="we-cat-foot">{teamPieces.length === 0 ? "Arrastra al flujo o pulsa + para agregar al final. Guarda tus propias series desde el menú ⋯ de un paso." : "Arrastra al flujo o pulsa + para agregar al final."}</p>}
     </div>
   )
 }
 
-function PieceRow({ piece, zoneCount, draggable, onAdd }: { piece: Piece; zoneCount: number; draggable: boolean; onAdd: (p: Piece) => void }) {
+function PieceRow({ piece, zoneCount, draggable, reason, onAdd, onRename, onRemove }: { piece: Piece; zoneCount: number; draggable: boolean; reason?: string; onAdd: (p: Piece) => void; onRename?: (p: Piece) => void; onRemove?: (p: Piece) => void }) {
   const drag = useCatalogDrag(`piece:${piece.id}`, { kind: "piece", pieceId: piece.id }, !draggable)
   const count = asZoneCount(zoneCount)
   const z = Math.min(piece.zone, count)
@@ -191,7 +201,13 @@ function PieceRow({ piece, zoneCount, draggable, onAdd }: { piece: Piece; zoneCo
     <div ref={drag.setNodeRef} className="we-cat-row" data-dragging={drag.isDragging || undefined}>
       {draggable && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar ${piece.name} al flujo`}><GripVerticalIcon aria-hidden /></button>}
       <span className="we-thumb we-thumb-zone" style={{ background: zoneColorVar(count, z), color: zoneInkIsLight(count, z) ? "#fff" : "var(--cu-ink)" }} aria-hidden>Z{z}</span>
-      <span className="we-cat-main"><b>{piece.name}</b><small>{piece.meta}</small></span>
+      <span className="we-cat-main"><b>{piece.name}</b><small>{piece.meta}{reason && <>{piece.meta ? " · " : ""}<em>{reason}</em></>}</small></span>
+      {piece.teamPieceId && (onRename || onRemove) && (
+        <MenuButton label={`Acciones de ${piece.name}`} className="we-iconbtn we-cat-menu" items={[
+          onRename && { label: "Renombrar", icon: <PencilIcon />, onSelect: () => onRename(piece) },
+          onRemove && { label: "Eliminar del equipo", icon: <Trash2Icon />, danger: true, onSelect: () => onRemove(piece) },
+        ]} />
+      )}
       <button type="button" className="we-plus" aria-label={`Agregar ${piece.name}`} onClick={() => onAdd(piece)}><PlusIcon aria-hidden /></button>
     </div>
   )

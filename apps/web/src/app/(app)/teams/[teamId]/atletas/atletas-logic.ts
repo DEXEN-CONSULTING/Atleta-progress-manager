@@ -12,6 +12,7 @@ export type DirectoryRow = {
   disciplines: HomeDiscipline[]
   compliance: number | null
   mesocycle: HomeAthlete["mesocycle"]
+  upcomingMesocycle: HomeAthlete["upcomingMesocycle"]
   nextEvent: HomeAthlete["nextEvent"]
   /** Fecha (YYYY-MM-DD) de la última sesión hecha de la semana; null si no hay. */
   lastActivity: string | null
@@ -60,10 +61,11 @@ export function buildRows(members: Member[], home: DashboardHome | null | undefi
         disciplines: a ? athleteDisciplines(a) : [],
         compliance: a?.compliance ?? null,
         mesocycle: a?.mesocycle ?? null,
+        upcomingMesocycle: a?.upcomingMesocycle ?? null,
         nextEvent: a?.nextEvent ?? null,
         lastActivity: done.length ? done[done.length - 1]! : null,
         state: a ? (states.get(m.userId) ?? "ok") : "none",
-        noPlan: a ? noPlanIds.has(m.userId) || (!a.mesocycle && (a.weekSessions ?? []).length === 0) : false,
+        noPlan: a ? noPlanIds.has(m.userId) || (!a.mesocycle && !a.upcomingMesocycle && (a.weekSessions ?? []).length === 0) : false,
         attention: a?.attention ?? false,
       }
     })

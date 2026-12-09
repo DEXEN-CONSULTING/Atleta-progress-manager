@@ -116,7 +116,21 @@ export function setStepText(step: EnduranceStep, key: "notes" | "label", text: s
 // ─── Piezas del catálogo de resistencia ──────────────────────────────────────
 
 export type PieceGroup = "warmup" | "main" | "drills"
-export type Piece = { id: string; name: string; meta: string; group: PieceGroup; zone: number; build: (newId: () => string) => EnduranceNode }
+export type Piece = {
+  id: string
+  name: string
+  meta: string
+  group: PieceGroup
+  zone: number
+  /** Primer nodo de la pieza (el que se arrastra y se agrega). */
+  build: (newId: () => string) => EnduranceNode
+  /** Piezas del equipo: todos sus nodos, con ids nuevos (si falta, la pieza es el nodo de `build`). */
+  buildMany?: (newId: () => string) => EnduranceNode[]
+  /** Pieza guardada por el equipo (id de la fila en `endurance_piece`); las de fábrica no la tienen. */
+  teamPieceId?: string
+  /** Veces que el equipo la agregó a un entrenamiento. */
+  uses?: number
+}
 
 const step = (newId: () => string, o: Omit<EnduranceStep, "type" | "id">): EnduranceStep => ({ type: "step", id: newId(), ...o })
 const repeat = (newId: () => string, o: Omit<EnduranceRepeat, "type" | "id">): EnduranceRepeat => ({ type: "repeat", id: newId(), ...o })
@@ -156,19 +170,6 @@ export const PIECE_GROUPS: { key: PieceGroup | "all"; label: string }[] = [
 
 export function pieceById(discipline: EnduranceContent["discipline"], id: string): Piece | undefined {
   return PIECES[discipline].find((p) => p.id === id)
-}
-
-/** Piezas sugeridas: las que aún no hay en el flujo por fase (calentamiento primero, luego lo principal). */
-export function suggestedPieces(content: EnduranceContent): Piece[] {
-  const phases = new Set<string>()
-  const walk = (nodes: EnduranceNode[]) => nodes.forEach((n) => (n.type === "step" ? phases.add(n.phase) : walk(n.steps)))
-  walk(content.steps)
-  const out: Piece[] = []
-  const pick = (g: PieceGroup, n: number) => out.push(...PIECES[content.discipline].filter((p) => p.group === g).slice(0, n))
-  if (!phases.has("warmup")) pick("warmup", 1)
-  if (!phases.has("main")) pick("main", 2)
-  if (!phases.has("drills") && phases.has("main")) pick("drills", 1)
-  return out
 }
 
 /** Estructura base (estado vacío): calentamiento 10 min Z1, una serie principal y enfriamiento 5 min Z1. Devuelve también el id de la serie principal (se abre). */

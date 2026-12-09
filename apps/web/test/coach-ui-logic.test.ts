@@ -106,6 +106,10 @@ it("navegación del coach: secciones y activo por URL", () => {
   const keys = (m: boolean) => coachNavSections("t", m).flatMap((s) => s.items.map((i) => i.key))
   assert.deepEqual(keys(false), ["inicio", "calendario", "atletas", "biblioteca", "miembros", "ajustes"])
   assert.deepEqual(keys(true), keys(false))
+  // "Eventos" solo con el flag, después de Biblioteca
+  const withEvents = coachNavSections("t", false, true).flatMap((s) => s.items.map((i) => i.key))
+  assert.deepEqual(withEvents, ["inicio", "calendario", "atletas", "biblioteca", "eventos", "miembros", "ajustes"])
+  assert.equal(activeCoachNavKey("/teams/t/coach/eventos"), "eventos")
   assert.equal(activeCoachNavKey("/teams/t/coach"), "inicio")
   assert.equal(activeCoachNavKey("/teams/t/coach/calendario"), "calendario")
   assert.equal(activeCoachNavKey("/teams/t/coach/temporada/atleta/a"), "calendario")
