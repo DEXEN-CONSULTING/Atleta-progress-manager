@@ -55,4 +55,20 @@ describe("plans.schedule: empalme de mesociclos", { skip: integrationSkip }, () 
     const open = (list as { scheduledDate: string | null; status: string }[]).filter((s) => s.status !== "cancelled")
     assert.deepEqual(open.map((s) => s.scheduledDate), [start1]) // la semana 2 del primero quedó sobrescrita
   })
+
+  it("también reemplaza las rutinas sueltas (días vacíos del plan) dentro de la ventana", async () => {
+    const { coachA } = fx.callers
+    const r = await coachA.routines.create({ teamId, name: "Suelta", discipline: "run", content: runContent })
+    const start = addDays(mondayOf(T), 28)
+    const inside = addDays(start, 2) // miércoles: el plan solo tiene lunes
+    const outside = addDays(start, 14) // fuera de las 2 semanas
+    await coachA.sessions.create({ routineId: r.id, teamId, athleteIds: [athleteId], scheduledDate: inside } as never)
+    await coachA.sessions.create({ routineId: r.id, teamId, athleteIds: [athleteId], scheduledDate: outside } as never)
+    const dry = await coachA.plans.schedule({ planId, athleteIds: [athleteId], startDate: start, dryRun: true })
+    assert.deepEqual(dry.overlaps.map((o) => [o.assignmentId, o.sessions]), [[null, 1]])
+    await coachA.plans.schedule({ planId, athleteIds: [athleteId], startDate: start, dryRun: false })
+    const list = (await coachA.sessions.list({ teamId } as never)) as { scheduledDate: string | null; status: string; planAssignmentId: string | null }[]
+    const loose = list.filter((s) => s.planAssignmentId === null && s.status !== "cancelled").map((s) => s.scheduledDate)
+    assert.ok(!loose.includes(inside) && loose.includes(outside))
+  })
 })

@@ -681,10 +681,11 @@ function duplicateConflict(assignmentId: string) {
   })
 }
 
-export type ScheduleOverlap = { athleteId: string; assignmentId: string; planName: string; sessions: number; from: string; to: string }
+/** `assignmentId`/`planName` null = rutinas sueltas (asignadas a mano, fuera de un plan). */
+export type ScheduleOverlap = { athleteId: string; assignmentId: string | null; planName: string | null; sessions: number; from: string; to: string }
 
 /**
- * Sesiones aún no empezadas de OTROS mesociclos activos de esos atletas que caen en la ventana del plan nuevo
+ * Todas las sesiones aún no empezadas de esos atletas (de otro mesociclo o sueltas) que caen en la ventana del plan nuevo
  * (desde su inicio, sin tocar el pasado, hasta su última semana). Son las que se sobrescriben al programar.
  */
 async function findOverlaps(tx: Tx | typeof db, teamId: string, athleteIds: string[], from: string, to: string) {
@@ -698,11 +699,10 @@ async function findOverlaps(tx: Tx | typeof db, teamId: string, athleteIds: stri
     })
     .from(trainingSession)
     .innerJoin(athleteSession, eq(athleteSession.sessionId, trainingSession.id))
-    .innerJoin(trainingPlanAssignment, eq(trainingPlanAssignment.id, trainingSession.planAssignmentId))
-    .innerJoin(trainingPlan, eq(trainingPlan.id, trainingPlanAssignment.planId))
+    .leftJoin(trainingPlanAssignment, eq(trainingPlanAssignment.id, trainingSession.planAssignmentId))
+    .leftJoin(trainingPlan, eq(trainingPlan.id, trainingPlanAssignment.planId))
     .where(and(
       eq(trainingSession.teamId, teamId),
-      eq(trainingPlanAssignment.status, "active"),
       inArray(athleteSession.athleteId, athleteIds),
       ne(trainingSession.status, "cancelled"),
       eq(athleteSession.status, "scheduled"),
@@ -710,8 +710,8 @@ async function findOverlaps(tx: Tx | typeof db, teamId: string, athleteIds: stri
     ))
   const by = new Map<string, ScheduleOverlap & { ids: string[] }>()
   for (const r of rows) {
-    if (!r.assignmentId || !r.date) continue
-    const k = `${r.athleteId}|${r.assignmentId}`
+    if (!r.date) continue
+    const k = `${r.athleteId}|${r.assignmentId ?? ""}`
     const cur = by.get(k)
     if (cur) {
       cur.sessions++
