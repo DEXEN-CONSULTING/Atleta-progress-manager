@@ -13,7 +13,7 @@ import { isWorkoutEditorPath } from "@/lib/workout-routes"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
-  LibraryIcon, LogOutIcon, SettingsIcon, ShieldCheckIcon, TrophyIcon, UsersIcon, XIcon,
+  LibraryIcon, LogOutIcon, SettingsIcon, ShieldCheckIcon, TrophyIcon, UserRoundIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -49,8 +49,9 @@ function NavLink({ item, active, href, onNavigate }: { item: CoachNavItem; activ
 // Solo administradores: lleva al panel global (/admin) con el aviso de cuentas por revisar
 function AdminLink({ onNavigate }: { onNavigate?: () => void }) {
   const pending = usePendingCount()
+  const onAdmin = /^\/admin(\/|$)/.test(usePathname())
   return (
-    <Link href="/admin" className="cu-nav" onClick={onNavigate}>
+    <Link href="/admin" className="cu-nav" aria-current={onAdmin ? "page" : undefined} onClick={onNavigate}>
       <ShieldCheckIcon aria-hidden />
       <span className="cu-label">Administración</span>
       {pending > 0 && <span className="ad-badge" aria-label={`${pending} por revisar`}>{pending > 99 ? "99+" : pending}</span>}
@@ -72,14 +73,16 @@ function SignOutButton({ style }: { style?: CSSProperties }) {
   )
 }
 
-export function CoachChrome({ teamId, legacy, children }: { teamId: string; legacy: boolean; children: ReactNode }) {
+// `teamId` null: panel de administración de quien no es coach de ninguna filial (administrador exclusivo). Mismo
+// cascarón, pero sin secciones de equipo: solo "Administración" (y "Mi equipo" si además pertenece a alguno).
+export function CoachChrome({ teamId, legacy, hasTeams = false, children }: { teamId: string | null; legacy: boolean; hasTeams?: boolean; children: ReactNode }) {
   const pathname = usePathname()
   const search = useSearchParams().toString()
-  const sections = coachNavSections(teamId)
+  const sections = teamId ? coachNavSections(teamId) : []
   const flat = sections.flatMap((s) => s.items)
   const active = activeCoachNavKey(pathname)
   const { data: teams } = trpc.teams.list.useQuery()
-  const teamName = teams?.find((t) => t.team.id === teamId)?.team.name
+  const teamName = teamId ? teams?.find((t) => t.team.id === teamId)?.team.name : "Administración"
   const [more, setMore] = useState(false)
   const isAdmin = useIsAdmin()
   // El editor de entrenamientos ocupa toda la pantalla: sin riel ni barra inferior (su catálogo es la barra lateral)
@@ -165,6 +168,11 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             </div>
           ))}
           {isAdmin && <div className="cu-nav-group"><AdminLink /></div>}
+          {!teamId && hasTeams && (
+            <div className="cu-nav-group">
+              <Link href="/dashboard" className="cu-nav"><UserRoundIcon aria-hidden /><span className="cu-label">Mi equipo</span></Link>
+            </div>
+          )}
         </nav>
         <SignOutButton style={{ marginTop: "auto" }} />
       </aside>
@@ -180,10 +188,18 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
         {primary.map((item) => (
           <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} />
         ))}
-        <button type="button" className="cu-nav" aria-current={moreActive ? "page" : undefined} aria-expanded={more} onClick={() => setMore(true)}>
-          <EllipsisIcon aria-hidden />
-          Más
-        </button>
+        {teamId ? (
+          <button type="button" className="cu-nav" aria-current={moreActive ? "page" : undefined} aria-expanded={more} onClick={() => setMore(true)}>
+            <EllipsisIcon aria-hidden />
+            Más
+          </button>
+        ) : (
+          <>
+            {isAdmin && <AdminLink />}
+            {hasTeams && <Link href="/dashboard" className="cu-nav"><UserRoundIcon aria-hidden />Mi equipo</Link>}
+            <SignOutButton />
+          </>
+        )}
       </nav>}
 
       {more && !editorMode && (

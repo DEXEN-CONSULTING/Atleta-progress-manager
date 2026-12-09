@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import { useFullscreenMode } from "@/lib/fullscreen-mode"
 import { teamIdFromPath } from "@/lib/coach-nav"
 import { useCoachPortal } from "@/lib/coach-portal"
+import { trpc } from "@/lib/trpc/client"
 import { useSession } from "@/lib/auth"
 import { trpc } from "@/lib/trpc/client"
 import { OnboardingTour } from "@/components/onboarding"
@@ -40,6 +41,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const { data: teams } = trpc.teams.list.useQuery()
   const homeCoachTeamId = !teamId && !pathname.startsWith("/admin") ? (teams?.find((t) => t.role === "coach")?.team.id ?? null) : null
   const portal = useCoachPortal(teamId)
+  const { data: teams } = trpc.teams.list.useQuery()
   // "Volver" inteligente (detalle de sesión, editor…): sabe si hay una pantalla de la app detrás
   useTrackInAppNavigation()
 
@@ -49,6 +51,22 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       <OnboardingTour />
     </Suspense>
   )
+
+  // Panel de administración (/admin): mismo menú del coach (de su primera filial como coach, si la tiene) y,
+  // para el administrador exclusivo, ese menú reducido a "Administración". Nunca el sidebar clásico.
+  if (/^\/admin(\/|$)/.test(pathname) && !fullscreen) {
+    if (!teams) return null
+    const coachTeam = teams.find((t) => t.role === "coach")
+    return (
+      <>
+        {/* Suspense: CoachChrome lee la URL con useSearchParams y /admin se prerenderiza */}
+        <Suspense fallback={null}>
+          <CoachChrome teamId={coachTeam?.team.id ?? null} hasTeams={teams.length > 0} legacy={false}>{children}</CoachChrome>
+        </Suspense>
+        {tour}
+      </>
+    )
+  }
 
   if (teamId && portal.active && !fullscreen) {
     // Las vistas antiguas conservan su tema claro/oscuro dentro del cascarón. Ya rediseñadas: /coach, Atletas,
