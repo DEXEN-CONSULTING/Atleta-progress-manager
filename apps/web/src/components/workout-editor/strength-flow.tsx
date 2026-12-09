@@ -10,6 +10,8 @@ import { ZONE_CHIP_LABEL } from "./catalog-logic"
 import { CatalogPopoverButton } from "./catalog"
 import { InlineSeconds, NumInput, Segmented } from "./atoms"
 import { EndDrop, useNodeDrag, useRowDrop } from "./dnd"
+import { ExerciseReadOnly } from "./readonly-detail"
+import { flowIsOpen, flowToggle } from "./readonly-logic"
 import {
   blockLetter, duplicateStrength, exerciseSummary, formatStart, newStrengthExercise, restText, ROOT, shiftStrength, strengthStarts, updateStrengthBlock, updateStrengthExercise,
   insertStrength, type DropTarget,
@@ -31,6 +33,9 @@ export type StrengthFlowProps = {
   compact: boolean
   openId: string | null
   setOpenId: (id: string | null) => void
+  /** Vista previa: varias tarjetas abiertas a la vez (manda este conjunto y `onToggle`). */
+  openIds?: ReadonlySet<string>
+  onToggle?: (id: string) => void
   onPreview: (info: ExerciseInfo) => void
   onRemove: (id: string) => void
   onReplace: (id: string) => void
@@ -104,7 +109,7 @@ export function FlowRow({ id, start, compact, last, children, color, open, start
 
 function ExerciseCard({ p, ex, index, total }: { p: StrengthFlowProps; ex: RoutineExerciseContent & { type: "exercise" }; index: number; total: number }) {
   const info = p.infoFor(ex.exerciseId)
-  const open = p.openId === ex.id
+  const open = flowIsOpen(p, ex.id)
   const drag = useNodeDrag(ex.id, p.readOnly)
   const bad = p.errorIds.has(ex.id)
   const menu = exerciseMenu(p, ex.id, info, index > 0, index < total - 1)
@@ -112,7 +117,7 @@ function ExerciseCard({ p, ex, index, total }: { p: StrengthFlowProps; ex: Routi
     <article ref={drag.setNodeRef} className="we-card" data-open={open || undefined} data-bad={bad || undefined} data-dragging={drag.isDragging || undefined}>
       <div className="we-card-head">
         {!p.readOnly && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar ${info.name}`}><GripVerticalIcon aria-hidden /></button>}
-        <button type="button" className="we-card-main" aria-expanded={open} aria-controls={`we-ed-${ex.id}`} onClick={() => p.setOpenId(open ? null : ex.id)}>
+        <button type="button" className="we-card-main" aria-expanded={open} aria-controls={`we-ed-${ex.id}`} onClick={() => flowToggle(p, ex.id)}>
           <VideoThumb info={info} />
           <span className="we-card-text"><b>{info.name}</b><small>{exerciseSummary(ex)}</small></span>
           {info.zone && <span className="we-pill">{ZONE_CHIP_LABEL[info.zone]}</span>}
@@ -122,7 +127,7 @@ function ExerciseCard({ p, ex, index, total }: { p: StrengthFlowProps; ex: Routi
       </div>
       <div id={`we-ed-${ex.id}`} className="we-curtain" data-open={open || undefined}>
         <div className="we-curtain-in" inert={!open}>
-          {open && <ExerciseEditor p={p} ex={ex} />}
+          {open && (p.readOnly ? <ExerciseReadOnly ex={ex} /> : <ExerciseEditor p={p} ex={ex} />)}
         </div>
       </div>
     </article>
@@ -281,11 +286,13 @@ function BlockCard({ p, block, index, total }: { p: StrengthFlowProps; block: Ro
       <header className="we-block-head">
         {!p.readOnly && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar ${name}`}><GripVerticalIcon aria-hidden /></button>}
         <RepeatIcon className="we-block-icon" aria-hidden />
-        <input className="we-block-name" value={block.name ?? ""} placeholder="Circuito" aria-label="Nombre del circuito" disabled={p.readOnly} maxLength={60} onChange={(e) => patch({ name: e.target.value })} />
-        <div className="we-rounds" role="group" aria-label="Vueltas">
-          <button type="button" aria-label="Menos vueltas" disabled={p.readOnly || block.rounds <= 2} onClick={() => patch({ rounds: block.rounds - 1 })}><MinusIcon aria-hidden /></button>
+        {p.readOnly
+          ? <span className="we-block-name we-block-name-ro">{name}</span>
+          : <input className="we-block-name" value={block.name ?? ""} placeholder="Circuito" aria-label="Nombre del circuito" maxLength={60} onChange={(e) => patch({ name: e.target.value })} />}
+        <div className="we-rounds" role="group" aria-label="Vueltas" data-ro={p.readOnly || undefined}>
+          {!p.readOnly && <button type="button" aria-label="Menos vueltas" disabled={block.rounds <= 2} onClick={() => patch({ rounds: block.rounds - 1 })}><MinusIcon aria-hidden /></button>}
           <span><b>{block.rounds}</b> vueltas</span>
-          <button type="button" aria-label="Más vueltas" disabled={p.readOnly || block.rounds >= 20} onClick={() => patch({ rounds: block.rounds + 1 })}><PlusIcon aria-hidden /></button>
+          {!p.readOnly && <button type="button" aria-label="Más vueltas" disabled={block.rounds >= 20} onClick={() => patch({ rounds: block.rounds + 1 })}><PlusIcon aria-hidden /></button>}
         </div>
         <InlineSeconds seconds={block.restBetweenRoundsSeconds} format={(s) => `${formatDuration(s)} entre vueltas`} label="Descanso entre vueltas" addLabel="Descanso entre vueltas" disabled={p.readOnly}
           onChange={(s) => patch({ restBetweenRoundsSeconds: s })} onClear={() => patch({ restBetweenRoundsSeconds: undefined })} />
@@ -311,7 +318,7 @@ function BlockExercise({ p, ex, blockId, key2, first, last }: { p: StrengthFlowP
   const info = p.infoFor(ex.exerciseId)
   const drop = useRowDrop(ex.id)
   const drag = useNodeDrag(ex.id, p.readOnly)
-  const open = p.openId === ex.id
+  const open = flowIsOpen(p, ex.id)
   const next = ex.restSeconds ? `desc. ${formatDuration(ex.restSeconds)}` : last ? "fin de vuelta" : "sin descanso"
   void blockId
   return (
@@ -319,7 +326,7 @@ function BlockExercise({ p, ex, blockId, key2, first, last }: { p: StrengthFlowP
       {drop.line && <span className="we-dropline" aria-hidden />}
       <div ref={drag.setNodeRef} className="we-brow" data-open={open || undefined} data-bad={p.errorIds.has(ex.id) || undefined} data-dragging={drag.isDragging || undefined}>
         {!p.readOnly && <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} className="we-grip" aria-label={`Arrastrar ${info.name}`}><GripVerticalIcon aria-hidden /></button>}
-        <button type="button" className="we-brow-main" aria-expanded={open} aria-controls={`we-ed-${ex.id}`} onClick={() => p.setOpenId(open ? null : ex.id)}>
+        <button type="button" className="we-brow-main" aria-expanded={open} aria-controls={`we-ed-${ex.id}`} onClick={() => flowToggle(p, ex.id)}>
           <span className="we-key">{key2}</span>
           <span className="we-card-text"><b>{info.name}</b><small>{exerciseSummary({ ...ex, restSeconds: undefined })}</small></span>
           <span className="we-next">{next}</span>
@@ -328,7 +335,7 @@ function BlockExercise({ p, ex, blockId, key2, first, last }: { p: StrengthFlowP
         {!p.readOnly && <MenuButton label={`Acciones de ${info.name}`} className="we-icon" items={exerciseMenu(p, ex.id, info, !first, !last)} />}
       </div>
       <div id={`we-ed-${ex.id}`} className="we-curtain" data-open={open || undefined}>
-        <div className="we-curtain-in" inert={!open}>{open && <ExerciseEditor p={p} ex={ex} />}</div>
+        <div className="we-curtain-in" inert={!open}>{open && (p.readOnly ? <ExerciseReadOnly ex={ex} /> : <ExerciseEditor p={p} ex={ex} />)}</div>
       </div>
     </li>
   )

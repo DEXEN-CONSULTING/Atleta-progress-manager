@@ -30,7 +30,6 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
   const home = homeQ.data
   const options = useMemo(() => (home ? toOptions(home.athletes, home.week.from) : []), [home])
   const chosen = options.filter((o) => ids.includes(o.athleteId))
-  const warned = chosen.filter((o) => overlapWarning(o, start))
   const check = canPreview(ids, start)
   const busy = schedule.isPending
 
@@ -49,7 +48,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
     }
   }
 
-  const issues = preview ? conflicts(preview, warned.map((o) => o.name)) : []
+  const issues = preview ? conflicts(preview, Object.fromEntries(options.map((o) => [o.athleteId, o.name]))) : []
   const blocked = issues.some((i) => i.blocking)
 
   const footer =
@@ -82,7 +81,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
               {homeQ.isLoading ? <p className="apl-muted" role="status">Cargando atletas…</p> : homeQ.isError ? (
                 <p className="apl-err" role="alert">No se pudo cargar la lista de atletas. <Button variant="secondary" className="cu-btn-sm" onClick={() => void homeQ.refetch()}>Reintentar</Button></p>
               ) : options.length === 0 ? <p className="apl-muted">El equipo aún no tiene atletas.</p> : (
-                <ul className="apl-list" aria-label="Atletas del equipo">
+                <ul data-stagger className="apl-list" aria-label="Atletas del equipo">
                   {options.map((o) => {
                     const w = overlapWarning(o, start)
                     return (
@@ -90,7 +89,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
                         <label className="apl-row">
                           <input type="checkbox" checked={ids.includes(o.athleteId)} onChange={() => setIds((v) => toggleId(v, o.athleteId))} />
                           {o.name}
-                          {w && <small>▲ {w}</small>}
+                          {w && <small>▲ {w}; se sobrescribirá</small>}
                         </label>
                       </li>
                     )
@@ -132,7 +131,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
         {step === "done" && (
           <>
             <p role="status">Listo: se programó el plan para {chosen.length} {chosen.length === 1 ? "atleta" : "atletas"}. Abre su Expediente:</p>
-            <ul className="apl-links">
+            <ul data-stagger className="apl-links">
               {chosen.map((o) => <li key={o.athleteId}><a href={expedienteHref(teamId, o.athleteId)}>{o.name}</a></li>)}
             </ul>
           </>

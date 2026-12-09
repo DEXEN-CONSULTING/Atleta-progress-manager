@@ -261,7 +261,7 @@ function MembersSection({
       )}
 
       {/* Member list */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-stagger>
         {[...members]
           .sort((a, b) => {
             if (a.role === b.role) return a.userName.localeCompare(b.userName)

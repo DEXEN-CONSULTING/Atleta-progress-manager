@@ -95,7 +95,7 @@ function PlanBody({ teamId, athleteId, home, meso }: {
         {sessions.length === 0 ? (
           <p className="pl-muted">Sin sesiones programadas esta semana.</p>
         ) : (
-          <ul className="pl-list">
+          <ul className="pl-list" data-stagger>
             {sessions.map((s) => {
               const mark = markOf(s.status)!
               const meta = [DISC_LABEL[s.discipline], durationText(s.estimate?.durationSeconds), distanceText(s.estimate?.distanceMeters)].filter(Boolean).join(" · ")

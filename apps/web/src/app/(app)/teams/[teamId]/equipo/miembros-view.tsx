@@ -203,7 +203,7 @@ function MembersTable({ label, members, empty, rowProps }: { label: string; memb
       <thead>
         <tr><th scope="col">Nombre</th><th scope="col">Rol</th><th scope="col"><span className="cu-sr">Acciones</span></th></tr>
       </thead>
-      <tbody>{members.map((m) => <MemberRow key={m.id} {...rowProps(m)} />)}</tbody>
+      <tbody data-stagger>{members.map((m) => <MemberRow key={m.id} {...rowProps(m)} />)}</tbody>
     </Table>
   )
 }

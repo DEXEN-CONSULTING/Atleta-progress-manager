@@ -84,7 +84,7 @@ function List({ items, total, onApply, filtered, teamId }: { items: TemplateItem
     )
   }
   return (
-    <ul className="bib-list" aria-label="Planes">
+    <ul className="bib-list" aria-label="Planes" data-stagger>
       {items.map((it) => (
         <li key={it.id} className="bib-prow">
           <Link href={`/teams/${teamId}/coach/constructor/${it.id}`} className="bib-row">

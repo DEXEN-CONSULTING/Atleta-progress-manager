@@ -1,5 +1,6 @@
 "use client"
 
+import { routinePreviewHref } from "@/lib/workout-routes"
 import { EntrenamientosHeader } from "@/components/entrenamientos-header"
 import { OnboardingReopen, useOnboardingHint } from "@/components/onboarding"
 import { ConfirmDeleteDialog, RoutineActionsSheet, RowMenuButton, SwipeRow } from "@/components/routine-row-actions"
@@ -129,7 +130,7 @@ function PlantillasLegacy({ teamId }: { teamId: string }) {
       )}
 
       {showContent && (
-      <div className="space-y-2">
+      <div className="space-y-2" data-stagger>
         {filtered.map((r) => {
           const cfg  = getRoutineTypeConfig(r.category)
           const Icon = cfg.icon
@@ -143,7 +144,7 @@ function PlantillasLegacy({ teamId }: { teamId: string }) {
             <SwipeRow key={r.id} onAssign={assign} onDelete={askDelete}>
               <div className="flex items-center border border-border rounded-xl">
                 {!endurance && <ZoneStripe profile={r.zoneProfile} className="ml-2 my-2.5" />}
-                <Link href={`/teams/${teamId}/plantillas/${r.id}`} className="flex-1 flex items-center gap-3 pl-3 pr-2 py-3.5 min-w-0">
+                <Link href={routinePreviewHref(teamId, r.id)} className="flex-1 flex items-center gap-3 pl-3 pr-2 py-3.5 min-w-0">
                   <Icon className={cn("w-4 h-4 shrink-0", cfg.text)} />
                   <span className="flex-1 min-w-0">
                     <span className="flex items-start gap-2">

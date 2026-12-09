@@ -476,7 +476,7 @@ describe("QA adversarial del conector MCP", { skip: integrationSkip }, () => {
     const p = await coachA.ok<S>("create_plan", { name: "Doble", weeks: 2, workouts: [{ week: 1, weekday: 7, routineId: A.routineId }, { week: 2, weekday: 7, routineId: A.routineId }] })
     const other = await mcpClientFor(fx.users.coachA)
     try {
-      const args = { planId: p.planId, athleteIds: [fx.users.athleteA.id], startDate: today }
+      const args = { planId: p.planId, athleteIds: [fx.users.athleteA.id], startDate: today, replaceOverlap: false }
       const results = await Promise.all([coachA.call("schedule_plan", args), other.call("schedule_plan", args)])
       const okResults = results.filter((r) => !r.isError).map((r) => r.structuredContent as S)
       const listed = await coachA.ok<S>("get_plan", { planId: p.planId })
@@ -492,7 +492,7 @@ describe("QA adversarial del conector MCP", { skip: integrationSkip }, () => {
 
   it("schedule_plan repetido (reintento del agente) no duplica las sesiones del atleta", async () => {
     const p = await coachA.ok<S>("create_plan", { name: "Reintento", weeks: 1, workouts: [{ week: 1, weekday: 7, routineId: A.routineId }] })
-    const args = { planId: p.planId, athleteIds: [fx.users.athleteA.id], startDate: today }
+    const args = { planId: p.planId, athleteIds: [fx.users.athleteA.id], startDate: today, replaceOverlap: false }
     const first = await coachA.ok<S>("schedule_plan", args)
     const second = await coachA.call("schedule_plan", args)
     const plan = await coachA.ok<S>("get_plan", { planId: p.planId })
