@@ -3,7 +3,6 @@
 // Panel de administración: UNA sola vista seccionada (Solicitudes, Usuarios, Equipos), dentro del menú normal de la
 // app. Sin pestañas ni navegación propia: las secciones se apilan y la barra de arriba salta a cada una.
 
-import { ToastHost } from "@/components/coach-ui/toast"
 import { useIsAdmin, usePendingCount } from "@/lib/admin"
 import { useSession } from "@/lib/auth"
 import { useRouter } from "next/navigation"
@@ -28,7 +27,7 @@ export function AdminView() {
 
   if (!isAdmin) return null
   return (
-    <div className="coach-ui ad-root">
+    <>
       <div className="cu-page ad-page">
         <div>
           <p className="cu-eyebrow">Panel global</p>
@@ -54,7 +53,6 @@ export function AdminView() {
           <EquiposTab />
         </section>
       </div>
-      <ToastHost />
-    </div>
+    </>
   )
 }
