@@ -101,7 +101,9 @@ export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { 
 
   return (
     <>
-      <div data-stagger className={view === "grid" ? "bib-cards" : "bib-rows"} aria-label="Entrenamientos">
+      {/* key={view}: al cambiar Tarjetas/Lista se remonta la lista y el stagger vuelve a correr.
+          Sin esto React reutiliza los mismos nodos (solo cambia la clase) y no hay animación. */}
+      <div key={view} data-stagger className={view === "grid" ? "bib-cards" : "bib-rows"} aria-label="Entrenamientos">
         {filtered.map((r, i) => {
           const est = formatEstimateInline(r.estimate)
           const kind = kindLabel(r.kind, r.category)
