@@ -15,6 +15,7 @@ import { PlusIcon } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 import { CatalogPanel, CatalogPopoverButton } from "./catalog"
 import { FlowDnd, type DragPayload } from "./dnd"
+import { EditorShell, useRevealCatalog } from "./editor-shell"
 import { EnduranceFlow } from "./endurance-flow"
 import { EnduranceProfile } from "./endurance-profile"
 import { insertEndurance, moveEndurance, nodeText, ROOT, type DropTarget } from "./flow-logic"
@@ -28,6 +29,8 @@ export type EnduranceWorkspaceProps = {
   zoneCount: number
   readOnly: boolean
   compact?: boolean
+  /** Salir del editor (respeta los cambios sin guardar); lo pinta la barra del catálogo. */
+  onExit?: () => void
   header?: ReactNode
   /** Problemas de validación (ids de nodo en `path` cuando son de un paso o bloque). */
   issues: Issue[]
@@ -38,6 +41,8 @@ export function EnduranceWorkspace(p: EnduranceWorkspaceProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [catalogSheet, setCatalogSheet] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  const openSheet = useCallback(() => setCatalogSheet(true), [])
+  const revealCatalog = useRevealCatalog(searchRef, openSheet)
   const { confirm, node: confirmNode } = useConfirm()
   const mutate = useCallback((fn: (c: EnduranceContent) => EnduranceContent) => onChange(fn(content)), [content, onChange])
   const errorIds = useMemo(() => new Set(p.issues.map((i) => i.path)), [p.issues])
@@ -138,14 +143,11 @@ export function EnduranceWorkspace(p: EnduranceWorkspaceProps) {
       {p.compact ? (
         <div className="we-compact">{body}</div>
       ) : (
-        <div className="we-root">
-          <aside className="we-catalog" aria-label="Catálogo de piezas"><CatalogPanel {...catalogProps} searchRef={searchRef} /></aside>
-          <div className="we-main">
-            <div className="we-head">{p.header}</div>
-            <div className="we-scroll">{body}</div>
-          </div>
-          {!p.readOnly && <button type="button" className="we-fab" onClick={() => setCatalogSheet(true)}><PlusIcon aria-hidden />Agregar</button>}
-        </div>
+        <EditorShell label="Catálogo de piezas" header={p.header} onExit={p.onExit} readOnly={p.readOnly} onReveal={revealCatalog}
+          catalog={<CatalogPanel {...catalogProps} searchRef={searchRef} />}
+          fab={!p.readOnly && <button type="button" className="we-fab" onClick={() => setCatalogSheet(true)}><PlusIcon aria-hidden />Agregar</button>}>
+          <div className="we-scroll">{body}</div>
+        </EditorShell>
       )}
       {catalogSheet && (
         <Sheet title="Piezas" subtitle={disciplineLabel(content.discipline)} width={420} onClose={() => setCatalogSheet(false)}>

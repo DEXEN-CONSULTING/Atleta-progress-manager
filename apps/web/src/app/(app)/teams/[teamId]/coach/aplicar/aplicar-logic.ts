@@ -60,7 +60,8 @@ export function canPreview(ids: readonly string[], startDate: string): { ok: boo
 
 export type PreviewSession = { date: string; week: number; weekday: number; position: number; routineName: string }
 export type PreviewSkip = { week: number; weekday: number; reason: "before_start" | "past" | "no_routine" }
-export type DryRunLike = { sessions: PreviewSession[]; skipped: PreviewSkip[]; duplicateOf?: string | null }
+export type PreviewOverlap = { athleteId: string; assignmentId: string | null; planName: string | null; sessions: number; from: string; to: string }
+export type DryRunLike = { sessions: PreviewSession[]; skipped: PreviewSkip[]; duplicateOf?: string | null; overlaps?: PreviewOverlap[] }
 
 const SKIP_TEXT: Record<PreviewSkip["reason"], string> = {
   before_start: "queda antes de la fecha de inicio",
@@ -96,11 +97,15 @@ export function previewSummary(r: DryRunLike, athleteCount: number): { sessionsP
 }
 
 /** Conflictos que el coach debe ver antes de confirmar. `blocking` impide confirmar. */
-export function conflicts(r: DryRunLike, warnedAthletes: readonly string[]): { text: string; blocking: boolean }[] {
+export function conflicts(r: DryRunLike, names: Readonly<Record<string, string>>): { text: string; blocking: boolean }[] {
   const out: { text: string; blocking: boolean }[] = []
-  if (r.duplicateOf) out.push({ text: "Este plan ya está programado para esos mismos atletas desde esa fecha.", blocking: true })
   if (r.sessions.length === 0) out.push({ text: "Ningún entrenamiento cae en una fecha programable; cambia la fecha de inicio.", blocking: true })
-  if (warnedAthletes.length > 0) out.push({ text: `Solapa con un plan activo de: ${warnedAthletes.join(", ")}. Se agregará sin reemplazarlo.`, blocking: false })
+  for (const o of r.overlaps ?? []) {
+    out.push({
+      text: `${names[o.athleteId] ?? "El atleta"} ya tiene ${o.planName ? `"${o.planName}"` : "rutinas sueltas"} del ${shortDate(o.from)} al ${shortDate(o.to)} (${o.sessions} ${o.sessions === 1 ? "sesión" : "sesiones"}). Si continúas, el mesociclo nuevo ${o.planName ? "lo sobrescribe: esas sesiones se cancelan y el anterior queda cortado" : "las reemplaza: esas sesiones se cancelan"}.`,
+      blocking: false,
+    })
+  }
   const bySkip = new Map<string, number>()
   for (const s of r.skipped) bySkip.set(s.reason, (bySkip.get(s.reason) ?? 0) + 1)
   for (const [reason, n] of bySkip) out.push({ text: `${n} ${n === 1 ? "entrenamiento se omite" : "entrenamientos se omiten"}: ${skipText(reason as PreviewSkip["reason"])}.`, blocking: false })
