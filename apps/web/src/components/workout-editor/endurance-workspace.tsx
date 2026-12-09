@@ -14,6 +14,7 @@ import type { EnduranceContent, EnduranceStep } from "@atleta/db/schema"
 import { PlusIcon } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 import { CatalogPanel, CatalogPopoverButton } from "./catalog"
+import { CatalogResizer } from "./catalog-resizer"
 import { FlowDnd, type DragPayload } from "./dnd"
 import { EnduranceFlow } from "./endurance-flow"
 import { EnduranceProfile } from "./endurance-profile"
@@ -139,7 +140,7 @@ export function EnduranceWorkspace(p: EnduranceWorkspaceProps) {
         <div className="we-compact">{body}</div>
       ) : (
         <div className="we-root">
-          <aside className="we-catalog" aria-label="Catálogo de piezas"><CatalogPanel {...catalogProps} searchRef={searchRef} /></aside>
+          <aside className="we-catalog" aria-label="Catálogo de piezas"><CatalogPanel {...catalogProps} searchRef={searchRef} /><CatalogResizer /></aside>
           <div className="we-main">
             <div className="we-head">{p.header}</div>
             <div className="we-scroll">{body}</div>

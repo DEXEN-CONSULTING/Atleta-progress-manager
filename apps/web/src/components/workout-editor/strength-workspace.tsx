@@ -18,6 +18,7 @@ import { PlusIcon, RepeatIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 import { applyAutoRestOnLastItem, byOrder, DEFAULT_SUGGESTED_REST_SECONDS } from "../../app/(app)/teams/[teamId]/plantillas/[routineId]/editor/logic"
 import { CatalogPanel, CatalogPopoverButton } from "./catalog"
+import { CatalogResizer } from "./catalog-resizer"
 import { ZONE_CHIP_LABEL, exerciseZone } from "./catalog-logic"
 import { FlowDnd, type DragPayload } from "./dnd"
 import {
@@ -207,7 +208,7 @@ export function StrengthWorkspace(p: StrengthWorkspaceProps) {
         <div className="we-compact">{body}</div>
       ) : (
         <div className="we-root">
-          <aside className="we-catalog" aria-label="Catálogo de ejercicios" data-tour="editor-add"><CatalogPanel {...catalogProps} searchRef={searchRef} /></aside>
+          <aside className="we-catalog" aria-label="Catálogo de ejercicios" data-tour="editor-add"><CatalogPanel {...catalogProps} searchRef={searchRef} /><CatalogResizer /></aside>
           <div className="we-main">
             <div className="we-head">{p.header}</div>
             <div className="we-scroll">{body}</div>
