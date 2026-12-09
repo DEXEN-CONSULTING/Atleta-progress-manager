@@ -134,7 +134,7 @@ function Row({ r, teamId, rich, today, onOpen }: { r: DirectoryRow; teamId: stri
               <><span className="at-bar" aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, r.compliance))}%` }} /></span><b className="cu-num">{Math.round(r.compliance)}%</b></>
             )}
           </td>
-          <td className="ci-muted">{mesoText(r.mesocycle)}</td>
+          <td className="ci-muted">{mesoText(r.mesocycle, r.upcomingMesocycle)}</td>
           <td className="ci-muted">{nextEventText(r.nextEvent, today) ?? "Sin competencia"}</td>
           <td className="ci-muted">{lastActivityText(r.lastActivity)}</td>
         </>
