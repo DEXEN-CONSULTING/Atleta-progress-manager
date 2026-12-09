@@ -1,4 +1,8 @@
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+
+// Estado de acceso de la cuenta. Con ADMIN_ACCESS activo, las cuentas nuevas nacen `pending` y un administrador
+// las aprueba o rechaza desde /admin; sin el flag todas nacen `approved`. `rejected` deja rastro (no se borra).
+export const userAccessStatusEnum = pgEnum("user_access_status", ["approved", "pending", "rejected"])
 
 // better-auth required tables — do not rename columns
 export const user = pgTable("user", {
@@ -7,6 +11,12 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull(),
   image: text("image"),
+  // Rol global (independiente del rol por equipo de `team_member`): puede entrar al panel /admin.
+  isAdmin: boolean("is_admin").notNull().default(false),
+  accessStatus: userAccessStatusEnum("access_status").notNull().default("approved"),
+  // Rastro de la última decisión del administrador sobre el acceso (aprobar, rechazar, reabrir)
+  accessDecidedAt: timestamp("access_decided_at"),
+  accessDecidedBy: text("access_decided_by"),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
 })

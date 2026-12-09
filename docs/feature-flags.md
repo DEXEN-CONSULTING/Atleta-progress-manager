@@ -54,3 +54,14 @@ Por defecto (sin variables) **todas las claves están apagadas para todos**, inc
 2. Proteger los endpoints con `featureProcedure("clave")` o `assertFeature(ctx.session.user, "clave")`.
 3. Ocultar la UI con `useFeature("clave")` o `<FeatureGate>`.
 4. Documentar la variable `FEATURE_<CLAVE>_USERS` aquí y en `apps/api/.env.example`.
+
+## Acceso por aprobación del administrador (`ADMIN_ACCESS`, `ADMIN_EMAILS`)
+
+No son flags por usuario: son variables globales de la API (ver `apps/api/src/lib/admin-access.ts`).
+
+| Variable | Qué hace |
+|---|---|
+| `ADMIN_ACCESS=true` | Toda cuenta nueva (correo, Google, cualquier método) nace `pending` y no entra a nada hasta que un administrador la apruebe en `/admin`. La aprobación sustituye a la verificación por correo (las cuentas nacen con el correo verificado y no se envía ningún correo ni aviso de Telegram). Solo el valor exacto `true` lo activa; sin él (app pública) todas nacen `approved`. |
+| `ADMIN_EMAILS=a@x.com,b@y.com` | Correos que son administradores: nacen administrador y aprobados y, si la cuenta ya existía, se promueven al iniciar sesión. Es la forma de crear al primer administrador; después se nombran desde el panel. |
+
+Una cuenta pendiente o rechazada tiene sesión, pero `protectedProcedure` responde `FORBIDDEN` (también por el conector MCP) y la web solo muestra la pantalla de revisión, que consulta la sesión cada 15 s. El rol de administrador (`user.is_admin`) y el estado (`user.access_status`) los fija solo el servidor: no se pueden mandar en el registro. Aprobar con el flag apagado no hace falta: nadie queda pendiente. Si se apaga el flag con cuentas pendientes, siguen bloqueadas hasta que se aprueben.

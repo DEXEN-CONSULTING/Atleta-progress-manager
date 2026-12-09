@@ -2,7 +2,7 @@
 
 Registro de lo que tiene el producto y en qué estado está, para no perder el rastro. Cubre la web y menciona la app móvil.
 
-> **Última revisión:** 2026-12-08.
+> **Última revisión:** 2026-12-09.
 > **Cómo mantenerlo:** cuando una función cambie de estado, muévela de sección y actualiza la fecha. Las limitadas por usuario viven en `apps/api/src/lib/features.ts` (ver [feature-flags.md](feature-flags.md)); los nombres visibles, en [terminologia-ui.md](terminologia-ui.md).
 
 ## Estados
@@ -22,7 +22,7 @@ La columna **Verificación** indica de dónde viene el estado:
 
 | Función | Qué hace | Verificación |
 |---|---|---|
-| Registro e inicio de sesión | Correo y contraseña, y Google si está configurado. Con el bot de Telegram configurado, las cuentas nuevas quedan en revisión hasta que el administrador las aprueba con un botón, y la recuperación de contraseña le llega al administrador como enlace para reenviar (sin Telegram, se usan correos de Resend). Google entra directo, sin aprobación. En testing se omite todo con `AUTO_VERIFY_EMAIL`. Los límites de intentos por IP de producción necesitan `WEB_PROXY_SECRET` (mismo valor en web y API); sin él, los usuarios que entran por el web comparten el límite. Ver [deploy.md](deploy.md). En la app móvil también se entra con Google o con la sesión del navegador (ver la sección de la app). | Por confirmar |
+| Registro e inicio de sesión | Correo y contraseña, y Google si está configurado. Con el bot de Telegram configurado, las cuentas nuevas quedan en revisión hasta que el administrador las aprueba con un botón, y la recuperación de contraseña le llega al administrador como enlace para reenviar (sin Telegram, se usan correos de Resend). Google entra directo, sin aprobación (salvo con `ADMIN_ACCESS=true`, que obliga a aprobar toda cuenta nueva en el panel `/admin`). En testing se omite todo con `AUTO_VERIFY_EMAIL`. Los límites de intentos por IP de producción necesitan `WEB_PROXY_SECRET` (mismo valor en web y API); sin él, los usuarios que entran por el web comparten el límite. Ver [deploy.md](deploy.md). En la app móvil también se entra con Google o con la sesión del navegador (ver la sección de la app). | Por confirmar |
 | Identidad de marca (icono) | Anillo PR como icono de la app web y del APK de Android (producción y testing): favicon, icono iOS, manifest para instalar en Android y logo en login, registro, sidebar y pantallas públicas. | Por confirmar |
 | Equipo por defecto | Cada usuario nuevo recibe "Mi equipo", donde es coach y tiene el auto-entrenamiento activado, que ocupa una plaza de atleta ([equipo-por-defecto.md](equipo-por-defecto.md)). | Por confirmar |
 | Onboarding de usuarios nuevos | Tutorial guiado y bloqueante (spotlight con flecha): solo se puede hacer clic donde indica, hasta crear su primer entrenamiento, asignárselo, hacerlo y conocer Explorar. Se puede omitir siempre y reiniciar con el botón "?". Solo para quien recibe el equipo por defecto ([onboarding.md](onboarding.md)). | Por confirmar |
@@ -55,6 +55,7 @@ Se activan por usuario con variables de entorno en la API. El dueño las tiene t
 
 | Función | Clave | Variable | Motivo |
 |---|---|---|---|
+| Panel de administración (`/admin`, 2026-12-09) | Rol **global** de administrador (`user.is_admin`), independiente del rol de coach/atleta de cada equipo: un coach puede ser además administrador y ve el botón "Administración" (con el contador de solicitudes) en su menú; un administrador sin equipos (exclusivo) solo ve el panel y no recibe "Mi equipo". Tres secciones: **Solicitudes** (aprobar, opcionalmente ya dentro de una filial con su rol, o rechazar; el rechazo deja rastro y se puede reabrir), **Usuarios** (buscar, filtrar, suspender o devolver acceso, nombrar o quitar administradores, ubicar en filiales y cambiar roles) y **Equipos** (filiales: nombre, ciudad, dirección, límites de coaches y atletas, miembros). Una filial es un equipo (`team`); la ubicación son los campos `city` y `address`. Solo gestiona usuarios y equipos: no ve catálogo, rutinas ni atletas. Con `ADMIN_ACCESS=true` toda cuenta nueva (correo, Google…) nace pendiente y ve una pantalla de revisión que se abre sola al aprobarla; sin el flag el panel existe pero nadie queda pendiente. El primer administrador sale de `ADMIN_EMAILS`. Ver [feature-flags.md](feature-flags.md). Verificado con pruebas unitarias y de integración y recorrido en navegador (Chromium); la app móvil no muestra la pantalla de revisión (recibe errores `FORBIDDEN`). | `ADMIN_ACCESS` / `ADMIN_EMAILS` | Por confirmar con el cliente |
 | Evaluación (entrenamientos y asignados de categoría evaluación, registro de peso y repeticiones por atleta) | `evaluation` | `FEATURE_EVALUATION_USERS` | Aún sin probar |
 | Progreso (RM, gráficas, reportes) | `progress` | `FEATURE_PROGRESS_USERS` | Depende de evaluación; requiere ambas |
 | Generador de entrenamientos con IA | `ai_generator` | `FEATURE_AI_GENERATOR_USERS` | Experimental. Usa solo ejercicios del catálogo: la IA ya no crea ejercicios nuevos |

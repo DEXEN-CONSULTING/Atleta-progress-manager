@@ -4,6 +4,7 @@ import { fromNodeHeaders } from "better-auth/node"
 import { ZodError } from "zod"
 import { friendlyTweakInputMessage } from "./services/ai-routine-editor/input"
 import { auth } from "./auth"
+import { ACCESS_BLOCKED_MESSAGE, isAccessBlocked } from "./lib/admin-access"
 import { assertFeature, type FeatureKey } from "./lib/features"
 import { ErrorDetails } from "./mcp/errors"
 import type { SessionStartRefusal } from "./services/session-rules"
@@ -56,10 +57,21 @@ export const publicProcedure = t.procedure
 // Llamar procedimientos desde el servidor (herramientas MCP) con las mismas reglas de rol y flag
 export const createCallerFactory = t.createCallerFactory
 
-// Requires a valid session
+// Requires a valid session. Una cuenta pendiente o rechazada (ADMIN_ACCESS) tiene sesión pero no entra a nada:
+// la web lee `user.accessStatus` de la sesión y muestra la pantalla de revisión.
 export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   if (!ctx.session) throw new TRPCError({ code: "UNAUTHORIZED" })
+  const status = ctx.session.user.accessStatus
+  if (isAccessBlocked(status)) {
+    throw new TRPCError({ code: "FORBIDDEN", message: ACCESS_BLOCKED_MESSAGE[status as "pending" | "rejected"] ?? ACCESS_BLOCKED_MESSAGE.pending })
+  }
   return next({ ctx: { session: ctx.session } })
+})
+
+// Solo administradores globales (panel /admin). Es un rol distinto del de coach/atleta de cada equipo.
+export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (!ctx.session.user.isAdmin) throw new TRPCError({ code: "FORBIDDEN", message: "Solo para administradores" })
+  return next()
 })
 
 // Requires a valid session and the feature flag enabled for that user

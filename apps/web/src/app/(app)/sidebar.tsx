@@ -2,10 +2,11 @@
 
 import React from "react"
 import { AtletaMark } from "@/components/atleta-mark"
+import { useIsAdmin, usePendingCount } from "@/lib/admin"
 import { useFeatures } from "@/lib/features"
 import { useTourSignal } from "@/lib/tour-signals"
 import { trpc } from "@/lib/trpc/client"
-import { ActivityIcon, CalendarIcon, ChartBarIcon, ClipboardListIcon, CompassIcon, DumbbellIcon, LayoutDashboardIcon, ListIcon, MenuIcon, UsersIcon, XIcon } from "lucide-react"
+import { ActivityIcon, CalendarIcon, ChartBarIcon, ClipboardListIcon, CompassIcon, DumbbellIcon, LayoutDashboardIcon, ListIcon, MenuIcon, ShieldCheckIcon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -87,6 +88,8 @@ export function Sidebar() {
   const effectiveTeamId = currentTeamId ?? teams?.[0]?.team.id ?? null
   const isAthlete = currentTeam?.role === "athlete"
   const features = useFeatures()
+  const isAdmin = useIsAdmin()
+  const pendingAccounts = usePendingCount()
   const showProgress = features.has("progress")
   const baseNav = isAthlete
     ? ATHLETE_NAV
@@ -179,6 +182,21 @@ export function Sidebar() {
             </Link>
           )
         })}
+        {/* Solo administradores: panel global con el aviso de cuentas por revisar */}
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className="relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 cursor-pointer text-muted-foreground hover:text-foreground hover:bg-muted/60"
+          >
+            <ShieldCheckIcon className="w-4 h-4 shrink-0" />
+            Administración
+            {pendingAccounts > 0 && (
+              <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[10px] font-bold leading-5 text-primary-foreground" aria-label={`${pendingAccounts} por revisar`}>
+                {pendingAccounts > 99 ? "99+" : pendingAccounts}
+              </span>
+            )}
+          </Link>
+        )}
       </nav>
 
       {/* Account */}

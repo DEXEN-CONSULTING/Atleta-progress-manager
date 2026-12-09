@@ -188,6 +188,7 @@ export function createAuthRepo(db: DB): AuthRepo {
           image: user.image,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
+          accessStatus: user.accessStatus,
         })
         .from(user)
         .where(eq(user.id, id))

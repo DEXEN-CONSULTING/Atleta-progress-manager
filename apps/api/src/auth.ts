@@ -3,12 +3,14 @@ import * as schema from "@atleta/db/schema"
 import { oauthProvider } from "@better-auth/oauth-provider"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { eq } from "drizzle-orm"
 import { Resend } from "resend"
 import { createRateLimiter } from "./lib/rate-limit"
 import { OAUTH_ACCESS_TOKEN_PREFIX, OAUTH_CLIENT_SECRET_PREFIX, OAUTH_REFRESH_TOKEN_PREFIX } from "./mcp/auth"
 import { OAUTH_SCOPES, mcpResourceUrl, webUrl } from "./mcp/config"
 import { mobileHandoff } from "./services/mobile-handoff"
 import { mobileOrigin } from "./services/mobile-origin"
+import { adminAccessEnabled, initialAccess, isBootstrapAdmin } from "./lib/admin-access"
 import { notifyNewSignup, notifyPasswordReset, telegramEnabled } from "./services/telegram"
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
@@ -37,6 +39,22 @@ async function sendEmail(to: string, subject: string, html: string, link: string
 
 // Solo para el entorno de testing: las cuentas nuevas nacen verificadas y con sesión iniciada, sin correo.
 const AUTO_VERIFY_EMAIL = process.env.AUTO_VERIFY_EMAIL === "true"
+
+// Con ADMIN_ACCESS la aprobación del administrador (/admin) sustituye a la verificación por correo: las cuentas
+// nacen verificadas pero `pending`, y la web les muestra la pantalla de revisión hasta que se aprueben.
+const ADMIN_ACCESS = adminAccessEnabled()
+const SKIP_EMAIL_VERIFICATION = AUTO_VERIFY_EMAIL || ADMIN_ACCESS
+
+// Ascenso de los correos de ADMIN_EMAILS que ya tenían cuenta (los nuevos nacen administradores en el hook de creación)
+async function promoteBootstrapAdmin(userId: string) {
+  const [row] = await db
+    .select({ email: schema.user.email, isAdmin: schema.user.isAdmin, accessStatus: schema.user.accessStatus })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .limit(1)
+  if (!row || !isBootstrapAdmin(row.email) || (row.isAdmin && row.accessStatus === "approved")) return
+  await db.update(schema.user).set({ isAdmin: true, accessStatus: "approved", updatedAt: new Date() }).where(eq(schema.user.id, userId))
+}
 
 // Con Telegram, el registro avisa al administrador en vez de mandar un correo. Better Auth vuelve
 // a llamar al hook en cada intento de login de una cuenta pendiente: un aviso por cuenta cada 10 min.
@@ -69,7 +87,7 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: !AUTO_VERIFY_EMAIL,
+    requireEmailVerification: !SKIP_EMAIL_VERIFICATION,
     sendResetPassword: async ({ user, url }) => {
       if (telegramEnabled) {
         await notifyPasswordReset(user, withAbsoluteCallback(url, "/reset-password"))
@@ -84,7 +102,7 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
-    sendOnSignUp: !AUTO_VERIFY_EMAIL,
+    sendOnSignUp: !SKIP_EMAIL_VERIFICATION,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
       if (telegramEnabled) {
@@ -102,10 +120,26 @@ export const auth = betterAuth({
       )
     },
   },
+  user: {
+    // Rol global y estado de acceso: solo los fija el servidor (nunca el cliente) y viajan en la sesión
+    additionalFields: {
+      isAdmin: { type: "boolean", required: false, defaultValue: false, input: false },
+      accessStatus: { type: "string", required: false, defaultValue: "approved", input: false },
+    },
+  },
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => ({ data: AUTO_VERIFY_EMAIL ? { ...user, emailVerified: true } : user }),
+        before: async (user) => ({
+          data: { ...user, ...initialAccess(user.email), ...(SKIP_EMAIL_VERIFICATION && { emailVerified: true }) },
+        }),
+      },
+    },
+    session: {
+      create: {
+        before: async (session) => {
+          await promoteBootstrapAdmin(session.userId)
+        },
       },
     },
   },

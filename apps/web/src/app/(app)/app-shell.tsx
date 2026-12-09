@@ -6,8 +6,11 @@ import { usePathname } from "next/navigation"
 import { useFullscreenMode } from "@/lib/fullscreen-mode"
 import { teamIdFromPath } from "@/lib/coach-nav"
 import { useCoachPortal } from "@/lib/coach-portal"
+import { useSession } from "@/lib/auth"
 import { OnboardingTour } from "@/components/onboarding"
 import { useTrackInAppNavigation } from "@/components/workout-ui/nav-history"
+import { AccessGate } from "./access-gate"
+import { AdminChrome } from "./admin-chrome"
 import { CoachChrome } from "./coach-chrome"
 import { Sidebar } from "./sidebar"
 
@@ -21,6 +24,15 @@ import { Sidebar } from "./sidebar"
  * `coach_dashboard`, el chrome es el del coach (CoachChrome) en lugar del sidebar clásico.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  // Cuenta pendiente o rechazada (ADMIN_ACCESS): solo la pantalla de acceso. Va antes del cascarón para que ni
+  // el menú ni las consultas de equipos se disparen, que la API rechazaría.
+  const { data: session } = useSession()
+  const access = session?.user.accessStatus
+  if (access === "pending" || access === "rejected") return <AccessGate status={access} />
+  return <ShellInner>{children}</ShellInner>
+}
+
+function ShellInner({ children }: { children: React.ReactNode }) {
   const { fullscreen } = useFullscreenMode()
   const pathname = usePathname()
   const teamId = teamIdFromPath(pathname)
@@ -34,6 +46,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <OnboardingTour />
     </Suspense>
   )
+
+  // Panel de administración: cascarón propio, sin menú de coach ni de equipo
+  if (/^\/admin(\/|$)/.test(pathname) && !fullscreen) {
+    return <AdminChrome>{children}</AdminChrome>
+  }
 
   if (teamId && portal.active && !fullscreen) {
     // Las vistas antiguas conservan su tema claro/oscuro dentro del cascarón. Ya rediseñadas: /coach, Atletas,

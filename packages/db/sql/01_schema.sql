@@ -3,7 +3,7 @@
 -- Generado por packages/db/scripts/build-sql.ts — no editar a mano.
 -- Idempotente: seguro de re-ejecutar.
 -- ═══════════════════════════════════════════════════════════════════════════
--- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus, 0016_template_attributes, 0017_clammy_marrow, 0018_single_athlete_sessions
+-- Incluye las migraciones: 0000_youtube_baseline, 0001_happy_blockbuster, 0002_flat_mongu, 0003_big_wendell_vaughn, 0004_furry_miss_america, 0005_lying_the_renegades, 0006_swift_carnage, 0007_real_titanium_man, 0008_high_paper_doll, 0009_living_norman_osborn, 0010_romantic_crystal, 0011_long_alex_wilder, 0012_closed_tomas, 0013_skinny_slipstream, 0014_team_sport_mode, 0015_lame_doctor_faustus, 0016_template_attributes, 0017_clammy_marrow, 0018_single_athlete_sessions, 0019_admin_access_team_location
 -- La API también corre el migrador de Drizzle al arrancar; como aquí se registra el hash,
 -- no intentará volver a crear las tablas.
 
@@ -974,5 +974,23 @@ BEGIN
 END $$$stmt$;
   EXECUTE $stmt$CREATE UNIQUE INDEX "athlete_session_session_unique" ON "athlete_session" USING btree ("session_id")$stmt$;
   INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('b374b808323d6481f860f89b909d959b714d878e88d1fc9d2520cfb542eb1af0', 1796749272383);
+END
+$migration$;
+
+-- Migración 0019_admin_access_team_location
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE hash = '83215f6196767fc742884f90482714f58b0706799fcdcddef117f06d00dce6f4') THEN
+    RAISE NOTICE 'Migración 0019_admin_access_team_location ya aplicada, se omite';
+    RETURN;
+  END IF;
+  EXECUTE $stmt$CREATE TYPE "public"."user_access_status" AS ENUM('approved', 'pending', 'rejected')$stmt$;
+  EXECUTE $stmt$ALTER TABLE "user" ADD COLUMN "is_admin" boolean DEFAULT false NOT NULL$stmt$;
+  EXECUTE $stmt$ALTER TABLE "user" ADD COLUMN "access_status" "user_access_status" DEFAULT 'approved' NOT NULL$stmt$;
+  EXECUTE $stmt$ALTER TABLE "user" ADD COLUMN "access_decided_at" timestamp$stmt$;
+  EXECUTE $stmt$ALTER TABLE "user" ADD COLUMN "access_decided_by" text$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "city" text$stmt$;
+  EXECUTE $stmt$ALTER TABLE "team" ADD COLUMN "address" text$stmt$;
+  INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('83215f6196767fc742884f90482714f58b0706799fcdcddef117f06d00dce6f4', 1796835093052);
 END
 $migration$;

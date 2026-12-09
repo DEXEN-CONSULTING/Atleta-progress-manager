@@ -8,12 +8,13 @@ import { AtletaMark } from "@/components/atleta-mark"
 import { ToastHost } from "@/components/coach-ui/toast"
 import { signOut } from "@/lib/auth"
 import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, type CoachNavItem, type CoachNavKey } from "@/lib/coach-nav"
+import { useIsAdmin, usePendingCount } from "@/lib/admin"
 import { useFeature } from "@/lib/features"
 import { useTeamSportMode } from "@/lib/team-mode"
 import { trpc } from "@/lib/trpc/client"
 import {
   ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
-  LibraryIcon, LogOutIcon, SettingsIcon, UsersIcon, XIcon,
+  LibraryIcon, LogOutIcon, SettingsIcon, ShieldCheckIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -37,6 +38,18 @@ function NavLink({ item, active, href, onNavigate }: { item: CoachNavItem; activ
     <Link href={href} className="cu-nav" aria-current={active ? "page" : undefined} onClick={onNavigate}>
       <Icon aria-hidden />
       <span className="cu-label">{item.label}</span>
+    </Link>
+  )
+}
+
+// Solo administradores: lleva al panel global (/admin) con el aviso de cuentas por revisar
+function AdminLink({ onNavigate }: { onNavigate?: () => void }) {
+  const pending = usePendingCount()
+  return (
+    <Link href="/admin" className="cu-nav" onClick={onNavigate}>
+      <ShieldCheckIcon aria-hidden />
+      <span className="cu-label">Administración</span>
+      {pending > 0 && <span className="ad-badge" aria-label={`${pending} por revisar`}>{pending > 99 ? "99+" : pending}</span>}
     </Link>
   )
 }
@@ -68,6 +81,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
   const { data: teams } = trpc.teams.list.useQuery()
   const teamName = teams?.find((t) => t.team.id === teamId)?.team.name
   const [more, setMore] = useState(false)
+  const isAdmin = useIsAdmin()
 
   // Sesión por sección: guarda la última URL de cada una (con su query) para volver donde se quedó.
   const storeKey = `coach-nav:${teamId}`
@@ -112,6 +126,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
               ))}
             </div>
           ))}
+          {isAdmin && <div className="cu-nav-group"><AdminLink /></div>}
         </nav>
         <SignOutButton style={{ marginTop: "auto" }} />
       </aside>
@@ -146,6 +161,7 @@ export function CoachChrome({ teamId, legacy, children }: { teamId: string; lega
             {rest.map((item) => (
               <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} onNavigate={() => setMore(false)} />
             ))}
+            {isAdmin && <AdminLink onNavigate={() => setMore(false)} />}
             <SignOutButton />
           </div>
         </div>

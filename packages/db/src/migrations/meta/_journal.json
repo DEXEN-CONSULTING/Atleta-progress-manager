@@ -134,6 +134,13 @@
       "when": 1796749272383,
       "tag": "0018_single_athlete_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796835093052,
+      "tag": "0019_admin_access_team_location",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,9 @@ export const team = pgTable("team", {
   brandPalette: jsonb("brand_palette").$type<BrandColor>(),
   sportMode: teamSportModeEnum("sport_mode").notNull().default("classic"),
   zoneMethod: teamZoneMethodEnum("zone_method").notNull().default("generic"),
+  // Ubicación de la filial (la administra el panel /admin); texto libre, ambos opcionales
+  city: text("city"),
+  address: text("address"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 

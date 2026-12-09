@@ -20,6 +20,8 @@ export type McpPrincipal = {
     image: string | null
     createdAt: Date
     updatedAt: Date
+    /** Estado de acceso: una cuenta pendiente o rechazada no pasa de `protectedProcedure`, tampoco por el MCP. */
+    accessStatus?: "approved" | "pending" | "rejected"
   }
   scopes: ReadonlySet<McpScope>
   /** Id de la fila del token (oauth_access_token.id o mcp_personal_token.id). Nunca el token. */

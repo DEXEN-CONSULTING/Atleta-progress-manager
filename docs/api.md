@@ -46,7 +46,22 @@ El proxy responde 404 a `/api/auth/admin/*` y a la administración de clientes O
 ## Procedimientos tRPC
 
 Todos los procedimientos requieren sesión activa salvo que se indique lo contrario.
-La autorización de rol (coach/atleta) se verifica dentro de cada procedimiento.
+La autorización de rol (coach/atleta) se verifica dentro de cada procedimiento. Las cuentas con acceso `pending` o `rejected` (`ADMIN_ACCESS`) reciben `FORBIDDEN` en todos.
+
+### `admin`
+
+Panel de administración global. Todos exigen `user.is_admin` (`adminProcedure`); es un rol distinto del de coach/atleta de un equipo. Ver [feature-flags.md](feature-flags.md) (`ADMIN_ACCESS`, `ADMIN_EMAILS`).
+
+| Procedimiento | Tipo | Descripción |
+|---|---|---|
+| `admin.pendingCount` / `admin.summary` | query | Cuentas por revisar (el menú lo consulta cada 30 s) y contadores por estado y de equipos. |
+| `admin.users` | query | `{status?, search?, limit?, offset?}`: cuentas con su acceso y sus filiales/roles. La búsqueda por nombre o correo es literal. |
+| `admin.approveUser` | mutation | `{userId, teamId?, role?}`: aprueba (también reabre una rechazada) y, opcionalmente, la ubica en una filial en la misma transacción, respetando `maxCoaches`/`maxAthletes`. |
+| `admin.rejectUser` | mutation | `{userId}`: rechaza o suspende (deja rastro, cierra sus sesiones). No a uno mismo ni a otro administrador. |
+| `admin.setAdmin` | mutation | `{userId, isAdmin}`: nombra o quita administrador (no a uno mismo; la cuenta debe estar aprobada). |
+| `admin.setMembership` / `admin.removeMembership` | mutation | Alta, cambio de rol o baja de una persona en una filial. |
+| `admin.teams` / `admin.teamMembers` | query | Filiales con ubicación, límites y ocupación; miembros de una filial. |
+| `admin.createTeam` / `admin.updateTeam` | mutation | Nombre, `city`, `address` y límites de coaches y atletas. |
 
 ### `teams`
 

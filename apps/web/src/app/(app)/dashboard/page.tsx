@@ -1,5 +1,7 @@
 "use client"
 
+import { useIsAdmin } from "@/lib/admin"
+import { useSession } from "@/lib/auth"
 import { useFeatures } from "@/lib/features"
 import { trpc } from "@/lib/trpc/client"
 import { useRouter } from "next/navigation"
@@ -10,6 +12,9 @@ export default function DashboardPage() {
   const utils = trpc.useUtils()
   const { data: teams } = trpc.teams.list.useQuery()
   const features = useFeatures()
+  // Administrador sin equipos = administrador exclusivo: su inicio es el panel, no un "Mi equipo" propio
+  const { isPending: sessionPending } = useSession()
+  const isAdmin = useIsAdmin()
   const ensureCalled = useRef(false)
   const ensureDefault = trpc.teams.ensureDefault.useMutation({
     onSuccess: async ({ teamId }) => {
@@ -35,13 +40,18 @@ export default function DashboardPage() {
   // Usuario sin equipos: se le crea "Mi equipo" solo, sin pedir nombre, y entra al onboarding.
   // Si falla se reintenta una vez; después se ofrece un botón para reintentar.
   useEffect(() => {
-    if (teams === undefined || teams.length > 0 || ensureCalled.current) return
+    if (teams === undefined || teams.length > 0 || ensureCalled.current || sessionPending) return
     ensureCalled.current = true
+    if (isAdmin) {
+      router.replace("/admin")
+      return
+    }
     ensureDefault.mutate(undefined, { onError: () => ensureDefault.mutate() })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teams])
+  }, [teams, sessionPending])
 
-  if (teams === undefined) return null
+  if (teams === undefined || sessionPending) return null
+  if (teams.length === 0 && isAdmin) return null
   // Mientras se crea el equipo por defecto (o ya se creó y vamos a él) no se muestra el estado vacío
   if (teams.length === 0 && (ensureDefault.isPending || ensureDefault.isSuccess)) return null
 
