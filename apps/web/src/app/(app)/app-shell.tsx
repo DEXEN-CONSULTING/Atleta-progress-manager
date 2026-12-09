@@ -49,7 +49,12 @@ function ShellInner({ children }: { children: React.ReactNode }) {
 
   // Panel de administración: cascarón propio, sin menú de coach ni de equipo
   if (/^\/admin(\/|$)/.test(pathname) && !fullscreen) {
-    return <AdminChrome>{children}</AdminChrome>
+    // Suspense: AdminChrome lee `?tab=` con useSearchParams
+    return (
+      <Suspense fallback={null}>
+        <AdminChrome>{children}</AdminChrome>
+      </Suspense>
+    )
   }
 
   if (teamId && portal.active && !fullscreen) {
