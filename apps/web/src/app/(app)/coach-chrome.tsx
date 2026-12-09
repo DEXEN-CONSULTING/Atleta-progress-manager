@@ -12,7 +12,7 @@ import { activeCoachNavKey, coachNavSections, coachNavTarget, MOBILE_PRIMARY, ty
 import { isWorkoutEditorPath } from "@/lib/workout-routes"
 import { trpc } from "@/lib/trpc/client"
 import {
-  ActivityIcon, CalendarRangeIcon, EllipsisIcon, HouseIcon,
+  ActivityIcon, BuildingIcon, CalendarRangeIcon, ChevronRightIcon, EllipsisIcon, HouseIcon, InboxIcon,
   LibraryIcon, LogOutIcon, SettingsIcon, ShieldCheckIcon, TrophyIcon, UserRoundIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import Link from "next/link"
@@ -46,16 +46,85 @@ function NavLink({ item, active, href, onNavigate }: { item: CoachNavItem; activ
   )
 }
 
-// Solo administradores: lleva al panel global (/admin) con el aviso de cuentas por revisar
-function AdminLink({ onNavigate }: { onNavigate?: () => void }) {
+const ADMIN_SECTIONS = [
+  { href: "/admin/solicitudes", label: "Solicitudes", Icon: InboxIcon },
+  { href: "/admin/usuarios", label: "Usuarios", Icon: UsersIcon },
+  { href: "/admin/equipos", label: "Equipos", Icon: BuildingIcon },
+]
+
+function PendingBadge() {
   const pending = usePendingCount()
-  const onAdmin = /^\/admin(\/|$)/.test(usePathname())
+  if (pending <= 0) return null
+  return <span className="ad-badge" aria-label={`${pending} por revisar`}>{pending > 99 ? "99+" : pending}</span>
+}
+
+// Solo administradores, escritorio: el botón "Administración" abre al lado (al pasar el cursor o enfocarlo) sus
+// secciones: Solicitudes, Usuarios y Equipos. Cada una es su propia vista con su lista.
+function AdminMenu() {
+  const pathname = usePathname()
+  const onAdmin = /^\/admin(\/|$)/.test(pathname)
+  const [open, setOpen] = useState(false)
+  const [top, setTop] = useState(0)
+  const wrap = useRef<HTMLDivElement>(null)
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const show = () => {
+    clearTimeout(closeTimer.current)
+    if (wrap.current) setTop(wrap.current.getBoundingClientRect().top)
+    setOpen(true)
+  }
+  // Pequeña espera al salir: el cursor cruza el hueco entre el botón y el menú
+  const hide = () => {
+    clearTimeout(closeTimer.current)
+    closeTimer.current = setTimeout(() => setOpen(false), 160)
+  }
+  useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => () => clearTimeout(closeTimer.current), [])
+
   return (
-    <Link href="/admin" className="cu-nav" aria-current={onAdmin ? "page" : undefined} onClick={onNavigate}>
-      <ShieldCheckIcon aria-hidden />
-      <span className="cu-label">Administración</span>
-      {pending > 0 && <span className="ad-badge" aria-label={`${pending} por revisar`}>{pending > 99 ? "99+" : pending}</span>}
-    </Link>
+    <div
+      ref={wrap}
+      className="ad-menu-wrap"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hide() }}
+      onKeyDown={(e) => { if (e.key === "Escape") setOpen(false) }}
+    >
+      <Link href="/admin/solicitudes" className="cu-nav" aria-current={onAdmin ? "page" : undefined} aria-haspopup="menu" aria-expanded={open}>
+        <ShieldCheckIcon aria-hidden />
+        <span className="cu-label">Administración</span>
+        <PendingBadge />
+        <ChevronRightIcon aria-hidden className="ad-chev" />
+      </Link>
+      {open && (
+        <div className="ad-flyout" role="menu" aria-label="Administración" style={{ top }}>
+          {ADMIN_SECTIONS.map(({ href, label, Icon }) => (
+            <Link key={href} href={href} role="menuitem" className="cu-nav" aria-current={pathname === href ? "page" : undefined}>
+              <Icon aria-hidden />
+              <span className="cu-label">{label}</span>
+              {href === "/admin/solicitudes" && <PendingBadge />}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Móvil (sin hover): las tres secciones como enlaces directos
+function AdminLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname()
+  return (
+    <>
+      {ADMIN_SECTIONS.map(({ href, label, Icon }) => (
+        <Link key={href} href={href} className="cu-nav" aria-current={pathname === href ? "page" : undefined} onClick={onNavigate}>
+          <Icon aria-hidden />
+          <span className="cu-label">{label}</span>
+          {href === "/admin/solicitudes" && <PendingBadge />}
+        </Link>
+      ))}
+    </>
   )
 }
 
@@ -167,7 +236,7 @@ export function CoachChrome({ teamId, legacy, hasTeams = false, children }: { te
               ))}
             </div>
           ))}
-          {isAdmin && <div className="cu-nav-group"><AdminLink /></div>}
+          {isAdmin && <div className="cu-nav-group"><AdminMenu /></div>}
           {!teamId && hasTeams && (
             <div className="cu-nav-group">
               <Link href="/dashboard" className="cu-nav"><UserRoundIcon aria-hidden /><span className="cu-label">Mi equipo</span></Link>
@@ -195,7 +264,7 @@ export function CoachChrome({ teamId, legacy, hasTeams = false, children }: { te
           </button>
         ) : (
           <>
-            {isAdmin && <AdminLink />}
+            {isAdmin && <AdminLinks />}
             {hasTeams && <Link href="/dashboard" className="cu-nav"><UserRoundIcon aria-hidden />Mi equipo</Link>}
             <SignOutButton />
           </>
@@ -215,7 +284,7 @@ export function CoachChrome({ teamId, legacy, hasTeams = false, children }: { te
             {rest.map((item) => (
               <NavLink key={item.key} item={item} active={item.key === active} href={hrefFor(item)} onNavigate={() => setMore(false)} />
             ))}
-            {isAdmin && <AdminLink onNavigate={() => setMore(false)} />}
+            {isAdmin && <AdminLinks onNavigate={() => setMore(false)} />}
             <SignOutButton />
           </div>
         </div>

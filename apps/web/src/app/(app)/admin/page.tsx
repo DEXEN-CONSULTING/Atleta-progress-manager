@@ -1,11 +1,6 @@
-import { Suspense } from "react"
-import { AdminView } from "./admin-view"
+import { redirect } from "next/navigation"
 
-// useSearchParams (la sección activa vive en `?tab=`) exige Suspense
-export default function AdminPage() {
-  return (
-    <Suspense fallback={null}>
-      <AdminView />
-    </Suspense>
-  )
+// /admin no tiene vista propia: cada sección (Solicitudes, Usuarios, Equipos) es una lista aparte
+export default function AdminIndex() {
+  redirect("/admin/solicitudes")
 }

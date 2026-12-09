@@ -53,13 +53,19 @@
 .coach-ui .ad-req .ci-who { flex: 1 1 240px; }
 .coach-ui .ad-req-actions { display: flex; gap: 6px; margin-left: auto; }
 
-/* Vista única: contenedor propio dentro del menú normal de la app, barra de saltos y secciones apiladas */
-.coach-ui .ad-jump { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; padding: 8px 0; background: var(--cu-canvas); }
-.coach-ui .ad-jump a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: var(--cu-card); border: 1px solid var(--cu-line); font-size: 13.5px; font-weight: 600; color: var(--cu-ink); text-decoration: none; }
-.coach-ui .ad-jump a:hover { border-color: var(--cu-accent); color: var(--cu-accent); }
-.coach-ui .ad-jump .ad-badge { margin-left: 0; }
-.coach-ui .ad-section { display: grid; gap: 14px; scroll-margin-top: 56px; }
-.coach-ui .ad-h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 20px; font-weight: 700; }
-.coach-ui .ad-h2 small { font-size: 13px; font-weight: 400; color: var(--cu-ink2); }
-html { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* Insignia junto al título de Solicitudes */
+.coach-ui .ad-title-badge { margin-left: 10px; vertical-align: middle; }
+
+/* Menú que sale al pasar sobre "Administración" en el riel: fijo para no recortarse con el scroll del riel */
+.coach-ui .ad-menu-wrap { position: relative; }
+.coach-ui .ad-flyout {
+  position: fixed; z-index: 60; left: 208px; min-width: 190px; padding: 6px;
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--cu-card); border: 1px solid var(--cu-line); border-radius: 12px;
+  box-shadow: 8px 8px 28px rgba(17, 17, 17, 0.14);
+  animation: cu-fade 140ms ease-out backwards;
+}
+.coach-ui .ad-flyout .cu-label { opacity: 1; }
+.coach-ui .ad-chev { width: 14px; height: 14px; margin-left: auto; opacity: 0; }
+.coach-ui .cu-side:hover .ad-chev, .coach-ui .cu-side:has(:focus-visible) .ad-chev { opacity: 0.6; }
+.coach-ui .ad-menu-wrap .ad-badge + .ad-chev { margin-left: 6px; }
