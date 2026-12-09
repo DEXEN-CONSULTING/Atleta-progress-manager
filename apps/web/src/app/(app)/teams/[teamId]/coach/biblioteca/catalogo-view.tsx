@@ -94,7 +94,7 @@ export function CatalogoView({ scope, leading, trailing, view = "list", action }
       ) : (
         <>
           {view === "grid" ? (
-            <div className="bib-cards cu-stagger" aria-label={scope === "saved" ? "Ejercicios guardados" : "Catálogo de ejercicios"}>
+            <div data-stagger className="bib-cards" aria-label={scope === "saved" ? "Ejercicios guardados" : "Catálogo de ejercicios"}>
               {rows.map((r) => (
                 <ExerciseTile
                   key={r.id}
