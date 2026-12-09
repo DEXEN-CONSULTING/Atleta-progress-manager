@@ -159,7 +159,7 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
     return (
       <Dialog label="Aplicar plantilla" onClose={onClose} footer={<Button onClick={onClose}>Cerrar</Button>}>
         <p role="status">{sum.text}</p>
-        <ul className="tpl-res" aria-label="Resultado por atleta">
+        <ul data-stagger className="tpl-res" aria-label="Resultado por atleta">
           {results.map((r) => (
             <li key={r.athleteId}>
               <b>{nameOf(r.athleteId)}</b>
@@ -213,7 +213,7 @@ function AplicarDialog({ teamId, onClose }: { teamId: string; onClose: () => voi
       <div className="tpl-field">
         <span className="apl-lbl">Atletas ({ids.length} elegidos)</span>
         {membersQ.isLoading ? <p className="apl-muted" role="status">Cargando atletas…</p> : athletes.length === 0 ? <p className="apl-muted">El equipo aún no tiene atletas.</p> : (
-          <ul className="tpl-pick" aria-label="Atletas del equipo">
+          <ul data-stagger className="tpl-pick" aria-label="Atletas del equipo">
             {athletes.map((a) => (
               <li key={a.userId}>
                 <label>

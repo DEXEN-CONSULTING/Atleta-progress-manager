@@ -95,7 +95,7 @@ export function CatalogoView({ scope, leading, action }: { scope: "catalog" | "s
             <thead>
               <tr><th style={{ width: 72 }} aria-label="Video" /><th>Ejercicio</th><th className="bib-hide-sm">Patrón</th><th className="bib-hide-sm">Músculo principal</th><th className="bib-hide-sm">Nivel</th><th style={{ width: 48 }} aria-label="Guardar" /></tr>
             </thead>
-            <tbody>
+            <tbody data-stagger>
               {rows.map((r) => (
                 <tr key={r.id} className="bib-xrow" tabIndex={0} onClick={() => setSelected(r)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(r) }}>
                   <td>

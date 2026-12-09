@@ -364,7 +364,7 @@ function SesionesContent({ teamId }: { teamId: string }) {
       {(active.length > 0 || scheduled.length > 0 || shares.length > 0) && (
         <div className="space-y-4">
           {(active.length > 0 || shares.length > 0) && (
-            <section className="space-y-2">
+            <section className="space-y-2" data-stagger>
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
                 <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">En curso</p>
@@ -375,7 +375,7 @@ function SesionesContent({ teamId }: { teamId: string }) {
           )}
 
           {scheduled.length > 0 && (
-            <section className="space-y-2">
+            <section className="space-y-2" data-stagger>
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                 <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Programadas</p>
@@ -415,7 +415,7 @@ function SesionesContent({ teamId }: { teamId: string }) {
           ))}
         </div>}
 
-        <div className="space-y-2">
+        <div className="space-y-2" data-stagger>
           {history.slice(0, 20).map((s) => (
             <SessionCard key={s.id} teamId={teamId} session={s} />
           ))}

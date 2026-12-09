@@ -436,12 +436,6 @@
 /* ---------- Movimiento: rápido, ease-out, 6 px de subida ---------- */
 @keyframes cu-rise { from { opacity: 0; transform: translateY(6px); } }
 .coach-ui .cu-reveal { animation: cu-rise 280ms var(--cu-ease) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-.coach-ui .cu-stagger > * { animation: cu-rise 280ms var(--cu-ease) backwards; }
-.coach-ui .cu-stagger > *:nth-child(2) { animation-delay: 40ms; }
-.coach-ui .cu-stagger > *:nth-child(3) { animation-delay: 80ms; }
-.coach-ui .cu-stagger > *:nth-child(4) { animation-delay: 120ms; }
-.coach-ui .cu-stagger > *:nth-child(5) { animation-delay: 160ms; }
-.coach-ui .cu-stagger > *:nth-child(n + 6) { animation-delay: 200ms; }
 /* Cambio de ruta: el contenido entra, la navegación no se mueve */
 .coach-ui .cu-route { animation: cu-rise 200ms var(--cu-ease) backwards; }
 

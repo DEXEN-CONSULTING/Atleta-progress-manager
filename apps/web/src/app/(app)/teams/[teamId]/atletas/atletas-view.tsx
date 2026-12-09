@@ -97,7 +97,7 @@ export function AtletasView({ teamId }: { teamId: string }) {
                 {rich && <><th scope="col">Disciplinas</th><th scope="col">Cumplimiento semana</th><th scope="col">Mesociclo</th><th scope="col">Próxima competencia</th><th scope="col">Última actividad</th></>}
               </tr>
             </thead>
-            <tbody>
+            <tbody data-stagger>
               {visible.map((r) => <Row key={r.athleteId} r={r} teamId={teamId} rich={rich} today={home.data?.today ?? ""} onOpen={(id) => router.push(`/teams/${teamId}/coach/atletas/${id}`)} />)}
             </tbody>
           </Table>

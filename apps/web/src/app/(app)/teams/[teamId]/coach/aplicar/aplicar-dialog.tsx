@@ -82,7 +82,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
               {homeQ.isLoading ? <p className="apl-muted" role="status">Cargando atletas…</p> : homeQ.isError ? (
                 <p className="apl-err" role="alert">No se pudo cargar la lista de atletas. <Button variant="secondary" className="cu-btn-sm" onClick={() => void homeQ.refetch()}>Reintentar</Button></p>
               ) : options.length === 0 ? <p className="apl-muted">El equipo aún no tiene atletas.</p> : (
-                <ul className="apl-list" aria-label="Atletas del equipo">
+                <ul data-stagger className="apl-list" aria-label="Atletas del equipo">
                   {options.map((o) => {
                     const w = overlapWarning(o, start)
                     return (
@@ -132,7 +132,7 @@ export function AplicarDialog({ teamId, planId, onClose }: { teamId: string; pla
         {step === "done" && (
           <>
             <p role="status">Listo: se programó el plan para {chosen.length} {chosen.length === 1 ? "atleta" : "atletas"}. Abre su Expediente:</p>
-            <ul className="apl-links">
+            <ul data-stagger className="apl-links">
               {chosen.map((o) => <li key={o.athleteId}><a href={expedienteHref(teamId, o.athleteId)}>{o.name}</a></li>)}
             </ul>
           </>

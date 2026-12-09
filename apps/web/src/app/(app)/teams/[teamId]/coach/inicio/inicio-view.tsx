@@ -67,7 +67,7 @@ function Steps({ teamId }: { teamId: string }) {
   return (
     <Card className="ci-steps" aria-labelledby="ci-steps-h">
       <h2 id="ci-steps-h" className="ci-h">Empieza en 3 pasos</h2>
-      <ol className="ci-steps-list">
+      <ol className="ci-steps-list" data-stagger>
         {steps.map((s) => (
           <li key={s.n} className="ci-step">
             <span className="ci-step-n cu-num" aria-hidden>{s.n}</span>
@@ -241,14 +241,14 @@ function Needs({ teamId, attention, setup }: { teamId: string; attention: HomePe
       {attention.length === 0 ? (
         <p className="ci-muted ci-ok"><StatusMark status="done" size={18} /> Nadie por ahora. Todo al día.</p>
       ) : (
-        <ul className="ci-pendings">
+        <ul className="ci-pendings" data-stagger>
           {shown.map((p, i) => <PendingRow key={`${p.kind}-${p.athleteId}-${p.sessionId ?? i}`} teamId={teamId} p={p} />)}
         </ul>
       )}
       {setup.length > 0 && (
         <details className="ci-setup">
           <summary><ChevronRightIcon aria-hidden className="ci-chev" /> {setupSummary(setup)}</summary>
-          <ul className="ci-pendings">
+          <ul className="ci-pendings" data-stagger>
             {setup.map((p, i) => <PendingRow key={`${p.kind}-${p.athleteId}-${i}`} teamId={teamId} p={p} />)}
           </ul>
         </details>
@@ -317,7 +317,7 @@ function AthleteList({ teamId, rows, states, today }: { teamId: string; rows: Ho
           <th scope="col">Mesociclo</th><th scope="col">Próxima competencia</th><th scope="col">Estado</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody data-stagger>
         {rows.map((a) => (
           <tr key={a.athleteId} className="ci-clickable" onClick={() => open(a.athleteId)}>
             <td>
@@ -359,7 +359,7 @@ function WeekMatrix({ teamId, rows, home }: { teamId: string; rows: HomeAthlete[
           ))}
         </tr>
       </thead>
-      <tbody>
+      <tbody data-stagger>
         {rows.map((a) => {
           const expanded = open.has(a.athleteId)
           const ev = nextEventText(a.nextEvent, home.today)

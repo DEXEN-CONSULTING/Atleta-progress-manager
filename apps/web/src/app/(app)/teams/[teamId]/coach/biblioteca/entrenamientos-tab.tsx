@@ -108,7 +108,7 @@ export function EntrenamientosTab({ teamId, filters, attrs, view, onCreate }: { 
 
   return (
     <>
-      <div className={view === "grid" ? "bib-cards cu-stagger" : "bib-rows"} aria-label="Entrenamientos">
+      <div data-stagger className={view === "grid" ? "bib-cards" : "bib-rows"} aria-label="Entrenamientos">
         {filtered.map((r, i) => {
           const est = formatEstimateInline(r.estimate)
           const kind = kindLabel(r.kind, r.category)

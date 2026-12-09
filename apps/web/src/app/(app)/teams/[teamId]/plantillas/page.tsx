@@ -129,7 +129,7 @@ function PlantillasLegacy({ teamId }: { teamId: string }) {
       )}
 
       {showContent && (
-      <div className="space-y-2">
+      <div className="space-y-2" data-stagger>
         {filtered.map((r) => {
           const cfg  = getRoutineTypeConfig(r.category)
           const Icon = cfg.icon
