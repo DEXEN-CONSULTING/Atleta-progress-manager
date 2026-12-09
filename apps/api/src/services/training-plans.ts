@@ -786,7 +786,9 @@ export async function schedulePlan(
 
   if (input.dryRun) {
     const overlaps = publicOverlaps(await findOverlaps(db, plan.teamId, athleteIds, windowFrom, windowTo))
-    return { ...result(null, sessions, skipped, overlaps), duplicateOf: await findDuplicateAssignment(db, plan.id, input.startDate, athleteIds) }
+    // Con replaceOverlap, repetir la misma programación ya no bloquea: el nuevo sobrescribe al anterior
+    const duplicateOf = input.replaceOverlap ? null : await findDuplicateAssignment(db, plan.id, input.startDate, athleteIds)
+    return { ...result(null, sessions, skipped, overlaps), duplicateOf }
   }
 
   if (entries.length === 0) {
@@ -798,7 +800,7 @@ export async function schedulePlan(
   const scheduled = await (opts.tx ?? db).transaction(async (tx) => {
     // Bloquea el plan: dos schedule_plan idénticos simultáneos se serializan y el segundo ve el duplicado
     await tx.select({ id: trainingPlan.id }).from(trainingPlan).where(eq(trainingPlan.id, plan.id)).for("update")
-    const duplicate = await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
+    const duplicate = input.replaceOverlap ? null : await findDuplicateAssignment(tx, plan.id, input.startDate, athleteIds)
     if (duplicate) throw duplicateConflict(duplicate)
 
     // Empalme con otros mesociclos: el nuevo manda y cancela lo aún no empezado del anterior en esa ventana

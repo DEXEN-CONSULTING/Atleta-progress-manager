@@ -99,7 +99,6 @@ export function previewSummary(r: DryRunLike, athleteCount: number): { sessionsP
 /** Conflictos que el coach debe ver antes de confirmar. `blocking` impide confirmar. */
 export function conflicts(r: DryRunLike, names: Readonly<Record<string, string>>): { text: string; blocking: boolean }[] {
   const out: { text: string; blocking: boolean }[] = []
-  if (r.duplicateOf) out.push({ text: "Este plan ya está programado para esos mismos atletas desde esa fecha.", blocking: true })
   if (r.sessions.length === 0) out.push({ text: "Ningún entrenamiento cae en una fecha programable; cambia la fecha de inicio.", blocking: true })
   for (const o of r.overlaps ?? []) {
     out.push({
