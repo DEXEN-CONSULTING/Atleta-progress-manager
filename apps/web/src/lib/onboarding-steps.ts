@@ -56,7 +56,9 @@ const under = (c: TourCtx) => c.pathname === c.base || c.pathname.startsWith(`${
 
 const isList = (c: TourCtx) => re(c, "/plantillas/?").test(c.pathname)
 const isNew = (c: TourCtx) => re(c, "/plantillas/nueva/?").test(c.pathname)
-const isEditor = (c: TourCtx) => re(c, "/plantillas/(?!nueva/?$)[^/]+/?").test(c.pathname)
+// El editor vive en `/plantillas/<id>/editar`; la raíz `/plantillas/<id>` es la vista previa de solo lectura (sin elementos del tutorial)
+const isEditor = (c: TourCtx) => re(c, "/plantillas/(?!nueva/?$)[^/]+/editar/?").test(c.pathname)
+const isPreview = (c: TourCtx) => re(c, "/plantillas/(?!nueva/?$)[^/]+/?").test(c.pathname)
 const isAssign = (c: TourCtx) => re(c, "/sesiones/new/?").test(c.pathname)
 const isAssignedDetail = (c: TourCtx) => re(c, "/sesiones/(?!new/?$)[^/]+/?").test(c.pathname)
 const isHoyList = (c: TourCtx) => re(c, "/mis-rutinas/?").test(c.pathname)
@@ -64,7 +66,7 @@ const isHoyDetail = (c: TourCtx) => re(c, "/mis-rutinas/[^/]+/?").test(c.pathnam
 const isHoy = (c: TourCtx) => isHoyList(c) || isHoyDetail(c)
 const isExplore = (c: TourCtx) => re(c, "/explorar/?").test(c.pathname)
 
-const editorHref = (c: TourCtx) => (c.lastRoutineId ? `${c.base}/plantillas/${c.lastRoutineId}` : `${c.base}/plantillas`)
+const editorHref = (c: TourCtx) => (c.lastRoutineId ? `${c.base}/plantillas/${c.lastRoutineId}/editar` : `${c.base}/plantillas`)
 const needsRoutine = (c: TourCtx): Step | null => (c.fresh && !c.hasRoutine ? "create" : null)
 
 export const STEPS: Record<Step, StepDef> = {
@@ -105,13 +107,13 @@ export const STEPS: Record<Step, StepDef> = {
         key: "exercises-picker",
         selector: '[data-tour="exercise-picker"]',
         title: "Elige un ejercicio",
-        body: "Busca por nombre o músculo y toca el que quieras: tú decides qué lleva tu entrenamiento.",
+        body: "Busca por nombre o músculo y pulsa + junto al que quieras: tú decides qué lleva tu entrenamiento.",
       },
       {
         key: "exercises-add",
         selector: '[data-tour="editor-add"]',
         title: "Agrega tus ejercicios",
-        body: "Pulsa Agregar ejercicio y busca libremente en el catálogo. Con uno basta para empezar; después puedes sumar más o armar un circuito de 2 rondas.",
+        body: "Este es el catálogo: pulsa + junto a un ejercicio para agregarlo (si está plegado, despliégalo con el botón de arriba). Con uno basta para empezar; después puedes sumar más o armar un circuito de 2 rondas.",
       },
     ],
   },
@@ -120,11 +122,11 @@ export const STEPS: Record<Step, StepDef> = {
     matches: isEditor,
     href: editorHref,
     // De vuelta en la lista solo cuenta si lo guardado de verdad tiene ejercicios (se sale sin guardar con la URL)
-    done: (c) => isList(c) && c.fresh && c.hasExercises,
+    done: (c) => (isList(c) || isPreview(c)) && c.fresh && c.hasExercises,
     next: "assign-pick",
     regress: (c) =>
       (isEditor(c) && c.signals["editor.exercises"] === 0 ? ("exercises" as Step) : null) ??
-      (isList(c) && c.fresh && c.hasRoutine && !c.hasExercises ? ("exercises" as Step) : null) ??
+      ((isList(c) || isPreview(c)) && c.fresh && c.hasRoutine && !c.hasExercises ? ("exercises" as Step) : null) ??
       (!isEditor(c) ? needsRoutine(c) : null),
     views: () => [
       {
@@ -137,7 +139,7 @@ export const STEPS: Record<Step, StepDef> = {
         key: "save-exit",
         selector: '[data-tour="editor-exit"]',
         title: "¡Buen comienzo!",
-        body: "Ya tienes un ejercicio. Pulsa Salir y elige Guardar para conservar tu entrenamiento.",
+        body: "Ya tienes un ejercicio. Pulsa Salir (la flecha de arriba a la izquierda) y elige Guardar para conservar tu entrenamiento.",
       },
     ],
   },
