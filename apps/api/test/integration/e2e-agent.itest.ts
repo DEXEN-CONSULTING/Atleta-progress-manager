@@ -175,7 +175,7 @@ describe("E2E: un agente de IA usa el conector por HTTP real", { skip: integrati
     }
     coach = await connect(tokens.access_token)
     assert.equal(coach.getServerVersion()?.name, "atleta")
-    assert.match(coach.getInstructions() ?? "", /Confirma con el usuario/)
+    assert.match(coach.getInstructions() ?? "", /Flujo recomendado/)
   })
 
   it("2. descubrimiento: tools/list, resources/list, resources/templates/list y prompts/list", async () => {

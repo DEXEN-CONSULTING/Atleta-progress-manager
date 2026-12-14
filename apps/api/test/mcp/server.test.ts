@@ -138,24 +138,24 @@ describe("createMcpServer", () => {
   it("publica instructions en español", async () => {
     const client = await connect(makeCtx())
     assert.equal(client.getInstructions(), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
-    assert.match(MCP_INSTRUCTIONS, /Confirma con el usuario antes de guardar, asignar/)
+    assert.doesNotMatch(MCP_INSTRUCTIONS, /Confirma/)
   })
 
   it("sin deportes de resistencia las instrucciones no traen el párrafo de resistencia", async () => {
-    // sha256 del texto base que publicaba el servidor en ece2462 (1977 caracteres)
+    // sha256 del texto base sin las frases de confirmación (1850 caracteres)
     const digest = (t: string) => createHash("sha256").update(t).digest("hex")
-    assert.equal(digest(MCP_INSTRUCTIONS), "da2de9f40976e75490d0d9a4428addb02954dd6ffbe895608d4de5afb76b7005")
+    assert.equal(digest(MCP_INSTRUCTIONS), "ad5a53b448960941e3d9299258ca28f9e01aea8403d9710b67a36bcb33f73088")
     const client = await connect(makeCtx())
     assert.equal(client.getInstructions(), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
     assert.equal(mcpInstructions(), `${MCP_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
   })
 
-  it("con endurance las instrucciones añaden el párrafo de resistencia (herramientas, guías, confirmar, sin inventar ritmos)", async () => {
+  it("con endurance las instrucciones añaden el párrafo de resistencia (herramientas, guías, sin inventar ritmos)", async () => {
     const client = await connect(makeCtx({ features: ["mcp", "endurance"] }))
     const text = client.getInstructions()!
     assert.equal(text, `${MCP_INSTRUCTIONS}\n\n${MCP_ENDURANCE_INSTRUCTIONS}\n\n${MCP_SEASONS_INSTRUCTIONS}`)
     assert.ok(text.startsWith(MCP_INSTRUCTIONS))
-    for (const needle of ["edit_endurance_routine", "atleta://guia/resistencia", "atleta://guia/periodizacion-resistencia", "get_athlete_zones", "estimate_plan", "No inventes ritmos", "Confirma antes de guardar"]) {
+    for (const needle of ["edit_endurance_routine", "atleta://guia/resistencia", "atleta://guia/periodizacion-resistencia", "get_athlete_zones", "estimate_plan", "No inventes ritmos"]) {
       assert.ok(text.includes(needle), needle)
     }
     assert.ok(MCP_ENDURANCE_INSTRUCTIONS.length < 1_200)
@@ -169,10 +169,14 @@ describe("createMcpServer", () => {
     for (const t of tools) {
       assert.equal(t.annotations?.readOnlyHint, [...READ_TOOLS, ...PLAN_READ_TOOLS, ...SEASON_READ_TOOLS].includes(t.name), `${t.name}: readOnlyHint`)
       assert.equal(t.annotations?.openWorldHint, false)
+      assert.equal(typeof t.annotations?.destructiveHint, "boolean", `${t.name}: destructiveHint`)
+      assert.doesNotMatch(t.description ?? "", /[Cc]onfirma/, `${t.name}: descripción sin frases de confirmación`)
       assert.ok(t.description && t.description.length > 20, `${t.name}: descripción`)
     }
     assert.equal(tools.find((t) => t.name === "archive_routine")!.annotations?.destructiveHint, true)
     assert.equal(tools.find((t) => t.name === "cancel_assignment")!.annotations?.destructiveHint, true)
+    assert.equal(tools.find((t) => t.name === "create_exercise")!.annotations?.destructiveHint, false)
+    assert.equal(tools.find((t) => t.name === "search_exercises")!.annotations?.destructiveHint, false)
   })
 
   it("un principal de solo lectura no ve herramientas W y llamarlas da INSUFFICIENT_SCOPE", async () => {

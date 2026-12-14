@@ -80,6 +80,7 @@ describe("registerAtletaTool", () => {
     assert.deepEqual(Object.keys(leer.inputSchema.properties ?? {}), ["teamId", "n"])
     assert.deepEqual(leer.inputSchema.required, ["n"])
     assert.equal(leer.annotations?.readOnlyHint, true)
+    assert.equal(leer.annotations?.destructiveHint, false)
     assert.equal(leer.annotations?.openWorldHint, false)
 
     const strengthOnly = await connect(makeCtx({ scopes: ["atleta:read", "atleta:write"] }))

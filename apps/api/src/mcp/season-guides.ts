@@ -42,7 +42,7 @@ Reglas **orientativas** para armar la temporada de un atleta de resistencia. Si 
 ## Tests
 - Pon un test al **inicio de la temporada** (o de la fase base) para tener zonas vigentes, y otro al **final de build / inicio de specific** para actualizarlas. Evita testear en la semana de descarga previa a la A y en el taper.
 - Tipos: ¤ftp¤ (ciclismo), ¤threshold_pace¤ (carrera), ¤css¤ (natación), ¤hr_max¤ y ¤other¤. No hay tests de fuerza.
-- Tras ¤record_test_result¤ las zonas no cambian solas. **No inventes ritmos ni potencias**: usa solo los datos del test o del usuario; compara con ¤get_athlete_zones¤ y, tras confirmar, guarda la versión nueva con ¤set_athlete_zones¤ (¤fromTemplate¤ con la referencia del test).
+- Tras ¤record_test_result¤ las zonas no cambian solas. **No inventes ritmos ni potencias**: usa solo los datos del test o del usuario; compara con ¤get_athlete_zones¤ y guarda la versión nueva con ¤set_athlete_zones¤ (¤fromTemplate¤ con la referencia del test).
 
 ## Flujo con las herramientas
 1. ¤whoami¤ y ¤list_athletes¤ (atleta); ¤list_seasons¤ para no duplicar una temporada existente; ¤get_athlete_zones¤ y ¤get_athlete_history¤ para partir de lo real.
@@ -52,6 +52,6 @@ Reglas **orientativas** para armar la temporada de un atleta de resistencia. Si 
 5. Para cada fase, si el usuario lo pide, planifica el mesociclo (prompt ¤planificar_mesociclo_resistencia¤) y prográmalo con ¤schedule_plan¤ ¤dryRun¤ primero.
 
 ## Antes de guardar
-Resume atleta, fechas, fases, competencias con su prioridad y tests, y **confirma con el usuario antes de crear nada**. Lo creado se corrige en la web o con nuevas llamadas; no hay herramienta para borrar temporadas ni competencias.
+Resume atleta, fechas, fases, competencias con su prioridad y tests. Lo creado se corrige en la web o con nuevas llamadas; no hay herramienta para borrar temporadas ni competencias.
 `)
 }

@@ -123,7 +123,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "o routineKey (una rutina nueva definida en routines[] con key, name y content, con el mismo formato de contenido que create_routine). " +
       ENDURANCE_NOTE.trimStart() + (ENDURANCE_NOTE ? " " : "") +
       `Varios entrenamientos el mismo día se ordenan como llegan. Máximo ${MAX_PLAN_WORKOUTS} entrenamientos. El plan se crea en borrador ` +
-      "y no asigna nada: después usa schedule_plan. Confirma el plan con el usuario antes de crearlo.",
+      "y no asigna nada: después usa schedule_plan.",
     scope: "atleta:write",
     annotations: { destructiveHint: false },
     input: { teamId: teamIdInput, ...planCreateShape, ...attributesInput(ctx) },
@@ -196,13 +196,13 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
       "Aplica un plan a atletas a partir de startDate: crea una sesión asignada por entrenamiento con su fecha (los atletas " +
       `la ven en su app como cualquier asignado). ${CALENDAR_RULES} ` +
       `Máximo ${MAX_SCHEDULE_SESSIONS} sesiones de atleta (entrenamientos × atletas) por llamada. ` +
-      "Usa primero dryRun: true para mostrar las fechas al usuario y confirma antes de programar de verdad. " +
+      "Usa primero dryRun: true para ver las fechas y lo omitido antes de programar de verdad. " +
       "Si el atleta ya tiene otro mesociclo en esas fechas (dryRun lo lista en overlaps), con replaceOverlap (por defecto true) " +
-      "el nuevo lo sobrescribe: se cancelan las sesiones aún no empezadas del anterior en esa ventana; avisa al usuario antes. " +
+      "el nuevo lo sobrescribe: se cancelan las sesiones aún no empezadas del anterior en esa ventana. " +
       "Con replaceOverlap: false, repetir la misma asignación (mismo plan, startDate y atletas) responde CONFLICT con su " +
       "assignmentId en details y no crea nada (en dryRun lo indica duplicateOf).",
     scope: "atleta:write",
-    annotations: { destructiveHint: false },
+    annotations: { destructiveHint: true, idempotentHint: false },
     input: planScheduleShape,
     run: async (args, c) => {
       if (!args.dryRun) {
@@ -225,7 +225,7 @@ export function registerPlanTools(server: McpServer, ctx: McpToolContext): void 
     description:
       "Cancela las sesiones de una asignación de plan (assignmentId de get_plan) que ningún atleta ha empezado; las " +
       "iniciadas o completadas se conservan. Con fromDate solo cancela desde esa fecha (la asignación sigue activa); " +
-      "sin fromDate la asignación queda cancelada. Confirma con el usuario antes de cancelar.",
+      "sin fromDate la asignación queda cancelada.",
     scope: "atleta:write",
     annotations: { destructiveHint: true },
     input: planCancelAssignmentShape,

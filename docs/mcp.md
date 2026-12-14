@@ -327,10 +327,10 @@ Los errores de la capa HTTP son JSON-RPC `{ jsonrpc: "2.0", error: { code, messa
 
 Código en `apps/api/src/mcp/tools/*.ts`; vistas compactas en `mcp/format.ts`. Cada herramienta llama a los
 procedimientos tRPC con el caller del usuario (mismas reglas que la web). `createMcpServer` (`mcp/server.ts`)
-publica además `instructions` en español con el flujo recomendado y la regla "confirma con el usuario antes de
-guardar, asignar, cancelar o archivar". `mcpInstructions(features)` devuelve ese texto sin cambios y, solo con el flag
-`endurance`, le añade un párrafo breve (`MCP_ENDURANCE_INSTRUCTIONS`: herramientas de resistencia, las dos guías, confirmar
-antes de guardar y no inventar ritmos, potencias ni FTP); para quien no tiene el flag el texto es byte-idéntico al anterior
+publica además `instructions` en español con el flujo recomendado y las reglas de dominio (sin frases que le pidan al
+modelo confirmar: eso lo resuelve el cliente con `destructiveHint`). `mcpInstructions(features)` devuelve ese texto sin cambios y, solo con el flag
+`endurance`, le añade un párrafo breve (`MCP_ENDURANCE_INSTRUCTIONS`: herramientas de resistencia, las dos guías y no
+inventar ritmos, potencias ni FTP); para quien no tiene el flag el texto es byte-idéntico al anterior
 (prueba con sha256 en `test/mcp/server.test.ts`).
 
 **Convenciones**
@@ -339,8 +339,11 @@ antes de guardar y no inventar ritmos, potencias ni FTP); para quien no tiene el
 - Fechas `YYYY-MM-DD`; "hoy" es UTC (lo devuelve `whoami.today`).
 - Toda escritura sobre una rutina devuelve `updatedAt` (ISO) para encadenarlo como `expectedUpdatedAt`.
 - R = scope `atleta:read`, W = `atleta:write`. Sin el scope la herramienta no aparece en `tools/list` y, si se
-  llama igual, responde `INSUFFICIENT_SCOPE`. Anotaciones: `readOnlyHint` en las R, `destructiveHint` en las que
-  borran, archivan o cancelan, `openWorldHint: false` en todas.
+  llama igual, responde `INSUFFICIENT_SCOPE`. Anotaciones: `readOnlyHint`, `destructiveHint` y `openWorldHint` explícitos en todas (los directorios de
+  conectores los piden). `destructiveHint: true` solo en las que borran, reemplazan, archivan, cancelan o cambian algo
+  existente (incluye `schedule_plan`, que con `replaceOverlap` cancela sesiones del mesociclo anterior, y `create_event`
+  con `eventId`, que puede cambiar la prioridad); `false` en lecturas y en las que solo crean. Las descripciones no
+  le piden al modelo confirmar: Claude y ChatGPT piden confirmación por `destructiveHint`.
 - Toda W cuenta para el límite de escrituras (30/min por usuario); `create_exercise` (10/h) y `assign_routine`
   (20/h) tienen además el suyo. Pasarlo devuelve `RATE_LIMITED` con `details.retryAfterSeconds`.
 
@@ -372,7 +375,7 @@ antes de guardar y no inventar ritmos, potencias ni FTP); para quien no tiene el
 | `create_season` | W, coach | `{teamId?, athleteId, name, startDate, endDate, status?="draft"\|"active", phases?[≤12]{kind: transition\|base\|build\|specific\|competition, startDate, endDate}}` | `{teamId, season}` (como el detalle de `list_seasons`); llama `seasons.create` (fases dentro de la temporada y sin traslape; máx. 380 días) |
 | `create_event` | W, coach | `{teamId?, name, eventDate, modality, distanceLabel?, location?, notes?, assign?[≤20]{seasonId, priority A\|B\|C}}` o `{teamId?, eventId, assign}` (solo asigna una competencia existente) | `{teamId, event, created, assigned[{seasonId,priority}]}`; `events.create` + `events.assign`. Antes de crear comprueba la regla de una sola A por temporada (`CONFLICT` sin crear nada); si una asignación falla después, el error trae `details.eventId` para reintentar con `eventId` |
 | `schedule_test` | W, coach | `{teamId?, athleteId, discipline: swim\|bike\|run, kind: ftp\|threshold_pace\|css\|hr_max\|other, testDate, seasonId?, notes?}` | `{teamId, test{testId,athleteId,seasonId,discipline,kind,testDate,status,result,zonesConfirmed,notes}}` (`planned`); llama `tests.schedule` |
-| `record_test_result` | W, coach | `{teamId?, testId, result{ftp?,thresholdPaceSecondsPerKm?,cssSecondsPer100m?,hrMax?,hrThreshold?}, testDate?}` | `{teamId, test}` (`done`); llama `tests.recordResult`; no cambia las zonas (guardarlas con `set_athlete_zones` tras confirmar) |
+| `record_test_result` | W, coach | `{teamId?, testId, result{ftp?,thresholdPaceSecondsPerKm?,cssSecondsPer100m?,hrMax?,hrThreshold?}, testDate?}` | `{teamId, test}` (`done`); llama `tests.recordResult`; no cambia las zonas (guardarlas con `set_athlete_zones`) |
 | `cancel_assignment` | W, coach, destructiva | `{sessionId, athleteId?}` | `{sessionId, cancelled: "session" o "athlete"}` |
 | `search` | R | `{query}` | `{results[{id,title,url}]}` con ids `routine:<uuid>` / `exercise:<uuid>` |
 | `fetch` | R | `{id}` | `{id, title, text, url, metadata}` |
@@ -447,7 +450,7 @@ Resources (`mcp/resources.ts`, solo con `atleta:read`):
 | URI | Contenido |
 |---|---|
 | `atleta://guia/contenido-rutina` | Markdown: formato de `RoutineContentInput` con ejemplo y su JSON Schema (`zod-to-json-schema`) |
-| `atleta://guia/programacion` | Markdown: RPE / % RM / kg, tempo E-P-C-P, perSide, objetivos, circuitos, límites seguros de `difficulty.ts`, calendario (semana lunes–domingo) y "confirma antes de escribir" |
+| `atleta://guia/programacion` | Markdown: RPE / % RM / kg, tempo E-P-C-P, perSide, objetivos, circuitos, límites seguros de `difficulty.ts`, calendario (semana lunes–domingo) |
 | `atleta://guia/resistencia` | **Solo con `endurance`** (`mcp/endurance-guides.ts`, P4d). Markdown (~14 mil caracteres): formato v2 de entrada (ids opcionales), un ejemplo válido por disciplina con su `lines` y `estimate` reales (natación con `swim.stroke`, `rest` y `sendoff`; bici con `powerPctFtp`; carrera por zonas), `repeat` (máx. 2 niveles), ambientes y material, intensidad (zona, RPE o valores explícitos; no inventar ritmos ni FTP), topes de D19 importados de sus constantes, cómo leer `lines`/`estimate`/`estimated`, notación y ejemplo de `edit_endurance_routine`. No incluye el JSON Schema completo (pesa ~8 mil caracteres; el compacto de las herramientas y la tabla de campos bastan, D45) |
 | `atleta://guia/periodizacion-resistencia` | **Solo con `endurance`**. Markdown corto: reglas orientativas (distribución de intensidad ~80 % fácil, progresión ≈ 5–10 %, descarga cada 3–4 semanas, taper, no juntar sesiones duras, fuerza complementaria) y cómo ajustar con `get_athlete_history`, RPE/sRPE, comentarios y `estimate_plan` |
 | `atleta://rutinas/{routineId}` | JSON igual a `get_routine` (outline); errores como `"<CÓDIGO>: mensaje"` |

@@ -36,7 +36,7 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
     name: "assign_routine",
     title: "Asignar rutina",
     description:
-      `Asigna una rutina a atletas del equipo de la rutina (athleteId de list_athletes, máx. ${MAX_ASSIGN_ATHLETES}). Sin dates queda disponible ahora; con dates crea una sesión por fecha y atleta (máx. ${MAX_ASSIGN_DATES} fechas): las fechas futuras quedan programadas (requieren la función de sesiones programadas) y las de hoy o antes, activas. "Hoy" es UTC (ver whoami). Las rutinas archivadas no se pueden asignar. Opcionales para entrenamientos (no evaluaciones): kind (por defecto el de la rutina), insertIndex y scheduledTime. Orden dentro del día: por defecto la rutina va AL FINAL de lo que esos atletas ya tienen ese día (la primera queda en 0); con insertIndex (0 = al inicio, n = al final, siendo n el número de entrenamientos que ya tienen ese día) la insertas en ese lugar y las demás se reordenan; no se puede insertar antes de una rutina ya completada o en curso (BAD_REQUEST). Con varias dates, insertIndex aplica a cada fecha. position queda como orden absoluto avanzado (no combinar con insertIndex). El atleta debe completar (o saltar) los pasos anteriores del día antes de iniciar el siguiente; para encadenar varios entrenamientos de una vez usa assign_sequence. Confirma con el usuario atletas y fechas antes de asignar. Máximo 20 asignaciones por hora.`,
+      `Asigna una rutina a atletas del equipo de la rutina (athleteId de list_athletes, máx. ${MAX_ASSIGN_ATHLETES}). Sin dates queda disponible ahora; con dates crea una sesión por fecha y atleta (máx. ${MAX_ASSIGN_DATES} fechas): las fechas futuras quedan programadas (requieren la función de sesiones programadas) y las de hoy o antes, activas. "Hoy" es UTC (ver whoami). Las rutinas archivadas no se pueden asignar. Opcionales para entrenamientos (no evaluaciones): kind (por defecto el de la rutina), insertIndex y scheduledTime. Orden dentro del día: por defecto la rutina va AL FINAL de lo que esos atletas ya tienen ese día (la primera queda en 0); con insertIndex (0 = al inicio, n = al final, siendo n el número de entrenamientos que ya tienen ese día) la insertas en ese lugar y las demás se reordenan; no se puede insertar antes de una rutina ya completada o en curso (BAD_REQUEST). Con varias dates, insertIndex aplica a cada fecha. position queda como orden absoluto avanzado (no combinar con insertIndex). El atleta debe completar (o saltar) los pasos anteriores del día antes de iniciar el siguiente; para encadenar varios entrenamientos de una vez usa assign_sequence. Máximo 20 asignaciones por hora.`,
     scope: "atleta:write",
     annotations: { destructiveHint: false, idempotentHint: false },
     input: {
@@ -71,7 +71,7 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
     name: "assign_sequence",
     title: "Asignar secuencia de entrenamientos",
     description:
-      `Asigna una secuencia ordenada de entrenamientos (p. ej. calentamiento → principal → recuperación) a atletas del equipo: por cada fecha de dates (1..${MAX_ASSIGN_DATES}, puede ser una sola) crea una sesión por paso, con position = índice del paso (máx. ${MAX_SEQUENCE_STEPS} pasos). Todo o nada. Solo rutinas de entrenamiento (las evaluaciones no entran). Cada paso puede fijar kind (por defecto el de la rutina) y scheduledTime (HH:MM, informativa). El atleta debe completar o saltar cada paso antes de iniciar el siguiente. Un solo aviso al atleta por asignación. Fechas futuras requieren la función de sesiones programadas. El equipo es el de la primera rutina. Confirma con el usuario atletas, fechas y orden antes de asignar. Máximo 20 asignaciones por hora.`,
+      `Asigna una secuencia ordenada de entrenamientos (p. ej. calentamiento → principal → recuperación) a atletas del equipo: por cada fecha de dates (1..${MAX_ASSIGN_DATES}, puede ser una sola) crea una sesión por paso, con position = índice del paso (máx. ${MAX_SEQUENCE_STEPS} pasos). Todo o nada. Solo rutinas de entrenamiento (las evaluaciones no entran). Cada paso puede fijar kind (por defecto el de la rutina) y scheduledTime (HH:MM, informativa). El atleta debe completar o saltar cada paso antes de iniciar el siguiente. Un solo aviso al atleta por asignación. Fechas futuras requieren la función de sesiones programadas. El equipo es el de la primera rutina. Máximo 20 asignaciones por hora.`,
     scope: "atleta:write",
     annotations: { destructiveHint: false, idempotentHint: false },
     input: {
@@ -137,7 +137,7 @@ export function registerAssignmentTools(server: McpServer, ctx: McpToolContext):
     name: "cancel_assignment",
     title: "Cancelar asignado",
     description:
-      "Cancela una sesión asignada completa o, con athleteId, solo para ese atleta (esto último solo en sesiones de evaluación). Lo ya registrado no se borra. Confirma con el usuario antes de cancelar.",
+      "Cancela una sesión asignada completa o, con athleteId, solo para ese atleta (esto último solo en sesiones de evaluación). Lo ya registrado no se borra.",
     scope: "atleta:write",
     annotations: { destructiveHint: true, idempotentHint: true },
     input: { sessionId: z.string().uuid(), athleteId: z.string().min(1).optional() },

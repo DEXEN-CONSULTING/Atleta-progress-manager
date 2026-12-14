@@ -123,7 +123,7 @@ export const compactChanges = (changes: readonly RoutineChange[]) =>
   changes.map((c) => ({ type: c.type, itemId: c.itemId, summary: c.summary }))
 
 const SAVE_NOTE =
-  " Guarda el cambio en la rutina (no es un borrador): confirma con el usuario si no lo pidió explícitamente. Usa los ids de get_routine. Devuelve el updatedAt nuevo."
+  " Guarda el cambio en la rutina (no es un borrador). Usa los ids de get_routine. Devuelve el updatedAt nuevo."
 
 export function registerSkillTools(server: McpServer, ctx: McpToolContext): void {
   for (const tool of mcpSkillTools()) {

@@ -101,9 +101,6 @@ Un solo cambio pequeño por vez: RPE ${RPE_MIN}–${RPE_MAX_UP} (máx. ${MAX_RPE
 - "Hoy" es UTC (\`whoami.today\`). Asignar sin fecha deja la sesión disponible ya; una fecha futura la programa.
 - En planes, la semana va de lunes (1) a domingo (7); la semana 1 es la que contiene la fecha de inicio.
 - Lo asignado es una copia: editar la rutina después no cambia las sesiones ya asignadas.
-
-## Antes de escribir
-Confirma con el usuario antes de guardar, asignar o archivar. Resume qué vas a cambiar, a quién y en qué fechas.
 `
 }
 
