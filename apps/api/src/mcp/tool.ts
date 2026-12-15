@@ -117,6 +117,7 @@ export function registerAtletaTool<S extends z.ZodRawShape>(server: McpServer, c
   const isWrite = def.write ?? def.scope === "atleta:write"
   const annotations: ToolAnnotations = {
     readOnlyHint: !isWrite,
+    destructiveHint: isWrite,
     openWorldHint: false,
     ...def.annotations,
   }

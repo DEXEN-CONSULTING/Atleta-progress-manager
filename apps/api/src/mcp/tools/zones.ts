@@ -77,7 +77,7 @@ export function registerZoneTools(server: McpServer, ctx: McpToolContext): void 
       "Guarda una versión nueva de las zonas de un atleta en una disciplina (solo coach del equipo). Es append-only: cada cambio es una versión con su fecha de vigencia (effectiveFrom, por defecto hoy UTC) y el historial se conserva; guardar otra vez el MISMO día reemplaza esa versión. " +
       `Dos formas: \`zones\` (tú las defines) o \`fromTemplate: { zoneCount: 5|7|8|10, reference }\` (plantilla por defecto calculada con la referencia ${REFERENCE_HELP}; no inventes porcentajes). ` +
       "Equipos con método AIYM: `aiym` (`dryRun` solo calcula). " +
-      "`reference` guarda además esos valores (el FTP convierte % FTP a vatios al mostrar). Confirma con el usuario atleta, disciplina, fecha de vigencia y zonas antes de guardar.",
+      "`reference` guarda además esos valores (el FTP convierte % FTP a vatios al mostrar).",
     scope: "atleta:write",
     endurance: true,
     annotations: { destructiveHint: false, idempotentHint: true },

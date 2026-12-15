@@ -104,8 +104,9 @@ export function registerCatalogTools(server: McpServer, ctx: McpToolContext): vo
     name: "create_exercise",
     title: "Crear ejercicio",
     description:
-      "Crea un ejercicio en el catálogo privado del equipo, solo si search_exercises no encontró un equivalente razonable. Si ya existe uno visible con el mismo nombre devuelve ese (existed: true). Confirma con el usuario antes de crearlo. Máximo 10 por hora.",
+      "Crea un ejercicio en el catálogo privado del equipo, solo si search_exercises no encontró un equivalente razonable. Si ya existe uno visible con el mismo nombre devuelve ese (existed: true). Máximo 10 por hora.",
     scope: "atleta:write",
+    annotations: { destructiveHint: false, idempotentHint: true },
     input: { teamId: teamIdInput, ...createExerciseInputSchema.shape },
     async run(args, ctx) {
       const { teamId: rawTeamId, ...proposal } = args

@@ -34,10 +34,9 @@ Flujo recomendado:
 4. Para crear: create_routine con content (formato en el resource atleta://guia/contenido-rutina; convenciones en atleta://guia/programacion).
 5. Para modificar: get_routine y luego la herramienta más acotada (add_exercise, replace_exercise, update_sets, adjust_difficulty, adjust_rest…) o edit_routine para varios cambios atómicos; update_routine reemplaza todo el contenido. Envía expectedUpdatedAt con el updatedAt que leíste; si responde CONFLICT, vuelve a leer la rutina y reintenta.
 6. Para asignar: assign_routine (sin fechas = ahora; con fechas futuras queda programada) o assign_sequence para encadenar varios entrenamientos del día en orden (calentamiento → principal → recuperación), y revisa con list_assignments.
-7. Si están disponibles las herramientas de planes: create_plan con sus rutinas, schedule_plan con dryRun para revisar el calendario y, tras confirmar, schedule_plan sin dryRun.
+7. Si están disponibles las herramientas de planes: create_plan con sus rutinas, schedule_plan con dryRun para revisar el calendario y después schedule_plan sin dryRun.
 
 Reglas:
-- Confirma con el usuario antes de guardar, asignar, cancelar o archivar: resume qué cambia, a quién y en qué fechas.
 - No inventes pesos: usa RPE salvo que el usuario dé kilos o el atleta tenga RM.
 - Lo asignado es una copia: editar la rutina después no cambia las sesiones ya asignadas.
 - Los errores llegan como "CÓDIGO: mensaje" con la acción sugerida (FORBIDDEN, NOT_FOUND, BAD_REQUEST, CONFLICT, INVALID_INPUT, AMBIGUOUS_TEAM, RATE_LIMITED, INSUFFICIENT_SCOPE).`
@@ -46,13 +45,13 @@ Reglas:
 export const MCP_ENDURANCE_INSTRUCTIONS = `Resistencia (natación, ciclismo y carrera), habilitada en este entorno:
 - Rutinas de resistencia: create_routine con discipline (swim, bike, run) y endurance (no content); edición fina con edit_endurance_routine; get_routine devuelve lines (notación) y estimate. Formato y ejemplos en atleta://guia/resistencia; reglas para planificar en atleta://guia/periodizacion-resistencia.
 - Antes de planificar o ajustar: get_athlete_zones y get_athlete_history; con las herramientas de planes, estimate_plan para ver minutos por zona antes de create_plan.
-- No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE. Confirma antes de guardar rutinas, zonas o planes.
+- No inventes ritmos, potencias ni FTP: sin zonas del atleta usa zona o RPE.
 - Equipos con método AIYM de zonas: pide Z2, Z4 y Z6 (y máxima o marca de 1 min / 5 s según el criterio de Z7–Z10) y guarda con set_athlete_zones y aiym.`
 
 /** Párrafo que se añade a las instrucciones (T5.1). */
 export const MCP_SEASONS_INSTRUCTIONS = `Temporadas (por atleta), habilitada en este entorno:
 - list_seasons (con seasonId trae fases, competencias A/B/C y tests), create_season con phases opcionales, create_event con assign (prioridad A/B/C por temporada; una sola A), schedule_test, record_test_result. Reglas en atleta://guia/periodizacion-temporada.
-- Se periodiza hacia atrás desde la competencia A. No elijas la A por el usuario y confirma temporada, fases, competencias y tests antes de crear.`
+- Se periodiza hacia atrás desde la competencia A. No elijas la A por el usuario.`
 
 /** Instrucciones del servidor: las de siempre y, según los deportes habilitados, los párrafos de resistencia y de temporadas. */
 export function mcpInstructions(): string {

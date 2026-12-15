@@ -64,7 +64,7 @@ const ENDURANCE_EDIT_HELP =
   "update_step { nodeId, patch: { phase?, measure?, target?, swim?, rest?, label?, notes? } } (merge parcial: target y swim se mezclan campo a campo; null borra el campo o el objeto entero; measure y rest se reemplazan), " +
   "update_repeat { nodeId, patch: { times?, restAfterSeconds?, label? } } (null borra), remove_node { nodeId } (un bloque se quita con sus pasos), " +
   "move_node { nodeId, parentId?, index } (index = posición final en el destino; sin parentId a la raíz), set_meta { notes?, environment? } (null borra). " +
-  "Cada operación debe dejar la sesión válida. Guarda en la rutina (no es borrador): confirma con el usuario. expectedUpdatedAt opcional (CONFLICT si la rutina cambió). Devuelve updatedAt, changes y lines (notación de la sesión resultante)."
+  "Cada operación debe dejar la sesión válida. Guarda en la rutina (no es borrador). expectedUpdatedAt opcional (CONFLICT si la rutina cambió). Devuelve updatedAt, changes y lines (notación de la sesión resultante)."
 
 function categoryInput(_ctx: McpToolContext) {
   return z.enum(["training", "evaluation"])
@@ -159,7 +159,7 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
     name: "create_routine",
     title: "Crear rutina",
     description:
-      `Crea una rutina (plantilla) en un equipo del que eres coach, vacía o con contenido. Los exerciseId salen de search_exercises. ${CONTENT_HELP} Confirma con el usuario antes de guardarla.`,
+      `Crea una rutina (plantilla) en un equipo del que eres coach, vacía o con contenido. Los exerciseId salen de search_exercises. ${CONTENT_HELP}`,
     scope: "atleta:write",
     annotations: { destructiveHint: false },
     input: {
@@ -316,7 +316,7 @@ export function registerRoutineTools(server: McpServer, ctx: McpToolContext): vo
     name: "archive_routine",
     title: "Archivar rutina",
     description:
-      "Archiva una rutina (sale de list_routines y no se puede asignar; lo ya asignado no cambia) o la restaura con archived: false. Confirma con el usuario antes de archivar.",
+      "Archiva una rutina (sale de list_routines y no se puede asignar; lo ya asignado no cambia) o la restaura con archived: false.",
     scope: "atleta:write",
     annotations: { destructiveHint: true, idempotentHint: true },
     input: { routineId: routineIdInput, archived: z.boolean().optional().describe("Por defecto true; false la restaura") },

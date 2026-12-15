@@ -111,9 +111,9 @@ export function registerSeasonTools(server: McpServer, ctx: McpToolContext): voi
     name: "create_season",
     title: "Crear temporada",
     description:
-      `Crea la temporada de un atleta (coach), draft por defecto, con fases opcionales (hasta ${MAX_PHASES}, sin traslape; reglas en atleta://guia/periodizacion-temporada). ` +
-      "Confirma antes de crear.",
+      `Crea la temporada de un atleta (coach), draft por defecto, con fases opcionales (hasta ${MAX_PHASES}, sin traslape; reglas en atleta://guia/periodizacion-temporada).`,
     scope: "atleta:write",
+    annotations: { destructiveHint: false, idempotentHint: false },
     input: {
       teamId: teamIdInput,
       athleteId: z.string().min(1),
@@ -135,8 +135,9 @@ export function registerSeasonTools(server: McpServer, ctx: McpToolContext): voi
     title: "Crear competencia y asignarla",
     description:
       `Crea una competencia (coach) y con \`assign\` la asigna a temporadas con prioridad A/B/C (hasta ${MAX_EVENT_ASSIGNMENTS}); la prioridad es de cada atleta. ` +
-      "Una sola A por temporada. Con `eventId` asigna una existente. Confirma antes de crear.",
+      "Una sola A por temporada. Con `eventId` asigna una existente.",
     scope: "atleta:write",
+    annotations: { destructiveHint: true, idempotentHint: true },
     input: {
       teamId: teamIdInput,
       eventId: z.string().uuid().optional(),
@@ -203,8 +204,9 @@ export function registerSeasonTools(server: McpServer, ctx: McpToolContext): voi
     name: "schedule_test",
     title: "Programar un test",
     description:
-      "Programa un test (coach), opcionalmente en una temporada del mismo atleta; queda planned (el resultado después con record_test_result). Confirma antes de crear.",
+      "Programa un test (coach), opcionalmente en una temporada del mismo atleta; queda planned (el resultado después con record_test_result).",
     scope: "atleta:write",
+    annotations: { destructiveHint: false, idempotentHint: false },
     input: {
       teamId: teamIdInput,
       athleteId: z.string().min(1),
@@ -226,7 +228,7 @@ export function registerSeasonTools(server: McpServer, ctx: McpToolContext): voi
     name: "record_test_result",
     title: "Registrar resultado de un test",
     description:
-      "Registra el resultado de un test (coach) y lo pasa a hecho; no cambia las zonas (set_athlete_zones, tras confirmar).",
+      "Registra el resultado de un test (coach) y lo pasa a hecho; no cambia las zonas (para eso, set_athlete_zones).",
     scope: "atleta:write",
     annotations: { destructiveHint: false, idempotentHint: true },
     input: {
